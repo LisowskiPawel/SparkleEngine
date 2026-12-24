@@ -2,9 +2,9 @@
 
 #include "RayReconstruction/RayReconstructionPass.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphResources;
 
-void CreateRayReconstructionGuideRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent renderExtent, RenderFrameGraphResources& resources);
+void CreateRayReconstructionGuideRenderTargets(FrameGraph& graph, RenderViewportExtent renderExtent, RenderFrameGraphResources& resources);
 
-RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraphBuilder& builder, RenderViewportExtent renderExtent, const RenderFrameGraphResources& resources);
+RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraph& graph, RenderViewportExtent renderExtent, const RenderFrameGraphResources& resources);

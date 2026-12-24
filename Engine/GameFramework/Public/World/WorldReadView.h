@@ -45,7 +45,7 @@ struct WorldMeshReadData final
 {
 	EntityId Entity;
 	Transform LocalTransform;
-	MaterialHandle Material = MaterialHandle::Invalid();
+	MaterialHandle Material;
 	Assets::CookedAssetId MeshAssetId = Assets::InvalidCookedAssetId;
 	SceneMeshKind Kind = SceneMeshKind::Static;
 	bool bVisible = true;
@@ -62,7 +62,7 @@ class SPARKLE_ENGINE_API WorldReadView final
 public:
 	WorldReadView() noexcept = default;
 
-	bool IsValid() const noexcept { return m_storage != nullptr; }
+	bool IsValid() const noexcept { return m_generation != 0; }
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
@@ -78,6 +78,7 @@ public:
 private:
 	struct Storage;
 	friend class ECS::GameWorldState;
+	friend class GameWorld;
 
 	WorldReadView(std::shared_ptr<const Storage> storage, std::uint64_t generation) noexcept;
 

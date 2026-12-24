@@ -8,6 +8,4 @@ struct SceneCameraEntry
 {
 	std::string name;
 	CameraDesc desc;
-
-	bool IsPerspective() const noexcept { return desc.projectionKind == CameraProjectionKind::Perspective; }
 };

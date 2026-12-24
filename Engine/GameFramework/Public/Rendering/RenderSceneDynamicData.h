@@ -5,7 +5,6 @@
 
 #include <DirectXMath.h>
 
-#include <cstdint>
 #include <vector>
 
 struct RenderObjectDynamicData final

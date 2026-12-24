@@ -1,5 +1,4 @@
-#include "PCH.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstruction.h"
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
@@ -10,20 +9,20 @@
 #include "RayReconstruction/RayReconstructionPass.h"
 
 FrameGraphTextureHandle AddRestirRayReconstructionPass(
-    FrameGraphBuilder& builder,
-    const RenderFrame& frame,
-    RenderViewportExtent sceneExtent,
-    RendererImageProviderStack& imageProviders,
-    const RenderFrameGraphResources& resources)
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	RenderViewportExtent sceneExtent,
+	RendererImageProviderStack& imageProviders,
+	const RenderFrameGraphResources& resources)
 {
 	if (!ShouldUseRayReconstruction(frame.View.viewMode))
 	{
 		return resources.Transient.Scene.SceneColor;
 	}
 
-	const RayReconstructionPassResources providerInputs = CreateRestirRayReconstructionResources(builder, sceneExtent, resources);
+	const RayReconstructionPassResources providerInputs = CreateRestirRayReconstructionResources(graph, sceneExtent, resources);
 
-	AddRayReconstructionPass(builder, *imageProviders.GetRayReconstructionProvider(), "DlssRayReconstruction", sceneExtent, sceneExtent, providerInputs);
+	AddRayReconstructionPass(graph, *imageProviders.GetRayReconstructionProvider(), "DlssRayReconstruction", sceneExtent, sceneExtent, providerInputs);
 
 	return providerInputs.OutputColor;
 }

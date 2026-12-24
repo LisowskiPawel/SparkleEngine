@@ -9,15 +9,14 @@ Transform WorldCameraReadData::GetLocalTransform() const noexcept
 }
 
 WorldReadView::WorldReadView(std::shared_ptr<const Storage> storage, std::uint64_t generation) noexcept :
-    m_storage(std::move(storage)),
-    m_generation(generation)
+	m_storage(std::move(storage)),
+	m_generation(generation)
 {
 }
 
 const WorldCameraReadData* WorldReadView::GetActiveCamera() const noexcept
 {
-	const bool bHasCamera = m_storage && m_storage->ActiveCamera != EntityId::InvalidSlot;
-	return bHasCamera ? &m_storage->Cameras.GetComponents()[m_storage->ActiveCamera] : nullptr;
+	return m_storage ? &m_storage->Cameras.GetComponents()[m_storage->ActiveCamera] : nullptr;
 }
 
 std::span<const WorldCameraReadData> WorldReadView::GetCameras() const noexcept
@@ -43,7 +42,7 @@ const std::optional<SceneSkyDesc>& WorldReadView::GetSkyEnvironment() const noex
 
 WorldMaterialVariantView WorldReadView::GetMaterialVariants() const noexcept
 {
-	if (!m_storage || !m_storage->MaterialVariantNames)
+	if (!m_storage)
 	{
 		return {};
 	}

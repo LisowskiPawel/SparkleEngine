@@ -11,7 +11,7 @@ struct WorldReadView::Storage final
 	ECS::ComponentStorage<WorldCameraReadData> Cameras;
 	ECS::ComponentStorage<WorldLightReadData> Lights;
 	ECS::ComponentStorage<WorldMeshReadData> Meshes;
-	EntityId::Slot ActiveCamera = EntityId::InvalidSlot;
+	EntityId::Slot ActiveCamera = 0;
 	std::optional<SceneSkyDesc> Sky;
 	std::shared_ptr<const std::vector<std::string>> MaterialVariantNames;
 	MaterialVariantIndex ActiveMaterialVariant = kInvalidMaterialVariantIndex;

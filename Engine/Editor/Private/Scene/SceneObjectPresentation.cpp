@@ -63,6 +63,6 @@ namespace SceneObjectPresentation
 
 	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky, std::size_t)
 	{
-		return {std::string_view(sky ? "Sky" : "Sky (Engine Default)"), "Sky", {SceneObjectType::Sky, EntityId::Invalid()}, !sky || sky->bEnabled, EditorGlyphs::Sky};
+		return {std::string_view(sky ? "Sky" : "Sky (Engine Default)"), "Sky", {SceneObjectType::Sky, EntityId{}}, !sky || sky->bEnabled, EditorGlyphs::Sky};
 	}
 }

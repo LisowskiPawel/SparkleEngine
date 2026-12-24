@@ -1,20 +1,20 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectReservoirPasses.h"
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaderParameters.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaders.h"
 #include "Resources/History/FrameHistory.h"
 
 static void AddRestirIndirectTemporalPass(
-	FrameGraphBuilder& builder,
+	FrameGraph& graph,
 	const RenderFrame& frame,
 	ComputeDispatchDesc groupCount,
 	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
-	auto& parameters = builder.AllocParameters<RestirIndirectTemporalCS>();
+	auto& parameters = graph.AllocParameters<RestirIndirectTemporalCS>();
 	parameters->TemporalReservoirSampleTexture = workingReservoirs.Sample;
 	parameters->TemporalReservoirWeightTexture = workingReservoirs.Weight;
 	parameters->PreviousReservoirSampleTexture = resources.History.RestirIndirectReservoir.Sample.Previous;
@@ -23,9 +23,9 @@ static void AddRestirIndirectTemporalPass(
 	parameters->GBufferMotionVector = resources.Transient.GBuffer.MotionVector;
 	BindRestirIndirectParameters(frame, parameters, resources);
 
-	const bool bSampleHistoryValid = builder.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Sample);
-	const bool bWeightHistoryValid = bSampleHistoryValid && builder.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Weight);
-	const bool bSurfaceHistoryValid = bWeightHistoryValid && builder.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Surface);
+	const bool bSampleHistoryValid = graph.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Sample);
+	const bool bWeightHistoryValid = bSampleHistoryValid && graph.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Weight);
+	const bool bSurfaceHistoryValid = bWeightHistoryValid && graph.IsTextureHistoryValid(resources.History.RestirIndirectReservoir.Surface);
 
 	if (!bSurfaceHistoryValid)
 	{
@@ -34,17 +34,17 @@ static void AddRestirIndirectTemporalPass(
 		parameters->ViewTemporal = temporal;
 	}
 
-	builder.Dispatch<RestirIndirectTemporalCS>(parameters, groupCount);
+	graph.Dispatch<RestirIndirectTemporalCS>(parameters, groupCount);
 }
 
 static void AddRestirIndirectSpatialPass(
-	FrameGraphBuilder& builder,
+	FrameGraph& graph,
 	const RenderFrame& frame,
 	ComputeDispatchDesc groupCount,
 	const LightingReservoirTextures& workingReservoirs,
 	const RenderFrameGraphResources& resources)
 {
-	auto& parameters = builder.AllocParameters<RestirIndirectSpatialCS>();
+	auto& parameters = graph.AllocParameters<RestirIndirectSpatialCS>();
 	parameters->TemporalReservoirSampleTexture = workingReservoirs.Sample;
 	parameters->TemporalReservoirWeightTexture = workingReservoirs.Weight;
 	parameters->CurrentReservoirSampleTexture = resources.History.RestirIndirectReservoir.Sample.Current;
@@ -52,16 +52,16 @@ static void AddRestirIndirectSpatialPass(
 	parameters->CurrentReservoirSurfaceTexture = resources.History.RestirIndirectReservoir.Surface.Current;
 	BindRestirIndirectParameters(frame, parameters, resources);
 
-	builder.Dispatch<RestirIndirectSpatialCS>(parameters, groupCount);
+	graph.Dispatch<RestirIndirectSpatialCS>(parameters, groupCount);
 }
 
-void AddRestirIndirectReservoirPasses(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
+void AddRestirIndirectReservoirPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
-	resources.History.RestirIndirectReservoir = DeclareLightingReservoirHistory(builder, sceneExtent, "RestirIndirectReservoir");
-	const LightingReservoirTextures workingReservoirs = CreateLightingReservoirTextures(builder, sceneExtent, "RestirIndirectTemporalReservoir");
+	resources.History.RestirIndirectReservoir = DeclareLightingReservoirHistory(graph, sceneExtent, "RestirIndirectReservoir");
+	const LightingReservoirTextures workingReservoirs = CreateLightingReservoirTextures(graph, sceneExtent, "RestirIndirectTemporalReservoir");
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
 	// Both dispatches write their full textures, including pixels without geometry.
-	AddRestirIndirectTemporalPass(builder, frame, groupCount, workingReservoirs, resources);
-	AddRestirIndirectSpatialPass(builder, frame, groupCount, workingReservoirs, resources);
+	AddRestirIndirectTemporalPass(graph, frame, groupCount, workingReservoirs, resources);
+	AddRestirIndirectSpatialPass(graph, frame, groupCount, workingReservoirs, resources);
 }

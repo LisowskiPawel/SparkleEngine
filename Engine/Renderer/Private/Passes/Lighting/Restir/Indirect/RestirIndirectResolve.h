@@ -4,6 +4,6 @@ struct RenderFrame;
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 
-void AddRestirIndirectResolvePass(FrameGraphBuilder& builder, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddRestirIndirectResolvePass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GameFramework/Public/GameFrameworkAPI.h"
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 #include "GameFramework/Public/Scene/Materials/MaterialVariant.h"
@@ -53,7 +52,7 @@ struct SetMaterialVariantCommand final
 };
 
 using WorldEditPayload = std::
-    variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
+variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
 
 enum class WorldEditResultStatus : std::uint8_t
 {
@@ -62,7 +61,7 @@ enum class WorldEditResultStatus : std::uint8_t
 	Rejected
 };
 
-struct SPARKLE_ENGINE_API WorldEditResult final
+struct WorldEditResult final
 {
 	WorldEditResultStatus Status = WorldEditResultStatus::Rejected;
 	std::string Message;

@@ -1,19 +1,18 @@
-#include "PCH.h"
 #include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstructionResources.h"
 
 #include "Frame/Graph/RenderFrameGraphFormats.h"
 
 #include "Frame/Graph/RenderFrameGraphResources.h"
-#include "FrameGraph/Builder/FrameGraphBuilder.h"
+#include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 
-void CreateRayReconstructionGuideRenderTargets(FrameGraphBuilder& builder, RenderViewportExtent renderExtent, RenderFrameGraphResources& resources)
+void CreateRayReconstructionGuideRenderTargets(FrameGraph& graph, RenderViewportExtent renderExtent, RenderFrameGraphResources& resources)
 {
-	const auto createGuide = [&builder, renderExtent](const char* name, PixelFormat format)
+	const auto createGuide = [&graph, renderExtent](const char* name, PixelFormat format)
 	{
 		FrameGraphTextureDesc desc = FrameGraphTextureDesc::CreateColor(name, renderExtent.Width, renderExtent.Height, format);
 		desc.clearColor = {0.0f, 0.0f, 0.0f, 0.0f};
-		return builder.CreateTexture(desc);
+		return graph.CreateTexture(desc);
 	};
 
 	auto& guides = resources.Transient.Lighting.ReconstructionGuides;
@@ -23,20 +22,21 @@ void CreateRayReconstructionGuideRenderTargets(FrameGraphBuilder& builder, Rende
 	guides.SpecularHitDistance = createGuide("RayReconstructionSpecularHitDistance", PixelFormat::R32_Float);
 }
 
-RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraphBuilder& builder, RenderViewportExtent renderExtent, const RenderFrameGraphResources& resources)
+RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraph& graph, RenderViewportExtent renderExtent, const RenderFrameGraphResources& resources)
 {
 	const FrameGraphTextureDesc denoisedSceneColorDesc = FrameGraphTextureDesc::CreateColor("DenoisedSceneColor", renderExtent.Width, renderExtent.Height, RenderFrameGraphFormats::SceneColor);
-	const FrameGraphTextureHandle denoisedSceneColor = builder.CreateTexture(denoisedSceneColorDesc);
+	const FrameGraphTextureHandle denoisedSceneColor = graph.CreateTexture(denoisedSceneColorDesc);
 
 	return RayReconstructionPassResources{
-	    .NoisyInputColor = resources.Transient.Scene.SceneColor,
-	    .OutputColor = denoisedSceneColor,
-	    .Depth = resources.Transient.GBuffer.DeviceZ,
-	    .MotionVectors = resources.Transient.GBuffer.MotionVector,
-	    .Exposure = resources.Transient.Exposure,
-	    .Normals = resources.Transient.GBuffer.WorldNormal,
-	    .Roughness = resources.Transient.Lighting.ReconstructionGuides.Roughness,
-	    .DiffuseAlbedo = resources.Transient.Lighting.ReconstructionGuides.DiffuseAlbedo,
-	    .SpecularAlbedo = resources.Transient.Lighting.ReconstructionGuides.SpecularAlbedo,
-	    .SpecularHitDistance = resources.Transient.Lighting.ReconstructionGuides.SpecularHitDistance};
+		.NoisyInputColor = resources.Transient.Scene.SceneColor,
+		.OutputColor = denoisedSceneColor,
+		.Depth = resources.Transient.GBuffer.DeviceZ,
+		.MotionVectors = resources.Transient.GBuffer.MotionVector,
+		.Exposure = resources.Transient.Exposure,
+		.Normals = resources.Transient.GBuffer.WorldNormal,
+		.Roughness = resources.Transient.Lighting.ReconstructionGuides.Roughness,
+		.DiffuseAlbedo = resources.Transient.Lighting.ReconstructionGuides.DiffuseAlbedo,
+		.SpecularAlbedo = resources.Transient.Lighting.ReconstructionGuides.SpecularAlbedo,
+		.SpecularHitDistance = resources.Transient.Lighting.ReconstructionGuides.SpecularHitDistance
+	};
 }

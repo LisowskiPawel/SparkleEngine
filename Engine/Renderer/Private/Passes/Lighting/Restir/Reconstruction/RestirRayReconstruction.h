@@ -1,16 +1,15 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHandle.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 class RendererImageProviderStack;
 struct RenderFrame;
 struct RenderFrameGraphResources;
 
 FrameGraphTextureHandle AddRestirRayReconstructionPass(
-    FrameGraphBuilder& builder,
-    const RenderFrame& frame,
-    RenderViewportExtent sceneExtent,
-    RendererImageProviderStack& imageProviders,
-    const RenderFrameGraphResources& resources);
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	RenderViewportExtent sceneExtent,
+	RendererImageProviderStack& imageProviders,
+	const RenderFrameGraphResources& resources);

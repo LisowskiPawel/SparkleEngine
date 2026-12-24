@@ -1,7 +1,7 @@
 #pragma once
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderFrameGraphImportedSceneResources;
 struct PreparedRenderScene;
 
-RenderFrameGraphImportedSceneResources ImportRenderSceneResources(FrameGraphBuilder& builder, const PreparedRenderScene& scene);
+RenderFrameGraphImportedSceneResources ImportRenderSceneResources(FrameGraph& graph, const PreparedRenderScene& scene);

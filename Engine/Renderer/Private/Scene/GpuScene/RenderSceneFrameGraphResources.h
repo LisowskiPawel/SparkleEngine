@@ -1,40 +1,40 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphBufferHandle.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
-class FrameGraphBuilder;
+class FrameGraph;
 struct RenderSceneGpuBindings;
 
 struct RenderSceneGpuLightingResources final
 {
-	FrameGraphBufferHandle DirectionalLights = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle PointLights = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle SpotLights = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle RectLights = FrameGraphBufferHandle::Invalid();
+	FrameGraphBufferHandle DirectionalLights = {};
+	FrameGraphBufferHandle PointLights = {};
+	FrameGraphBufferHandle SpotLights = {};
+	FrameGraphBufferHandle RectLights = {};
 };
 
 struct RenderSceneGpuGeometryResources final
 {
-	FrameGraphBufferHandle MeshInstances = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle MeshInstanceSlots = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle JointMatrices = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle PreviousJointMatrices = FrameGraphBufferHandle::Invalid();
+	FrameGraphBufferHandle MeshInstances = {};
+	FrameGraphBufferHandle MeshInstanceSlots = {};
+	FrameGraphBufferHandle JointMatrices = {};
+	FrameGraphBufferHandle PreviousJointMatrices = {};
 };
 
 struct RenderSceneGpuRayTracingResources final
 {
-	FrameGraphBufferHandle Vertices = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle SkinInfluences = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle Indices = FrameGraphBufferHandle::Invalid();
-	FrameGraphBufferHandle Instances = FrameGraphBufferHandle::Invalid();
+	FrameGraphBufferHandle Vertices = {};
+	FrameGraphBufferHandle SkinInfluences = {};
+	FrameGraphBufferHandle Indices = {};
+	FrameGraphBufferHandle Instances = {};
 };
 
 struct RenderSceneGpuResources final
 {
 	RenderSceneGpuLightingResources Lighting = {};
 	RenderSceneGpuGeometryResources Geometry = {};
-	FrameGraphBufferHandle Materials = FrameGraphBufferHandle::Invalid();
+	FrameGraphBufferHandle Materials = {};
 	RenderSceneGpuRayTracingResources RayTracing = {};
 };
 
-RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraphBuilder& builder, const RenderSceneGpuBindings& sceneGpuBindings);
+RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuBindings& sceneGpuBindings);

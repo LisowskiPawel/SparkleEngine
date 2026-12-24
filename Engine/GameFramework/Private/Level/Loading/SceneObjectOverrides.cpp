@@ -10,12 +10,8 @@ namespace Assets
 {
 	void ValidateSceneCamera(std::optional<std::uint32_t> sceneCamera, const CookedSceneManifest& manifest)
 	{
-		if (!sceneCamera || *sceneCamera == kUseLevelCamera)
-		{
-			return;
-		}
-		const auto index = *sceneCamera;
-		if (index >= manifest.cameras.size())
+		const bool bUsesCookedCamera = sceneCamera && *sceneCamera != kUseLevelCamera;
+		if (bUsesCookedCamera && *sceneCamera >= manifest.cameras.size())
 		{
 			throw Diagnostics::Error("Saved perspective camera is unavailable in the cooked scene.");
 		}
@@ -46,9 +42,11 @@ namespace Assets
 			return MaterialHandle(slot);
 		}
 		const auto mapping = std::ranges::find_if(
-		    manifest.materialVariantMappings,
-		    [&](const CookedSceneMaterialVariantMappingRecord& candidate)
-		    { return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material; });
+			manifest.materialVariantMappings,
+			[&](const CookedSceneMaterialVariantMappingRecord& candidate)
+			{
+				return candidate.meshAssetIndex == instance.meshAssetIndex && manifest.materialAssetReferences[candidate.materialAssetIndex] == material;
+			});
 		if (mapping == manifest.materialVariantMappings.end())
 		{
 			throw Diagnostics::Error("Saved material is unavailable for its cooked scene object.");
@@ -71,20 +69,20 @@ namespace Assets
 	void KeepChangedSceneObjects(LevelDesc& description, const CookedSceneManifest& manifest)
 	{
 		std::erase_if(
-		    description.objects,
-		    [&](const LevelObjectOverride& object)
-		    {
-			    const auto& instance = ResolveSourceObject(manifest, object);
-			    const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
-			    if (!object.bVisible || material.GetIndex() != instance.materialAssetIndex)
-			    {
-				    return false;
-			    }
-			    const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
-			    const auto& local = object.LocalTransform;
-			    const bool bSamePose = SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler());
-			    return bSamePose && SameVector(local.GetScale(), baked.GetScale());
-		    });
+			description.objects,
+			[&](const LevelObjectOverride& object)
+			{
+				const auto& instance = ResolveSourceObject(manifest, object);
+				const auto material = ResolveSavedMaterial(manifest, instance, object.Material);
+				if (!object.bVisible || material.GetIndex() != instance.materialAssetIndex)
+				{
+					return false;
+				}
+				const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
+				const auto& local = object.LocalTransform;
+				const bool bSamePose = SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler());
+				return bSamePose && SameVector(local.GetScale(), baked.GetScale());
+			});
 		std::ranges::sort(description.objects, {}, &LevelObjectOverride::SourceRecord);
 	}
 }

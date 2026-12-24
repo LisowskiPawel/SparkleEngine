@@ -181,6 +181,8 @@ struct GraphicsPipelineDesc
 	std::uint8_t SampleCount = 1;
 	const wchar_t* DebugName = L"RHI_GraphicsPipeline";
 
+	bool operator==(const GraphicsPipelineDesc&) const noexcept = default;
+
 	static SPARKLE_RHI_API bool IsValidSampleCount(std::uint8_t sampleCount) noexcept;
 };
 
