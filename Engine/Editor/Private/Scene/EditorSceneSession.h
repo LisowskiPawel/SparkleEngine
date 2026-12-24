@@ -17,7 +17,6 @@ public:
 
 	const WorldReadView& GetWorld() const noexcept { return m_world; }
 
-
 	const WorldCameraReadData* FindCamera(EntityId entity) const noexcept;
 	const WorldLightReadData* FindLight(EntityId entity) const noexcept;
 	const WorldMeshReadData* FindMesh(EntityId entity) const noexcept;

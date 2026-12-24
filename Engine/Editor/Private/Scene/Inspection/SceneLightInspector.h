@@ -5,7 +5,4 @@
 class EditorTransactionHistory;
 struct SceneLightDesc;
 
-namespace SceneLightInspector
-{
-	void Build(const SceneLightDesc& sceneLight, EntityId lightEntity, const char* kindLabel, EditorTransactionHistory& transactionHistory);
-}
+void DrawLightProperties(const SceneLightDesc& current, EntityId entity, const char* kindLabel, EditorTransactionHistory& history);

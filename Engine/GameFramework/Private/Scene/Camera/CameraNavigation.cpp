@@ -10,7 +10,7 @@
 static DirectX::XMVECTOR ForwardDirection(const CameraNavigationState& state) noexcept
 {
 	const auto orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
-	const auto forward = DirectX::XMVectorSet(WorldCoordinates::kForwardX, WorldCoordinates::kForwardY, WorldCoordinates::kForwardZ, 0.0f);
+	const auto forward = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
 	return DirectX::XMVector3Rotate(forward, orientation);
 }
 
@@ -42,13 +42,9 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 	translation = DirectX::XMVectorMultiplyAdd(forward, DirectX::XMVectorReplicate(distance * intent.ForwardAxis), translation);
 	translation = DirectX::XMVectorMultiplyAdd(right, DirectX::XMVectorReplicate(distance * intent.RightAxis), translation);
 
-	const DirectX::XMVECTOR upTranslation = DirectX::XMVectorSet(
-	    WorldCoordinates::kUpX * distance * intent.UpAxis,
-	    WorldCoordinates::kUpY * distance * intent.UpAxis,
-	    WorldCoordinates::kUpZ * distance * intent.UpAxis,
-	    0.0f);
+	const DirectX::XMVECTOR up = DirectX::XMLoadFloat3(&WorldCoordinates::kUp);
 
-	translation = DirectX::XMVectorAdd(translation, upTranslation);
+	translation = DirectX::XMVectorMultiplyAdd(up, DirectX::XMVectorReplicate(distance * intent.UpAxis), translation);
 
 	DirectX::XMStoreFloat3(&state.Position, translation);
 	return true;

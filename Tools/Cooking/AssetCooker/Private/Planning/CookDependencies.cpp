@@ -181,16 +181,14 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 	try
 	{
 		const auto accepted = ObserveCookFile(path);
-		std::string contents;
-		std::string error;
 		constexpr std::size_t maximumBytes = 32u * 1024u * 1024u;
-		const bool bReadAcceptedFile = accepted.changed && Files::TryReadAllText(path, contents, error, maximumBytes);
-		const bool bUnchangedDuringRead = bReadAcceptedFile && ObserveCookFile(path) == accepted;
+		const auto contents = Files::ReadFileText(path, maximumBytes);
+		const bool bUnchangedDuringRead = accepted.changed && ObserveCookFile(path) == accepted;
 		if (!bUnchangedDuringRead)
 		{
 			return std::nullopt;
 		}
-		const Json::InputAdmission admission(contents, maximumBytes);
+		const Json::InputAdmission admission(contents);
 		const auto data = nlohmann::json::parse(contents);
 		return CookDependencies{
 			.tools = DecodeFiles(data.at("tools")),
@@ -228,9 +226,5 @@ void WriteCookDependencies(const std::filesystem::path& path, const CookDependen
 		{"textureSources", EncodeFiles(dependencies.textureSources)},
 		{"products", EncodeFiles(dependencies.products)}
 	};
-	std::string error;
-	if (!Files::TryWriteAllTextAtomic(path, data.dump(), error))
-	{
-		throw Diagnostics::Error(error);
-	}
+	Files::WriteFileTextAtomic(path, data.dump());
 }

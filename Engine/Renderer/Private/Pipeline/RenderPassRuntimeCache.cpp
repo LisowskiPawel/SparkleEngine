@@ -4,6 +4,7 @@
 
 #include "RenderPassRuntimeCache.h"
 
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Pipeline/PipelineMaterialization.h"

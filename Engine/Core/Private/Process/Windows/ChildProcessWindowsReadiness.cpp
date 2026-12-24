@@ -6,21 +6,48 @@
 
 namespace Process
 {
+	static void ReleaseReadyChild(WindowsOwnedProcess& child, ChildProcessResult& result)
+	{
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{};
+		const bool bJobReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
+		const bool bPortReleased = bJobReleased && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
+		Windows::Require(bPortReleased, "Failed to transfer ready child ownership");
+		child.Job.reset();
+		result.bReady = true;
+		result.bTreeSettled = false;
+		result.ExitCode = 0;
+	}
+
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		static std::atomic_uint64_t nextReadinessIdentity{1};
 		const auto identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
 		const auto name = std::format("Local\\Sparkle.ProcessReadiness.{}.{}", GetCurrentProcessId(), identity);
 		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, name.c_str()));
-		RequireWindowsProcessOperation(static_cast<bool>(ready), "Failed to create the child readiness event");
+		Windows::Require(ready != nullptr, "Failed to create the child readiness event");
 
 		auto environment = request.Environment;
 		environment.push_back({ReadinessEventEnvironmentVariable, name});
 		environment.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
-		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		const auto output = Windows::OwnHandle(CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-		RequireWindowsProcessOperation(static_cast<bool>(output), "Failed to redirect child process output");
+		const auto output = OpenInheritableNullDevice(GENERIC_WRITE);
 		LaunchOwnedWindowsProcess(request, environment, output.get(), child, result);
-		WaitForWindowsChild(request, cancel, ready.get(), child, result);
+
+		// The lowest signaled index wins, so an exited child is never reported as ready.
+		const HANDLE waits[]{child.Process.get(), cancel, ready.get()};
+		const DWORD state = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
+		Windows::Require(state != WAIT_FAILED, "Failed while waiting for child readiness");
+		result.bCancelled = request.Cancellation.stop_requested();
+		if (result.bCancelled)
+		{
+			return;
+		}
+		if (state == WAIT_OBJECT_0)
+		{
+			result.ExitCode = ReadChildExitCode(child);
+			result.FailureReason = "Child process exited before reporting application readiness.";
+			return;
+		}
+		ReleaseReadyChild(child, result);
 	}
 }

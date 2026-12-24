@@ -6,7 +6,7 @@
 
 #include <DirectXMath.h>
 
-struct SPARKLE_ENGINE_API CameraNavigationState final
+struct CameraNavigationState final
 {
 	DirectX::XMFLOAT3 Position{0.0f, 0.0f, 0.0f};
 	float YawRadians = 0.0f;

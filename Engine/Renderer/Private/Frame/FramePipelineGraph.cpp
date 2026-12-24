@@ -1,6 +1,7 @@
 #include "Frame/FramePipeline.h"
 
 #include "Debug/RendererCVars.h"
+#include "Frame/RenderFrame.h" // IWYU pragma: keep
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Providers/RendererImageProviderStack.h"

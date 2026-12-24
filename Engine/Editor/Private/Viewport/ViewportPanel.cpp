@@ -11,17 +11,12 @@
 #include <utility>
 
 #include <imgui.h>
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 #include "EditorIconAssets.h"
-#endif
 
-ViewportPanel::ViewportPanel(const EngineRenderingSettingsState& defaults, const CVarControlExecutor& variables, [[maybe_unused]] EditorExternalCaptureCommands capture) :
+ViewportPanel::ViewportPanel(const EngineRenderingSettingsState& defaults, const CVarControlExecutor& variables, EditorExternalCaptureCommands capture) :
 	m_defaults(defaults),
-	m_variables(variables)
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-	,
+	m_variables(variables),
 	m_externalCapture(std::move(capture))
-#endif
 {
 }
 
@@ -85,10 +80,9 @@ void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableH
 	}
 }
 
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, EditorIconService& icon, std::uint64_t viewportGeneration, bool bDisableInteraction)
 {
-	if (!commands.Observe || !commands.Request)
+	if (!commands.Observe)
 	{
 		return;
 	}
@@ -114,7 +108,6 @@ static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, Editor
 		ImGui::SetTooltip("GPU capture with %s\n%s%s%s", label, snapshot.Message.c_str(), separator, snapshot.ArtifactPath.c_str());
 	}
 }
-#endif
 
 void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::uint64_t displayedGeneration, bool bDisableInteraction)
 {
@@ -129,16 +122,14 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::ui
 	ViewportCameraProperties::Draw(m_settings, m_defaults, m_renderRequest.Extent, bDisableInteraction);
 	ImGui::SameLine();
 	const auto mode = DrawViewportViewModeMenu(m_renderRequest.ViewMode, bDisableInteraction, width < 760.0f * dpiScale);
-	if (mode && m_renderRequest.ViewMode != *mode)
+	if (m_renderRequest.ViewMode != mode)
 	{
-		m_renderRequest.ViewMode = *mode;
+		m_renderRequest.ViewMode = mode;
 		++m_renderRequest.Generation;
 	}
 	ImGui::SameLine();
 	DrawViewportShowMenu(m_variables, bDisableInteraction, m_showError);
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	DrawGpuCapture(m_externalCapture, m_captureIcon, displayedGeneration, bDisableInteraction);
-	#endif
 
 	if (width >= 760.0f * dpiScale)
 	{

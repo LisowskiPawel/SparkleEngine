@@ -12,10 +12,15 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 namespace Assets
 {
+	// Ozz stores vector keys as three half floats and rotation keys as three packed 16-bit words.
+	static constexpr std::size_t kKeyValueBytes = 3 * sizeof(std::uint16_t);
+	static constexpr std::uint16_t kHalfExponentMask = 0x7c00;
+
 	// Ozz serializes primitive arrays contiguously, without alignment padding.
 	template <typename T> static T ArchiveElement(std::span<const std::uint8_t> bytes, std::size_t index)
 	{
@@ -29,19 +34,42 @@ namespace Assets
 		throw Diagnostics::Error("Cooked Ozz animation contains an invalid sampling track.");
 	}
 
-	static void ValidateRotationKey(std::span<const std::uint8_t> values, std::size_t key, std::uint16_t offset)
+	// Ozz packs the largest component index, its sign and the other three components as 15-bit fractions of sqrt(2) / 2.
+	static DirectX::XMVECTOR DecodeRotationKey(std::span<const std::uint8_t> values, std::size_t key)
 	{
-		const auto rotation = ArchiveElement<DirectX::XMFLOAT4>(values, key);
-		const auto quaternion = DirectX::XMLoadFloat4(&rotation);
-		const float lengthSquared = DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(quaternion));
-		if (!(std::abs(lengthSquared - 1.0f) <= 1.0e-5f))
+		const auto words = ArchiveElement<std::array<std::uint16_t, 3>>(values, key);
+		const std::uint64_t packed = words[0] | std::uint64_t(words[1]) << 16 | std::uint64_t(words[2]) << 32;
+		const auto largest = static_cast<std::size_t>(packed & 3);
+
+		std::array<float, 4> components{};
+		float remaining = 1.0f;
+		std::size_t shift = 3;
+		for (std::size_t index = 0; index < components.size(); ++index)
+		{
+			if (index != largest)
+			{
+				const float fraction = float((packed >> shift) & 0x7fff) / 32767.0f;
+				components[index] = (fraction * 2.0f - 1.0f) * (std::numbers::sqrt2_v<float> / 2.0f);
+				remaining -= components[index] * components[index];
+				shift += 15;
+			}
+		}
+		if (remaining <= 0.0f)
 		{
 			InvalidTrack();
 		}
+
+		const bool bNegative = (packed & 4) != 0;
+		components[largest] = bNegative ? -std::sqrt(remaining) : std::sqrt(remaining);
+		return DirectX::XMVectorSet(components[0], components[1], components[2], components[3]);
+	}
+
+	static void ValidateRotationKey(std::span<const std::uint8_t> values, std::size_t key, std::uint16_t offset)
+	{
+		const auto quaternion = DecodeRotationKey(values, key);
 		if (offset != 0)
 		{
-			const auto previous = ArchiveElement<DirectX::XMFLOAT4>(values, key - offset);
-			const auto alignment = DirectX::XMVector4Dot(quaternion, DirectX::XMLoadFloat4(&previous));
+			const auto alignment = DirectX::XMVector4Dot(quaternion, DecodeRotationKey(values, key - offset));
 			if (DirectX::XMVectorGetX(alignment) < -0.01f)
 			{
 				InvalidTrack();
@@ -60,8 +88,7 @@ namespace Assets
 		{
 			InvalidTrack();
 		}
-		const std::size_t components = bRotation ? 4 : 3;
-		const auto values = reader.ReadArrayBytes(keyCount, components * sizeof(float));
+		const auto values = reader.ReadArrayBytes(keyCount, kKeyValueBytes);
 		const auto ratioIndex = [&](std::size_t key) -> std::size_t
 		{
 			return bWideRatio ? ArchiveElement<std::uint16_t>(ratios, key) : ratios[key];
@@ -116,9 +143,10 @@ namespace Assets
 		}
 		if (!bRotation)
 		{
-			for (std::size_t component = 0; component < keyCount * components; ++component)
+			for (std::size_t component = 0; component < values.size() / sizeof(std::uint16_t); ++component)
 			{
-				if (!std::isfinite(ArchiveElement<float>(values, component)))
+				const auto half = ArchiveElement<std::uint16_t>(values, component);
+				if ((half & kHalfExponentMask) == kHalfExponentMask)
 				{
 					InvalidTrack();
 				}
@@ -149,8 +177,7 @@ namespace Assets
 	static void ValidateAnimationArchive(std::span<const std::uint8_t> bytes, CookedAssetAllocationBudget& budget, int jointCount, float duration)
 	{
 		Files::BinarySpanReader reader(bytes);
-		// Sparkle's Ozz patch stores three float components for each vector key and four for each rotation.
-		CheckOzzArchiveHeader<ozz::animation::Animation, 8>(reader);
+		CheckOzzArchiveHeader<ozz::animation::Animation, 7>(reader);
 		const float runtimeDuration = duration > 0.0f ? duration : 1.0f;
 		const float inverseDuration = 1.0f / runtimeDuration;
 		const auto archivedDuration = reader.Read<float>();
@@ -201,11 +228,9 @@ namespace Assets
 			{
 				InvalidTrack();
 			}
-			const bool bRotation = component == 1;
-			const std::size_t valueSize = (bRotation ? 4 : 3) * sizeof(float);
 			active.assign(count, true);
-			ValidateTrack(reader, timepoints, paddedTracks, active, bRotation);
-			budget.Reserve(count, ratioSize + sizeof(std::uint16_t) + valueSize);
+			ValidateTrack(reader, timepoints, paddedTracks, active, component == 1);
+			budget.Reserve(count, ratioSize + sizeof(std::uint16_t) + kKeyValueBytes);
 		}
 		if (reader.GetRemainingByteCount() != 0)
 		{

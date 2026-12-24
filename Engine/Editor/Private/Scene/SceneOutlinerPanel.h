@@ -22,7 +22,10 @@ enum class SceneOutlinerFilter : std::uint8_t
 class SceneOutlinerPanel final
 {
 public:
-	explicit SceneOutlinerPanel(EditorSceneSession& scene) noexcept : m_scene(scene) {}
+	explicit SceneOutlinerPanel(EditorSceneSession& scene) noexcept :
+		m_scene(scene)
+	{
+	}
 
 	void BuildUI(float topInsetPixels, float& widthPixels, bool bDisableInteraction);
 

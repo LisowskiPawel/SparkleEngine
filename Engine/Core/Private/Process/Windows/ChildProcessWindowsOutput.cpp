@@ -14,10 +14,10 @@ namespace Process
 		const auto identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
 		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(identity);
 		reader = Windows::OwnHandle(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr));
-		RequireWindowsProcessOperation(static_cast<bool>(reader), "Failed to create the child output pipe");
+		Windows::Require(reader != nullptr, "Failed to create the child output pipe");
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		writer = Windows::OwnHandle(CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-		RequireWindowsProcessOperation(static_cast<bool>(writer), "Failed to open the child output pipe");
+		Windows::Require(writer != nullptr, "Failed to open the child output pipe");
 	}
 
 	static std::optional<DWORD> ReadChildPipe(HANDLE pipe, std::stop_token stop, std::span<char> buffer)
@@ -42,7 +42,7 @@ namespace Process
 		const bool bReadInterrupted = error == ERROR_OPERATION_ABORTED && stop.stop_requested();
 		if (error != ERROR_BROKEN_PIPE && !bReadInterrupted)
 		{
-			ThrowWindowsProcessError("Failed to read child output", error);
+			Windows::ThrowError("Failed to read child output", error);
 		}
 		return {};
 	}
@@ -101,6 +101,14 @@ namespace Process
 		{
 			log->Close();
 		}
-		WaitForWindowsChild(request, cancel, nullptr, child, result);
+
+		const HANDLE waits[]{child.Process.get(), cancel};
+		const DWORD state = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+		Windows::Require(state != WAIT_FAILED, "Failed while waiting for the child process");
+		result.bCancelled = result.bCancelled || state == WAIT_OBJECT_0 + 1;
+		if (!result.bCancelled)
+		{
+			result.ExitCode = ReadChildExitCode(child);
+		}
 	}
 }

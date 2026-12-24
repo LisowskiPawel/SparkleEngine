@@ -3,28 +3,13 @@
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include <imgui.h>
 
-struct TransformRow final
+static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float speed, float minimum, float maximum, const char* format)
 {
-	const char* Label;
-	DirectX::XMFLOAT3 (Transform::*Read)() const noexcept;
-	void (Transform::*Write)(const DirectX::XMFLOAT3&) noexcept;
-	float Speed;
-	float Minimum;
-	float Maximum;
-	const char* Format;
-	bool bDisplayDegrees = false;
-};
-
-static bool EditTransformRow(Transform& transform, const TransformRow& row)
-{
-	const auto value = (transform.*row.Read)();
-	const float displayScale = row.bDisplayDegrees ? DirectX::XMConvertToDegrees(1.0f) : 1.0f;
-	float values[] = {value.x * displayScale, value.y * displayScale, value.z * displayScale};
-	ImGui::PushID(row.Label);
+	ImGui::PushID(label);
 	ImGui::TableNextRow();
 	ImGui::TableSetColumnIndex(0);
 	ImGui::AlignTextToFramePadding();
-	ImGui::TextUnformatted(row.Label);
+	ImGui::TextUnformatted(label);
 
 	constexpr const char* axes[] = {"X", "Y", "Z"};
 	constexpr ImVec4 colors[] = {{0.88f, 0.39f, 0.39f, 1.0f}, {0.52f, 0.76f, 0.42f, 1.0f}, {0.40f, 0.61f, 0.90f, 1.0f}};
@@ -37,43 +22,37 @@ static bool EditTransformRow(Transform& transform, const TransformRow& row)
 		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::PushID(axis);
-		bChanged |= ImGui::DragFloat("##Value", &values[axis], row.Speed, row.Minimum, row.Maximum, row.Format);
+		bChanged |= ImGui::DragFloat("##Value", &value.x + axis, speed, minimum, maximum, format);
 		ImGui::PopID();
 	}
 	ImGui::PopID();
-	if (bChanged)
-	{
-		const float storageScale = row.bDisplayDegrees ? DirectX::XMConvertToRadians(1.0f) : 1.0f;
-		(transform.*row.Write)({values[0] * storageScale, values[1] * storageScale, values[2] * storageScale});
-	}
 	return bChanged;
 }
 
-void SceneObjectProperties::DrawTransform(EntityId entity, const Transform& current, EditorTransactionHistory& history)
+static DirectX::XMFLOAT3 Scale(const DirectX::XMFLOAT3& value, float factor) noexcept
+{
+	return {value.x * factor, value.y * factor, value.z * factor};
+}
+
+void DrawTransformProperties(EntityId entity, const Transform& current, EditorTransactionHistory& history)
 {
 	if (!ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen) || !ImGui::BeginTable("##Transform", 4, ImGuiTableFlags_SizingStretchSame))
 	{
 		return;
 	}
 
-	for (const char* column : {"Property", "X", "Y", "Z"})
-	{
-		ImGui::TableSetupColumn(column);
-	}
-	static const TransformRow rows[] = {
-	    {"Location", &Transform::GetTranslation, &Transform::SetTranslation, 0.05f, -500.0f, 500.0f, "%.3f"},
-	    {"Rotation", &Transform::GetRotationEuler, &Transform::SetRotationEuler, 0.1f, -360.0f, 360.0f, "%.2f", true},
-	    {"Scale", &Transform::GetScale, &Transform::SetScale, 0.01f, 0.001f, 100.0f, "%.3f"},
-	};
-	Transform transform = current;
-	bool bChanged = false;
-	for (const TransformRow& row : rows)
-	{
-		bChanged |= EditTransformRow(transform, row);
-	}
+	auto location = current.GetTranslation();
+	auto rotationDegrees = Scale(current.GetRotationEuler(), DirectX::XMConvertToDegrees(1.0f));
+	auto scale = current.GetScale();
+	const bool bMoved = EditVectorRow("Location", location, 0.05f, -500.0f, 500.0f, "%.3f");
+	const bool bRotated = EditVectorRow("Rotation", rotationDegrees, 0.1f, -360.0f, 360.0f, "%.2f");
+	const bool bScaled = EditVectorRow("Scale", scale, 0.01f, 0.001f, 100.0f, "%.3f");
 	ImGui::EndTable();
-	if (bChanged)
+
+	const bool bPlacementChanged = bMoved || bRotated;
+	if (bPlacementChanged || bScaled)
 	{
-		history.Execute(SetLocalTransformCommand{entity, transform}, SetLocalTransformCommand{entity, current}, SceneEditInteraction::Continuous);
+		const auto rotation = bRotated ? Scale(rotationDegrees, DirectX::XMConvertToRadians(1.0f)) : current.GetRotationEuler();
+		history.Execute(SetLocalTransformCommand{entity, Transform(location, rotation, scale)}, SetLocalTransformCommand{entity, current}, SceneEditInteraction::Continuous);
 	}
 }

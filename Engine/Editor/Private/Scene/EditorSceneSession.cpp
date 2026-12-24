@@ -12,11 +12,6 @@ EditorSceneSession::EditorSceneSession(std::function<WorldReadView()> acquireRea
 
 void EditorSceneSession::Refresh()
 {
-	if (!m_acquireReadView)
-	{
-		return;
-	}
-
 	WorldReadView view = m_acquireReadView();
 	if (!view.IsValid() || m_world.SharesSnapshotWith(view))
 	{

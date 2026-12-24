@@ -1,8 +1,6 @@
 #pragma once
 
-#include "GameFramework/Public/GameFrameworkAPI.h"
-
-struct SPARKLE_ENGINE_API CameraNavigationSettings final
+struct CameraNavigationSettings final
 {
 	float MoveSpeedMetersPerSecond = 0.15f;
 	float MinimumMoveSpeedMetersPerSecond = 0.0001f;

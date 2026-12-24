@@ -21,7 +21,7 @@ EditorFrame UI::Implementation::BuildFrame(const ViewportPresentationSnapshot& p
 	}
 	m_scene.Refresh();
 	const bool bDisableInteraction = m_levelSession.IsLevelChangeInProgress();
-	HandleTransactionShortcuts(bDisableInteraction);
+	HandleShortcuts(bDisableInteraction);
 	BeginInputRouting(bDisableInteraction);
 	DrawWorkspace(presentation, bDisableInteraction);
 
@@ -31,9 +31,10 @@ EditorFrame UI::Implementation::BuildFrame(const ViewportPresentationSnapshot& p
 	}
 	ImGui::Render();
 	return {
-	    .Ui = BuildViewportUiPacket(*ImGui::GetDrawData(), presentation.Generation),
-	    .Viewport = m_viewportPanel.GetRenderRequest(),
-	    .bCaptureViewport = std::exchange(m_bViewportCaptureRequested, false)};
+		.Ui = BuildViewportUiPacket(*ImGui::GetDrawData(), presentation.Generation),
+		.Viewport = m_viewportPanel.GetRenderRequest(),
+		.bCaptureViewport = std::exchange(m_bViewportCaptureRequested, false)
+	};
 }
 
 void UI::Implementation::DrawWorkspace(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
@@ -46,11 +47,17 @@ void UI::Implementation::DrawWorkspace(const ViewportPresentationSnapshot& prese
 	DrawLevelStatus(bDisableInteraction);
 }
 
-void UI::Implementation::HandleTransactionShortcuts(bool bDisableInteraction)
+void UI::Implementation::HandleShortcuts(bool bDisableInteraction)
 {
-	const WorldReadView& world = m_scene.GetWorld();
-	const bool bUiCapturesInput = bDisableInteraction || ImGui::GetIO().WantTextInput;
-	if (bUiCapturesInput || !world.IsValid())
+	if (ImGui::GetIO().WantTextInput)
+	{
+		return;
+	}
+	if (ImGui::IsKeyPressed(ImGuiKey_GraveAccent, false))
+	{
+		m_consolePanel.ToggleOpen();
+	}
+	if (bDisableInteraction || !m_scene.GetWorld().IsValid())
 	{
 		return;
 	}
@@ -80,8 +87,8 @@ void UI::Implementation::BeginInputRouting(bool bDisableInteraction)
 void UI::Implementation::BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction)
 {
 	const ImGuiIO& io = ImGui::GetIO();
-	const float availableCenterHeight = (std::max) (0.0f, io.DisplaySize.y - mainMenuBarHeight);
-	const float viewportWidth = (std::max) (EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - m_layout.OutlinerWidth - m_layout.InspectorWidth);
+	const float availableCenterHeight = (std::max)(0.0f, io.DisplaySize.y - mainMenuBarHeight);
+	const float viewportWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - m_layout.OutlinerWidth - m_layout.InspectorWidth);
 
 	const auto activeLevelName = m_levelSession.GetActiveLevelName();
 	const ImVec2 position(m_layout.OutlinerWidth, mainMenuBarHeight);

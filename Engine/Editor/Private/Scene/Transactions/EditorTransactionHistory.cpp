@@ -1,4 +1,3 @@
-#include "PCH.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
 
 #include <utility>
@@ -12,28 +11,28 @@ static bool AffectsSameTarget(const WorldEditPayload& left, const WorldEditPaylo
 	}
 
 	return std::visit(
-	    [&right](const auto& command)
-	    {
-		    using Command = std::remove_cvref_t<decltype(command)>;
-		    if constexpr (requires { command.Entity; })
-		    {
-			    return command.Entity == std::get<Command>(right).Entity;
-		    }
-		    return true;
-	    },
-	    left);
+		[&right](const auto& command)
+		{
+			using Command = std::remove_cvref_t<decltype(command)>;
+			if constexpr (requires { command.Entity; })
+			{
+				return command.Entity == std::get<Command>(right).Entity;
+			}
+			return true;
+		},
+		left);
 }
 
 static constexpr std::size_t MaximumTransactions = 256;
 
 EditorTransactionHistory::EditorTransactionHistory(SubmitFunction submit) :
-    m_submit(std::move(submit))
+	m_submit(std::move(submit))
 {
 }
 
 bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 {
-	auto result = m_submit ? m_submit(payload, m_worldGeneration) : WorldEditResult{.Message = "The editor command boundary is unavailable."};
+	auto result = m_submit(payload, m_worldGeneration);
 	m_editFailure = result.IsAccepted() ? std::nullopt : std::optional(std::move(result.Message));
 	return !m_editFailure;
 }

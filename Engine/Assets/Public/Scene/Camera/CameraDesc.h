@@ -19,5 +19,4 @@ struct CameraDesc
 	float fovYDegrees = 60.0f;
 	float nearZ = 0.1f;
 	float farZ = 1000.0f;
-	CameraProjectionKind projectionKind = CameraProjectionKind::Perspective;
 };

@@ -6,9 +6,7 @@
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 #include "Viewport/EditorViewportSettings.h"
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
-  #include "Icons/EditorIconService.h"
-#endif
+#include "Icons/EditorIconService.h"
 
 #include <imgui.h>
 #include <optional>
@@ -54,8 +52,6 @@ private:
 	const CVarControlExecutor& m_variables;
 	std::string m_showError;
 	ViewportRenderRequest m_renderRequest{.ViewportId = 1, .Generation = 1, .ViewKind = RenderViewKind::Scene, .Extent = {1280u, 720u}};
-#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	EditorExternalCaptureCommands m_externalCapture;
 	EditorIconService m_captureIcon;
-#endif
 };

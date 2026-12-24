@@ -167,12 +167,20 @@ namespace Cooking
 		std::condition_variable_any m_wait;
 	};
 
+	// enkiTS cannot unwind a partial start while its launched workers still use the scheduler.
+	static void StartCookWorkers(enki::TaskScheduler& scheduler, std::uint32_t workers) noexcept
+	{
+		auto config = scheduler.GetConfig();
+		config.numTaskThreadsToCreate = workers;
+		scheduler.Initialize(config);
+	}
+
 	void RunCookRange(
-	    std::string_view label,
-	    std::size_t count,
-	    const std::function<void(std::size_t)>& prepare,
-	    const std::function<std::filesystem::path(std::size_t)>& source,
-	    std::optional<std::uint32_t> maximumWorkers)
+		std::string_view label,
+		std::size_t count,
+		const std::function<void(std::size_t)>& prepare,
+		const std::function<std::filesystem::path(std::size_t)>& source,
+		std::optional<std::uint32_t> maximumWorkers)
 	{
 		if (count > (std::numeric_limits<std::uint32_t>::max)())
 		{
@@ -214,9 +222,7 @@ namespace Cooking
 		else
 		{
 			enki::TaskScheduler scheduler;
-			auto config = scheduler.GetConfig();
-			config.numTaskThreadsToCreate = workers - 1;
-			scheduler.Initialize(config);
+			StartCookWorkers(scheduler, workers - 1);
 			enki::TaskSet range(taskCount, prepareRange);
 			scheduler.AddTaskSetToPipe(&range);
 			scheduler.WaitforTask(&range);

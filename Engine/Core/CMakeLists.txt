@@ -2,13 +2,13 @@ sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparkleCore SPARKLE_CORE_EXPORTS ${sources})
 
 target_include_directories(SparkleCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. Public PRIVATE Private)
+target_compile_definitions(SparkleCore PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_features(SparkleCore PUBLIC cxx_std_20)
 target_precompile_headers(SparkleCore PRIVATE Private/PCH.h)
 
-include("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/directxmath/Dependency.cmake")
 target_link_libraries(SparkleCore
-        PUBLIC spdlog::spdlog SparkleDirectXMath
-        PRIVATE bcrypt shell32)
+        PUBLIC spdlog::spdlog
+        PRIVATE bcrypt)
 
 target_compile_definitions(SparkleCore PUBLIC
     $<$<CONFIG:DebugEditor,DebugGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE>

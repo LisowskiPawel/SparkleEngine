@@ -13,11 +13,6 @@ class UI::Implementation final
 {
 public:
 	explicit Implementation(EditorHostServices hostServices);
-	~Implementation() noexcept;
-
-	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
-
-	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole);
 
 	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 
@@ -31,7 +26,7 @@ private:
 	void BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction);
 	void DrawLevelStatus(bool bLoading) noexcept;
 
-	void HandleTransactionShortcuts(bool bDisableInteraction);
+	void HandleShortcuts(bool bDisableInteraction);
 
 	EditorImGuiContext m_imguiContext;
 	CVarControlExecutor m_consoleVariables;

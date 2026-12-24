@@ -27,7 +27,7 @@ namespace Process
 		std::vector<std::string> Arguments;
 		std::filesystem::path WorkingDirectory;
 		std::vector<EnvironmentOverride> Environment;
-		// Output capture applies to processes supervised through exit.
+		// Output capture applies to processes supervised through exit, not to a readiness launch.
 		std::filesystem::path LogPath;
 		ChildProcessOutputCallback OutputCallback;
 		std::stop_token Cancellation;

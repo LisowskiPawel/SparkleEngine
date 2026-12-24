@@ -7,8 +7,6 @@
 #include <string>
 #include <vector>
 
-class ConsoleVariableRegistry;
-
 enum class CVarControlOperation : std::uint8_t
 {
 	Query,
@@ -46,4 +44,4 @@ struct CVarControlResult final
 // One host-bound operation, not a registry of feature callbacks. Inputs/results own their cross-thread strings.
 using CVarControlExecutor = std::function<CVarControlResult(CVarControlRequest)>;
 
-SPARKLE_CORE_API CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarControlRequest request);
+SPARKLE_CORE_API CVarControlResult ExecuteCVarControl(const CVarControlRequest& request);

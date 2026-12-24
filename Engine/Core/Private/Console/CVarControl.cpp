@@ -1,12 +1,9 @@
 #include "Console/CVarControl.h"
 #include "Console/CVar.h"
-#include "Console/CVarRegistry.h"
 #include "Strings/StringUtils.h"
 
-#include <algorithm>
-#include <functional>
 #include <string>
-#include <utility>
+#include <string_view>
 #include <vector>
 
 static CVarControlValue ReadCVar(const ConsoleVariableBase& variable)
@@ -14,17 +11,13 @@ static CVarControlValue ReadCVar(const ConsoleVariableBase& variable)
 	return {.Name = std::string(variable.GetName()), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(variable.GetDescription())};
 }
 
-static CVarControlResult ListCVars(ConsoleVariableRegistry& registry, const CVarControlRequest& request)
+static CVarControlResult ListCVars(std::string_view filter)
 {
-	if (!request.Entries.empty())
-	{
-		return {.Error = "List does not accept entries."};
-	}
 	CVarControlResult result;
-	for (const ConsoleVariableBase* variable : registry.GetVariables())
+	for (const ConsoleVariableBase* variable : ConsoleVariableBase::GetRegistered())
 	{
-		const bool bNameMatches = Strings::ContainsIgnoreCase(variable->GetName(), request.Filter);
-		if (bNameMatches || Strings::ContainsIgnoreCase(variable->GetDescription(), request.Filter))
+		const bool bNameMatches = Strings::ContainsIgnoreCase(variable->GetName(), filter);
+		if (bNameMatches || Strings::ContainsIgnoreCase(variable->GetDescription(), filter))
 		{
 			result.Values.push_back(ReadCVar(*variable));
 		}
@@ -32,70 +25,40 @@ static CVarControlResult ListCVars(ConsoleVariableRegistry& registry, const CVar
 	return result;
 }
 
-struct PreparedCVar final
-{
-	const ConsoleVariableBase* Variable;
-	std::function<void()> Write;
-};
-
-CVarControlResult ExecuteCVarControl(ConsoleVariableRegistry& registry, CVarControlRequest request)
+CVarControlResult ExecuteCVarControl(const CVarControlRequest& request)
 {
 	if (request.Operation == CVarControlOperation::List)
 	{
-		return ListCVars(registry, request);
-	}
-	const bool bSet = request.Operation == CVarControlOperation::Set;
-	if (!bSet && request.Operation != CVarControlOperation::Query)
-	{
-		return {.Error = "Invalid CVar operation."};
-	}
-	const bool bValidBatchSize = !request.Entries.empty() && request.Entries.size() <= 64;
-	if (!bValidBatchSize || !request.Filter.empty())
-	{
-		return {.Error = "Query/Set requires 1 through 64 entries and no filter."};
+		return ListCVars(request.Filter);
 	}
 
-	std::vector<PreparedCVar> batch;
-	batch.reserve(request.Entries.size());
+	// A batch applies only after every entry is accepted.
+	const bool bSet = request.Operation == CVarControlOperation::Set;
+	std::vector<ConsoleVariableBase*> variables;
+	variables.reserve(request.Entries.size());
 	for (const auto& entry : request.Entries)
 	{
-		auto* variable = registry.Find(entry.Name);
+		auto* variable = ConsoleVariableBase::Find(entry.Name);
 		if (variable == nullptr)
 		{
 			return {.Error = "unknown CVar: " + entry.Name};
 		}
-		if (std::ranges::find(batch, variable, &PreparedCVar::Variable) != batch.end())
+		if (const char* error = bSet ? variable->CheckValue(entry.Value) : nullptr)
 		{
-			return {.Error = "duplicate CVar: " + entry.Name};
+			return {.Error = "failed to set " + entry.Name + ": " + error};
 		}
-		std::function<void()> write;
+		variables.push_back(variable);
+	}
+
+	CVarControlResult result;
+	result.Values.reserve(variables.size());
+	for (std::size_t index = 0; index < variables.size(); ++index)
+	{
 		if (bSet)
 		{
-			std::string error;
-			write = variable->PrepareWrite(entry.Value, error);
-			if (!write)
-			{
-				return {.Error = "failed to set " + entry.Name + ": " + error};
-			}
+			variables[index]->AssignValue(request.Entries[index].Value);
 		}
-		else if (!entry.Value.empty())
-		{
-			return {.Error = "Query does not accept values."};
-		}
-		batch.push_back({variable, std::move(write)});
-	}
-	if (bSet)
-	{
-		for (const auto& entry : batch)
-		{
-			entry.Write();
-		}
-	}
-	CVarControlResult result;
-	result.Values.reserve(batch.size());
-	for (const auto& entry : batch)
-	{
-		result.Values.push_back(ReadCVar(*entry.Variable));
+		result.Values.push_back(ReadCVar(*variables[index]));
 	}
 	return result;
 }

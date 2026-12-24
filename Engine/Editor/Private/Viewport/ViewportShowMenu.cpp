@@ -4,95 +4,106 @@
 
 #include <imgui.h>
 
+#include <cstdint>
 #include <span>
 #include <utility>
 
+enum class ShowGroup : std::uint8_t
+{
+	Common,
+	DirectionalLights,
+	LocalLights,
+	DirectLighting,
+	IndirectLighting,
+	Shadows
+};
+
 struct ShowControl final
 {
+	ShowGroup Group;
 	const char* Label;
 	const char* Name;
 	const char* Glyph;
 };
 
-static constexpr ShowControl commonControls[] = {
-	{"Sky", "r.Sky.Enabled", EditorGlyphs::Sky},
-	{"Static Meshes", "r.Meshes.Static", EditorGlyphs::StaticMesh},
-	{"Skinned Meshes", "r.Meshes.Skinned", EditorGlyphs::SkinnedMesh},
-	{"Emissive", "r.Lighting.Emissive", EditorGlyphs::ViewEmissive}
-};
-
-static constexpr ShowControl directionalLightControl[] = {{"Directional Lights", "r.Lighting.Lights.Directional", EditorGlyphs::DirectionalLight}};
-
-static constexpr ShowControl localLightControls[] = {
-	{"Point Lights", "r.Lighting.Lights.Point", EditorGlyphs::PointLight},
-	{"Spot Lights", "r.Lighting.Lights.Spot", EditorGlyphs::SpotLight},
-	{"Rect Lights", "r.Lighting.Lights.Rect", EditorGlyphs::RectLight}
-};
-
-static constexpr ShowControl directLightingControls[] = {
-	{"Diffuse", "r.Lighting.Direct.Diffuse", EditorGlyphs::ViewDirectDiffuse},
-	{"Specular", "r.Lighting.Direct.Specular", EditorGlyphs::ViewDirectSpecular},
-	{"Subsurface", "r.Lighting.Direct.Subsurface", EditorGlyphs::ViewDirectSubsurface}
-};
-
-static constexpr ShowControl indirectLightingControls[] = {
-	{"Diffuse", "r.Lighting.Indirect.Diffuse", EditorGlyphs::ViewDirectDiffuse},
-	{"Specular", "r.Lighting.Indirect.Specular", EditorGlyphs::ViewDirectSpecular}
-};
-
-static constexpr ShowControl shadowControls[] = {
-	{"Direct Shadows", "r.Lighting.Shadows.Direct", EditorGlyphs::ViewAmbientOcclusion},
-	{"Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorGlyphs::ViewAmbientOcclusion}
+static constexpr ShowControl showControls[] = {
+	{ShowGroup::Common, "Sky", "r.Sky.Enabled", EditorGlyphs::Sky},
+	{ShowGroup::Common, "Static Meshes", "r.Meshes.Static", EditorGlyphs::StaticMesh},
+	{ShowGroup::Common, "Skinned Meshes", "r.Meshes.Skinned", EditorGlyphs::SkinnedMesh},
+	{ShowGroup::Common, "Emissive", "r.Lighting.Emissive", EditorGlyphs::ViewEmissive},
+	{ShowGroup::DirectionalLights, "Directional Lights", "r.Lighting.Lights.Directional", EditorGlyphs::DirectionalLight},
+	{ShowGroup::LocalLights, "Point Lights", "r.Lighting.Lights.Point", EditorGlyphs::PointLight},
+	{ShowGroup::LocalLights, "Spot Lights", "r.Lighting.Lights.Spot", EditorGlyphs::SpotLight},
+	{ShowGroup::LocalLights, "Rect Lights", "r.Lighting.Lights.Rect", EditorGlyphs::RectLight},
+	{ShowGroup::DirectLighting, "Diffuse", "r.Lighting.Direct.Diffuse", EditorGlyphs::ViewDirectDiffuse},
+	{ShowGroup::DirectLighting, "Specular", "r.Lighting.Direct.Specular", EditorGlyphs::ViewDirectSpecular},
+	{ShowGroup::DirectLighting, "Subsurface", "r.Lighting.Direct.Subsurface", EditorGlyphs::ViewDirectSubsurface},
+	{ShowGroup::IndirectLighting, "Diffuse", "r.Lighting.Indirect.Diffuse", EditorGlyphs::ViewDirectDiffuse},
+	{ShowGroup::IndirectLighting, "Specular", "r.Lighting.Indirect.Specular", EditorGlyphs::ViewDirectSpecular},
+	{ShowGroup::Shadows, "Direct Shadows", "r.Lighting.Shadows.Direct", EditorGlyphs::ViewAmbientOcclusion},
+	{ShowGroup::Shadows, "Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorGlyphs::ViewAmbientOcclusion}
 };
 
 struct ShowMenuGroup final
 {
+	ShowGroup Group;
 	const char* Section;
 	const char* Submenu;
 	const char* Glyph;
-	std::span<const ShowControl> Controls;
 };
 
 static constexpr ShowMenuGroup showGroups[] = {
-	{"Common Show Flags", nullptr, nullptr, commonControls},
-	{"Light Types", nullptr, nullptr, directionalLightControl},
-	{nullptr, "Local Lights", EditorGlyphs::PointLight, localLightControls},
-	{"Lighting Components", "Direct Lighting", EditorGlyphs::DirectionalLight, directLightingControls},
-	{nullptr, "Indirect Lighting", EditorGlyphs::Light, indirectLightingControls},
-	{"Lighting Features", "Shadows", EditorGlyphs::ViewAmbientOcclusion, shadowControls}
+	{ShowGroup::Common, "Common Show Flags", nullptr, nullptr},
+	{ShowGroup::DirectionalLights, "Light Types", nullptr, nullptr},
+	{ShowGroup::LocalLights, nullptr, "Local Lights", EditorGlyphs::PointLight},
+	{ShowGroup::DirectLighting, "Lighting Components", "Direct Lighting", EditorGlyphs::DirectionalLight},
+	{ShowGroup::IndirectLighting, nullptr, "Indirect Lighting", EditorGlyphs::Light},
+	{ShowGroup::Shadows, "Lighting Features", "Shadows", EditorGlyphs::ViewAmbientOcclusion}
 };
 
-static void AppendShowEntries(CVarControlRequest& request, std::span<const ShowControl> controls, const char* value)
+static CVarControlResult QueryShowControls(const CVarControlExecutor& executor)
 {
-	for (const ShowControl& control : controls)
+	CVarControlRequest query{.Operation = CVarControlOperation::Query};
+	for (const ShowControl& control : showControls)
 	{
-		request.Entries.push_back({control.Name, value});
+		query.Entries.push_back({control.Name, {}});
+	}
+	return executor(std::move(query));
+}
+
+static void DrawShowOptions(ShowGroup group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
+{
+	for (std::size_t index = 0; index < values.size(); ++index)
+	{
+		const ShowControl& control = showControls[index];
+		bool bEnabled = values[index].Value == "true";
+		if (control.Group == group && ImGui::Checkbox(EditorGlyphs::Label(control.Glyph, control.Label).c_str(), &bEnabled))
+		{
+			changes.Entries.push_back({control.Name, bEnabled ? "true" : "false"});
+		}
 	}
 }
 
-static bool IsAvailable(const ShowControl& control, const CVarControlValue& value)
+static void DrawShowAll(ShowGroup group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
 {
-	const bool bMatches = value.Name == control.Name && value.Type == "bool";
-	const bool bBoolean = value.Value == "true" || value.Value == "false";
-	return bMatches && bBoolean;
-}
-
-static void DrawShowOptions(std::span<const ShowControl> controls, std::span<const CVarControlValue> values, CVarControlRequest& changes)
-{
-	for (std::size_t index = 0; index < controls.size(); ++index)
+	unsigned int enabledOptions = 0;
+	unsigned int allOptions = 0;
+	for (std::size_t index = 0; index < values.size(); ++index)
 	{
-		const auto& control = controls[index];
-		if (!IsAvailable(control, values[index]))
+		const unsigned int option = showControls[index].Group == group ? 1u << index : 0u;
+		allOptions |= option;
+		enabledOptions |= values[index].Value == "true" ? option : 0u;
+	}
+	const char* toggled = enabledOptions != 0 ? "false" : "true";
+	if (!ImGui::CheckboxFlags("All", &enabledOptions, allOptions))
+	{
+		return;
+	}
+	for (const ShowControl& control : showControls)
+	{
+		if (control.Group == group)
 		{
-			ImGui::TextDisabled("%s unavailable", control.Label);
-			continue;
-		}
-
-		const std::string label = EditorGlyphs::Label(control.Glyph, control.Label);
-		bool bEnabled = values[index].Value == "true";
-		if (ImGui::Checkbox(label.c_str(), &bEnabled))
-		{
-			changes.Entries.push_back({control.Name, bEnabled ? "true" : "false"});
+			changes.Entries.push_back({control.Name, toggled});
 		}
 	}
 }
@@ -105,53 +116,15 @@ static void DrawShowGroup(const ShowMenuGroup& group, std::span<const CVarContro
 	}
 	if (!group.Submenu)
 	{
-		DrawShowOptions(group.Controls, values, changes);
-		return;
+		DrawShowOptions(group.Group, values, changes);
 	}
-
-	const std::string label = EditorGlyphs::Label(group.Glyph, group.Submenu);
-	if (!ImGui::BeginMenu(label.c_str()))
+	else if (ImGui::BeginMenu(EditorGlyphs::Label(group.Glyph, group.Submenu).c_str()))
 	{
-		return;
+		DrawShowAll(group.Group, values, changes);
+		ImGui::Separator();
+		DrawShowOptions(group.Group, values, changes);
+		ImGui::EndMenu();
 	}
-
-	unsigned int enabledOptions = 0;
-	unsigned int allOptions = 0;
-	bool bComplete = true;
-	for (std::size_t index = 0; index < values.size(); ++index)
-	{
-		const auto& value = values[index];
-		enabledOptions = (enabledOptions << 1) | (value.Value == "true" ? 1u : 0u);
-		allOptions = (allOptions << 1) | 1u;
-		bComplete &= IsAvailable(group.Controls[index], value);
-	}
-	const bool bAnyEnabled = enabledOptions != 0;
-	ImGui::BeginDisabled(!bComplete);
-	if (ImGui::CheckboxFlags("All", &enabledOptions, allOptions))
-	{
-		AppendShowEntries(changes, group.Controls, bAnyEnabled ? "false" : "true");
-	}
-	ImGui::EndDisabled();
-	ImGui::Separator();
-	DrawShowOptions(group.Controls, values, changes);
-	ImGui::EndMenu();
-}
-
-static CVarControlResult QueryShowControls(const CVarControlExecutor& executor)
-{
-	CVarControlRequest query{.Operation = CVarControlOperation::Query};
-	for (const ShowMenuGroup& group : showGroups)
-	{
-		AppendShowEntries(query, group.Controls, "");
-	}
-
-	const auto expectedCount = query.Entries.size();
-	CVarControlResult response = executor(std::move(query));
-	if (response.Error.empty() && response.Values.size() != expectedCount)
-	{
-		response.Error = "Incomplete response";
-	}
-	return response;
 }
 
 static void DrawShowControls(const CVarControlExecutor& executor, std::string& error)
@@ -164,17 +137,18 @@ static void DrawShowControls(const CVarControlExecutor& executor, std::string& e
 	}
 
 	CVarControlRequest changes{.Operation = CVarControlOperation::Set};
-	static const std::string resetLabel = EditorGlyphs::Label(EditorGlyphs::Reset, "Use Defaults");
-	const bool bReset = ImGui::Button(resetLabel.c_str());
-	std::span<const CVarControlValue> remaining(response.Values);
+	const bool bReset = ImGui::Button(EditorGlyphs::Label(EditorGlyphs::Reset, "Use Defaults").c_str());
 	for (const ShowMenuGroup& group : showGroups)
 	{
-		if (bReset)
+		DrawShowGroup(group, response.Values, changes);
+	}
+	if (bReset)
+	{
+		changes.Entries.clear();
+		for (const ShowControl& control : showControls)
 		{
-			AppendShowEntries(changes, group.Controls, "true");
+			changes.Entries.push_back({control.Name, "true"});
 		}
-		DrawShowGroup(group, remaining.first(group.Controls.size()), changes);
-		remaining = remaining.subspan(group.Controls.size());
 	}
 	if (!changes.Entries.empty())
 	{
@@ -189,10 +163,8 @@ static void DrawShowControls(const CVarControlExecutor& executor, std::string& e
 
 void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
 {
-	const bool bDisabled = bDisableInteraction || !executor;
-	static const std::string showLabel = EditorGlyphs::Label(EditorGlyphs::EyeVisible, "Show");
-	ImGui::BeginDisabled(bDisabled);
-	if (ImGui::Button(showLabel.c_str()))
+	ImGui::BeginDisabled(bDisableInteraction);
+	if (ImGui::Button(EditorGlyphs::Label(EditorGlyphs::EyeVisible, "Show").c_str()))
 	{
 		ImGui::OpenPopup("ViewportShowMenu");
 	}
@@ -201,7 +173,7 @@ void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInte
 
 	if (ImGui::BeginPopup("ViewportShowMenu"))
 	{
-		if (bDisabled)
+		if (bDisableInteraction)
 		{
 			ImGui::CloseCurrentPopup();
 		}

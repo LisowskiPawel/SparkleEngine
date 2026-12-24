@@ -1,7 +1,6 @@
 #include "ImGui/EditorImGuiContext.h"
 
 #include "Assets/Public/Workspace/ProductUserStatePaths.h"
-#include "Console/EditorConsolePanel.h"
 #include "Icons/EditorGlyphs.h"
 #include "Window/Window.h"
 #include "Window/SdlWindowInterop.h"
@@ -13,28 +12,11 @@
 #include <filesystem>
 #include <stdexcept>
 
-EditorImGuiContext::EditorImGuiContext(Window& window) noexcept :
-    m_window(window)
-{
-}
-
-EditorImGuiContext::~EditorImGuiContext() noexcept
-{
-	UnsubscribeFromWindowEvents();
-	if (m_bPlatformInitialized)
-	{
-		ImGui_ImplSDL3_Shutdown();
-	}
-	if (m_context != nullptr)
-	{
-		ImGui::DestroyContext(m_context);
-	}
-}
-
-void EditorImGuiContext::Initialize(EditorConsolePanel& console)
+EditorImGuiContext::EditorImGuiContext(Window& window) :
+	m_window(window)
 {
 	IMGUI_CHECKVERSION();
-	m_context = ImGui::CreateContext();
+	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 	const Filesystem::ProductUserStatePaths& userState = Filesystem::GetProductUserStatePaths();
@@ -59,17 +41,32 @@ void EditorImGuiContext::Initialize(EditorConsolePanel& console)
 
 	EditorGlyphs::MergeIntoDefaultFont(bodySizePixels);
 	ApplyDpiScale(m_window.GetDpiScale());
-	m_bPlatformInitialized = ImGui_ImplSDL3_InitForOther(GetSdlWindow(m_window));
-	if (!m_bPlatformInitialized)
+	if (!ImGui_ImplSDL3_InitForOther(GetSdlWindow(m_window)))
 	{
+		ImGui::DestroyContext();
 		throw std::runtime_error("Editor platform backend initialization failed.");
 	}
 	ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
 
-	auto& events = GetSdlWindowEvents(m_window);
-	m_windowEventHandle = events.Subscribe([this, &console](const SdlWindowEvent& event) { HandleWindowEvent(event, console); });
+	m_windowEventHandle = GetSdlWindowEvents(m_window).Subscribe(
+		[](const SdlWindowEvent& event)
+		{
+			if (!event.IsCanceled())
+			{
+				ImGui_ImplSDL3_ProcessEvent(&event.Value);
+			}
+		});
 	m_windowDpiScaleHandle = m_window.OnDpiScaleChanged.Subscribe([this](float scale) { ApplyDpiScale(scale); });
 	m_windowCancellationHandle = m_window.OnInputCanceled.Subscribe([this](InputCancellation cancellation) { CancelInput(cancellation); });
+}
+
+EditorImGuiContext::~EditorImGuiContext() noexcept
+{
+	m_windowCancellationHandle.reset();
+	m_windowDpiScaleHandle.reset();
+	m_windowEventHandle.reset();
+	ImGui_ImplSDL3_Shutdown();
+	ImGui::DestroyContext();
 }
 
 void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
@@ -120,13 +117,6 @@ void EditorImGuiContext::ApplyDpiScale(float dpiScale) noexcept
 	style.ScaleAllSizes(dpiScale);
 }
 
-void EditorImGuiContext::UnsubscribeFromWindowEvents() noexcept
-{
-	m_windowCancellationHandle.reset();
-	m_windowDpiScaleHandle.reset();
-	m_windowEventHandle.reset();
-}
-
 void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 {
 	// Clear the stock backend's drag bookkeeping through its public event contract.
@@ -148,51 +138,12 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 			io.AddFocusEvent(true);
 		}
 	}
-	m_bSuppressShortcutText = false;
-}
-
-void EditorImGuiContext::HandleWindowEvent(const SdlWindowEvent& message, EditorConsolePanel& console)
-{
-	if (message.IsCanceled())
-	{
-		return;
-	}
-	const SDL_Event& event = message.Value;
-	if (event.type == SDL_EVENT_KEY_DOWN)
-	{
-		m_bSuppressShortcutText = false;
-		const bool bShortcutKey = event.key.scancode == SDL_SCANCODE_GRAVE && !event.key.repeat;
-		if (bShortcutKey && !ImGui::GetIO().WantTextInput)
-		{
-			console.ToggleOpen();
-			m_bSuppressShortcutText = true;
-			return;
-		}
-	}
-	if (event.type == SDL_EVENT_TEXT_INPUT && m_bSuppressShortcutText)
-	{
-		m_bSuppressShortcutText = false;
-		const std::string_view text(event.text.text);
-		if (text == "`" || text == "~")
-		{
-			return;
-		}
-	}
-	ImGui_ImplSDL3_ProcessEvent(&event);
 }
 
 void EditorImGuiContext::BeginFrame(bool bMouseCaptured)
 {
-	ImGuiIO& io = ImGui::GetIO();
-	if (bMouseCaptured)
-	{
-		io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
-	}
-	else
-	{
-		io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
-	}
-	m_bSuppressShortcutText = false;
+	auto& flags = ImGui::GetIO().ConfigFlags;
+	flags = bMouseCaptured ? flags | ImGuiConfigFlags_NoMouseCursorChange : flags & ~ImGuiConfigFlags_NoMouseCursorChange;
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
 }

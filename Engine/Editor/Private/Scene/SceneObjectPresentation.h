@@ -5,8 +5,6 @@
 
 #include <string>
 #include <optional>
-#include <string_view>
-#include <variant>
 
 struct WorldCameraReadData;
 struct WorldLightReadData;
@@ -16,14 +14,11 @@ namespace SceneObjectPresentation
 {
 	struct Entry final
 	{
-		// Authored names borrow the retained world view; generated labels own their text.
-		std::variant<std::string_view, std::string> Label;
+		std::string Label;
 		const char* TypeLabel;
 		SceneObjectSelection Selection;
 		bool bVisible;
 		const char* Glyph;
-
-		std::string_view GetLabel() const noexcept;
 	};
 
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index);

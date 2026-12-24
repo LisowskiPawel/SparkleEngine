@@ -5,72 +5,56 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <span>
+#include <cstdint>
 #include <string>
+
+enum class ViewModeGroup : std::uint8_t
+{
+	Common,
+	GBuffer,
+	Lighting
+};
 
 struct ViewModePresentation final
 {
+	ViewModeGroup Group;
 	RenderViewMode Mode;
 	const char* Glyph;
 	const char* Label;
 };
 
-static constexpr ViewModePresentation commonViewModes[] = {
-	{RenderViewMode::Lit, EditorGlyphs::ViewLit, "Lit"},
-	{RenderViewMode::Wireframe, EditorGlyphs::ViewMode, "Wireframe"},
-	{RenderViewMode::GpuSceneInstances, EditorGlyphs::ViewMode, "GPU Scene Instances"},
+static constexpr ViewModePresentation viewModes[] = {
+	{ViewModeGroup::Common, RenderViewMode::Lit, EditorGlyphs::ViewLit, "Lit"},
+	{ViewModeGroup::Common, RenderViewMode::Wireframe, EditorGlyphs::ViewMode, "Wireframe"},
+	{ViewModeGroup::Common, RenderViewMode::GpuSceneInstances, EditorGlyphs::ViewMode, "GPU Scene Instances"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferDiffuse, EditorGlyphs::ViewDiffuse, "GBuffer Diffuse"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferWorldNormal, EditorGlyphs::ViewNormal, "GBuffer World Normal"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferWorldTangent, EditorGlyphs::ViewNormal, "GBuffer World Tangent"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferRoughness, EditorGlyphs::ViewRoughness, "GBuffer Roughness"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferMetallic, EditorGlyphs::ViewMetallic, "GBuffer Metallic"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferEmissive, EditorGlyphs::ViewEmissive, "GBuffer Emissive"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferAmbientOcclusion, EditorGlyphs::ViewAmbientOcclusion, "GBuffer Ambient Occlusion"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferSubsurfaceColor, EditorGlyphs::ViewSubsurfaceColor, "GBuffer Subsurface Color"},
+	{ViewModeGroup::GBuffer, RenderViewMode::GBufferSubsurfaceStrength, EditorGlyphs::ViewSubsurfaceStrength, "GBuffer Subsurface Strength"},
+	{ViewModeGroup::Lighting, RenderViewMode::DirectDiffuse, EditorGlyphs::ViewDirectDiffuse, "Direct Diffuse"},
+	{ViewModeGroup::Lighting, RenderViewMode::DirectSpecular, EditorGlyphs::ViewDirectSpecular, "Direct Specular"},
+	{ViewModeGroup::Lighting, RenderViewMode::DirectSubsurface, EditorGlyphs::ViewDirectSubsurface, "Direct Subsurface"},
+	{ViewModeGroup::Lighting, RenderViewMode::IndirectDiffuse, EditorGlyphs::ViewDirectDiffuse, "Indirect Diffuse"},
+	{ViewModeGroup::Lighting, RenderViewMode::IndirectSpecular, EditorGlyphs::ViewDirectSpecular, "Indirect Specular"}
 };
 
-static constexpr ViewModePresentation gbufferViewModes[] = {
-	{RenderViewMode::GBufferDiffuse, EditorGlyphs::ViewDiffuse, "GBuffer Diffuse"},
-	{RenderViewMode::GBufferWorldNormal, EditorGlyphs::ViewNormal, "GBuffer World Normal"},
-	{RenderViewMode::GBufferWorldTangent, EditorGlyphs::ViewNormal, "GBuffer World Tangent"},
-	{RenderViewMode::GBufferRoughness, EditorGlyphs::ViewRoughness, "GBuffer Roughness"},
-	{RenderViewMode::GBufferMetallic, EditorGlyphs::ViewMetallic, "GBuffer Metallic"},
-	{RenderViewMode::GBufferEmissive, EditorGlyphs::ViewEmissive, "GBuffer Emissive"},
-	{RenderViewMode::GBufferAmbientOcclusion, EditorGlyphs::ViewAmbientOcclusion, "GBuffer Ambient Occlusion"},
-	{RenderViewMode::GBufferSubsurfaceColor, EditorGlyphs::ViewSubsurfaceColor, "GBuffer Subsurface Color"},
-	{RenderViewMode::GBufferSubsurfaceStrength, EditorGlyphs::ViewSubsurfaceStrength, "GBuffer Subsurface Strength"},
-};
-
-static constexpr ViewModePresentation lightingViewModes[] = {
-	{RenderViewMode::DirectDiffuse, EditorGlyphs::ViewDirectDiffuse, "Direct Diffuse"},
-	{RenderViewMode::DirectSpecular, EditorGlyphs::ViewDirectSpecular, "Direct Specular"},
-	{RenderViewMode::DirectSubsurface, EditorGlyphs::ViewDirectSubsurface, "Direct Subsurface"},
-	{RenderViewMode::IndirectDiffuse, EditorGlyphs::ViewDirectDiffuse, "Indirect Diffuse"},
-	{RenderViewMode::IndirectSpecular, EditorGlyphs::ViewDirectSpecular, "Indirect Specular"},
-};
-
-struct ViewModeGroup final
+static void DrawViewModeOptions(ViewModeGroup group, RenderViewMode& viewMode)
 {
-	const char* Label;
-	std::span<const ViewModePresentation> Modes;
-};
-
-static constexpr ViewModeGroup viewModeGroups[] = {{nullptr, commonViewModes}, {"GBuffer", gbufferViewModes}, {"Lighting", lightingViewModes}};
-
-static const ViewModePresentation& DescribeViewMode(RenderViewMode viewMode) noexcept
-{
-	for (const ViewModeGroup& group : viewModeGroups)
+	for (const ViewModePresentation& option : viewModes)
 	{
-		const auto option = std::ranges::find(group.Modes, viewMode, &ViewModePresentation::Mode);
-		if (option != group.Modes.end())
+		if (option.Group != group)
 		{
-			return *option;
+			continue;
 		}
-	}
-	return commonViewModes[0];
-}
-
-static void DrawViewModeOptions(std::span<const ViewModePresentation> options, RenderViewMode active, std::optional<RenderViewMode>& selection)
-{
-	for (const ViewModePresentation& option : options)
-	{
-		const std::string label = EditorGlyphs::Label(option.Glyph, option.Label);
-		const bool bSelected = option.Mode == active;
-		if (ImGui::MenuItem(label.c_str(), nullptr, bSelected))
+		const bool bSelected = option.Mode == viewMode;
+		if (ImGui::MenuItem(EditorGlyphs::Label(option.Glyph, option.Label).c_str(), nullptr, bSelected))
 		{
-			selection = option.Mode;
+			viewMode = option.Mode;
 		}
 		if (bSelected)
 		{
@@ -79,10 +63,18 @@ static void DrawViewModeOptions(std::span<const ViewModePresentation> options, R
 	}
 }
 
-std::optional<RenderViewMode> DrawViewportViewModeMenu(RenderViewMode currentViewMode, bool bDisableInteraction, bool bCompact)
+static void DrawViewModeSubmenu(const char* label, ViewModeGroup group, RenderViewMode& viewMode)
 {
-	std::optional<RenderViewMode> selection;
-	const ViewModePresentation& current = DescribeViewMode(currentViewMode);
+	if (ImGui::BeginMenu(EditorGlyphs::Label(EditorGlyphs::ViewMode, label).c_str()))
+	{
+		DrawViewModeOptions(group, viewMode);
+		ImGui::EndMenu();
+	}
+}
+
+RenderViewMode DrawViewportViewModeMenu(RenderViewMode viewMode, bool bDisableInteraction, bool bCompact)
+{
+	const auto& current = *std::ranges::find(viewModes, viewMode, &ViewModePresentation::Mode);
 	const std::string preview = EditorGlyphs::Label(current.Glyph, current.Label);
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
 	const float maxWidth = (bCompact ? 145.0f : 260.0f) * dpiScale;
@@ -93,23 +85,12 @@ std::optional<RenderViewMode> DrawViewportViewModeMenu(RenderViewMode currentVie
 	ImGui::SetNextItemWidth(std::clamp(previewWidth, 100.0f * dpiScale, maxWidth));
 	if (ImGui::BeginCombo("##ViewportViewMode", preview.c_str()))
 	{
-		for (const ViewModeGroup& group : viewModeGroups)
-		{
-			if (!group.Label)
-			{
-				DrawViewModeOptions(group.Modes, currentViewMode, selection);
-				ImGui::SeparatorText("Visualizations");
-				continue;
-			}
-			const std::string label = EditorGlyphs::Label(EditorGlyphs::ViewMode, group.Label);
-			if (ImGui::BeginMenu(label.c_str()))
-			{
-				DrawViewModeOptions(group.Modes, currentViewMode, selection);
-				ImGui::EndMenu();
-			}
-		}
+		DrawViewModeOptions(ViewModeGroup::Common, viewMode);
+		ImGui::SeparatorText("Visualizations");
+		DrawViewModeSubmenu("GBuffer", ViewModeGroup::GBuffer, viewMode);
+		DrawViewModeSubmenu("Lighting", ViewModeGroup::Lighting, viewMode);
 		ImGui::EndCombo();
 	}
 	ImGui::EndDisabled();
-	return selection;
+	return viewMode;
 }

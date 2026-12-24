@@ -2,62 +2,39 @@
 
 #include <imgui.h>
 
-static bool AppendTextureUpload(UiRenderPacket& packet, ImTextureData& texture, UiTextureHandle handle)
-{
-	const bool bHasExtent = texture.Width > 0 && texture.Height > 0;
-	const bool bRgbaPixels = texture.Pixels != nullptr && texture.Format == ImTextureFormat_RGBA32;
-	if (!bHasExtent || !bRgbaPixels)
-	{
-		return false;
-	}
+#include <span>
 
-	const std::size_t byteCount = static_cast<std::size_t>(texture.Width) * texture.Height * 4;
-	const std::size_t offset = packet.TexturePixels.size();
-	const auto* pixels = reinterpret_cast<const std::byte*>(texture.Pixels);
-	packet.TexturePixels.insert(packet.TexturePixels.end(), pixels, pixels + byteCount);
+static void AppendTextureUpload(UiRenderPacket& packet, const ImTextureData& texture, UiTextureHandle handle)
+{
+	IM_ASSERT(texture.Format == ImTextureFormat_RGBA32);
+	const auto pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(texture.GetSizeInBytes())));
 	packet.TextureUploads.push_back(
 		{
 			.Texture = handle,
 			.Width = static_cast<std::uint32_t>(texture.Width),
 			.Height = static_cast<std::uint32_t>(texture.Height),
-			.PixelOffset = static_cast<std::uint32_t>(offset),
-			.PixelCount = static_cast<std::uint32_t>(byteCount)
+			.PixelOffset = static_cast<std::uint32_t>(packet.TexturePixels.size()),
+			.PixelCount = static_cast<std::uint32_t>(pixels.size())
 		});
-	return true;
+	packet.TexturePixels.insert(packet.TexturePixels.end(), pixels.begin(), pixels.end());
 }
 
-static void AppendTextureUpdates(UiRenderPacket& packet, const ImDrawData& drawData)
+static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextureData*>& textures)
 {
-	if (drawData.Textures == nullptr)
+	for (ImTextureData* texture : textures)
 	{
-		return;
-	}
-
-	for (ImTextureData* texture : *drawData.Textures)
-	{
-		if (texture == nullptr || texture->UniqueID <= 0)
+		const auto handle = UiTextureHandle::ImGuiTexture(static_cast<std::uint32_t>(texture->UniqueID));
+		if (texture->Status == ImTextureStatus_WantDestroy)
 		{
-			continue;
+			packet.TextureReleases.push_back(handle);
+			texture->SetTexID(ImTextureID_Invalid);
+			texture->SetStatus(ImTextureStatus_Destroyed);
 		}
-
-		const UiTextureHandle handle = UiTextureHandle::ImGuiTexture(static_cast<std::uint32_t>(texture->UniqueID));
-		switch (texture->Status)
+		else if (texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates)
 		{
-			case ImTextureStatus_WantCreate:
-			case ImTextureStatus_WantUpdates:
-				if (AppendTextureUpload(packet, *texture, handle))
-				{
-					texture->SetTexID(static_cast<ImTextureID>(handle.Pack()));
-					texture->SetStatus(ImTextureStatus_OK);
-				}
-				break;
-			case ImTextureStatus_WantDestroy:
-				packet.TextureReleases.push_back(handle);
-				texture->SetTexID(ImTextureID_Invalid);
-				texture->SetStatus(ImTextureStatus_Destroyed);
-				break;
-			default:
-				break;
+			AppendTextureUpload(packet, *texture, handle);
+			texture->SetTexID(static_cast<ImTextureID>(handle.Pack()));
+			texture->SetStatus(ImTextureStatus_OK);
 		}
 	}
 }
@@ -95,16 +72,9 @@ UiRenderPacket BuildViewportUiPacket(const ImDrawData& drawData, std::uint64_t v
 		.DisplaySize = {drawData.DisplaySize.x, drawData.DisplaySize.y},
 		.FramebufferScale = {drawData.FramebufferScale.x, drawData.FramebufferScale.y}
 	};
-	AppendTextureUpdates(packet, drawData);
+	AppendTextureUpdates(packet, *drawData.Textures);
 	packet.Vertices.reserve(drawData.TotalVtxCount);
 	packet.Indices.reserve(drawData.TotalIdxCount);
-	std::size_t commandCount = 0;
-	for (const ImDrawList* drawList : drawData.CmdLists)
-	{
-		commandCount += drawList->CmdBuffer.size();
-	}
-	packet.Commands.reserve(commandCount);
-
 	for (const ImDrawList* drawList : drawData.CmdLists)
 	{
 		AppendDrawList(packet, *drawList);

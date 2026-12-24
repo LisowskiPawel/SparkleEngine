@@ -51,7 +51,7 @@ template <typename T> void SceneOutlinerPanel::DrawEntrySection(SceneOutlinerFil
 
 bool SceneOutlinerPanel::MatchesFilter(const SceneObjectPresentation::Entry& entry) const noexcept
 {
-	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.GetLabel(), m_filterText);
+	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.Label, m_filterText);
 	return bLabelMatches || Strings::ContainsIgnoreCase(entry.TypeLabel, m_filterText);
 }
 
@@ -74,7 +74,6 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 	ImGui::SetItemTooltip("%s", entry.bVisible ? "Hide object" : "Show object");
 	ImGui::SameLine();
 
-	const std::string_view label = entry.GetLabel();
 	const ImVec2 rowSize(0.0f, ImGui::GetTextLineHeight());
 	if (ImGui::Selectable("##Object", m_scene.GetSelection() == selection, ImGuiSelectableFlags_None, rowSize))
 	{
@@ -87,9 +86,9 @@ void SceneOutlinerPanel::DrawSelectionEntry(const SceneObjectPresentation::Entry
 		ImDrawList* draw = ImGui::GetWindowDrawList();
 		draw->AddText(textPosition, textColor, entry.Glyph);
 		const ImVec2 labelPosition(textPosition.x + ImGui::CalcTextSize(entry.Glyph).x + ImGui::GetStyle().ItemInnerSpacing.x, textPosition.y);
-		draw->AddText(labelPosition, textColor, label.data(), label.data() + label.size());
+		draw->AddText(labelPosition, textColor, entry.Label.c_str());
 	}
-	ImGui::SetItemTooltip("%.*s (%s)", static_cast<int>(label.size()), label.data(), entry.TypeLabel);
+	ImGui::SetItemTooltip("%s (%s)", entry.Label.c_str(), entry.TypeLabel);
 
 	ImGui::PopID();
 	ImGui::PopID();

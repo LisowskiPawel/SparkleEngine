@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Process/ChildProcess.h"
-#include "Windows/WindowsHandle.h"
+#include "Windows/WindowsError.h"
 
 namespace Process
 {
@@ -13,11 +13,10 @@ namespace Process
 		DWORD TerminationError = ERROR_IO_PENDING;
 	};
 
-	[[noreturn]] void ThrowWindowsProcessError(const char* operation, DWORD error = GetLastError());
-	void RequireWindowsProcessOperation(bool bSucceeded, const char* operation);
+	Windows::Handle OpenInheritableNullDevice(DWORD access);
 	void LaunchOwnedWindowsProcess(const ChildProcessRequest& request, const std::vector<EnvironmentOverride>& environment, HANDLE output, WindowsOwnedProcess& child, ChildProcessResult& result);
 	bool TerminateOwnedWindowsProcess(WindowsOwnedProcess& child) noexcept;
-	void WaitForWindowsChild(const ChildProcessRequest& request, HANDLE cancel, HANDLE ready, WindowsOwnedProcess& child, ChildProcessResult& result);
+	int ReadChildExitCode(const WindowsOwnedProcess& child);
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);
 	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);
 }

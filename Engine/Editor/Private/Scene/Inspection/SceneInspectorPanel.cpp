@@ -14,15 +14,13 @@
 
 static void DrawSelectionHeader(const SceneObjectPresentation::Entry& entry)
 {
-	const std::string_view label = entry.GetLabel();
-	const std::string heading = EditorGlyphs::Label(entry.Glyph, label);
-	ImGui::SeparatorText(heading.c_str());
+	ImGui::SeparatorText(EditorGlyphs::Label(entry.Glyph, entry.Label).c_str());
 	ImGui::TextDisabled("%s", entry.TypeLabel);
 }
 
 static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransactionHistory& history)
 {
-	SceneObjectProperties::DrawTransform(camera.Entity, camera.GetLocalTransform(), history);
+	DrawTransformProperties(camera.Entity, camera.GetLocalTransform(), history);
 	if (!ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		return;
@@ -40,7 +38,7 @@ static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransa
 
 static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionHistory& history)
 {
-	SceneObjectProperties::DrawTransform(mesh.Entity, mesh.LocalTransform, history);
+	DrawTransformProperties(mesh.Entity, mesh.LocalTransform, history);
 	if (ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		ImGui::Text("Asset ID: %llu", static_cast<unsigned long long>(mesh.MeshAssetId));
@@ -53,13 +51,7 @@ static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionH
 
 static bool EditSkyRendering(SceneSkyDesc& sky)
 {
-	float color[3] = {sky.color.x, sky.color.y, sky.color.z};
-	bool bChanged = ImGui::ColorEdit3("Color", color, ImGuiColorEditFlags_Float);
-	if (bChanged)
-	{
-		sky.color = {color[0], color[1], color[2]};
-	}
-
+	bool bChanged = ImGui::ColorEdit3("Color", &sky.color.x, ImGuiColorEditFlags_Float);
 	bChanged |= ImGui::DragFloat("Brightness", &sky.brightness, 0.01f, 0.0f, 0.0f, "%.3f");
 	bChanged |= ImGui::InputText("Texture", &sky.texturePath);
 	return bChanged;
@@ -93,35 +85,30 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 
 static void DrawMaterialVariants(const WorldMaterialVariantView& variants, EditorTransactionHistory& history)
 {
-	const std::size_t variantCount = variants.Names.size();
 	if (variants.Names.empty() || !ImGui::CollapsingHeader("Material Variants", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		return;
 	}
 
-	const MaterialVariantIndex activeVariantIndex = variants.Active;
-	const char* preview = activeVariantIndex < variantCount ? variants.Names[activeVariantIndex].c_str() : "Select Variant";
-
 	ImGui::SetNextItemWidth(-1.0f);
-	if (ImGui::BeginCombo("##SceneMaterialVariant", preview))
+	const char* preview = variants.Active < variants.Names.size() ? variants.Names[variants.Active].c_str() : "Select Variant";
+	if (!ImGui::BeginCombo("##SceneMaterialVariant", preview))
 	{
-		for (std::size_t variantIndex = 0; variantIndex < variantCount; ++variantIndex)
-		{
-			const std::string& variantName = variants.Names[variantIndex];
-			const bool bSelected = variantIndex == activeVariantIndex;
-			if (ImGui::Selectable(variantName.c_str(), bSelected) && !bSelected)
-			{
-				const MaterialVariantIndex selected = static_cast<MaterialVariantIndex>(variantIndex);
-				history.Execute(SetMaterialVariantCommand{selected}, SetMaterialVariantCommand{activeVariantIndex});
-			}
-
-			if (bSelected)
-			{
-				ImGui::SetItemDefaultFocus();
-			}
-		}
-		ImGui::EndCombo();
+		return;
 	}
+	for (std::size_t index = 0; index < variants.Names.size(); ++index)
+	{
+		const bool bSelected = index == variants.Active;
+		if (ImGui::Selectable(variants.Names[index].c_str(), bSelected) && !bSelected)
+		{
+			history.Execute(SetMaterialVariantCommand{static_cast<MaterialVariantIndex>(index)}, SetMaterialVariantCommand{variants.Active});
+		}
+		if (bSelected)
+		{
+			ImGui::SetItemDefaultFocus();
+		}
+	}
+	ImGui::EndCombo();
 }
 
 static void DrawSelection(EditorSceneSession& scene)
@@ -134,18 +121,16 @@ static void DrawSelection(EditorSceneSession& scene)
 		case SceneObjectType::Camera:
 			if (const WorldCameraReadData* camera = scene.FindCamera(selection.Entity))
 			{
-				const auto index = static_cast<std::size_t>(camera - world.GetCameras().data());
-				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*camera, index));
+				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*camera, camera - world.GetCameras().data()));
 				DrawCameraProperties(*camera, history);
 			}
 			break;
 		case SceneObjectType::Light:
 			if (const WorldLightReadData* light = scene.FindLight(selection.Entity))
 			{
-				const auto index = static_cast<std::size_t>(light - world.GetLights().data());
-				const auto entry = SceneObjectPresentation::BuildEntry(*light, index);
+				const auto entry = SceneObjectPresentation::BuildEntry(*light, light - world.GetLights().data());
 				DrawSelectionHeader(entry);
-				SceneLightInspector::Build(light->Description, light->Entity, entry.TypeLabel, history);
+				DrawLightProperties(light->Description, light->Entity, entry.TypeLabel, history);
 			}
 			break;
 		case SceneObjectType::Sky:
@@ -155,8 +140,7 @@ static void DrawSelection(EditorSceneSession& scene)
 		case SceneObjectType::Mesh:
 			if (const WorldMeshReadData* mesh = scene.FindMesh(selection.Entity))
 			{
-				const auto index = static_cast<std::size_t>(mesh - world.GetMeshes().data());
-				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*mesh, index));
+				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*mesh, mesh - world.GetMeshes().data()));
 				DrawMeshProperties(*mesh, history);
 			}
 			break;
