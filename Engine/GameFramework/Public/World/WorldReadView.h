@@ -64,7 +64,7 @@ public:
 
 	bool IsValid() const noexcept { return m_storage != nullptr; }
 
-	std::uint64_t GetGeneration() const noexcept;
+	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
 	bool SharesSnapshotWith(const WorldReadView& other) const noexcept { return m_storage == other.m_storage && m_generation == other.m_generation; }
 

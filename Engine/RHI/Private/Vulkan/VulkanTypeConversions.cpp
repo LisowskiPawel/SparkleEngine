@@ -34,60 +34,37 @@ VkDescriptorType VulkanTypeConversions::ToVkDescriptorType(ShaderParameterSemant
 
 VkFormat VulkanTypeConversions::ToVkFormat(PixelFormat format) noexcept
 {
-	switch (format)
+	static constexpr auto formats = []
 	{
-		case PixelFormat::R32G32B32A32_Float:
-			return VK_FORMAT_R32G32B32A32_SFLOAT;
-		case PixelFormat::R16G16B16A16_Float:
-			return VK_FORMAT_R16G16B16A16_SFLOAT;
-		case PixelFormat::R16G16_Float:
-			return VK_FORMAT_R16G16_SFLOAT;
-		case PixelFormat::R8G8B8A8_UNorm:
-			return VK_FORMAT_R8G8B8A8_UNORM;
-		case PixelFormat::R8G8B8A8_UNorm_Srgb:
-			return VK_FORMAT_R8G8B8A8_SRGB;
-		case PixelFormat::B8G8R8A8_UNorm:
-			return VK_FORMAT_B8G8R8A8_UNORM;
-		case PixelFormat::B8G8R8A8_UNorm_Srgb:
-			return VK_FORMAT_B8G8R8A8_SRGB;
-		case PixelFormat::D32_Float:
-			return VK_FORMAT_D32_SFLOAT;
-		case PixelFormat::R32_Float:
-			return VK_FORMAT_R32_SFLOAT;
-		case PixelFormat::R32_UInt:
-			return VK_FORMAT_R32_UINT;
-		case PixelFormat::D24_UNorm_S8_UInt:
-			return VK_FORMAT_D24_UNORM_S8_UINT;
-		case PixelFormat::BC1_UNorm:
-			return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
-		case PixelFormat::BC1_UNorm_Srgb:
-			return VK_FORMAT_BC1_RGBA_SRGB_BLOCK;
-		case PixelFormat::BC2_UNorm:
-			return VK_FORMAT_BC2_UNORM_BLOCK;
-		case PixelFormat::BC2_UNorm_Srgb:
-			return VK_FORMAT_BC2_SRGB_BLOCK;
-		case PixelFormat::BC3_UNorm:
-			return VK_FORMAT_BC3_UNORM_BLOCK;
-		case PixelFormat::BC3_UNorm_Srgb:
-			return VK_FORMAT_BC3_SRGB_BLOCK;
-		case PixelFormat::BC4_UNorm:
-			return VK_FORMAT_BC4_UNORM_BLOCK;
-		case PixelFormat::BC4_SNorm:
-			return VK_FORMAT_BC4_SNORM_BLOCK;
-		case PixelFormat::BC5_UNorm:
-			return VK_FORMAT_BC5_UNORM_BLOCK;
-		case PixelFormat::BC5_SNorm:
-			return VK_FORMAT_BC5_SNORM_BLOCK;
-		case PixelFormat::BC6H_UF16:
-			return VK_FORMAT_BC6H_UFLOAT_BLOCK;
-		case PixelFormat::BC7_UNorm:
-			return VK_FORMAT_BC7_UNORM_BLOCK;
-		case PixelFormat::BC7_UNorm_Srgb:
-			return VK_FORMAT_BC7_SRGB_BLOCK;
-		case PixelFormat::Unknown:
-		default:
-			return VK_FORMAT_UNDEFINED;
-	}
+		std::array<VkFormat, static_cast<std::size_t>(PixelFormat::BC7_UNorm_Srgb) + 1> table{};
+		table[static_cast<std::size_t>(PixelFormat::R32G32B32A32_Float)] = VK_FORMAT_R32G32B32A32_SFLOAT;
+		table[static_cast<std::size_t>(PixelFormat::R16G16B16A16_Float)] = VK_FORMAT_R16G16B16A16_SFLOAT;
+		table[static_cast<std::size_t>(PixelFormat::R16G16_Float)] = VK_FORMAT_R16G16_SFLOAT;
+		table[static_cast<std::size_t>(PixelFormat::R8G8B8A8_UNorm)] = VK_FORMAT_R8G8B8A8_UNORM;
+		table[static_cast<std::size_t>(PixelFormat::R8G8B8A8_UNorm_Srgb)] = VK_FORMAT_R8G8B8A8_SRGB;
+		table[static_cast<std::size_t>(PixelFormat::B8G8R8A8_UNorm)] = VK_FORMAT_B8G8R8A8_UNORM;
+		table[static_cast<std::size_t>(PixelFormat::B8G8R8A8_UNorm_Srgb)] = VK_FORMAT_B8G8R8A8_SRGB;
+		table[static_cast<std::size_t>(PixelFormat::D32_Float)] = VK_FORMAT_D32_SFLOAT;
+		table[static_cast<std::size_t>(PixelFormat::R32_Float)] = VK_FORMAT_R32_SFLOAT;
+		table[static_cast<std::size_t>(PixelFormat::R32_UInt)] = VK_FORMAT_R32_UINT;
+		table[static_cast<std::size_t>(PixelFormat::D24_UNorm_S8_UInt)] = VK_FORMAT_D24_UNORM_S8_UINT;
+		table[static_cast<std::size_t>(PixelFormat::BC1_UNorm)] = VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC1_UNorm_Srgb)] = VK_FORMAT_BC1_RGBA_SRGB_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC2_UNorm)] = VK_FORMAT_BC2_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC2_UNorm_Srgb)] = VK_FORMAT_BC2_SRGB_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC3_UNorm)] = VK_FORMAT_BC3_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC3_UNorm_Srgb)] = VK_FORMAT_BC3_SRGB_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC4_UNorm)] = VK_FORMAT_BC4_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC4_SNorm)] = VK_FORMAT_BC4_SNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC5_UNorm)] = VK_FORMAT_BC5_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC5_SNorm)] = VK_FORMAT_BC5_SNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC6H_UF16)] = VK_FORMAT_BC6H_UFLOAT_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC7_UNorm)] = VK_FORMAT_BC7_UNORM_BLOCK;
+		table[static_cast<std::size_t>(PixelFormat::BC7_UNorm_Srgb)] = VK_FORMAT_BC7_SRGB_BLOCK;
+		return table;
+	}();
+	const auto index = static_cast<std::size_t>(format);
+	return index < formats.size() ? formats[index] : VK_FORMAT_UNDEFINED;
 }
 
 VkIndexType VulkanTypeConversions::ToVkIndexType(RhiIndexFormat format) noexcept
@@ -193,63 +170,40 @@ namespace VulkanResourceStates
 	constexpr VkPipelineStageFlags2 ComputeAccelerationStages = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 
 	constexpr Rule Rules[] = {
-		{ResourceState::Undefined, {VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, VK_IMAGE_LAYOUT_UNDEFINED, VulkanTransitionTargets::ImageOnly}},
-		{ResourceState::Common, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer}},
-		{
-			ResourceState::RenderTarget,
-			{
-				VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-				VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-				VulkanTransitionTargets::ImageOnly
-			}
-		},
-		{
-			ResourceState::DepthWrite,
-			{
-				DepthStages,
-				VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-				VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-				VulkanTransitionTargets::ImageOnly
-			}
-		},
-		{
-			ResourceState::DepthRead,
-			{
-				DepthStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-				VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-				VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
-				VulkanTransitionTargets::ImageOnly
-			}
-		},
-		{
-			ResourceState::ShaderResource,
-			{ShaderStages, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer},
-			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
-		},
-		{
-			ResourceState::UnorderedAccess,
-			{ShaderStages, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer},
-			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
-		},
-		{
-			ResourceState::RayTracingAccelerationStructure,
-			{
-				ComputeAccelerationStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
-				VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
-				VK_IMAGE_LAYOUT_GENERAL,
-				VulkanTransitionTargets::BufferOnly
-			},
-			ComputeAccelerationStages
-		},
-		{
-			ResourceState::RayTracingShaderTable,
-			{VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, VK_ACCESS_2_SHADER_BINDING_TABLE_READ_BIT_KHR, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::BufferOnly}
-		},
-		{ResourceState::CopySource, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
-		{ResourceState::CopyDest, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
-		{ResourceState::Present, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VulkanTransitionTargets::ImageOnly}}
-	};
+	    {ResourceState::Undefined, {VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, VK_IMAGE_LAYOUT_UNDEFINED, VulkanTransitionTargets::ImageOnly}},
+	    {ResourceState::Common, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer}},
+	    {ResourceState::RenderTarget,
+	        {VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+	            VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+	            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+	            VulkanTransitionTargets::ImageOnly}},
+	    {ResourceState::DepthWrite,
+	        {DepthStages,
+	            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+	            VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+	            VulkanTransitionTargets::ImageOnly}},
+	    {ResourceState::DepthRead,
+	        {DepthStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+	            VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+	            VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+	            VulkanTransitionTargets::ImageOnly}},
+	    {ResourceState::ShaderResource,
+	        {ShaderStages, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer},
+	        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT},
+	    {ResourceState::UnorderedAccess,
+	        {ShaderStages, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer},
+	        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT},
+	    {ResourceState::RayTracingAccelerationStructure,
+	        {ComputeAccelerationStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+	            VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+	            VK_IMAGE_LAYOUT_GENERAL,
+	            VulkanTransitionTargets::BufferOnly},
+	        ComputeAccelerationStages},
+	    {ResourceState::RayTracingShaderTable,
+	        {VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, VK_ACCESS_2_SHADER_BINDING_TABLE_READ_BIT_KHR, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::BufferOnly}},
+	    {ResourceState::CopySource, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
+	    {ResourceState::CopyDest, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
+	    {ResourceState::Present, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VulkanTransitionTargets::ImageOnly}}};
 
 	consteval bool CoversResourceStates() noexcept
 	{
@@ -283,51 +237,40 @@ VulkanResourceStateMapping VulkanTypeConversions::ToResourceStateMapping(Resourc
 	return mapping;
 }
 
-VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildTriangleGeometry(
-	const RhiRayTracingGeometryDesc& geometry,
-	VkDeviceAddress vertices,
-	VkDeviceAddress indices) noexcept
+VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildTriangleGeometry(const RhiRayTracingGeometryDesc& geometry, VkDeviceAddress vertices, VkDeviceAddress indices) noexcept
 {
 	const VkAccelerationStructureGeometryTrianglesDataKHR triangles{
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
-		.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
-		.vertexData = {.deviceAddress = vertices},
-		.vertexStride = geometry.VertexStrideInBytes,
-		.maxVertex = geometry.VertexCount > 0 ? geometry.VertexCount - 1u : 0u,
-		.indexType = ToVkIndexType(geometry.IndexFormat),
-		.indexData = {.deviceAddress = indices}
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
+	    .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
+	    .vertexData = {.deviceAddress = vertices},
+	    .vertexStride = geometry.VertexStrideInBytes,
+	    .maxVertex = geometry.VertexCount > 0 ? geometry.VertexCount - 1u : 0u,
+	    .indexType = ToVkIndexType(geometry.IndexFormat),
+	    .indexData = {.deviceAddress = indices}};
 
 	return {
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
-		.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-		.geometry = {.triangles = triangles},
-		.flags = geometry.bOpaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0u
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
+	    .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
+	    .geometry = {.triangles = triangles},
+	    .flags = geometry.bOpaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0u};
 }
 
 VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildInstanceGeometry(VkDeviceAddress instances) noexcept
 {
 	const VkAccelerationStructureGeometryInstancesDataKHR input{
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
-		.arrayOfPointers = VK_FALSE,
-		.data = {.deviceAddress = instances}
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
+	    .arrayOfPointers = VK_FALSE,
+	    .data = {.deviceAddress = instances}};
 
-	return {
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
-		.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR,
-		.geometry = {.instances = input},
-		.flags = VK_GEOMETRY_OPAQUE_BIT_KHR
-	};
+	return {.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR, .geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR, .geometry = {.instances = input}, .flags = VK_GEOMETRY_OPAQUE_BIT_KHR};
 }
 
 VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelerationStructureInfo(
-	const VkAccelerationStructureGeometryKHR& geometry,
-	VkAccelerationStructureTypeKHR type,
-	ERhiTlasBuildMode mode,
-	VkAccelerationStructureKHR destination,
-	VkDeviceAddress scratch) noexcept
+    const VkAccelerationStructureGeometryKHR& geometry,
+    VkAccelerationStructureTypeKHR type,
+    ERhiTlasBuildMode mode,
+    VkAccelerationStructureKHR destination,
+    VkDeviceAddress scratch) noexcept
 {
 	VkBuildAccelerationStructureFlagsKHR flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
 	if (mode != ERhiTlasBuildMode::Build)
@@ -336,16 +279,15 @@ VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelera
 	}
 	const bool bUpdate = mode == ERhiTlasBuildMode::Update;
 	return {
-		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
-		.type = type,
-		.flags = flags,
-		.mode = bUpdate ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
-		.srcAccelerationStructure = bUpdate ? destination : VK_NULL_HANDLE,
-		.dstAccelerationStructure = destination,
-		.geometryCount = 1,
-		.pGeometries = &geometry,
-		.scratchData = {.deviceAddress = scratch}
-	};
+	    .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
+	    .type = type,
+	    .flags = flags,
+	    .mode = bUpdate ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+	    .srcAccelerationStructure = bUpdate ? destination : VK_NULL_HANDLE,
+	    .dstAccelerationStructure = destination,
+	    .geometryCount = 1,
+	    .pGeometries = &geometry,
+	    .scratchData = {.deviceAddress = scratch}};
 }
 
 VkBufferCreateInfo VulkanTypeConversions::BuildBufferCreateInfo(const RhiBufferResourceDesc& desc, VkBufferUsageFlags extraUsage) noexcept
@@ -383,15 +325,14 @@ VkBufferCreateInfo VulkanTypeConversions::BuildBufferCreateInfo(const RhiBufferR
 	}
 
 	return VkBufferCreateInfo{
-		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
-		.size = desc.SizeInBytes,
-		.usage = usage,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-		.queueFamilyIndexCount = 0,
-		.pQueueFamilyIndices = nullptr
-	};
+	    .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+	    .pNext = nullptr,
+	    .flags = 0,
+	    .size = desc.SizeInBytes,
+	    .usage = usage,
+	    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+	    .queueFamilyIndexCount = 0,
+	    .pQueueFamilyIndices = nullptr};
 }
 
 VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTextureResourceDesc& desc, VkImageUsageFlags extraUsage) noexcept
@@ -411,22 +352,21 @@ VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTexture
 	}
 
 	return VkImageCreateInfo{
-		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = desc.Dimension == TextureResourceDimension::TextureCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u,
-		.imageType = VK_IMAGE_TYPE_2D,
-		.format = ToVkFormat(desc.Format),
-		.extent = VkExtent3D{.width = desc.Width, .height = desc.Height, .depth = 1},
-		.mipLevels = desc.MipLevels,
-		.arrayLayers = desc.ArraySize,
-		.samples = static_cast<VkSampleCountFlagBits>(desc.SampleCount),
-		.tiling = VK_IMAGE_TILING_OPTIMAL,
-		.usage = usage,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
-		.queueFamilyIndexCount = 0,
-		.pQueueFamilyIndices = nullptr,
-		.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
-	};
+	    .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+	    .pNext = nullptr,
+	    .flags = desc.Dimension == TextureResourceDimension::TextureCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u,
+	    .imageType = VK_IMAGE_TYPE_2D,
+	    .format = ToVkFormat(desc.Format),
+	    .extent = VkExtent3D{.width = desc.Width, .height = desc.Height, .depth = 1},
+	    .mipLevels = desc.MipLevels,
+	    .arrayLayers = desc.ArraySize,
+	    .samples = static_cast<VkSampleCountFlagBits>(desc.SampleCount),
+	    .tiling = VK_IMAGE_TILING_OPTIMAL,
+	    .usage = usage,
+	    .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+	    .queueFamilyIndexCount = 0,
+	    .pQueueFamilyIndices = nullptr,
+	    .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
 }
 
 VkImageAspectFlags VulkanTypeConversions::ResolveAspectMask(PixelFormat format) noexcept

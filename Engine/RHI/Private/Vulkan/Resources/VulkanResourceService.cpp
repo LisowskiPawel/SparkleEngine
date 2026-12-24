@@ -8,9 +8,9 @@
 #include "Vulkan/VulkanTypeConversions.h"
 
 VulkanResourceService::VulkanResourceService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-	m_rhi(rhi),
-	m_memoryAllocator(memoryAllocator),
-	m_capabilities(capabilities)
+    m_rhi(rhi),
+    m_memoryAllocator(memoryAllocator),
+    m_capabilities(capabilities)
 {
 }
 
@@ -20,11 +20,11 @@ VulkanResourceService::~VulkanResourceService() noexcept
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
-	const RhiTextureResourceDesc& desc,
-	ResourceState initialState,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName)
+    const RhiTextureResourceDesc& desc,
+    ResourceState initialState,
+    RhiMemoryCategory category,
+    RhiMemoryResidencyClass residencyClass,
+    std::wstring_view debugName)
 {
 	(void) initialState;
 	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
@@ -38,11 +38,11 @@ RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(
-	const RhiBufferResourceDesc& desc,
-	ResourceState initialState,
-	RhiMemoryCategory category,
-	RhiMemoryResidencyClass residencyClass,
-	std::wstring_view debugName)
+    const RhiBufferResourceDesc& desc,
+    ResourceState initialState,
+    RhiMemoryCategory category,
+    RhiMemoryResidencyClass residencyClass,
+    std::wstring_view debugName)
 {
 	(void) initialState;
 	if (desc.SizeInBytes == 0)
@@ -94,14 +94,10 @@ RhiResourceHandle VulkanResourceService::GetResourceHandle(RhiOwnedResourceHandl
 	return record != nullptr ? GetVulkanResourceHandle(*record) : RhiResourceHandle{};
 }
 
-RhiGpuVirtualAddress VulkanResourceService::GetResourceGpuVirtualAddress(RhiOwnedResourceHandle resource) const noexcept
+RhiGpuVirtualAddress VulkanResourceService::GetAccelerationStructureAddress(RhiOwnedResourceHandle resource) const noexcept
 {
 	VulkanGpuAllocationRecord* const record = GetVulkanGpuAllocationRecord(resource);
-	if (record == nullptr)
-	{
-		return 0;
-	}
-	return record->Native.DeviceAddress != 0 ? record->Native.DeviceAddress : reinterpret_cast<std::uint64_t>(record->Native.Buffer);
+	return record != nullptr ? record->Native.AccelerationStructureAddress : 0;
 }
 
 RhiResourceAllocationInfo VulkanResourceService::GetTextureAllocationInfo(const RhiTextureResourceDesc& desc) const noexcept
@@ -152,10 +148,10 @@ void VulkanResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandl
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
-	RhiOwnedMemoryBlockHandle memoryBlock,
-	std::uint64_t memoryBlockOffset,
-	const RhiTransientTextureAllocationDesc& desc,
-	std::wstring_view debugName)
+    RhiOwnedMemoryBlockHandle memoryBlock,
+    std::uint64_t memoryBlockOffset,
+    const RhiTransientTextureAllocationDesc& desc,
+    std::wstring_view debugName)
 {
 	(void) desc.InitialState;
 	(void) desc.ClearValue;
@@ -177,10 +173,10 @@ RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
 }
 
 RhiOwnedResourceHandle VulkanResourceService::CreateAliasingBufferResource(
-	RhiOwnedMemoryBlockHandle memoryBlock,
-	std::uint64_t memoryBlockOffset,
-	const RhiTransientBufferAllocationDesc& desc,
-	std::wstring_view debugName)
+    RhiOwnedMemoryBlockHandle memoryBlock,
+    std::uint64_t memoryBlockOffset,
+    const RhiTransientBufferAllocationDesc& desc,
+    std::wstring_view debugName)
 {
 	(void) desc.InitialState;
 	if (desc.ResourceDesc.SizeInBytes == 0)

@@ -27,11 +27,11 @@ public:
 	std::uint32_t GetCurrentFrameIndex() const noexcept override;
 	void WaitForIdle() noexcept;
 	void SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept;
-	void ResetTransientFrameResources() noexcept;
 	void RebuildSwapChainBackBufferViews() noexcept;
 
 private:
 	friend class VulkanRenderDeviceServices;
+
 	VulkanDescriptorService& GetVulkanDescriptors() noexcept;
 	VulkanBackBufferPresentation& GetVulkanPresentation() noexcept;
 

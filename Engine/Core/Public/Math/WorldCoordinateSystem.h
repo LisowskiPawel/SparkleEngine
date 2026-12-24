@@ -2,8 +2,6 @@
 
 namespace WorldCoordinates
 {
-	inline constexpr float kMetersPerWorldUnit = 1.0f;
-
 	inline constexpr float kRightX = 1.0f;
 	inline constexpr float kRightY = 0.0f;
 	inline constexpr float kRightZ = 0.0f;

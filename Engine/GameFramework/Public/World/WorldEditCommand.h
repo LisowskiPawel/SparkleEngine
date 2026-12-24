@@ -53,7 +53,7 @@ struct SetMaterialVariantCommand final
 };
 
 using WorldEditPayload = std::
-variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
+    variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand, SetMaterialVariantCommand>;
 
 enum class WorldEditResultStatus : std::uint8_t
 {

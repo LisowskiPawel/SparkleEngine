@@ -80,30 +80,16 @@ void VulkanRhi::ConfigureResourceQueueSharing(VkSwapchainCreateInfoKHR& createIn
 
 void VulkanRhi::CreateCommandQueues() noexcept
 {
-	std::array<std::shared_ptr<VulkanNativeQueue>, RhiQueueTypeCount> nativeQueues{};
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		const ERhiQueueType queueType = static_cast<ERhiQueueType>(queueIndex);
-		const VulkanQueueLocation& queueLocation = m_queueTopology.Get(queueType);
-		for (std::size_t previousQueueIndex = 0; previousQueueIndex < queueIndex; ++previousQueueIndex)
+		const auto queueType = static_cast<ERhiQueueType>(queueIndex);
+		const VulkanQueueLocation& location = m_queueTopology.Get(queueType);
+		VkQueue nativeQueue = VK_NULL_HANDLE;
+		vkGetDeviceQueue(m_device, location.FamilyIndex, location.QueueIndex, &nativeQueue);
+		if (nativeQueue == VK_NULL_HANDLE)
 		{
-			if (m_queueTopology.Get(static_cast<ERhiQueueType>(previousQueueIndex)) == queueLocation)
-			{
-				nativeQueues[queueIndex] = nativeQueues[previousQueueIndex];
-				break;
-			}
+			Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "vkGetDeviceQueue returned a null queue for an admitted Vulkan queue family.");
 		}
-		if (nativeQueues[queueIndex] == nullptr)
-		{
-			VkQueue nativeQueue = VK_NULL_HANDLE;
-			vkGetDeviceQueue(m_device, queueLocation.FamilyIndex, queueLocation.QueueIndex, &nativeQueue);
-			nativeQueues[queueIndex] = std::make_shared<VulkanNativeQueue>();
-			*nativeQueues[queueIndex] = nativeQueue;
-		}
-		m_queues[queueIndex] = std::make_unique<VulkanCommandQueue>(*this, queueType, nativeQueues[queueIndex]);
-	}
-	if (GetGraphicsQueue() == VK_NULL_HANDLE)
-	{
-		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "vkGetDeviceQueue returned a null graphics queue.");
+		m_queues[queueIndex] = std::make_unique<VulkanCommandQueue>(*this, queueType, nativeQueue);
 	}
 }

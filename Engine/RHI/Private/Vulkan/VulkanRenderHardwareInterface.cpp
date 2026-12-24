@@ -22,7 +22,7 @@
 #include <utility>
 
 VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-	m_rhi(&rhi)
+    m_rhi(&rhi)
 {
 	m_captureService = std::make_unique<VulkanTextureReadback>(rhi, memoryAllocator);
 	m_pipelineService = std::make_unique<RhiPipelineServiceAdapter<VulkanRhi, VulkanPipeline, VulkanRayTracingPipeline, CompileVulkanBindingLayout>>(rhi);
@@ -38,7 +38,7 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_diagnostics = CreateVulkanRenderDiagnostics(rhi, memoryAllocator);
 	m_descriptorService = std::move(descriptors);
 	RebuildSwapChainBackBufferViews();
-	m_capabilities = BuildVulkanCapabilities(rhi, swapChain, false);
+	m_capabilities = BuildVulkanCapabilities(rhi, swapChain);
 }
 
 VulkanRenderHardwareInterface::~VulkanRenderHardwareInterface() noexcept = default;
@@ -67,11 +67,6 @@ void VulkanRenderHardwareInterface::WaitForIdle() noexcept
 void VulkanRenderHardwareInterface::SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept
 {
 	m_currentFrameIndex = frameIndex;
-}
-
-void VulkanRenderHardwareInterface::ResetTransientFrameResources() noexcept
-{
-	GetVulkanDescriptors().BeginFrame(m_currentFrameIndex);
 }
 
 void VulkanRenderHardwareInterface::RebuildSwapChainBackBufferViews() noexcept

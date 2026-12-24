@@ -3,7 +3,7 @@
 #include "Device/RenderDeviceBackendFactory.h"
 #include "Device/RenderDeviceServices.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "Diagnostics/RhiExternalCapture.h"
+  #include "Diagnostics/RhiExternalCapture.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
@@ -26,9 +26,9 @@ private:
 	RenderHardwareInterface& GetRenderHardwareInterface() noexcept override;
 	const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept override;
 	void SettleNativeDevice() noexcept override;
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	void BindExternalCapture(RhiExternalCapture& capture) noexcept override;
-	#endif
+#endif
 	void ResizeNativeSwapChain() noexcept override;
 	bool BeginNativeFrame(std::uint64_t frameId) noexcept override;
 	void PrepareCommandRecording() noexcept override;
@@ -58,13 +58,12 @@ std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& w
 }
 
 VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept :
-	m_memoryAllocator(m_rhi),
-	m_swapChain(m_rhi, window, presentationConfiguration),
-	m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
-	m_commandRecordingContext(m_rhi, m_memoryAllocator, m_renderHardwareInterface.GetVulkanDescriptors(), m_swapChain.GetMaximumFramesInFlight()),
-	m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
+    m_memoryAllocator(m_rhi),
+    m_swapChain(m_rhi, window, presentationConfiguration),
+    m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
+    m_commandRecordingContext(m_rhi, m_memoryAllocator, m_renderHardwareInterface.GetVulkanDescriptors(), m_swapChain.GetMaximumFramesInFlight()),
+    m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
 {
-	m_renderHardwareInterface.m_capabilities.ExternalFeatureInterop.bExposesNativeGraphicsCommandList = true;
 }
 
 VulkanRenderDeviceServices::~VulkanRenderDeviceServices() noexcept
@@ -118,7 +117,7 @@ void VulkanRenderDeviceServices::BeginFrameRecording()
 	m_frameSubmission.BeginFrame();
 
 	m_commandRecordingContext.BeginFrame(m_currentFrameIndex);
-	m_renderHardwareInterface.ResetTransientFrameResources();
+	RetireFrameDescriptors(m_currentFrameIndex);
 	(void) BeginCurrentGraphicsCommandList();
 }
 
