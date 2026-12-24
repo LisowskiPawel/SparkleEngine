@@ -1,0 +1,121 @@
+#include "Cooking/Compilation/Dxc/DxcCompiler.h"
+
+#include "Compiler/Dxil/DxilReflectionExtractor.h"
+#include "Compiler/ShaderSourcePreprocessor.h"
+#include "Compiler/SpirV/SpirVDisassembler.h"
+#include "Compiler/SpirV/SpirVReflectionExtractor.h"
+#include "Cooking/Compilation/Dxc/DxcArguments.h"
+#include "Cooking/ShaderCookSettings.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Strings/StringUtils.h"
+#include "Verification/ShaderParameterStructVerifier.h"
+
+#include <Windows.h>
+#include <ObjIdl.h> // IWYU pragma: keep
+#include <dxcapi.h>
+#include <wrl/client.h>
+#include <algorithm>
+#include <format>
+#include <iterator>
+
+namespace DxcCompilation
+{
+	static void RequireSuccess(HRESULT status, std::string_view operation)
+	{
+		if (FAILED(status))
+		{
+			throw Diagnostics::Error(std::format("DXC could not {} (HRESULT {:#010x}).", operation, static_cast<std::uint32_t>(status)));
+		}
+	}
+
+	static std::vector<std::uint8_t> ReadBytes(IDxcResult& result, DXC_OUT_KIND kind, IDxcBlobWide** name = nullptr)
+	{
+		Microsoft::WRL::ComPtr<IDxcBlob> blob;
+		RequireSuccess(result.GetOutput(kind, IID_PPV_ARGS(&blob), name), "return a requested binary output");
+		const auto* bytes = static_cast<const std::uint8_t*>(blob->GetBufferPointer());
+		return {bytes, bytes + blob->GetBufferSize()};
+	}
+
+	static std::string ReadText(IDxcResult& result, DXC_OUT_KIND kind)
+	{
+		Microsoft::WRL::ComPtr<IDxcBlobUtf8> text;
+		RequireSuccess(result.GetOutput(kind, IID_PPV_ARGS(&text), nullptr), "return a requested text output");
+		return {text->GetStringPointer(), text->GetStringLength()};
+	}
+
+	static std::string DisassembleDxil(IDxcCompiler3& compiler, std::span<const std::uint8_t> code)
+	{
+		const DxcBuffer buffer{.Ptr = code.data(), .Size = code.size(), .Encoding = 0};
+		Microsoft::WRL::ComPtr<IDxcResult> result;
+		RequireSuccess(compiler.Disassemble(&buffer, IID_PPV_ARGS(&result)), "disassemble DXIL");
+		return ReadText(*result.Get(), DXC_OUT_DISASSEMBLY);
+	}
+
+	static Microsoft::WRL::ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompileJob& job)
+	{
+		std::vector<std::wstring> arguments;
+		std::ranges::transform(BuildDxcArguments(job), std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
+		// A leading slash would make the virtual source path a compiler option.
+		arguments.push_back(Strings::ToWide(job.Shader.Registration.SourcePath.substr(1)));
+		std::vector<LPCWSTR> pointers;
+		std::ranges::transform(arguments, std::back_inserter(pointers), &std::wstring::c_str);
+
+		const DxcBuffer source{.Ptr = job.Source.Text.data(), .Size = job.Source.Text.size(), .Encoding = DXC_CP_UTF8};
+		Microsoft::WRL::ComPtr<IDxcResult> result;
+		const HRESULT started = compiler.Compile(&source, pointers.data(), static_cast<UINT32>(pointers.size()), nullptr, IID_PPV_ARGS(&result));
+		RequireSuccess(started, "start a compile");
+		return result;
+	}
+
+	static void ReadDebugArtifacts(IDxcCompiler3& compiler, IDxcResult& output, bool bDxil, ShaderCompileResult& result)
+	{
+		if (!bDxil)
+		{
+			result.Disassembly = DisassembleSpirV(result.Bytecode);
+			return;
+		}
+		// Debuggers look up symbols by the hash name embedded in the runtime container.
+		Microsoft::WRL::ComPtr<IDxcBlobWide> name;
+		result.Symbols = ReadBytes(output, DXC_OUT_PDB, &name);
+		result.SymbolName = Strings::ToNarrow({name->GetStringPointer(), name->GetStringLength()});
+		result.Disassembly = DisassembleDxil(compiler, result.Bytecode);
+	}
+}
+
+using namespace DxcCompilation;
+
+ShaderCompileResult CompileShader(const ShaderCompileJob& job)
+{
+	Microsoft::WRL::ComPtr<IDxcCompiler3> compiler;
+	RequireSuccess(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler)), "create a compiler");
+	const auto output = RunCompiler(*compiler.Get(), job);
+	HRESULT status = E_FAIL;
+	RequireSuccess(output->GetStatus(&status), "report the compile status");
+	ShaderCompileResult result{.CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
+	if (FAILED(status))
+	{
+		throw Diagnostics::Error(std::format("DXC compile failed for {}.\n{}", DescribeShaderCompileJob(job), result.CompilerOutput));
+	}
+
+	const bool bDxil = IsDxilTarget(job.Target);
+	result.Bytecode = ReadBytes(*output.Get(), DXC_OUT_OBJECT);
+	result.Reflection = bDxil ? ExtractDxilReflection(ReadBytes(*output.Get(), DXC_OUT_REFLECTION), job.Shader.Registration) : NormalizeAndReflectSpirV(result.Bytecode, job.DescriptorBindings);
+	VerifyCookedShaderParameters(job, result.Reflection);
+	if (job.Settings.bEnableDebugInfo)
+	{
+		ReadDebugArtifacts(*compiler.Get(), *output.Get(), bDxil, result);
+	}
+	return result;
+}
+
+std::string DescribeShaderCompileJob(const ShaderCompileJob& job)
+{
+	const auto& shader = job.Shader.Registration;
+	return std::format(
+		"shader '{}' source '{}' entry '{}' stage '{}' target '{}'",
+		shader.ShaderName,
+		shader.SourcePath,
+		shader.EntryPoint,
+		GetShaderStagePrefix(shader.Stage),
+		GetShaderTargetName(job.Target));
+}

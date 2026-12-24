@@ -45,39 +45,27 @@ static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& to
 		&& std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); });
 }
 
-static void PlanSceneWork(
-	const ShowcaseCookPlan& plan,
-	const CookFiles& tools,
-	const std::filesystem::path& cache,
-	std::deque<SceneCookItem>& stale,
-	std::vector<const AssetCookerSceneEntry*>& retained)
+static std::vector<const AssetCookerSceneEntry*> FindCurrentScenes(const ShowcaseCookPlan& plan, const CookFiles& tools, const std::filesystem::path& cache)
 {
-	auto entry = plan.sceneEntries.begin();
-	const auto end = plan.sceneEntries.end();
+	std::vector<const AssetCookerSceneEntry*> current;
 	try
 	{
 		const Files::FileSetReadScope dependencies(cache);
 		const Files::FileSetReadScope assets(Filesystem::GetCookedAssetRootPath());
-		for (; entry != end; ++entry)
+		for (const auto& entry : plan.sceneEntries)
 		{
-			if (SceneCurrent(*entry, tools, cache))
+			if (SceneCurrent(entry, tools, cache))
 			{
-				retained.push_back(&*entry);
-			}
-			else
-			{
-				stale.push_back({.entry = *entry});
+				current.push_back(&entry);
 			}
 		}
 	}
 	catch (const Diagnostics::Error&)
 	{
 		// A missing or busy accepted set cannot be reused.
+		current.clear();
 	}
-	for (; entry != end; ++entry)
-	{
-		stale.push_back({.entry = *entry});
-	}
+	return current;
 }
 
 static void PrepareScene(SceneCookItem& item, std::uint64_t observedBefore)
@@ -112,7 +100,7 @@ static void PublishScenes(
 		CookDependencies dependencies{.tools = tools, .inputs = {{catalog, plan.inputs.at(catalog)}, {level, plan.inputs.at(level)}}};
 		dependencies.inputs.merge(item.inputs);
 		const auto firstProduct = publisher.GetStagedFileCount();
-		CookedSceneGenerationWriter::Stage(item.build, item.entry.sceneAsset, publisher);
+		StageCookedScene(item.build, item.entry.sceneAsset, publisher);
 		RecordCookOutputs(dependencies, publisher, firstProduct, publisher.GetStagedFileCount());
 		const auto output = publisher.StageFile(SceneDependencyPath(item.entry, cache));
 		WriteCookDependencies(output.StagedPath, dependencies);
@@ -137,9 +125,15 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 {
 	const auto tools = ObserveCookTools({}, plan.observedBefore);
 	const auto cache = scratch / "Scenes";
+	const auto retained = FindCurrentScenes(plan, tools, cache);
 	std::deque<SceneCookItem> stale;
-	std::vector<const AssetCookerSceneEntry*> retained;
-	PlanSceneWork(plan, tools, cache, stale, retained);
+	for (const auto& entry : plan.sceneEntries)
+	{
+		if (std::ranges::find(retained, &entry) == retained.end())
+		{
+			stale.push_back({.entry = entry});
+		}
+	}
 	if (stale.empty())
 	{
 		// An Empty-only workspace still needs a publication lock for the runtime reader.
@@ -147,8 +141,6 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		{
 			const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath()};
 			const Files::FileSetPublisher empty(roots);
-			ToolConsole::Progress("No scene assets selected.");
-			return;
 		}
 		ToolConsole::Progress(std::format("Scene assets up to date ({} selected).", retained.size()));
 		return;

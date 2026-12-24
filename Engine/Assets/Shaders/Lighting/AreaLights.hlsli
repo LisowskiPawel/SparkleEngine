@@ -1,127 +1,85 @@
-#ifndef SPARKLE_AREA_LIGHTS_HLSLI
-#define SPARKLE_AREA_LIGHTS_HLSLI
+#pragma once
 
 #include "/Engine/Resources/LightGpuData.hlsli"
-
 #include "/Engine/Common/Constants.hlsli"
-#include "/Engine/Common/Math.hlsli"
 #include "/Engine/Common/Sampling.hlsli"
 #include "/Engine/Lighting/LightSampling.hlsli"
 #include "/Engine/Lighting/PunctualLights.hlsli"
 
 namespace AreaLights
 {
+	static const float MinimumEmitterRadius = 1.0e-4f;
+
 	LightSampling::DirectLightSample SampleDirectionalLight(uint lightIndex, float2 sample)
 	{
 		const DirectionalLightGpuData light = DirectionalLights[lightIndex];
 		const float3 centerDirectionWorld = normalize(-light.Direction);
 		const float3 illuminance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Illuminance);
-		const float coneHalfAngle = light.AngularSizeRadians * 0.5f;
-		if (coneHalfAngle <= 1.0e-5f)
+		const float cosHalfAngle = cos(light.AngularSizeRadians * 0.5f);
+		const float projectedSolidAngle = PI * (1.0f - cosHalfAngle * cosHalfAngle);
+
+		if (projectedSolidAngle <= 1.0e-6f)
 		{
-			return LightSampling::PunctualDirectLightSample(centerDirectionWorld, illuminance, FLT_MAX, true);
+			return LightSampling::PunctualDirectLightSample(centerDirectionWorld, illuminance, FLT_MAX, true, light.CastShadow);
 		}
 
-		const float cosHalfAngle = cos(coneHalfAngle);
-		const float solidAngle = TWO_PI * max(1.0f - cosHalfAngle, 0.0f);
-		const float projectedSolidAngle = PI * max(1.0f - cosHalfAngle * cosHalfAngle, 0.0f);
-		if (solidAngle <= 1.0e-6f || projectedSolidAngle <= 1.0e-6f)
-		{
-			return LightSampling::PunctualDirectLightSample(centerDirectionWorld, illuminance, FLT_MAX, true);
-		}
-
-		const float3 sampledDirectionWorld = CommonSampling::SampleConeDirection(centerDirectionWorld, coneHalfAngle, sample);
+		const float3 sampledDirectionWorld = CommonSampling::SampleConeDirection(centerDirectionWorld, cosHalfAngle, sample);
 		const float3 incidentRadiance = illuminance / projectedSolidAngle;
-		LightSampling::DirectLightSample result = LightSampling::PunctualDirectLightSample(sampledDirectionWorld, incidentRadiance, FLT_MAX, true);
-
-		result.PdfW = rcp(solidAngle);
+		LightSampling::DirectLightSample result = LightSampling::PunctualDirectLightSample(sampledDirectionWorld, incidentRadiance, FLT_MAX, true, light.CastShadow);
+		result.PdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
 		return result;
-	}
-
-	LightSampling::DirectLightSample SampleLocalAreaLight(
-	    float3 positionWorld,
-	    float3 samplePositionWorld,
-	    float3 emitterNormalWorld,
-	    float3 emittedRadiance,
-	    float pdfA,
-	    float range,
-	    float3 attenuationCoefficients)
-	{
-		const float sampleDistance = length(samplePositionWorld - positionWorld);
-		const float rangeAttenuation = PunctualLights::ComputeRangeAttenuation(sampleDistance, range);
-		const float attenuationCorrection = PunctualLights::ComputeAreaDistanceAttenuationCorrection(sampleDistance, attenuationCoefficients);
-		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, emitterNormalWorld, emittedRadiance, pdfA, rangeAttenuation * attenuationCorrection);
 	}
 
 	LightSampling::DirectLightSample SamplePointLight(float3 positionWorld, uint lightIndex, float2 sample)
 	{
 		const PointLightGpuData light = PointLights[lightIndex];
-		float distanceToLight = 0.0f;
-		const float3 centerDirectionWorld = PunctualLights::DirectionToLight(positionWorld, light.Position, distanceToLight);
-		const float radius = light.Radius;
 		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity);
-		if (radius <= 1.0e-4f)
-		{
-			const float distanceAttenuation = PunctualLights::ComputePunctualDistanceAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
-			const float3 incidentRadiance = intensity * distanceAttenuation;
 
-			return LightSampling::PunctualDirectLightSample(centerDirectionWorld, incidentRadiance, distanceToLight, false);
+		if (light.Radius <= MinimumEmitterRadius)
+		{
+			const float distanceToLight = distance(light.Position, positionWorld);
+			const float attenuation = PunctualLights::ComputePunctualAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+			return LightSampling::PunctualDirectLightSample(light.Position - positionWorld, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
-		const float3 samplePositionWorld = CommonSampling::SampleSpherePoint(light.Position, radius, positionWorld - light.Position, sample);
-		const float3 normalWorld = SafeNormalize(samplePositionWorld - light.Position);
-		const float sphereArea = 4.0f * PI * radius * radius;
-		const float3 emittedRadiance = intensity / max(PI * radius * radius, 1.0e-4f);
-		const float pdfA = rcp(max(sphereArea, 1.0e-4f));
-
-		return SampleLocalAreaLight(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, pdfA, light.Range, light.DistanceAttenuationCoefficients);
+		const float3 emitterNormalWorld = CommonSampling::SampleSphereDirection(positionWorld - light.Position, sample);
+		const float3 samplePositionWorld = light.Position + emitterNormalWorld * light.Radius;
+		const float crossSection = PI * light.Radius * light.Radius;
+		const float attenuation = PunctualLights::ComputeAreaAttenuation(distance(samplePositionWorld, positionWorld), light.Range, light.DistanceAttenuationCoefficients);
+		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, emitterNormalWorld, intensity * attenuation / crossSection, rcp(4.0f * crossSection), light.CastShadow);
 	}
 
 	LightSampling::DirectLightSample SampleSpotLight(float3 positionWorld, uint lightIndex, float2 sample)
 	{
 		const SpotLightGpuData light = SpotLights[lightIndex];
-		float distanceToLight = 0.0f;
-		const float3 centerDirectionWorld = PunctualLights::DirectionToLight(positionWorld, light.Position, distanceToLight);
 		const float3 lightDirectionWorld = normalize(light.Direction);
-		const float radius = light.Radius;
-		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity);
-		if (radius <= 1.0e-4f)
-		{
-			const float3 lightToSurfaceDirection = -centerDirectionWorld;
-			const float distanceAttenuation = PunctualLights::ComputePunctualDistanceAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
-			const float angularAttenuation = PunctualLights::ComputeSpotAngularAttenuation(lightToSurfaceDirection, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
-			const float3 incidentRadiance = intensity * distanceAttenuation * angularAttenuation;
+		const bool bPunctual = light.Radius <= MinimumEmitterRadius;
+		const float3 samplePositionWorld = bPunctual ? light.Position : CommonSampling::SampleDiskPoint(light.Position, lightDirectionWorld, light.Radius, sample);
+		const float3 lightToSurface = positionWorld - samplePositionWorld;
+		const float distanceToLight = length(lightToSurface);
+		const float angularAttenuation = PunctualLights::ComputeSpotAngularAttenuation(lightToSurface, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
+		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity) * angularAttenuation;
 
-			return LightSampling::PunctualDirectLightSample(centerDirectionWorld, incidentRadiance, distanceToLight, false);
+		if (bPunctual)
+		{
+			const float attenuation = PunctualLights::ComputePunctualAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+			return LightSampling::PunctualDirectLightSample(-lightToSurface, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
-		const float3 samplePositionWorld = CommonSampling::SampleDiskPoint(light.Position, lightDirectionWorld, radius, sample);
-		const float3 surfaceToSample = samplePositionWorld - positionWorld;
-		const float distanceToSample = length(surfaceToSample);
-		const float3 sampledDirectionWorld = distanceToSample > 1.0e-4f ? surfaceToSample / distanceToSample : centerDirectionWorld;
-		const float angularAttenuation = PunctualLights::ComputeSpotAngularAttenuation(-sampledDirectionWorld, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
-		const float diskArea = PI * radius * radius;
-		const float3 emittedRadiance = intensity * angularAttenuation / max(diskArea, 1.0e-4f);
-		const float pdfA = rcp(max(diskArea, 1.0e-4f));
-
-		return SampleLocalAreaLight(positionWorld, samplePositionWorld, lightDirectionWorld, emittedRadiance, pdfA, light.Range, light.DistanceAttenuationCoefficients);
+		const float diskArea = PI * light.Radius * light.Radius;
+		const float attenuation = PunctualLights::ComputeAreaAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, lightDirectionWorld, intensity * attenuation / diskArea, rcp(diskArea), light.CastShadow);
 	}
 
 	LightSampling::DirectLightSample SampleRectLight(float3 positionWorld, uint lightIndex, float2 sample)
 	{
 		const RectLightGpuData light = RectLights[lightIndex];
-		const float width = light.Width;
-		const float height = light.Height;
-		const float area = width * height;
-
 		const float3 normalWorld = normalize(light.Direction);
-		float3 tangentWorld = light.Tangent - normalWorld * dot(light.Tangent, normalWorld);
-		tangentWorld = normalize(tangentWorld);
-		const float3 bitangentWorld = normalize(cross(normalWorld, tangentWorld));
-		const float3 samplePositionWorld = light.Position + tangentWorld * ((sample.x - 0.5f) * width) + bitangentWorld * ((sample.y - 0.5f) * height);
+		const float3 tangentWorld = normalize(light.Tangent - normalWorld * dot(light.Tangent, normalWorld));
+		const float3 bitangentWorld = cross(normalWorld, tangentWorld);
+		const float2 offset = (sample - 0.5f) * float2(light.Width, light.Height);
+		const float3 samplePositionWorld = light.Position + tangentWorld * offset.x + bitangentWorld * offset.y;
 		const float3 emittedRadiance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Luminance);
-		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, rcp(area), 1.0f);
+		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, rcp(light.Width * light.Height), light.CastShadow);
 	}
 }
-
-#endif
