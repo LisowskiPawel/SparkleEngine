@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Presentation/RhiFrameLatencyMarker.h"
+#include "RHI/Public/Interop/RhiFrameLatencyMarker.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <cstdint>
@@ -8,7 +8,7 @@
 
 struct RhiAdapterIdentity;
 
-enum class ERhiInterposerInterfaceKind : std::uint8_t
+enum class RhiInterposerInterfaceKind : std::uint8_t
 {
 	GraphicsDevice = 0,
 	GraphicsQueue,
@@ -42,10 +42,10 @@ using RhiVulkanExtensionRequirementsCallback = RhiVulkanExtensionRequirements (*
 
 // On replacement, UpgradeInterface transfers one native-interface ownership
 // reference to the caller. ResolveNativeInterface does the same.
-using RhiInterfaceUpgradeCallback = bool (*)(ERhiInterposerInterfaceKind kind, void** nativeInterface, void* userData) noexcept;
-using RhiInterfaceResolveCallback = bool (*)(ERhiInterposerInterfaceKind kind, void* externalInterface, void** nativeInterface, void* userData) noexcept;
+using RhiInterfaceUpgradeCallback = bool (*)(RhiInterposerInterfaceKind kind, void** nativeInterface, void* userData) noexcept;
+using RhiInterfaceResolveCallback = bool (*)(RhiInterposerInterfaceKind kind, void* externalInterface, void** nativeInterface, void* userData) noexcept;
 using RhiPresentationReadyCallback = void (*)(bool bReady, void* userData) noexcept;
-using RhiFrameMarkerCallback = void (*)(ERhiFrameLatencyMarker marker, std::uint64_t frameId, void* userData) noexcept;
+using RhiFrameMarkerCallback = void (*)(RhiFrameLatencyMarker marker, std::uint64_t frameId, void* userData) noexcept;
 using RhiRuntimeShutdownCallback = void (*)(void* userData) noexcept;
 
 struct RhiInterposerHooks final

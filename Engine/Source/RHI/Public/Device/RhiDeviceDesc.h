@@ -4,9 +4,9 @@
 #include "RHI/Public/Interop/RhiInterposerHooks.h"
 class RhiExternalCapture;
 
-struct RhiDeviceLaunch final
+struct RhiDeviceDesc final
 {
-	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
+	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
 	RhiInterposerHooks InterposerHooks;
 	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	RhiExternalCapture* ExternalCapture = nullptr;

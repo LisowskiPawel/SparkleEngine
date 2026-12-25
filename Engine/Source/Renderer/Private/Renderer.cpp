@@ -1,6 +1,8 @@
+// The renderer as the rest of the engine sees it: the single entry point for submitting frames and making requests of it.
+
 #include "Renderer/Public/Renderer.h"
 
-#include "Concurrency/RenderCoordinator.h"
+#include "Concurrency/RenderThread.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "RendererExternalRuntime.h"
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
@@ -17,12 +19,11 @@ public:
 	}
 
 	RendererExternalRuntime ExternalRuntime;
-	std::optional<RenderCoordinator> Coordinator;
+	std::optional<RenderThread> Thread;
 };
 
-std::unique_ptr<Renderer> Renderer::Create(Window& window, RendererGraphicsLaunch graphicsLaunch, RendererExecutionConfig config)
+std::unique_ptr<Renderer> Renderer::Create(Window& window, const RendererGraphicsLaunch& graphicsLaunch, const TaskLanes& tasks, bool bUiRenderPackets)
 {
-	config.Validate();
 	auto state = std::make_unique<RendererFacadeState>(graphicsLaunch);
 	window.PollEvents();
 	if (window.ShouldClose())
@@ -30,7 +31,7 @@ std::unique_ptr<Renderer> Renderer::Create(Window& window, RendererGraphicsLaunc
 		return {};
 	}
 
-	state->Coordinator.emplace(window, config, state->ExternalRuntime.GetDeviceLaunch());
+	state->Thread.emplace(window, state->ExternalRuntime.GetDeviceDesc(), tasks, bUiRenderPackets);
 	return std::unique_ptr<Renderer>(new Renderer(std::move(state)));
 }
 
@@ -43,42 +44,32 @@ Renderer::~Renderer() noexcept = default;
 
 void Renderer::SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept
 {
-	m_state->Coordinator->SubmitViewportRequest(request);
+	m_state->Thread->SubmitViewportRequest(request);
 }
 
 ViewportPresentationSnapshot Renderer::GetViewportPresentation() const
 {
-	return m_state->Coordinator->GetViewportPresentation();
-}
-
-EngineRenderingSettingsState Renderer::CaptureRenderingSettings() const
-{
-	return m_state->Coordinator->CaptureRenderingSettings();
+	return m_state->Thread->GetViewportPresentation();
 }
 
 CVarControlResult Renderer::ExecuteConsoleVariables(CVarControlRequest request)
 {
-	return m_state->Coordinator->ExecuteConsoleVariables(std::move(request));
+	return m_state->Thread->ExecuteConsoleVariables(std::move(request));
 }
 
 void Renderer::ReloadShaders()
 {
-	m_state->Coordinator->ReloadShaders();
+	m_state->Thread->ReloadShaders();
 }
 
 void Renderer::SubmitRenderFrame(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta) noexcept
 {
-	m_state->Coordinator->StageFrameSubmission(std::move(submission), unscaledDelta);
+	m_state->Thread->StageFrameSubmission(std::move(submission), unscaledDelta);
 }
 
 void Renderer::SubmitUiRenderPacket(UiRenderPacket packet) noexcept
 {
-	m_state->Coordinator->StageUiRenderPacket(std::move(packet));
-}
-
-void Renderer::SubmitRenderingSettings(EngineRenderingSettingsState settings) noexcept
-{
-	m_state->Coordinator->SubmitRenderingSettings(settings);
+	m_state->Thread->StageUiRenderPacket(std::move(packet));
 }
 
 void Renderer::BeginSimulationFrame(std::uint64_t frameId) noexcept
@@ -93,18 +84,18 @@ void Renderer::EndSimulationFrame(std::uint64_t frameId) noexcept
 
 std::future<RhiCaptureReadback> Renderer::RequestViewportCapture()
 {
-	return m_state->Coordinator->RequestViewportCapture();
+	return m_state->Thread->RequestViewportCapture();
 }
 
 void Renderer::OnRender() noexcept
 {
-	m_state->Coordinator->RenderFrame();
+	m_state->Thread->RenderFrame();
 }
 
 ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
 	#if SPARKLE_WITH_EXTERNAL_CAPTURE
-	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceLaunch().ExternalCapture;
+	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceDesc().ExternalCapture;
 	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
 	#else
 	return {};
@@ -113,5 +104,5 @@ ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 
 void Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept
 {
-	m_state->Coordinator->RequestExternalCapture(viewportGeneration);
+	m_state->Thread->RequestExternalCapture(viewportGeneration);
 }

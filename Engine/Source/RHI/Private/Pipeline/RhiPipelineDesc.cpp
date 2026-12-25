@@ -62,7 +62,7 @@ bool RhiVertexInputDeclaration::operator==(const RhiVertexInputDeclaration& othe
 	return true;
 }
 
-bool GraphicsPipelineDesc::IsValidSampleCount(std::uint8_t sampleCount) noexcept
+bool RhiGraphicsPipelineDesc::IsValidSampleCount(std::uint8_t sampleCount) noexcept
 {
 	const bool bSmallCount = sampleCount == 1 || sampleCount == 2;
 	const bool bLargeCount = sampleCount == 4 || sampleCount == 8;

@@ -2,7 +2,7 @@
 #include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
 #include <cstdint>
 #include <unordered_map>
@@ -37,7 +37,7 @@ namespace RhiPipelineDescValidation
 	}
 }
 
-void RhiContract::ValidateGraphicsPipelineDesc(const GraphicsPipelineDesc& desc)
+void RhiValidation::ValidateGraphicsPipelineDesc(const RhiGraphicsPipelineDesc& desc)
 {
 	RhiPipelineDescValidation::Require(desc.BindingLayout != nullptr, "Graphics pipeline requires a binding layout.");
 	RhiPipelineDescValidation::RequireShaderStage(desc.VertexShader, ShaderStage::Vertex, "Graphics pipeline requires a valid vertex shader stage.");
@@ -54,7 +54,7 @@ void RhiContract::ValidateGraphicsPipelineDesc(const GraphicsPipelineDesc& desc)
 	RhiPipelineDescValidation::Require(desc.VertexInput.BindingCount <= desc.VertexInput.Bindings.size(), "Graphics pipeline vertex binding count exceeds descriptor capacity.");
 	RhiPipelineDescValidation::Require(desc.VertexInput.ElementCount <= desc.VertexInput.Elements.size(), "Graphics pipeline vertex element count exceeds descriptor capacity.");
 
-	const bool bSampleCountValid = GraphicsPipelineDesc::IsValidSampleCount(desc.SampleCount);
+	const bool bSampleCountValid = RhiGraphicsPipelineDesc::IsValidSampleCount(desc.SampleCount);
 	RhiPipelineDescValidation::Require(bSampleCountValid, "Graphics pipeline sample count is unsupported by the neutral RHI contract.");
 
 	const bool bDepthValid = desc.Depth.IsValid();
@@ -92,13 +92,13 @@ void RhiContract::ValidateGraphicsPipelineDesc(const GraphicsPipelineDesc& desc)
 	}
 }
 
-void RhiContract::ValidateComputePipelineDesc(const ComputePipelineDesc& desc)
+void RhiValidation::ValidateComputePipelineDesc(const RhiComputePipelineDesc& desc)
 {
 	RhiPipelineDescValidation::Require(desc.BindingLayout != nullptr, "Compute pipeline requires a binding layout.");
 	RhiPipelineDescValidation::RequireShaderStage(desc.ComputeShader, ShaderStage::Compute, "Compute pipeline requires a valid compute shader stage.");
 }
 
-void RhiContract::ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& desc)
+void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDesc& desc)
 {
 	RhiPipelineDescValidation::Require(desc.GlobalBindingLayout != nullptr, "Ray-tracing pipeline requires a global binding layout.");
 	RhiPipelineDescValidation::Require(!desc.ShaderExports.empty(), "Ray-tracing pipeline requires shader exports.");
@@ -152,7 +152,7 @@ void RhiContract::ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& d
 	}
 }
 
-void RhiContract::ValidateRayTracingShaderTableDesc(const RayTracingShaderTableDesc& desc)
+void RhiValidation::ValidateRayTracingShaderTableDesc(const RhiRayTracingShaderTableDesc& desc)
 {
 	RhiPipelineDescValidation::Require(desc.Pipeline != nullptr, "Ray-tracing shader table requires a pipeline.");
 	RhiPipelineDescValidation::Require(desc.Generation != 0, "Ray-tracing shader table requires a nonzero generation.");
@@ -163,7 +163,7 @@ void RhiContract::ValidateRayTracingShaderTableDesc(const RayTracingShaderTableD
 	{
 		for (const std::string_view name : exports)
 		{
-			const RayTracingPipeline::RecordContract* contract = desc.Pipeline->FindRecordContract(name);
+			const RhiRayTracingPipeline::RecordContract* contract = desc.Pipeline->FindRecordContract(name);
 			RhiPipelineDescValidation::Require(contract != nullptr && contract->Stage == expectedStage, "Ray-tracing shader record references an export from the wrong table region.");
 		}
 	};

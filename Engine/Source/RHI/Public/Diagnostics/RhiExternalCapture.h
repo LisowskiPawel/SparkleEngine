@@ -39,7 +39,7 @@ class RhiExternalCaptureState;
 class SPARKLE_RHI_API RhiExternalCapture final
 {
 public:
-	RhiExternalCapture(ERhiBackendApi api, ExternalCaptureProvider provider);
+	RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider);
 	~RhiExternalCapture() noexcept;
 	RhiExternalCapture(const RhiExternalCapture&) = delete;
 	RhiExternalCapture& operator=(const RhiExternalCapture&) = delete;
@@ -55,8 +55,7 @@ public:
 	void Shutdown() noexcept;
 
 private:
-	friend class D3D12RenderDeviceServices;
-	friend class VulkanRenderDeviceServices;
+	friend class RhiDeviceResources;
 	void Bind(void* root, void* window) noexcept;
 	std::unique_ptr<RhiExternalCaptureState> m_state;
 };

@@ -1,6 +1,6 @@
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/UserStatePaths.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -69,14 +69,14 @@ public:
 
 static std::filesystem::path CreateCaptureArtifactPath(std::uint64_t requestId)
 {
-	const auto root = Filesystem::GetProductUserStatePaths().CapturesRoot / "ExternalCapture";
+	const auto root = Filesystem::GetUserStateRootPath() / "Captures" / "ExternalCapture";
 	std::filesystem::create_directories(root);
 
 	const auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
 	return root / std::format("capture-{}-{}-{}", GetCurrentProcessId(), timestamp, requestId);
 }
 
-RhiExternalCapture::RhiExternalCapture(ERhiBackendApi api, ExternalCaptureProvider provider) :
+RhiExternalCapture::RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider) :
 	m_state(std::make_unique<RhiExternalCaptureState>())
 {
 	auto& state = *m_state;

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class ERhiFrameLatencyMarker : std::uint8_t
+enum class RhiFrameLatencyMarker : std::uint8_t
 {
 	SimulationStart = 0,
 	SimulationEnd,

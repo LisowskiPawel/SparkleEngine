@@ -9,10 +9,10 @@
 #include <memory>
 #include <span>
 
+class DynamicRhi;
 class RhiCommandList;
-class RenderDeviceServices;
-class RhiInteropService;
-enum class ResourceState : std::uint8_t;
+class RhiDeviceResources;
+enum class RhiResourceState : std::uint8_t;
 struct NativeTextureViewInfo;
 struct RhiCapabilities;
 
@@ -36,13 +36,13 @@ protected:
 	explicit RhiDescriptorService(const RhiCapabilities& capabilities) noexcept;
 
 private:
-	friend class RenderDeviceServices;
+	friend class RhiDeviceResources;
 	friend class RhiBindingSet;
 	virtual RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) = 0;
 	virtual void ReleaseDescriptorTable(RhiDescriptorTableHandle table) noexcept = 0;
-	friend class RhiInteropService;
+	friend class DynamicRhi;
 	virtual void BeginFrame(std::uint32_t frameIndex) noexcept = 0;
-	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept = 0;
+	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept = 0;
 
 	const RhiCapabilities& m_capabilities;
 };

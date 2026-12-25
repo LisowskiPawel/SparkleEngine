@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Formats/CompareOp.h"
+#include "RHI/Public/Resources/RhiCompareOp.h"
 #include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/RHIAPI.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
@@ -11,14 +11,14 @@
 class RhiBindingLayout;
 struct ResolvedShader;
 
-enum class ERhiCullMode : std::uint8_t
+enum class RhiCullMode : std::uint8_t
 {
 	None = 0,
 	Front = 1,
 	Back = 2,
 };
 
-enum class ERhiFrontFaceWinding : std::uint8_t
+enum class RhiFrontFaceWinding : std::uint8_t
 {
 	Clockwise = 0,
 	CounterClockwise = 1,
@@ -96,8 +96,8 @@ struct RhiBlendState
 struct RhiRasterizerState
 {
 	RhiFillMode FillMode = RhiFillMode::Solid;
-	ERhiCullMode CullMode = ERhiCullMode::Back;
-	ERhiFrontFaceWinding FrontFaceWinding = ERhiFrontFaceWinding::Clockwise;
+	RhiCullMode CullMode = RhiCullMode::Back;
+	RhiFrontFaceWinding FrontFaceWinding = RhiFrontFaceWinding::Clockwise;
 	bool bDepthClipEnable = true;
 
 	bool operator==(const RhiRasterizerState&) const noexcept = default;
@@ -107,7 +107,7 @@ struct RhiDepthState
 {
 	bool bDepthEnable = true;
 	bool bDepthWriteEnable = true;
-	CompareOp DepthFunc = CompareOp::Less;
+	RhiCompareOp DepthFunc = RhiCompareOp::Less;
 
 	SPARKLE_RHI_API bool IsValid() const noexcept;
 
@@ -119,11 +119,11 @@ struct RhiStencilState
 	bool bStencilEnable = false;
 	std::uint8_t StencilReadMask = 0xFF;
 	std::uint8_t StencilWriteMask = 0xFF;
-	CompareOp FrontFaceStencilFunc = CompareOp::Always;
+	RhiCompareOp FrontFaceStencilFunc = RhiCompareOp::Always;
 	RhiStencilOp FrontFaceStencilFailOp = RhiStencilOp::Keep;
 	RhiStencilOp FrontFaceStencilDepthFailOp = RhiStencilOp::Keep;
 	RhiStencilOp FrontFaceStencilPassOp = RhiStencilOp::Keep;
-	CompareOp BackFaceStencilFunc = CompareOp::Always;
+	RhiCompareOp BackFaceStencilFunc = RhiCompareOp::Always;
 	RhiStencilOp BackFaceStencilFailOp = RhiStencilOp::Keep;
 	RhiStencilOp BackFaceStencilDepthFailOp = RhiStencilOp::Keep;
 	RhiStencilOp BackFaceStencilPassOp = RhiStencilOp::Keep;
@@ -164,7 +164,7 @@ struct RhiVertexInputDeclaration
 	SPARKLE_RHI_API bool operator==(const RhiVertexInputDeclaration& other) const noexcept;
 };
 
-struct GraphicsPipelineDesc
+struct RhiGraphicsPipelineDesc
 {
 	const RhiBindingLayout* BindingLayout = nullptr;
 	const ResolvedShader* VertexShader = nullptr;
@@ -181,12 +181,12 @@ struct GraphicsPipelineDesc
 	std::uint8_t SampleCount = 1;
 	const wchar_t* DebugName = L"RHI_GraphicsPipeline";
 
-	bool operator==(const GraphicsPipelineDesc&) const noexcept = default;
+	bool operator==(const RhiGraphicsPipelineDesc&) const noexcept = default;
 
 	static SPARKLE_RHI_API bool IsValidSampleCount(std::uint8_t sampleCount) noexcept;
 };
 
-struct ComputePipelineDesc
+struct RhiComputePipelineDesc
 {
 	const RhiBindingLayout* BindingLayout = nullptr;
 	const ResolvedShader* ComputeShader = nullptr;

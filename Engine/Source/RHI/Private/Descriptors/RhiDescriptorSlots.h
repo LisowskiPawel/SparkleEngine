@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/Frame/RhiFrameConstants.h"
+#include "RHI/Public/Device/RhiFrameConstants.h"
 
 #include <array>
 #include <cstdint>

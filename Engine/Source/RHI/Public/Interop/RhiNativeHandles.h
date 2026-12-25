@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RHI/Public/Core/RhiBackendApi.h"
+
 #include <cstdint>
 
 struct NativeGraphicsDeviceHandle
@@ -16,6 +18,15 @@ struct NativeGraphicsQueueHandle
 	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
 };
 
+struct RhiNativeDeviceQueueInterop final
+{
+	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
+	NativeGraphicsDeviceHandle Device = {};
+	NativeGraphicsQueueHandle GraphicsQueue = {};
+
+	constexpr explicit operator bool() const noexcept { return Device.Value != nullptr && GraphicsQueue.Value != nullptr; }
+};
+
 struct NativeGraphicsCommandListHandle
 {
 	void* Value = nullptr;
@@ -29,8 +40,6 @@ struct NativeResourceHandle
 
 	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
 };
-
-using NativeTextureHandle = NativeResourceHandle;
 
 struct NativeTextureViewHandle
 {
