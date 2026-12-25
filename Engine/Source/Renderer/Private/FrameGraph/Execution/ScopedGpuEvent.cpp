@@ -1,10 +1,10 @@
-#include "Diagnostics/ScopedGpuScope.h"
+#include "FrameGraph/Execution/ScopedGpuEvent.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
 
 #include <utility>
 
-ScopedGpuScope::ScopedGpuScope(RhiCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color) noexcept
+ScopedGpuEvent::ScopedGpuEvent(RhiCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	if (label.empty() || !commands.SupportsDiagnosticScopes())
 	{
@@ -15,17 +15,17 @@ ScopedGpuScope::ScopedGpuScope(RhiCommandList& commands, std::string_view label,
 	m_commands = &commands;
 }
 
-ScopedGpuScope::~ScopedGpuScope() noexcept
+ScopedGpuEvent::~ScopedGpuEvent() noexcept
 {
 	Reset();
 }
 
-ScopedGpuScope::ScopedGpuScope(ScopedGpuScope&& other) noexcept :
+ScopedGpuEvent::ScopedGpuEvent(ScopedGpuEvent&& other) noexcept :
 	m_commands(std::exchange(other.m_commands, nullptr))
 {
 }
 
-ScopedGpuScope& ScopedGpuScope::operator=(ScopedGpuScope&& other) noexcept
+ScopedGpuEvent& ScopedGpuEvent::operator=(ScopedGpuEvent&& other) noexcept
 {
 	if (this != &other)
 	{
@@ -36,7 +36,7 @@ ScopedGpuScope& ScopedGpuScope::operator=(ScopedGpuScope&& other) noexcept
 	return *this;
 }
 
-void ScopedGpuScope::Reset() noexcept
+void ScopedGpuEvent::Reset() noexcept
 {
 	if (m_commands != nullptr)
 	{

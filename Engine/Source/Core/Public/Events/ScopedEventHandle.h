@@ -1,3 +1,5 @@
+// A subscription that ends when its holder lets go of it.
+
 #pragma once
 
 #include <memory>

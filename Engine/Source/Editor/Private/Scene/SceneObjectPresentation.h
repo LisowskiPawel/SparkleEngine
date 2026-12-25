@@ -1,3 +1,5 @@
+// How a scene object is named and symbolised wherever the editor lists it.
+
 #pragma once
 
 #include "Scene/SceneObjectSelection.h"
@@ -24,5 +26,5 @@ namespace SceneObjectPresentation
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index);
 	Entry BuildEntry(const WorldLightReadData& light, std::size_t index);
 	Entry BuildEntry(const WorldMeshReadData& mesh, std::size_t index);
-	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky, std::size_t index);
+	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky);
 }

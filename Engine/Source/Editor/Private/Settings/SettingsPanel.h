@@ -1,6 +1,8 @@
+// The settings window: where the user changes saved engine settings and learns when one needs a restart.
+
 #pragma once
 
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
+#include "Core/Public/Console/CVarControl.h"
 
 #include <functional>
 #include <string>
@@ -8,26 +10,22 @@
 class SettingsPanel final
 {
 public:
-	using CommitHandler = std::function<void(EngineRenderingSettingsState)>;
-	using CaptureHandler = std::function<EngineRenderingSettingsState()>;
+	// The executor outlives the panel.
+	SettingsPanel(const CVarControlExecutor& variables, std::function<void()> requestRestart);
 
-	SettingsPanel(CommitHandler commit, CaptureHandler capture, std::function<void()> requestRestart);
+	void Open() noexcept { m_bIsOpen = true; }
 
-	const EngineRenderingSettingsState& GetState() const noexcept { return m_state; }
-
-	void Open() noexcept;
 	void BuildUI(bool bDisableInteraction);
 
 private:
-	void Commit(EngineRenderingSettingsState draft);
+	void Submit(CVarControlRequest edits);
 	void DrawControls(bool bDisableInteraction);
 
-	EngineRenderingSettingsState m_state;
+	const CVarControlExecutor& m_variables;
+	// The adapter preference the device was created with; another value applies after a restart.
 	const bool m_bSessionPreferHighPerformanceAdapter;
-	CommitHandler m_commit;
-	CaptureHandler m_capture;
 	std::function<void()> m_restartHandler;
-	std::string m_saveError;
+	std::string m_editError;
 	std::string m_sectionFilter;
 	bool m_bIsOpen = false;
 };

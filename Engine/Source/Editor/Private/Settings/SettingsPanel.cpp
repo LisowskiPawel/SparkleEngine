@@ -1,62 +1,62 @@
-#include "Settings/SettingsPanel.h"
-#include "Icons/EditorGlyphs.h"
+// The settings window: where the user changes saved engine settings and learns when one needs a restart.
 
+#include "Settings/SettingsPanel.h"
+
+#include "Core/Public/Console/CVar.h"
+#include "Icons/EditorGlyphs.h"
+#include "Settings/ConsoleVariableWidgets.h"
 #include "Settings/Rendering/RenderingSettingsPanel.h"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
-#include <exception>
 #include <utility>
 
-SettingsPanel::SettingsPanel(CommitHandler commit, CaptureHandler capture, std::function<void()> requestRestart) :
-	m_state(capture()),
-	m_bSessionPreferHighPerformanceAdapter(m_state.bPreferHighPerformanceAdapter),
-	m_commit(std::move(commit)),
-	m_capture(std::move(capture)),
+static constexpr const char* AdapterPreferenceVariable = "r.PreferHighPerformanceAdapter";
+
+static CVarControlRequest MakeDefaultsRequest()
+{
+	CVarControlRequest request{.Operation = CVarControlOperation::Set};
+	for (const ConsoleVariableBase* variable : ConsoleVariableBase::GetRegistered())
+	{
+		if (variable->GetScope() == ConsoleVariableScope::UserSetting)
+		{
+			request.Entries.push_back({std::string(variable->GetName()), variable->GetDefaultValueAsString()});
+		}
+	}
+	return request;
+}
+
+SettingsPanel::SettingsPanel(const CVarControlExecutor& variables, std::function<void()> requestRestart) :
+	m_variables(variables),
+	m_bSessionPreferHighPerformanceAdapter(ReadConsoleVariableBool(AdapterPreferenceVariable)),
 	m_restartHandler(std::move(requestRestart))
 {
 }
 
-void SettingsPanel::Open() noexcept
+void SettingsPanel::Submit(CVarControlRequest edits)
 {
-	if (!m_bIsOpen)
+	if (!edits.Entries.empty())
 	{
-		m_state = m_capture();
-	}
-	m_bIsOpen = true;
-}
-
-void SettingsPanel::Commit(EngineRenderingSettingsState draft)
-{
-	try
-	{
-		m_commit(draft);
-		m_state = draft;
-		m_saveError.clear();
-	}
-	catch (const std::exception& error)
-	{
-		m_saveError = error.what();
+		m_editError = m_variables(std::move(edits)).Error;
 	}
 }
 
 void SettingsPanel::DrawControls(bool bDisableInteraction)
 {
-	if (!m_saveError.empty())
+	if (!m_editError.empty())
 	{
-		ImGui::TextWrapped("Settings were not saved: %s", m_saveError.c_str());
+		ImGui::TextWrapped("%s", m_editError.c_str());
 		ImGui::Dummy(ImVec2(0.0f, 4.0f));
 	}
+
+	CVarControlRequest edits{.Operation = CVarControlOperation::Set};
 	ImGui::BeginDisabled(bDisableInteraction);
-	auto draft = m_state;
-	const bool bEdited = DrawRenderingSettings(draft, m_sectionFilter);
+	DrawRenderingSettings(m_sectionFilter, edits);
 	ImGui::EndDisabled();
-	if (bEdited)
-	{
-		Commit(draft);
-	}
+
+	Submit(std::move(edits));
 }
 
 void SettingsPanel::BuildUI(bool bDisableInteraction)
@@ -77,7 +77,7 @@ void SettingsPanel::BuildUI(bool bDisableInteraction)
 		ImGui::BeginDisabled(bDisableInteraction);
 		if (ImGui::Button(EditorGlyphs::Label(EditorGlyphs::Reset, "Reset rendering defaults").c_str()))
 		{
-			Commit({});
+			Submit(MakeDefaultsRequest());
 		}
 		ImGui::EndDisabled();
 
@@ -86,7 +86,7 @@ void SettingsPanel::BuildUI(bool bDisableInteraction)
 		ImGui::InputTextWithHint("##SettingsSearch", searchHint.c_str(), &m_sectionFilter);
 		ImGui::Separator();
 
-		const bool bPendingRestart = m_bSessionPreferHighPerformanceAdapter != m_state.bPreferHighPerformanceAdapter;
+		const bool bPendingRestart = m_bSessionPreferHighPerformanceAdapter != ReadConsoleVariableBool(AdapterPreferenceVariable);
 		const float footerHeight = bPendingRestart ? ImGui::GetFrameHeightWithSpacing() : 0.0f;
 		if (ImGui::BeginChild("SettingsContent", ImVec2(0.0f, -footerHeight)))
 		{

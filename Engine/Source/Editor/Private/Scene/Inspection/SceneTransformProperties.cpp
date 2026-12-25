@@ -1,6 +1,10 @@
-#include "Scene/Inspection/SceneObjectProperties.h"
+// The inspector's controls for where an object sits in the world: its location, rotation and scale.
+
+#include "Scene/Inspection/SceneTransformProperties.h"
+
 #include "Assets/Public/Scene/Transform.h"
 #include "Scene/Transactions/EditorTransactionHistory.h"
+
 #include <imgui.h>
 
 static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float speed, float minimum, float maximum, const char* format)
@@ -41,9 +45,9 @@ void DrawTransformProperties(EntityId entity, const Transform& current, EditorTr
 		return;
 	}
 
-	auto location = current.GetTranslation();
-	auto rotationDegrees = Scale(current.GetRotationEuler(), DirectX::XMConvertToDegrees(1.0f));
-	auto scale = current.GetScale();
+	DirectX::XMFLOAT3 location = current.GetTranslation();
+	DirectX::XMFLOAT3 rotationDegrees = Scale(current.GetRotationEuler(), DirectX::XMConvertToDegrees(1.0f));
+	DirectX::XMFLOAT3 scale = current.GetScale();
 	const bool bMoved = EditVectorRow("Location", location, 0.05f, -500.0f, 500.0f, "%.3f");
 	const bool bRotated = EditVectorRow("Rotation", rotationDegrees, 0.1f, -360.0f, 360.0f, "%.2f");
 	const bool bScaled = EditVectorRow("Scale", scale, 0.01f, 0.001f, 100.0f, "%.3f");
@@ -52,7 +56,7 @@ void DrawTransformProperties(EntityId entity, const Transform& current, EditorTr
 	const bool bPlacementChanged = bMoved || bRotated;
 	if (bPlacementChanged || bScaled)
 	{
-		const auto rotation = bRotated ? Scale(rotationDegrees, DirectX::XMConvertToRadians(1.0f)) : current.GetRotationEuler();
+		const DirectX::XMFLOAT3 rotation = bRotated ? Scale(rotationDegrees, DirectX::XMConvertToRadians(1.0f)) : current.GetRotationEuler();
 		history.Execute(SetLocalTransformCommand{entity, Transform(location, rotation, scale)}, SetLocalTransformCommand{entity, current}, SceneEditInteraction::Continuous);
 	}
 }

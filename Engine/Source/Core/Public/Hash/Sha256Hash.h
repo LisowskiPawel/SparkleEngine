@@ -1,3 +1,5 @@
+// Content identity: the cryptographic digest that names the exact bytes of a file or payload.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

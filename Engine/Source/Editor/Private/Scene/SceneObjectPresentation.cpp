@@ -1,3 +1,5 @@
+// How a scene object is named and symbolised wherever the editor lists it.
+
 #include "Scene/SceneObjectPresentation.h"
 
 #include "Icons/EditorGlyphs.h"
@@ -35,13 +37,13 @@ namespace SceneObjectPresentation
 
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index)
 	{
-		return {ResolveLabel(camera.Name, "Camera", index), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorGlyphs::Camera};
+		return {ResolveLabel(camera.Description.name, "Camera", index), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorGlyphs::Camera};
 	}
 
 	Entry BuildEntry(const WorldLightReadData& light, std::size_t index)
 	{
 		const auto [typeLabel, icon] = DescribeLight(light.Description.GetKind());
-		const auto& common = light.Description.common;
+		const SceneLightCommonDesc& common = light.Description.common;
 		return {ResolveLabel(common.name, typeLabel, index), typeLabel, {SceneObjectType::Light, light.Entity}, common.bVisible, icon};
 	}
 
@@ -53,7 +55,7 @@ namespace SceneObjectPresentation
 		return {ResolveLabel({}, "Mesh", index), typeLabel, {SceneObjectType::Mesh, mesh.Entity}, mesh.bVisible, icon};
 	}
 
-	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky, std::size_t)
+	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky)
 	{
 		return {sky ? "Sky" : "Sky (Engine Default)", "Sky", {SceneObjectType::Sky, EntityId{}}, !sky || sky->bEnabled, EditorGlyphs::Sky};
 	}

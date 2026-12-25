@@ -1,4 +1,4 @@
-#include "Passes/Scene/SceneVisualizationPasses.h"
+#include "Passes/Visualization/SceneVisualizationPasses.h"
 
 #include "Passes/RenderFrame.h"
 #include "Passes/Visualization/GBufferVisualization.h"

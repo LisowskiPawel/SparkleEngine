@@ -1,3 +1,5 @@
+// Identifies which scene object the user has selected.
+
 #pragma once
 
 #include "GameFramework/Public/World/EntityId.h"

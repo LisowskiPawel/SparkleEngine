@@ -2,9 +2,9 @@
 
 #include "Passes/RenderFrameGraphResources.h"
 #include "Passes/RenderFrame.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "Scene/Materials/MaterialEmissionControls.h"
+#include "Scene/Materials/MaterialEmissionCVars.h"
 #include "ShaderData/FrameUniformData.h"
 #include "Passes/Lighting/Sky/SkyUniformData.h"
 #include "View/RenderView.h"

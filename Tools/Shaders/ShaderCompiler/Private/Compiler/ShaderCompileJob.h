@@ -1,14 +1,18 @@
+// The unit of work in a shader cook: what one compile is asked for, what it yields and how it is identified.
+
 #pragma once
 
 #include "Compiler/ShaderReflection.h"
 #include "Contracts/ShaderContractCatalog.h"
 #include "RHI/Public/Shaders/ShaderTarget.h"
 
+#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>
 
 struct ShaderCookSettings;
+class ShaderSourceSnapshot;
 
 // DXIL keeps its authored registers. SPIR-V descriptors move to one binding number per declared identity.
 struct ShaderDescriptorBinding final
@@ -42,3 +46,6 @@ struct ShaderCompileResult final
 };
 
 std::string DescribeShaderCompileJob(const ShaderCompileJob& job);
+
+// Identifies everything that shaped one compile: its arguments, bindings and every source file it reached.
+std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileResult& result, ShaderSourceSnapshot& sources, std::uint64_t compilerVersion);

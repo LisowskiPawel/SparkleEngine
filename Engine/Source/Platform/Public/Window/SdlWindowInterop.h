@@ -1,3 +1,5 @@
+// Lets modules that integrate SDL themselves reach the window's SDL handle and raw events.
+
 #pragma once
 
 #include "Platform/Public/PlatformAPI.h"

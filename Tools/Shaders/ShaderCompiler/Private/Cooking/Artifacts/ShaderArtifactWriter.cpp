@@ -1,8 +1,9 @@
-#include "Cooking/Publication/ShaderArtifactWriter.h"
+// Encodes the runtime shader map and code library, merging new compiles with entries kept from the accepted set.
+
+#include "Cooking/Artifacts/ShaderArtifactWriter.h"
 
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 #include "Core/Public/Hash/FnvHash.h"
@@ -15,7 +16,6 @@
 #include <map>
 #include <span>
 #include <string_view>
-#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -42,7 +42,7 @@ namespace ShaderArtifactWriter
 
 		void AddBinding(std::string_view name, CookedShaderResourceBindingRecord binding)
 		{
-			const auto reference = AddString(name);
+			const ShaderMapStringRef reference = AddString(name);
 			binding.NameOffsetInBytes = reference.OffsetInBytes;
 			binding.NameSizeInBytes = reference.SizeInBytes;
 			Bindings.push_back(binding);
@@ -71,8 +71,8 @@ namespace ShaderArtifactWriter
 
 	static void AppendCompiledEntry(ArtifactTables& tables, const ShaderCompileJob& job, const ShaderCompileResult& result, std::uint64_t compilerVersion)
 	{
-		const auto& registration = job.Shader.Registration;
-		const auto& rayTracing = registration.RayTracing;
+		const ShaderRegistrationDesc& registration = job.Shader.Registration;
+		const RayTracingShaderMetadata& rayTracing = registration.RayTracing;
 		GlobalShaderMapEntry entry{};
 		entry.ShaderType = registration.TypeId;
 		entry.Target = job.Target;
@@ -92,7 +92,7 @@ namespace ShaderArtifactWriter
 		entry.CodegenTarget = tables.AddString(GetShaderTargetName(job.Target));
 		AppendEntry(tables, entry, {result.Bytecode.data(), result.Bytecode.size()});
 		tables.BeginReflection(result.Reflection.Bindings.size());
-		for (const auto& binding : result.Reflection.Bindings)
+		for (const ShaderReflectionResourceBinding& binding : result.Reflection.Bindings)
 		{
 			tables.AddBinding(binding.Name, {.Kind = binding.Kind, .Dimension = binding.Dimension, .Set = binding.Set, .Slot = binding.Slot, .ArrayCount = binding.ArrayCount});
 		}
@@ -107,11 +107,11 @@ namespace ShaderArtifactWriter
 		// GlobalShaderMap::Open admits every code reference against this library.
 		const ShaderBytecode code = library.GetBytecode(*library.Find(entry.CodeHash));
 		AppendEntry(tables, entry, code);
-		const auto bindings = map.GetResourceBindings(entry);
+		const std::span<const CookedShaderResourceBindingRecord> bindings = map.GetResourceBindings(entry);
 		tables.BeginReflection(bindings.size());
-		for (const auto& binding : bindings)
+		for (const CookedShaderResourceBindingRecord& binding : bindings)
 		{
-			const auto name = map.ResolveString({binding.NameOffsetInBytes, binding.NameSizeInBytes});
+			const std::string_view name = map.ResolveString({binding.NameOffsetInBytes, binding.NameSizeInBytes});
 			tables.AddBinding(name, binding);
 		}
 	}
@@ -152,14 +152,14 @@ namespace ShaderArtifactWriter
 		return tables;
 	}
 
-	static void WriteArtifacts(const std::filesystem::path& mapPath, const std::filesystem::path& libraryPath, const ArtifactTables& tables)
+	static void WriteTables(const std::filesystem::path& mapPath, const std::filesystem::path& libraryPath, const ArtifactTables& tables)
 	{
 		std::vector<CookedShaderCodeRecord> codeRecords;
 		codeRecords.reserve(tables.UniqueCode.size());
 		CookedShaderLibraryHeader libraryHeader{.RecordCount = static_cast<std::uint32_t>(tables.UniqueCode.size())};
 		for (const auto& [hash, code] : tables.UniqueCode)
 		{
-			const auto offset = libraryHeader.CodeBlobSizeInBytes;
+			const std::uint32_t offset = libraryHeader.CodeBlobSizeInBytes;
 			if (code.Size > (std::numeric_limits<std::uint32_t>::max)() - offset)
 			{
 				throw Diagnostics::Error("Cooked shader library exceeds its byte limit.");
@@ -169,18 +169,21 @@ namespace ShaderArtifactWriter
 			libraryHeader.CodeBlobSizeInBytes += size;
 		}
 
-		const auto mapArrays = std::tie(tables.Entries, tables.Reflection, tables.Bindings, tables.Strings);
+		// The hash covers the map arrays in file order, then the code records and the code they address.
 		std::uint64_t hash = Hash::kFnv64OffsetBasis;
 		const auto appendArray = [&hash](const auto& array)
 		{
-			const auto bytes = std::as_bytes(std::span(array));
+			const std::span<const std::byte> bytes = std::as_bytes(std::span(array));
 			hash = Hash::ContinueFnv1a64(hash, bytes.data(), bytes.size());
 		};
-		std::apply([&](const auto&... arrays) { (appendArray(arrays), ...); }, mapArrays);
+		appendArray(tables.Entries);
+		appendArray(tables.Reflection);
+		appendArray(tables.Bindings);
+		appendArray(tables.Strings);
 		appendArray(codeRecords);
 		for (const auto& entry : tables.UniqueCode)
 		{
-			const auto& code = entry.second;
+			const ShaderBytecode& code = entry.second;
 			hash = Hash::ContinueFnv1a64(hash, code.Data, code.Size);
 		}
 		libraryHeader.PublicationHash = Hash::FinalizeFnv1a64(hash);
@@ -192,31 +195,31 @@ namespace ShaderArtifactWriter
 			.ResourceBindingRecordCount = static_cast<std::uint32_t>(tables.Bindings.size()),
 			.StringTableSizeInBytes = static_cast<std::uint32_t>(tables.Strings.size())
 		};
-		std::apply([&](const auto&... arrays) { Files::WriteBinaryFile(mapPath, mapHeader, arrays...); }, mapArrays);
+		Files::WriteBinaryFile(mapPath, mapHeader, tables.Entries, tables.Reflection, tables.Bindings, tables.Strings);
 
 		Files::BinaryFileWriter library(libraryPath);
 		library.WriteValue(libraryHeader);
 		library.WriteArray(codeRecords);
 		for (const auto& entry : tables.UniqueCode)
 		{
-			const auto& code = entry.second;
+			const ShaderBytecode& code = entry.second;
 			library.WriteBytes(code.Data, code.Size);
 		}
 		library.Close();
 	}
+}
 
-	void Write(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, bool bRetainAcceptedEntries, const Files::FilePublication& map, const Files::FilePublication& library)
+void WriteShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCompileResult> results, bool bRetainAcceptedEntries, const Files::StagedFile& map, const Files::StagedFile& library)
+{
+	// Retained code is borrowed from this library through both map and library encoding.
+	CookedShaderLibrary existingLibrary;
+	GlobalShaderMap existingMap;
+	if (bRetainAcceptedEntries)
 	{
-		// Retained code is borrowed from this library through both map and library encoding.
-		CookedShaderLibrary existingLibrary;
-		GlobalShaderMap existingMap;
-		if (bRetainAcceptedEntries)
-		{
-			existingLibrary = CookedShaderLibrary::Open(library.PublishedPath);
-			existingMap = GlobalShaderMap::Open(map.PublishedPath, existingLibrary);
-		}
-
-		const ArtifactTables tables = BuildTables(plan, results, existingMap, existingLibrary);
-		WriteArtifacts(map.StagedPath, library.StagedPath, tables);
+		existingLibrary = CookedShaderLibrary::Open(library.FinalPath);
+		existingMap = GlobalShaderMap::Open(map.FinalPath, existingLibrary);
 	}
+
+	const ShaderArtifactWriter::ArtifactTables tables = ShaderArtifactWriter::BuildTables(plan, results, existingMap, existingLibrary);
+	ShaderArtifactWriter::WriteTables(map.StagedPath, library.StagedPath, tables);
 }

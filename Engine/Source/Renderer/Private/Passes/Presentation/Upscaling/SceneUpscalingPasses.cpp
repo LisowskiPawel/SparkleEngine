@@ -24,13 +24,13 @@ FrameGraphTextureHandle AddSceneUpscalingPass(
 	const FrameGraphTextureDesc resolvedColorDesc = FrameGraphTextureDesc::CreateColor("ResolvedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
 	const FrameGraphTextureHandle resolvedColor = graph.CreateTexture(resolvedColorDesc);
 
-	const EUpscalerProviderKind provider = method == SceneUpscalingMethod::Linear ? EUpscalerProviderKind::Linear : CVarUpscalerProvider.Get();
+	const UpscalerProviderKind provider = method == SceneUpscalingMethod::Linear ? UpscalerProviderKind::Linear : CVarUpscalerProvider.Get();
 	switch (provider)
 	{
-		case EUpscalerProviderKind::Linear:
+		case UpscalerProviderKind::Linear:
 			AddLinearUpscalePass(graph, inputColor, resolvedColor, outputExtent);
 			return resolvedColor;
-		case EUpscalerProviderKind::NvidiaDlss:
+		case UpscalerProviderKind::NvidiaDlss:
 		{
 			const UpscalerPassResources inputs{
 				.InputColor = inputColor,

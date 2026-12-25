@@ -1,3 +1,5 @@
+# Locates the external shader compiler SDKs the cook tool depends on and exposes them as link targets.
+
 set(DXC_SDK_ROOT "$ENV{VULKAN_SDK}" CACHE PATH "DXC SDK root")
 set(SPIRV_TOOLS_SDK_ROOT "$ENV{VULKAN_SDK}" CACHE PATH "SPIRV-Tools SDK root")
 if(SPARKLE_WITH_GPU_CRASH_DEBUGGING)

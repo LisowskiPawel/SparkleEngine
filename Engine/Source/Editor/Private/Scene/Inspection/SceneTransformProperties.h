@@ -1,3 +1,5 @@
+// The inspector's controls for where an object sits in the world: its location, rotation and scale.
+
 #pragma once
 
 #include "GameFramework/Public/World/EntityId.h"
