@@ -2,7 +2,7 @@
 
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "ShaderData/ViewUniformData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 
 class GBufferVisualizationCS final : public GlobalShader<GBufferVisualizationCS>
 {

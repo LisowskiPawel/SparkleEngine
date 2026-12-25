@@ -1,7 +1,7 @@
 #include "Passes/GBuffer/GBufferRenderTargets.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/GBuffer/GBufferFormats.h"

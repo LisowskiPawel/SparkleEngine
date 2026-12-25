@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Animation/AnimationEvaluationStorage.h"
+#include "World/AnimationEvaluationStorage.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"

@@ -9,10 +9,10 @@
 
 class GpuMesh;
 class GpuMeshCache;
-class RenderBindingLayout;
-class RenderCommandList;
+class RhiBindingLayout;
+class RhiCommandList;
 class RenderPassRuntimeCache;
-class RenderPipeline;
+class RhiPipeline;
 class ShaderParameterMetadata;
 struct GraphicsPipelineDesc;
 struct MaterialData;
@@ -37,7 +37,7 @@ public:
 	GBufferMeshPass(GBufferMeshPass&&) noexcept = default;
 
 	void MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const GraphicsPipelineDesc& passState);
-	void PrepareRasterPass(RenderCommandList& commandList) const;
+	void PrepareRasterPass(RhiCommandList& commandList) const;
 	void Draw(PassCommandContext& context, const GBufferShaderParameters& passParameters);
 
 private:
@@ -48,8 +48,8 @@ private:
 		std::uint32_t InstanceCount;
 		std::uint32_t MaterialSlot;
 		RhiDescriptorTableHandle MaterialTextures;
-		std::reference_wrapper<const RenderBindingLayout> BindingLayout;
-		std::reference_wrapper<const RenderPipeline> Pipeline;
+		std::reference_wrapper<const RhiBindingLayout> BindingLayout;
+		std::reference_wrapper<const RhiPipeline> Pipeline;
 	};
 
 	const GpuMesh* ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept;

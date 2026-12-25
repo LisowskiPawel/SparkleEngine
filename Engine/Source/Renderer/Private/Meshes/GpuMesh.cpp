@@ -2,7 +2,7 @@
 #include "Meshes/GpuMesh.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -15,7 +15,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshLogger, "Renderer.GpuMesh");
 
-GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderCommandList& commandList, GpuMeshPreparedData preparedData) :
+GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData) :
 	m_rhi(rhi),
 	m_source(std::move(preparedData.Source)),
 	m_handle(handle),
@@ -48,7 +48,7 @@ std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 	return source.Kind == SceneMeshKind::Skeletal ? std::span<const VertexSkinInfluence>(source.SkinInfluences) : std::span<const VertexSkinInfluence>{};
 }
 
-void GpuMesh::CreateVertexBuffer(RenderCommandList& commandList, const MeshData& meshData)
+void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
 	RhiResourceService& resources = m_rhi.GetResourceService();
 	const std::span<const VertexData> vertices{meshData.vertices};
@@ -66,7 +66,7 @@ void GpuMesh::CreateVertexBuffer(RenderCommandList& commandList, const MeshData&
 	}
 }
 
-void GpuMesh::CreateIndexBuffer(RenderCommandList& commandList, const MeshData& meshData)
+void GpuMesh::CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
 	RhiResourceService& resources = m_rhi.GetResourceService();
 	const std::span<const std::uint32_t> indices{meshData.indices};
@@ -84,14 +84,14 @@ void GpuMesh::CreateIndexBuffer(RenderCommandList& commandList, const MeshData& 
 	}
 }
 
-void GpuMesh::CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshPreparedData& preparedData)
+void GpuMesh::CreateSkinInfluenceBuffer(RhiCommandList& commandList, GpuMeshPreparedData& preparedData)
 {
 	const std::span<const VertexSkinInfluenceData> influences{preparedData.GpuSkinInfluences};
 
 	m_skinInfluences.Upload(m_rhi, commandList, std::as_bytes(influences), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_SkinInfluences", L"GpuMesh_SkinInfluencesUpload");
 }
 
-void GpuMesh::Bind(RenderCommandList& commandList) const noexcept
+void GpuMesh::Bind(RhiCommandList& commandList) const noexcept
 {
 	commandList.BindVertexBuffer(m_vertexBufferView);
 	commandList.BindIndexBuffer(m_indexBufferView);

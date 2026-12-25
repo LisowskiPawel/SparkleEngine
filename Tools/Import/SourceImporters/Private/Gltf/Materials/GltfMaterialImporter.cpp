@@ -52,13 +52,11 @@ namespace GltfMaterialImporter
 		properties.alphaMode = ReadAlphaMode(material.alpha_mode);
 		properties.alphaCutoff = material.alpha_cutoff;
 		properties.doubleSided = material.double_sided ? 1u : 0u;
-		if (material.has_pbr_metallic_roughness)
-		{
-			const auto& pbr = material.pbr_metallic_roughness;
-			properties.baseColor = DirectX::XMFLOAT4(pbr.base_color_factor);
-			properties.metallic = pbr.metallic_factor;
-			properties.roughness = pbr.roughness_factor;
-		}
+		// cgltf fills the glTF defaults when the material omits pbrMetallicRoughness.
+		const auto& pbr = material.pbr_metallic_roughness;
+		properties.baseColor = DirectX::XMFLOAT4(pbr.base_color_factor);
+		properties.metallic = pbr.metallic_factor;
+		properties.roughness = pbr.roughness_factor;
 		if (material.has_ior)
 		{
 			const float f0 = (material.ior.ior - 1.0f) / (material.ior.ior + 1.0f);

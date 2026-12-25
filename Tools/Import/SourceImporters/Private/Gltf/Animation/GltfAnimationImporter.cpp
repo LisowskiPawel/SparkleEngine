@@ -35,7 +35,8 @@ namespace GltfAnimationImporter
 
 	static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size_t index)
 	{
-		const auto source = GltfCoordinateConverter::ConvertRotationComponents(GltfAccessorReader::ReadFloat4(output, index));
+		const auto components = GltfAccessorReader::ReadFloat4(output, index);
+		const auto source = GltfCoordinateConverter::ConvertRotationComponents(components);
 		const auto rotation = DirectX::XMLoadFloat4(&source);
 		if (DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) <= 1.0e-8f)
 		{

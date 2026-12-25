@@ -4,6 +4,7 @@
 
 int main()
 {
-	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath());
+	const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
+	SparkleTools::InitializeShowcasePaths(workspaceRoot);
 	return RunGameApplication();
 }

@@ -1,8 +1,8 @@
 #include "Frame/FramePipeline.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/RealTimePathTracerPasses.h"
 #include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstruction.h"
@@ -12,8 +12,9 @@
 #include "Passes/Presentation/Upscaling/SceneUpscalingPasses.h"
 #include "Passes/Scene/RayTracingScenePass.h"
 #include "Passes/Scene/SceneVisualizationPasses.h"
+#include "Providers/RayReconstructionSettings.h"
 #include "Scene/RenderScene.h"
-#include "Scene/RenderSceneFrameGraphBindings.h"
+#include "Passes/RenderSceneFrameGraphBindings.h"
 #include "View/RenderView.h"
 #include "Viewport/ViewportFrameProducts.h"
 
@@ -42,7 +43,10 @@ FrameGraphTextureHandle FramePipeline::AddSceneRenderingPasses(FrameGraph& graph
 
 	AddExposurePasses(graph, frame, settings, resources);
 	AddSceneVisualizationPasses(graph, frame, settings.RenderExtent, resources);
-	const FrameGraphTextureHandle sceneColor = AddRestirRayReconstructionPass(graph, frame, settings.RenderExtent, *m_imageProviders, resources);
+	if (ShouldUseRayReconstruction(frame.View.viewMode))
+	{
+		return AddRestirRayReconstructionPass(graph, settings, *m_imageProviders, resources);
+	}
 	const SceneUpscalingMethod upscalingMethod = ResolveSceneUpscalingMethod(frame.View.viewMode);
-	return AddSceneUpscalingPass(graph, settings, upscalingMethod, sceneColor, *m_imageProviders, resources);
+	return AddSceneUpscalingPass(graph, settings, upscalingMethod, resources.Transient.Scene.SceneColor, *m_imageProviders, resources);
 }

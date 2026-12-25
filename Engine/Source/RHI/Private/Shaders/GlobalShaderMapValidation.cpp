@@ -34,7 +34,8 @@ void GlobalShaderMap::ValidateEntryMetadata(const GlobalShaderMapEntry& entry) c
 		throw Diagnostics::Error("Global shader map entry contains an out-of-range metadata reference.");
 	}
 
-	const ShaderTypeId shaderType = BuildShaderTypeId(ResolveString(entry.ShaderName));
+	const auto shaderName = ResolveString(entry.ShaderName);
+	const ShaderTypeId shaderType = BuildShaderTypeId(shaderName);
 	if (shaderType != entry.ShaderType || ResolveString(entry.CodegenTarget) != GetShaderTargetName(entry.Target))
 	{
 		throw Diagnostics::Error("Global shader map entry contains inconsistent identity or target provenance.");

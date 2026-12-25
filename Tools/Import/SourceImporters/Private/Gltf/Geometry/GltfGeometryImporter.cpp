@@ -45,7 +45,8 @@ namespace GltfGeometryImporter
 			throw Diagnostics::Error("only uncompressed triangle lists are supported");
 		}
 		const auto* material = materialIndex == Assets::kInvalidCookedMaterialAssetIndex ? nullptr : &scene.materials[materialIndex];
-		return scene.AppendMeshPrimitive(GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive, material), meshIndex, primitiveIndex);
+		auto geometry = GltfMeshGeometryExtractor::ExtractMeshGeometry(primitive, material);
+		return scene.AppendMeshPrimitive(std::move(geometry), meshIndex, primitiveIndex);
 	}
 
 	static void ImportPrimitive(

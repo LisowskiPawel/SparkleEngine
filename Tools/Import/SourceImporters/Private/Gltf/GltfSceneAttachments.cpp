@@ -37,7 +37,8 @@ static Assets::CookedSceneCameraRecord ReadCamera(const cgltf_node& node, std::u
 	camera.fovYRadians = perspective.yfov;
 	camera.nearZ = perspective.znear;
 	camera.farZ = perspective.zfar;
-	WriteImportedSceneName(camera.name, ResolveAttachmentName(node.name, node.camera->name), "glTF camera", nodeIndex);
+	const auto attachmentName = ResolveAttachmentName(node.name, node.camera->name);
+	WriteImportedSceneName(camera.name, attachmentName, "glTF camera", nodeIndex);
 	DirectX::XMStoreFloat4x4(&camera.worldTransform, worldTransform);
 	return camera;
 }
@@ -73,7 +74,8 @@ static Assets::CookedSceneLightRecord ReadLight(const cgltf_node& node, std::uin
 	const auto forward = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
 	DirectX::XMStoreFloat3(&light.direction, DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(forward, worldTransform)));
 	DirectX::XMStoreFloat4x4(&light.worldTransform, worldTransform);
-	WriteImportedSceneName(light.name, ResolveAttachmentName(node.name, source.name), "glTF light", nodeIndex);
+	const auto attachmentName = ResolveAttachmentName(node.name, source.name);
+	WriteImportedSceneName(light.name, attachmentName, "glTF light", nodeIndex);
 	return light;
 }
 

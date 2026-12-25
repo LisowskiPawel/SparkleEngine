@@ -89,7 +89,8 @@ int RunGameApplication()
 			auto renderer = game.CreateRenderer(graphics, false);
 			while (renderer && game.BeginFrame())
 			{
-				game.UpdateFrame(*renderer, game.m_cameraInput.Collect());
+				const CameraInputIntent cameraIntent = game.m_cameraInput.Collect();
+				game.UpdateFrame(*renderer, cameraIntent);
 				renderer->OnRender();
 			}
 		});

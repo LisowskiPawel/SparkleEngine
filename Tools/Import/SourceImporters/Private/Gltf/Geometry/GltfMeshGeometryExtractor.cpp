@@ -83,7 +83,8 @@ namespace GltfMeshGeometryExtractor
 
 	static DirectX::XMFLOAT3 ReadNormal(const cgltf_accessor& normals, std::size_t index)
 	{
-		const auto normal = GltfCoordinateConverter::ConvertSpatialVector(GltfAccessorReader::ReadFloat3(normals, index));
+		const auto sourceNormal = GltfAccessorReader::ReadFloat3(normals, index);
+		const auto normal = GltfCoordinateConverter::ConvertSpatialVector(sourceNormal);
 		const auto direction = DirectX::XMLoadFloat3(&normal);
 		if (std::abs(DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(direction)) - 1.0f) > 1.0e-3f)
 		{
@@ -102,7 +103,8 @@ namespace GltfMeshGeometryExtractor
 		for (std::size_t index = 0; index < geometry.vertices.size(); ++index)
 		{
 			VertexData& vertex = geometry.vertices[index];
-			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(GltfAccessorReader::ReadFloat3(*attributes.Positions, index));
+			const auto sourcePosition = GltfAccessorReader::ReadFloat3(*attributes.Positions, index);
+			vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 			vertex.normal = ReadNormal(*attributes.Normals, index);
 			if (attributes.TextureCoordinates)
 			{
@@ -152,7 +154,8 @@ namespace GltfMeshGeometryExtractor
 		std::vector<DirectX::XMFLOAT4> authored(vertices.size());
 		for (std::size_t index = 0; index < vertices.size(); ++index)
 		{
-			const auto source = GltfCoordinateConverter::ConvertTangentFrame(GltfAccessorReader::ReadFloat4(*tangents, index));
+			const auto sourceTangent = GltfAccessorReader::ReadFloat4(*tangents, index);
+			const auto source = GltfCoordinateConverter::ConvertTangentFrame(sourceTangent);
 			const auto tangent = GltfTangentGeneration::BuildAuthoredTangent(source, vertices[index].normal);
 			if (!tangent)
 			{

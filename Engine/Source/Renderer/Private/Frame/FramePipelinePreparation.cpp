@@ -1,13 +1,13 @@
 #include "Frame/FramePipeline.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Resources/FrameHistory.h"
+#include "Passes/FrameHistory.h"
 #include "Scene/Preparation/RenderScenePreparation.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "Scene/RenderScene.h"
 #include "Textures/TextureCache.h"
 #include "View/RenderViewBuilder.h"
@@ -15,7 +15,7 @@
 
 void FramePipeline::UploadSceneAssets()
 {
-	RenderCommandList& graphicsCommandList = m_deviceServices.GetCurrentGraphicsCommandList();
+	RhiCommandList& graphicsCommandList = m_deviceServices.GetCurrentGraphicsCommandList();
 	m_gpuMeshCache->UploadReadyMeshes(graphicsCommandList);
 	m_textureCache->UpdateSceneTextures(m_deviceServices);
 }
@@ -34,7 +34,7 @@ RenderFrame& FramePipeline::PrepareRenderFrame(const RenderViewCameraData& camer
 	RenderFrame& frame = InitializeRenderFrame(unscaledDelta);
 	m_renderScenePreparation->Execute(*m_renderScene, frame.PreparedScene);
 	PrepareRenderView(frame, camera);
-	frame.PreparedScene.gpuBindings = &m_renderScene->UpdateGpuScene(frame.PreparedScene, frame.View, frame.FrameInFlightIndex);
+	frame.PreparedScene.gpuBindings = &m_renderScene->UpdateGpuScene(frame.PreparedScene, frame.View.meshBatches.RasterInstanceSlots, frame.FrameInFlightIndex);
 	return frame;
 }
 
@@ -59,7 +59,8 @@ void FramePipeline::PrepareRenderView(RenderFrame& frame, const RenderViewCamera
 			.ViewportRequest = m_viewportRenderRequest,
 			.RenderExtent = m_frameGraphSettings.RenderExtent,
 			.OutputExtent = m_frameGraphSettings.OutputExtent,
-			.FrameId = frame.FrameId
+			.FrameId = frame.FrameId,
+			.bTemporalJitter = m_imageProviders->HasTemporalResolve(m_viewportRenderRequest.ViewMode)
 		});
 
 	m_renderViewPreparation->Prepare(frame.PreparedScene, frame.View);

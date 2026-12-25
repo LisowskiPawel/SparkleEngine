@@ -3,9 +3,10 @@
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 
+#include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderData/MaterialTextureMappingData.h"
 
 class GBufferVS final : public GlobalShader<GBufferVS>

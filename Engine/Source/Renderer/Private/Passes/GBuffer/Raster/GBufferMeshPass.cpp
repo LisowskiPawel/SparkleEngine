@@ -4,12 +4,12 @@
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
-#include "Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "Scene/Materials/MaterialData.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "ShaderParameters/TypedPassParameterInstance.h"
+#include "FrameGraph/ShaderParameters/TypedPassParameterInstance.h"
 #include "View/RenderView.h"
 
 #include <cstddef>
@@ -33,7 +33,7 @@ GBufferMeshPass::GBufferMeshPass(GpuMeshCache& gpuMeshCache, const PreparedRende
 {
 }
 
-void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
+void GBufferMeshPass::PrepareRasterPass(RhiCommandList& commandList) const
 {
 	commandList.SetViewport(m_view.viewport);
 	commandList.SetScissorRect(m_view.scissorRect);
@@ -41,7 +41,7 @@ void GBufferMeshPass::PrepareRasterPass(RenderCommandList& commandList) const
 
 void GBufferMeshPass::Draw(PassCommandContext& context, const GBufferShaderParameters& passParameters)
 {
-	RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+	RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 	context.Resources.BindGlobalDescriptorState(commandList);
 
 	TypedPassParameterInstance<GBufferShaderParameters> drawParameters(GBufferShaderParameters::GetMetadata());

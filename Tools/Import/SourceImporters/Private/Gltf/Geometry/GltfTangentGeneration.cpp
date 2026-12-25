@@ -128,8 +128,9 @@ namespace GltfTangentGeneration
 			.m_setTSpaceBasic =
 			[](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)
 			{
+				// MikkTSpace bitangents follow increasing V, while glTF's V runs down the image, so the sign flips.
 				const auto index = MikkMesh::CornerIndex(face, corner);
-				GetMesh(context).CornerTangents[index] = {tangent[0], tangent[1], tangent[2], sign < 0.0f ? -1.0f : 1.0f};
+				GetMesh(context).CornerTangents[index] = {tangent[0], tangent[1], tangent[2], sign < 0.0f ? 1.0f : -1.0f};
 			}
 		};
 		const SMikkTSpaceContext context{.m_pInterface = &callbacks, .m_pUserData = &mesh};

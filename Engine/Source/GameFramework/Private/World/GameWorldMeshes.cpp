@@ -2,7 +2,7 @@
 
 #include "Assets/Public/Level/LevelDesc.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Level/Loading/SceneObjectOverrides.h"
+#include "Assets/SceneObjectOverrides.h"
 
 #include <utility>
 
