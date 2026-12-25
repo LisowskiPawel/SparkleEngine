@@ -1,15 +1,17 @@
+// The admitted shader catalog: every registered shader whose contract is valid, with the parameters it binds.
+
 #pragma once
 
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include <vector>
 
 struct ShaderContract final
 {
 	const ShaderRegistrationDesc& Registration;
-	const ShaderParameterStructDescriptor* parameterStruct = nullptr;
-	PassParameterLayout parameterLayout;
+	const ShaderParameterStructDesc* parameterStruct = nullptr;
+	ShaderParameterLayout parameterLayout;
 
 	ShaderTypeId GetTypeId() const noexcept { return Registration.TypeId; }
 };

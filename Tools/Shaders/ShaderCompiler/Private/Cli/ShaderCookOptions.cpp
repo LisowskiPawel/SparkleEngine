@@ -1,11 +1,19 @@
+// The cook tool's external inputs: turns what the user and the environment ask for into cook settings and output locations.
+
 #include "Cli/ShaderCookOptions.h"
 
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Cooking/ShaderCookSettings.h"
+#include "Core/Public/Environment/EnvironmentVariables.h"
+#include "Core/Public/Strings/StringUtils.h"
+#include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include <CLI/CLI.hpp>
 
 #include <map>
 #include <string>
+
+static constexpr int kExitCodeUsage = 1;
 
 static std::map<std::string, ShaderTarget> GetNamedTargets()
 {
@@ -18,7 +26,7 @@ static std::map<std::string, ShaderTarget> GetNamedTargets()
 	return targets;
 }
 
-void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
+static void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 {
 	cook.option_defaults()->group("Selection");
 	auto* shaderId = cook.add_option("--shader-id", settings.shaderId, "Cook one registered shader entry by shader ID.");
@@ -37,4 +45,30 @@ void ConfigureShaderCookOptions(CLI::App& cook, ShaderCookSettings& settings)
 	cook.add_flag("!--disable-optimizations", settings.bEnableOptimizations, "Build shaders without backend optimization passes.");
 	cook.add_option("--warnings-as-errors", settings.bTreatWarningsAsErrors, "Treat shader warnings as hard errors; on/true or off/false.");
 	cook.add_option("--strip-debug", settings.bStripDebugInfo, "Strip embedded debug info from final runtime binaries when supported; on/true or off/false.");
+}
+
+std::optional<int> ParseShaderCookOptions(int argc, char** argv, ShaderCookSettings& settings)
+{
+	CLI::App app("Cook typed shader registrations and export shader debug data.", "ShaderCompiler");
+	app.set_help_flag("-?,-h,--help", "Show help and exit.");
+	app.require_subcommand(1, 1);
+	CLI::App& cook = *app.add_subcommand("cook", "Compile typed shader registrations into GlobalShaderMap.smap and CookedShaderLibrary.slib.");
+	ConfigureShaderCookOptions(cook, settings);
+	try
+	{
+		app.parse(argc, app.ensure_utf8(argv));
+		return std::nullopt;
+	}
+	catch (const CLI::ParseError& result)
+	{
+		return app.exit(result) == 0 ? 0 : kExitCodeUsage;
+	}
+}
+
+void InitializeShaderCookPaths()
+{
+	std::string cookedRoot;
+	Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot);
+	const std::filesystem::path workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
+	SparkleTools::InitializeShowcasePaths(workspaceRoot, Strings::ToWide(cookedRoot));
 }

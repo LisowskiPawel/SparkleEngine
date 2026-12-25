@@ -1,4 +1,4 @@
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <algorithm>
 #include <cassert>
@@ -20,35 +20,35 @@ ShaderStageVisibility& operator|=(ShaderStageVisibility& lhs, ShaderStageVisibil
 	return lhs;
 }
 
-PassParameterLayout::PassParameterLayout() = default;
+ShaderParameterLayout::ShaderParameterLayout() = default;
 
-PassParameterLayout::PassParameterLayout(const char* debugName) :
+ShaderParameterLayout::ShaderParameterLayout(const char* debugName) :
 	m_debugName(debugName != nullptr ? debugName : "")
 {
 }
 
-const PassParameterDesc* PassParameterLayout::FindParameter(std::string_view name) const noexcept
+const ShaderParameterDesc* ShaderParameterLayout::FindParameter(std::string_view name) const noexcept
 {
-	const auto it = std::find_if(m_parameters.begin(), m_parameters.end(), [name](const PassParameterDesc& parameter) { return parameter.Name == name; });
+	const auto it = std::find_if(m_parameters.begin(), m_parameters.end(), [name](const ShaderParameterDesc& parameter) { return parameter.Name == name; });
 
 	return it != m_parameters.end() ? &(*it) : nullptr;
 }
 
-bool PassParameterLayout::MatchesDynamicParameters(const PassParameterLayout& other) const noexcept
+bool ShaderParameterLayout::MatchesDynamicParameters(const ShaderParameterLayout& other) const noexcept
 {
-	const auto isDynamic = [](const PassParameterDesc& parameter) { return parameter.Kind != ShaderParameterSemanticKind::SamplerSet; };
+	const auto isDynamic = [](const ShaderParameterDesc& parameter) { return parameter.Kind != ShaderParameterSemanticKind::SamplerSet; };
 	if (static_cast<std::size_t>(std::ranges::count_if(m_parameters, isDynamic)) != other.m_parameters.size())
 	{
 		return false;
 	}
 
-	for (const PassParameterDesc& lhs : m_parameters)
+	for (const ShaderParameterDesc& lhs : m_parameters)
 	{
 		if (!isDynamic(lhs))
 		{
 			continue;
 		}
-		const PassParameterDesc* const rhs = other.FindParameter(lhs.Name);
+		const ShaderParameterDesc* const rhs = other.FindParameter(lhs.Name);
 		if (rhs == nullptr)
 		{
 			return false;
@@ -63,11 +63,11 @@ bool PassParameterLayout::MatchesDynamicParameters(const PassParameterLayout& ot
 	return true;
 }
 
-std::uint32_t PassParameterLayout::AddParameter(PassParameterDesc parameter)
+std::uint32_t ShaderParameterLayout::AddParameter(ShaderParameterDesc parameter)
 {
 	assert(!parameter.Name.empty());
 	assert(parameter.ArrayCount > 0);
-	const auto existing = std::ranges::find_if(m_parameters, [&parameter](const PassParameterDesc& candidate) { return candidate.Name == parameter.Name; });
+	const auto existing = std::ranges::find_if(m_parameters, [&parameter](const ShaderParameterDesc& candidate) { return candidate.Name == parameter.Name; });
 	if (existing != m_parameters.end())
 	{
 		assert(existing->Kind == parameter.Kind);

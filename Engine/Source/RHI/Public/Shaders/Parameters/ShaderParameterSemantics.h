@@ -115,37 +115,3 @@ template <typename T> struct ShaderParameterSemanticTraits<UniformData<T>>
 	static constexpr ShaderParameterResourceDomain ResourceDomain = ShaderParameterResourceDomain::Uniform;
 	static constexpr ShaderParameterAccess Access = ShaderParameterAccess::None;
 };
-
-template <typename T> struct IsShaderParameterSemantic : std::false_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<ReadTexture> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<ReadBuffer> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<RWTexture> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<RWBuffer> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<SamplerSet> : std::true_type
-{
-};
-
-template <> struct IsShaderParameterSemantic<AccelerationStructure> : std::true_type
-{
-};
-
-template <typename T> struct IsShaderParameterSemantic<UniformData<T>> : std::true_type
-{
-};
-
-template <typename T> constexpr bool bIsShaderParameterSemanticV = IsShaderParameterSemantic<T>::value;

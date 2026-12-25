@@ -1,3 +1,5 @@
+// The identity of the compiler toolchain, so cooked shaders can be tied to the exact tools that produced them.
+
 #pragma once
 
 #include <cstdint>

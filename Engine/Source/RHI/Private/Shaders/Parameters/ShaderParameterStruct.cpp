@@ -1,13 +1,13 @@
-#include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterStruct.h"
 
 #include "Core/Public/Hash/FnvHash.h"
 
-ShaderParameterStructDescriptor ShaderParameterStructDescriptor::Build(
+ShaderParameterStructDesc ShaderParameterStructDesc::Build(
 	std::string_view name,
-	std::span<const ShaderParameterStructFieldDescriptor> fields,
-	std::span<const ShaderParameterValueDescriptor> values)
+	std::span<const ShaderParameterStructFieldDesc> fields,
+	std::span<const ShaderParameterValueDesc> values)
 {
-	ShaderParameterStructDescriptor descriptor;
+	ShaderParameterStructDesc descriptor;
 	descriptor.Name.assign(name);
 	descriptor.Fields.assign(fields.begin(), fields.end());
 	descriptor.Values.assign(values.begin(), values.end());
@@ -31,7 +31,7 @@ ShaderParameterStructDescriptor ShaderParameterStructDescriptor::Build(
 		}
 
 		descriptor.Fields.push_back(
-			ShaderParameterStructFieldDescriptor{
+			ShaderParameterStructFieldDesc{
 				.Parameter = {
 					.Name = descriptor.AutoParametersName,
 					.Kind = ShaderParameterSemanticKind::UniformData,

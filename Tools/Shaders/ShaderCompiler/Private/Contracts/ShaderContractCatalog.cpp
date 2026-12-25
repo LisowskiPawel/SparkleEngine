@@ -1,8 +1,10 @@
+// The admitted shader catalog: every registered shader whose contract is valid, with the parameters it binds.
+
 #include "Contracts/ShaderContractCatalog.h"
 
 #include "Compiler/ShaderSourceMounts.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
 
 #include <format>
 
@@ -41,7 +43,7 @@ ShaderContractCatalog BuildShaderContractCatalog()
 			throw Diagnostics::Error(std::format("Shader '{}' from '{}' has an invalid contract: {}.", registration.ShaderName, registration.SourcePath, error));
 		}
 		ShaderSourceMounts::ValidateVirtualPath(registration.SourcePath);
-		auto& shader = catalog.emplace_back(registration);
+		ShaderContract& shader = catalog.emplace_back(registration);
 		if (registration.GetParameterStructDescriptor)
 		{
 			shader.parameterStruct = &registration.GetParameterStructDescriptor();

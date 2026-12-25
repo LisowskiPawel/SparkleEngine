@@ -27,7 +27,7 @@ template <typename T> inline constexpr bool bIsSupportedShaderUniformV = std::di
 	struct StructName                                                                                                                                                    \
 	{                                                                                                                                                                    \
 		using ThisShaderParameterStruct = StructName;                                                                                                                    \
-		static const ::ShaderParameterStructDescriptor& GetShaderParameterStructDescriptor()                                                                             \
+		static const ::ShaderParameterStructDesc& GetShaderParameterStructDescriptor()                                                                             \
 		{                                                                                                                                                                \
 			static const auto descriptor = ::ShaderParameterDescriptorRegistry<ThisShaderParameterStruct>::BuildDescriptor(sizeof(#Prefix) > 1 ? #Prefix : #StructName); \
 			return descriptor;                                                                                                                                           \

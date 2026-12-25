@@ -1,4 +1,6 @@
-#include "Verification/ShaderParameterStructVerifier.h"
+// Guards the C++/shader binding contract: a compiled shader must expose exactly what its C++ parameters declare.
+
+#include "Compiler/ShaderParameterStructVerifier.h"
 
 #include "Compiler/ShaderCompileJob.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -41,7 +43,7 @@ namespace ShaderParameterVerification
 		return names[static_cast<std::size_t>(dimension)];
 	}
 
-	static std::optional<std::string> FindAutomaticValueMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
+	static std::optional<std::string> FindAutomaticValueMismatch(const ShaderParameterStructDesc& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
 	{
 		if (descriptor.Values.empty())
 		{
@@ -52,7 +54,7 @@ namespace ShaderParameterVerification
 		{
 			return bAllowUnreflectedDeclarations ? std::nullopt : std::optional(std::format("automatic parameter block '{}' has no reflected members", descriptor.AutoParametersName));
 		}
-		for (const auto& value : descriptor.Values)
+		for (const ShaderParameterValueDesc& value : descriptor.Values)
 		{
 			const auto member = std::ranges::find(block->Members, value.Name, &ShaderReflectionConstantBufferMember::Name);
 			const bool bSameOffset = member != block->Members.end() && member->OffsetInBytes == value.OffsetInBytes;
@@ -64,7 +66,7 @@ namespace ShaderParameterVerification
 		return std::nullopt;
 	}
 
-	static std::optional<std::string> FindBindingMismatch(const ShaderParameterStructFieldDescriptor& field, const ShaderReflectionResourceBinding& binding)
+	static std::optional<std::string> FindBindingMismatch(const ShaderParameterStructFieldDesc& field, const ShaderReflectionResourceBinding& binding)
 	{
 		if (binding.Kind != field.Kind)
 		{
@@ -82,9 +84,9 @@ namespace ShaderParameterVerification
 		return std::nullopt;
 	}
 
-	static std::optional<std::string> FindMismatch(const ShaderParameterStructDescriptor& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
+	static std::optional<std::string> FindMismatch(const ShaderParameterStructDesc& descriptor, const ShaderReflection& reflection, bool bAllowUnreflectedDeclarations)
 	{
-		for (const auto& field : descriptor.Fields)
+		for (const ShaderParameterStructFieldDesc& field : descriptor.Fields)
 		{
 			const auto binding = std::ranges::find(reflection.Bindings, field.Parameter.Name, &ShaderReflectionResourceBinding::Name);
 			if (binding == reflection.Bindings.end())
@@ -94,7 +96,7 @@ namespace ShaderParameterVerification
 					return std::format("{} '{}' has no reflected binding", GetName(field.Kind), field.Parameter.Name);
 				}
 			}
-			else if (auto mismatch = FindBindingMismatch(field, *binding))
+			else if (std::optional<std::string> mismatch = FindBindingMismatch(field, *binding))
 			{
 				return mismatch;
 			}
@@ -105,7 +107,7 @@ namespace ShaderParameterVerification
 
 void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderReflection& reflection)
 {
-	const auto* descriptor = job.Shader.parameterStruct;
+	const ShaderParameterStructDesc* descriptor = job.Shader.parameterStruct;
 	if (!descriptor)
 	{
 		return;
@@ -113,7 +115,7 @@ void VerifyCookedShaderParameters(const ShaderCompileJob& job, const ShaderRefle
 
 	// A library keeps only the declarations its export uses.
 	const bool bLibrary = IsRayTracingShaderStage(job.Shader.Registration.Stage);
-	if (const auto mismatch = ShaderParameterVerification::FindMismatch(*descriptor, reflection, bLibrary))
+	if (const std::optional<std::string> mismatch = ShaderParameterVerification::FindMismatch(*descriptor, reflection, bLibrary))
 	{
 		throw Diagnostics::Error(std::format("Parameters '{}' do not match {}: {}.", descriptor->Name, DescribeShaderCompileJob(job), *mismatch));
 	}

@@ -1,3 +1,5 @@
+// What the user asked one shader cook to do.
+
 #pragma once
 
 #include "RHI/Public/Shaders/ShaderTarget.h"

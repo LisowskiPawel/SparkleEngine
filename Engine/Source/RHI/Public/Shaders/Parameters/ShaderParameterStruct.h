@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 #include "RHI/Public/Shaders/ShaderReflection.h"
 
 #include <cstdint>
@@ -28,9 +28,9 @@ enum class ShaderParameterMemberKind : std::uint8_t
 // Resolves a member from its parameter struct; an unset uniform resolves to null.
 using ShaderParameterMemberAccessor = const void* (*)(const void* parameters);
 
-struct ShaderParameterStructFieldDescriptor final
+struct ShaderParameterStructFieldDesc final
 {
-	PassParameterDesc Parameter;
+	ShaderParameterDesc Parameter;
 	ShaderParameterMemberKind MemberKind = ShaderParameterMemberKind::None;
 	ShaderParameterMemberAccessor Member = nullptr;
 	CookedShaderResourceKind Kind = CookedShaderResourceKind::Unknown;
@@ -38,7 +38,7 @@ struct ShaderParameterStructFieldDescriptor final
 	std::uint32_t ValueAlignmentInBytes = 0;
 };
 
-struct ShaderParameterValueDescriptor final
+struct ShaderParameterValueDesc final
 {
 	std::string Name;
 	std::string HlslType;
@@ -83,15 +83,15 @@ template <typename T> constexpr const char* GetShaderParameterValueType()
 	}
 }
 
-struct ShaderParameterStructDescriptor final
+struct ShaderParameterStructDesc final
 {
 	std::string Name;
-	std::vector<ShaderParameterStructFieldDescriptor> Fields;
-	std::vector<ShaderParameterValueDescriptor> Values;
+	std::vector<ShaderParameterStructFieldDesc> Fields;
+	std::vector<ShaderParameterValueDesc> Values;
 	std::string AutoParametersName;
 
-	static SPARKLE_RHI_API ShaderParameterStructDescriptor
-	Build(std::string_view name, std::span<const ShaderParameterStructFieldDescriptor> fields, std::span<const ShaderParameterValueDescriptor> values);
+	static SPARKLE_RHI_API ShaderParameterStructDesc
+	Build(std::string_view name, std::span<const ShaderParameterStructFieldDesc> fields, std::span<const ShaderParameterValueDesc> values);
 };
 
 template <typename TParameters> class ShaderParameterDescriptorRegistry final
@@ -99,10 +99,10 @@ template <typename TParameters> class ShaderParameterDescriptorRegistry final
 public:
 	ShaderParameterDescriptorRegistry() = delete;
 
-	static void AddField(ShaderParameterStructFieldDescriptor field)
+	static void AddField(ShaderParameterStructFieldDesc field)
 	{
-		std::vector<ShaderParameterStructFieldDescriptor>& fields = MutableFields();
-		for (const ShaderParameterStructFieldDescriptor& existing : fields)
+		std::vector<ShaderParameterStructFieldDesc>& fields = MutableFields();
+		for (const ShaderParameterStructFieldDesc& existing : fields)
 		{
 			if (existing.Parameter.Name == field.Parameter.Name)
 			{
@@ -113,7 +113,7 @@ public:
 		fields.push_back(std::move(field));
 	}
 
-	static ShaderParameterStructDescriptor BuildDescriptor(std::string_view name) { return ShaderParameterStructDescriptor::Build(name, MutableFields(), MutableValues()); }
+	static ShaderParameterStructDesc BuildDescriptor(std::string_view name) { return ShaderParameterStructDesc::Build(name, MutableFields(), MutableValues()); }
 
 	template <typename T> static void AddValue(std::string_view name, ShaderParameterMemberAccessor member)
 	{
@@ -126,15 +126,15 @@ public:
 	}
 
 private:
-	static std::vector<ShaderParameterValueDescriptor>& MutableValues()
+	static std::vector<ShaderParameterValueDesc>& MutableValues()
 	{
-		static std::vector<ShaderParameterValueDescriptor> values;
+		static std::vector<ShaderParameterValueDesc> values;
 		return values;
 	}
 
-	static std::vector<ShaderParameterStructFieldDescriptor>& MutableFields()
+	static std::vector<ShaderParameterStructFieldDesc>& MutableFields()
 	{
-		static std::vector<ShaderParameterStructFieldDescriptor> fields;
+		static std::vector<ShaderParameterStructFieldDesc> fields;
 		return fields;
 	}
 };
@@ -142,7 +142,7 @@ private:
 template <typename TParameters> class ShaderParameterDescriptorAutoRegister final
 {
 public:
-	explicit ShaderParameterDescriptorAutoRegister(ShaderParameterStructFieldDescriptor field) { ShaderParameterDescriptorRegistry<TParameters>::AddField(std::move(field)); }
+	explicit ShaderParameterDescriptorAutoRegister(ShaderParameterStructFieldDesc field) { ShaderParameterDescriptorRegistry<TParameters>::AddField(std::move(field)); }
 };
 
 struct Texture2D final

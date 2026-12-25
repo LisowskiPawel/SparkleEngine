@@ -1,3 +1,5 @@
+// Remembers which source files each shader reached, so a later cook can select shaders by changed file.
+
 #pragma once
 
 #include <filesystem>

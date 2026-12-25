@@ -1,8 +1,8 @@
-#include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <algorithm>
 #include <format>
@@ -13,17 +13,17 @@
 
 struct ParameterLayoutEntry final
 {
-	PassParameterDesc Parameter;
+	ShaderParameterDesc Parameter;
 	std::uint32_t ValueAlignmentInBytes = 0;
 	std::string_view ShaderName;
 };
 
-static std::uint32_t Category(const PassParameterDesc& parameter) noexcept
+static std::uint32_t Category(const ShaderParameterDesc& parameter) noexcept
 {
 	return parameter.Kind == ShaderParameterSemanticKind::SamplerSet ? 2u : 1u;
 }
 
-static bool Matches(const ParameterLayoutEntry& current, const PassParameterDesc& incoming, std::uint32_t alignment) noexcept
+static bool Matches(const ParameterLayoutEntry& current, const ShaderParameterDesc& incoming, std::uint32_t alignment) noexcept
 {
 	return current.Parameter.Kind == incoming.Kind && current.Parameter.ResourceDomain == incoming.ResourceDomain && current.Parameter.Access == incoming.Access
 		&& current.Parameter.Sampler == incoming.Sampler && current.Parameter.ArrayCount == incoming.ArrayCount && current.Parameter.ValueSizeInBytes == incoming.ValueSizeInBytes
@@ -64,7 +64,7 @@ static void AppendShaderParameters(const ShaderRegistrationDesc& shader, std::ve
 		return;
 	}
 	const auto& descriptor = shader.GetParameterStructDescriptor();
-	for (const ShaderParameterStructFieldDescriptor& field : descriptor.Fields)
+	for (const ShaderParameterStructFieldDesc& field : descriptor.Fields)
 	{
 		auto parameter = field.Parameter;
 		parameter.Visibility = parameter.Visibility == ShaderStageVisibility::None ? GetDefaultShaderVisibility(shader.Stage) : parameter.Visibility;
@@ -88,7 +88,7 @@ static void AppendShaderParameters(const ShaderRegistrationDesc& shader, std::ve
 	}
 }
 
-PassParameterLayout BuildShaderPipelineParameterLayout(std::span<const ShaderRegistrationDesc* const> shaders)
+ShaderParameterLayout BuildShaderPipelineParameterLayout(std::span<const ShaderRegistrationDesc* const> shaders)
 {
 	if (shaders.empty())
 	{
@@ -111,7 +111,7 @@ PassParameterLayout BuildShaderPipelineParameterLayout(std::span<const ShaderReg
 		AppendShaderParameters(*shader, entries);
 	}
 
-	PassParameterLayout layout(debugName.c_str());
+	ShaderParameterLayout layout(debugName.c_str());
 	for (std::uint32_t category = 0; category < 3; ++category)
 	{
 		for (ParameterLayoutEntry& entry : entries)
@@ -125,7 +125,7 @@ PassParameterLayout BuildShaderPipelineParameterLayout(std::span<const ShaderReg
 	return layout;
 }
 
-PassParameterLayout BuildShaderParameterLayout(const ShaderRegistrationDesc& shader)
+ShaderParameterLayout BuildShaderParameterLayout(const ShaderRegistrationDesc& shader)
 {
 	const ShaderRegistrationDesc* shaders[] = {&shader};
 	return BuildShaderPipelineParameterLayout(shaders);

@@ -1,6 +1,8 @@
+// Remembers which source files each shader reached, so a later cook can select shaders by changed file.
+
 #include "Cooking/Planning/ShaderDependencies.h"
 
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 
@@ -18,9 +20,9 @@ ShaderDependencies ReadShaderDependencies(const std::filesystem::path& shaderRoo
 {
 	try
 	{
-		const Files::FileSetReadScope publication(shaderRoot);
-		const auto path = GetShaderDependenciesPath(shaderRoot);
-		const auto text = Files::ReadFileText(path);
+		const Files::DirectoryReadLock lock(shaderRoot);
+		const std::filesystem::path path = GetShaderDependenciesPath(shaderRoot);
+		const std::string text = Files::ReadFileText(path);
 		return nlohmann::json::parse(text).get<ShaderDependencies>();
 	}
 	catch (const std::exception& error)

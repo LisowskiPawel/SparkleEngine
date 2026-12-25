@@ -9,16 +9,16 @@ ShaderParameterMetadata::ShaderParameterMetadata(const char* debugName) :
 {
 }
 
-void ShaderParameterMetadata::Include(const ShaderParameterStructDescriptor& descriptor, ShaderStageVisibility visibility, std::size_t structOffset)
+void ShaderParameterMetadata::Include(const ShaderParameterStructDesc& descriptor, ShaderStageVisibility visibility, std::size_t structOffset)
 {
-	for (const ShaderParameterStructFieldDescriptor& field : descriptor.Fields)
+	for (const ShaderParameterStructFieldDesc& field : descriptor.Fields)
 	{
 		if (field.Parameter.Kind == ShaderParameterSemanticKind::SamplerSet)
 		{
 			continue;
 		}
 
-		PassParameterDesc parameter = field.Parameter;
+		ShaderParameterDesc parameter = field.Parameter;
 		parameter.Visibility = visibility;
 		if (m_layout.AddParameter(std::move(parameter)) < m_bindings.size())
 		{
@@ -42,7 +42,7 @@ void ShaderParameterMetadata::Commit(const void* parameters, PassParameterSet& p
 	for (std::uint32_t index = 0; index < m_bindings.size(); ++index)
 	{
 		const Binding& binding = m_bindings[index];
-		const ShaderParameterStructFieldDescriptor& field = *binding.Field;
+		const ShaderParameterStructFieldDesc& field = *binding.Field;
 		const std::uint32_t valueSize = field.Parameter.ValueSizeInBytes;
 		const void* const structure = static_cast<const std::byte*>(parameters) + binding.StructOffset;
 		const void* const member = field.Member ? field.Member(structure) : nullptr;
@@ -62,7 +62,7 @@ void ShaderParameterMetadata::Commit(const void* parameters, PassParameterSet& p
 				parameterSet.SetUniformData(index, member, valueSize);
 				break;
 			case ShaderParameterMemberKind::None:
-				for (const ShaderParameterValueDescriptor& value : binding.Struct->Values)
+				for (const ShaderParameterValueDesc& value : binding.Struct->Values)
 				{
 					std::memcpy(valueBlock + value.OffsetInBytes, value.Member(structure), value.SizeInBytes);
 				}

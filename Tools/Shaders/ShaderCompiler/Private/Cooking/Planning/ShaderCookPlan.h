@@ -1,3 +1,5 @@
+// Decides what one cook compiles: the selected shaders, their targets and the bindings they must agree on.
+
 #pragma once
 
 #include "Compiler/ShaderCompilerToolchain.h"
@@ -6,8 +8,6 @@
 #include "Cooking/Planning/ShaderDependencies.h"
 
 #include <vector>
-
-class ShaderSourceSnapshot;
 
 struct ShaderCookPlan final
 {
@@ -19,8 +19,5 @@ struct ShaderCookPlan final
 	bool bFullCatalog = false;
 };
 
-// The plan borrows the settings through publication.
+// The plan's jobs borrow the settings until the cook has replaced its artifacts.
 ShaderCookPlan BuildShaderCookPlan(const ShaderCookSettings& settings);
-
-// Identifies everything that shaped one compile: its arguments, bindings and every source file it reached.
-std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileResult& result, ShaderSourceSnapshot& sources, std::uint64_t compilerVersion);
