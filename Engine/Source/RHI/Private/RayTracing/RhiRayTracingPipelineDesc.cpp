@@ -2,16 +2,16 @@
 
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingLogger, "RHI.RayTracing");
 
-RayTracingPipeline::RayTracingPipeline(const RayTracingPipelineDesc& desc) :
+RhiRayTracingPipeline::RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& desc) :
 	m_generation(desc.Generation)
 {
-	RhiContract::ValidateRayTracingPipelineDesc(desc);
+	RhiValidation::ValidateRayTracingPipelineDesc(desc);
 	m_recordContracts.reserve(desc.ShaderExports.size() + desc.HitGroups.size());
 	for (const RhiRayTracingShaderExportDesc& shaderExport : desc.ShaderExports)
 	{
@@ -29,9 +29,9 @@ RayTracingPipeline::RayTracingPipeline(const RayTracingPipelineDesc& desc) :
 	}
 }
 
-RayTracingPipeline::~RayTracingPipeline() noexcept = default;
+RhiRayTracingPipeline::~RhiRayTracingPipeline() noexcept = default;
 
-const RayTracingPipeline::RecordContract* RayTracingPipeline::FindRecordContract(std::string_view exportName) const noexcept
+const RhiRayTracingPipeline::RecordContract* RhiRayTracingPipeline::FindRecordContract(std::string_view exportName) const noexcept
 {
 	for (const RecordContract& contract : m_recordContracts)
 	{
@@ -43,17 +43,17 @@ const RayTracingPipeline::RecordContract* RayTracingPipeline::FindRecordContract
 	return nullptr;
 }
 
-RayTracingShaderTable::RayTracingShaderTable(const RayTracingShaderTableDesc& desc) :
+RhiRayTracingShaderTable::RhiRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc) :
 	m_pipeline(desc.Pipeline)
 {
-	RhiContract::ValidateRayTracingShaderTableDesc(desc);
+	RhiValidation::ValidateRayTracingShaderTableDesc(desc);
 }
 
-RayTracingShaderTable::~RayTracingShaderTable() noexcept = default;
+RhiRayTracingShaderTable::~RhiRayTracingShaderTable() noexcept = default;
 
-void RhiContract::ValidateTraceRaysDesc(const TraceRaysDesc& desc, ERhiQueueType queueType, const RayTracingPipeline* boundPipeline) noexcept
+void RhiValidation::ValidateTraceRaysDesc(const RhiTraceRaysDesc& desc, RhiQueueType queueType, const RhiRayTracingPipeline* boundPipeline) noexcept
 {
-	if (queueType != ERhiQueueType::Graphics || desc.ShaderTable == nullptr)
+	if (queueType != RhiQueueType::Graphics || desc.ShaderTable == nullptr)
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays requires a graphics queue and shader table.");
 	}

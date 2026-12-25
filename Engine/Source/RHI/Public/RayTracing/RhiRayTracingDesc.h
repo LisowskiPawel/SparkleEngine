@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
+#include "RHI/Public/RayTracing/RhiTlasDesc.h"
 
 inline constexpr std::uint32_t kRhiRayTracingMaxPayloadSizeInBytes = 128;
 

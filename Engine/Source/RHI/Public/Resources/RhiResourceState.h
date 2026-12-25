@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-enum class ResourceState : std::uint8_t
+enum class RhiResourceState : std::uint8_t
 {
 	Undefined,
 	Common,
@@ -14,7 +14,7 @@ enum class ResourceState : std::uint8_t
 	ShaderResource,
 	UnorderedAccess,
 	RayTracingAccelerationStructure,
-	RayTracingShaderTable,
+	RhiRayTracingShaderTable,
 	CopySource,
 	CopyDest,
 	Present,
@@ -22,4 +22,4 @@ enum class ResourceState : std::uint8_t
 	Count
 };
 
-SPARKLE_RHI_API const char* ResourceStateToString(ResourceState state) noexcept;
+SPARKLE_RHI_API const char* ResourceStateToString(RhiResourceState state) noexcept;

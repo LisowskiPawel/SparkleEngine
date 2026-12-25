@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <cassert>
 #include <format>
@@ -75,39 +75,39 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 	}
 }
 
-static std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind, bool bInlineUniformData) noexcept
+static std::optional<RhiBindingType> ResolveCompiledBindingType(ShaderParameterSemanticKind kind) noexcept
 {
 	switch (kind)
 	{
 		case ShaderParameterSemanticKind::UniformData:
-			return bInlineUniformData ? CompiledBindingType::PushConstants : CompiledBindingType::ConstantBuffer;
+			return RhiBindingType::ConstantBuffer;
 		case ShaderParameterSemanticKind::ReadTexture:
 		case ShaderParameterSemanticKind::ReadBuffer:
-			return CompiledBindingType::ReadOnlyResourceTable;
+			return RhiBindingType::ReadOnlyResourceTable;
 		case ShaderParameterSemanticKind::AccelerationStructure:
-			return CompiledBindingType::AccelerationStructure;
+			return RhiBindingType::AccelerationStructure;
 		case ShaderParameterSemanticKind::RWTexture:
 		case ShaderParameterSemanticKind::RWBuffer:
-			return CompiledBindingType::ReadWriteResourceTable;
+			return RhiBindingType::ReadWriteResourceTable;
 		case ShaderParameterSemanticKind::SamplerSet:
-			return CompiledBindingType::ImmutableSampler;
+			return RhiBindingType::ImmutableSampler;
 		default:
 			assert(false);
 			return std::nullopt;
 	}
 }
 
-std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter)
+std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayoutDesc& desc, std::size_t maximumLocationsPerParameter)
 {
 	assert(desc.ParameterLayout != nullptr && !desc.Shaders.empty());
 	const auto& parameters = desc.ParameterLayout->GetParameters();
-	std::vector<CompiledBinding> bindings;
+	std::vector<RhiBindingLayoutItem> bindings;
 	bindings.reserve(parameters.size());
 	std::vector<RhiReflectedBindingLocation> locations;
 	locations.reserve(desc.Shaders.size());
 	for (const auto& parameter : parameters)
 	{
-		const auto type = ResolveCompiledBindingType(parameter.Kind, desc.bInlineUniformDataAsPushConstants);
+		const auto type = ResolveCompiledBindingType(parameter.Kind);
 		if (!type)
 		{
 			continue;
@@ -125,12 +125,10 @@ std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutComp
 		{
 			Fail(std::format("Shader parameter '{}' resolves to {} descriptor locations, expected one to {}.", parameter.Name, locations.size(), maximumLocationsPerParameter));
 		}
-		const bool bPushConstants = *type == CompiledBindingType::PushConstants;
 		const bool bUniform = parameter.Kind == ShaderParameterSemanticKind::UniformData;
 		assert(!bUniform || parameter.ValueSizeInBytes > 0);
-		assert(!bPushConstants || parameter.ValueSizeInBytes % sizeof(std::uint32_t) == 0);
-		const auto descriptorCount = bUniform || *type == CompiledBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
-		if (*type == CompiledBindingType::ImmutableSampler && descriptorCount != 1)
+		const auto descriptorCount = bUniform || *type == RhiBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
+		if (*type == RhiBindingType::ImmutableSampler && descriptorCount != 1)
 		{
 			Fail(std::format("Shader parameter '{}' must declare a single immutable sampler.", parameter.Name));
 		}
@@ -144,8 +142,7 @@ std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutComp
 					.BindingIndex = static_cast<std::uint32_t>(bindings.size()),
 					.BindingPoint = location.BindingPoint,
 					.VisibilityMask = location.VisibilityMask,
-					.DescriptorCount = bPushConstants ? 0u : descriptorCount,
-					.PushConstantCount = bPushConstants ? static_cast<std::uint32_t>(parameter.ValueSizeInBytes / sizeof(std::uint32_t)) : 0u,
+					.DescriptorCount = descriptorCount,
 					.Sampler = parameter.Sampler
 				});
 		}

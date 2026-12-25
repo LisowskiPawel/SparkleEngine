@@ -20,11 +20,11 @@ public:
 	RhiRayTracingService(RhiRayTracingService&&) = delete;
 	RhiRayTracingService& operator=(RhiRayTracingService&&) = delete;
 
-	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetBottomLevelAccelerationStructurePrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept = 0;
-	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept = 0;
+	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetBlasPrebuildInfo(const RhiRayTracingGeometryDesc& geometry) const noexcept = 0;
+	virtual RhiRayTracingAccelerationStructurePrebuildInfo GetTlasPrebuildInfo(std::uint32_t instanceCount, RhiTlasBuildFlags buildFlags) const noexcept = 0;
 	virtual RhiOwnedResourceHandle CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName) = 0;
-	virtual RhiOwnedResourceHandle CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, ERhiRayTracingAccelerationStructureType type, std::wstring_view debugName) = 0;
-	virtual std::unique_ptr<RayTracingShaderTable> CreateRayTracingShaderTable(const RayTracingShaderTableDesc& desc) = 0;
+	virtual RhiOwnedResourceHandle CreateRayTracingAccelerationStructureBuffer(std::uint64_t sizeInBytes, RhiRayTracingAccelerationStructureType type, std::wstring_view debugName) = 0;
+	virtual std::unique_ptr<RhiRayTracingShaderTable> CreateRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc) = 0;
 
 protected:
 	RhiRayTracingService() noexcept = default;

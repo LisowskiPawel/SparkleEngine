@@ -21,7 +21,7 @@ struct RhiTextureUploadDesc
 	std::uint32_t Height = 1;
 	std::uint16_t ArraySize = 1;
 	std::uint16_t MipCount = 0;
-	TextureResourceDimension Dimension = TextureResourceDimension::Texture2D;
+	RhiTextureDimension Dimension = RhiTextureDimension::Texture2D;
 	PixelFormat Format = PixelFormat::Unknown;
 	// Subresources are in array-layer order, with all mips of one layer contiguous.
 	std::vector<RhiTextureMipUploadData> Subresources;
@@ -30,7 +30,7 @@ struct RhiTextureUploadDesc
 
 	std::uint32_t GetSubresourceCount() const noexcept { return static_cast<std::uint32_t>(Subresources.size()); }
 	std::span<const std::uint8_t> GetPayload() const noexcept { return std::span(Bytes).subspan(PayloadOffset); }
-	bool IsCube() const noexcept { return Dimension == TextureResourceDimension::TextureCube; }
+	bool IsCube() const noexcept { return Dimension == RhiTextureDimension::TextureCube; }
 
 	SPARKLE_RHI_API bool IsValid() const noexcept;
 };

@@ -11,7 +11,7 @@
 struct RhiResourceViewHandleTag;
 using RhiResourceViewHandle = RhiGenerationalHandle<RhiResourceViewHandleTag>;
 
-enum class ERhiResourceViewKind : std::uint8_t
+enum class RhiResourceViewKind : std::uint8_t
 {
 	TextureShaderResource = 0,
 	TextureUnorderedAccess = 1,
@@ -38,15 +38,15 @@ struct RhiBufferViewRange
 
 struct RhiResourceViewDesc
 {
-	ERhiResourceViewKind Kind = ERhiResourceViewKind::TextureShaderResource;
+	RhiResourceViewKind Kind = RhiResourceViewKind::TextureShaderResource;
 	RhiResourceHandle Resource = {};
 	PixelFormat Format = PixelFormat::Unknown;
 	RhiTextureViewRange Texture = {};
-	TextureResourceDimension TextureDimension = TextureResourceDimension::Texture2D;
+	RhiTextureDimension TextureDimension = RhiTextureDimension::Texture2D;
 	RhiBufferViewRange Buffer = {};
 
 	static SPARKLE_RHI_API RhiResourceViewDesc
-	TextureShaderResource(RhiResourceHandle resource, PixelFormat format, RhiTextureViewRange range = {}, TextureResourceDimension dimension = TextureResourceDimension::Texture2D) noexcept;
+	TextureShaderResource(RhiResourceHandle resource, PixelFormat format, RhiTextureViewRange range = {}, RhiTextureDimension dimension = RhiTextureDimension::Texture2D) noexcept;
 
 	static SPARKLE_RHI_API RhiResourceViewDesc TextureUnorderedAccess(RhiResourceHandle resource, PixelFormat format) noexcept;
 

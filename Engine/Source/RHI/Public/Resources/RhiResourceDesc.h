@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/Resources/TextureTypes.h"
 
@@ -80,7 +80,7 @@ struct RhiTextureResourceDesc
 	std::uint16_t MipLevels = 1;
 	std::uint16_t ArraySize = 1;
 	std::uint8_t SampleCount = 1;
-	TextureResourceDimension Dimension = TextureResourceDimension::Texture2D;
+	RhiTextureDimension Dimension = RhiTextureDimension::Texture2D;
 	bool bAllowRenderTarget = false;
 	bool bAllowDepthStencil = false;
 	bool bAllowUnorderedAccess = false;
@@ -141,11 +141,11 @@ struct RhiTransientTextureAllocationDesc
 {
 	RhiTextureResourceDesc ResourceDesc = {};
 	RhiOptimizedClearValue ClearValue = {};
-	ResourceState InitialState = ResourceState::Common;
+	RhiResourceState InitialState = RhiResourceState::Common;
 };
 
 struct RhiTransientBufferAllocationDesc
 {
 	RhiBufferResourceDesc ResourceDesc = {};
-	ResourceState InitialState = ResourceState::Common;
+	RhiResourceState InitialState = RhiResourceState::Common;
 };

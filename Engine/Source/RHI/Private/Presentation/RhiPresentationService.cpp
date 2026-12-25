@@ -12,7 +12,7 @@ void RhiPresentationService::BeginPresentRenderPass(RhiCommandList& commandList,
 	{
 		Diagnostics::Fatal(g_presentationLogger, __FILE__, __LINE__, "Present rendering began while another present render pass was active.");
 	}
-	if (commandList.GetBackendApi() != m_api || commandList.GetQueueType() != ERhiQueueType::Graphics)
+	if (commandList.GetBackendApi() != m_api || commandList.GetQueueType() != RhiQueueType::Graphics)
 	{
 		Diagnostics::Fatal(g_presentationLogger, __FILE__, __LINE__, "Present rendering requires a graphics command list from this backend.");
 	}

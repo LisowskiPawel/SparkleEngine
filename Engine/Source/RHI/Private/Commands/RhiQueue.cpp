@@ -1,26 +1,26 @@
 #include "RHI/Public/Commands/RhiQueue.h"
 
-bool IsRhiQueueTypeValid(ERhiQueueType queue) noexcept
+bool IsRhiQueueTypeValid(RhiQueueType queue) noexcept
 {
 	return static_cast<std::size_t>(queue) < RhiQueueTypeCount;
 }
 
-std::size_t RhiQueueTypeToIndex(ERhiQueueType queue) noexcept
+std::size_t RhiQueueTypeToIndex(RhiQueueType queue) noexcept
 {
 	return static_cast<std::size_t>(queue);
 }
 
-const char* RhiQueueTypeToString(ERhiQueueType queue) noexcept
+const char* RhiQueueTypeToString(RhiQueueType queue) noexcept
 {
 	switch (queue)
 	{
-		case ERhiQueueType::Graphics:
+		case RhiQueueType::Graphics:
 			return "Graphics";
-		case ERhiQueueType::Compute:
+		case RhiQueueType::Compute:
 			return "Compute";
-		case ERhiQueueType::Copy:
+		case RhiQueueType::Copy:
 			return "Copy";
-		case ERhiQueueType::Count:
+		case RhiQueueType::Count:
 		default:
 			return "Unknown";
 	}
@@ -45,7 +45,7 @@ void RhiSubmissionState::MarkUsed(RhiSubmissionToken token) noexcept
 	}
 }
 
-RhiSubmissionToken RhiSubmissionState::GetToken(ERhiQueueType queue) const noexcept
+RhiSubmissionToken RhiSubmissionState::GetToken(RhiQueueType queue) const noexcept
 {
 	return IsRhiQueueTypeValid(queue) ? RhiSubmissionToken{.Queue = queue, .Value = Values[RhiQueueTypeToIndex(queue)]} : RhiSubmissionToken{};
 }

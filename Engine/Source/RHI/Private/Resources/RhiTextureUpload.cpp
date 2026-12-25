@@ -6,7 +6,7 @@
 bool RhiTextureUploadDesc::IsValid() const noexcept
 {
 	const bool bExtentValid = Width != 0 && Height != 0 && ArraySize != 0;
-	const bool bDimensionValid = Dimension == TextureResourceDimension::Texture2D || (IsCube() && ArraySize == 6 && Width == Height);
+	const bool bDimensionValid = Dimension == RhiTextureDimension::Texture2D || (IsCube() && ArraySize == 6 && Width == Height);
 	const bool bMipCountValid = MipCount != 0 && MipCount <= std::bit_width(std::max(Width, Height));
 	const bool bSubresourceCountValid = Subresources.size() == static_cast<std::size_t>(MipCount) * ArraySize;
 	if (!bExtentValid || !bDimensionValid || !bMipCountValid || !bSubresourceCountValid || !PixelFormatHasColorAspect(Format) || PayloadOffset > Bytes.size())

@@ -12,13 +12,13 @@ struct RhiQueueCapability final
 
 struct RhiQueueCapabilities final
 {
-	SPARKLE_RHI_API void Set(ERhiQueueType queue, bool bSupported, bool bIndependent) noexcept;
+	SPARKLE_RHI_API void Set(RhiQueueType queue, bool bSupported, bool bIndependent) noexcept;
 
-	SPARKLE_RHI_API RhiQueueCapability Get(ERhiQueueType queue) const noexcept;
+	SPARKLE_RHI_API RhiQueueCapability Get(RhiQueueType queue) const noexcept;
 
-	SPARKLE_RHI_API bool Supports(ERhiQueueType queue) const noexcept;
+	SPARKLE_RHI_API bool Supports(RhiQueueType queue) const noexcept;
 
-	SPARKLE_RHI_API bool SupportsIndependent(ERhiQueueType queue) const noexcept;
+	SPARKLE_RHI_API bool SupportsIndependent(RhiQueueType queue) const noexcept;
 
 	std::array<RhiQueueCapability, RhiQueueTypeCount> Entries{};
 };

@@ -1,6 +1,6 @@
 #include "RHI/Public/Commands/RhiQueueCapabilities.h"
 
-void RhiQueueCapabilities::Set(ERhiQueueType queue, bool bSupported, bool bIndependent) noexcept
+void RhiQueueCapabilities::Set(RhiQueueType queue, bool bSupported, bool bIndependent) noexcept
 {
 	if (!IsRhiQueueTypeValid(queue))
 	{
@@ -10,17 +10,17 @@ void RhiQueueCapabilities::Set(ERhiQueueType queue, bool bSupported, bool bIndep
 	Entries[RhiQueueTypeToIndex(queue)] = RhiQueueCapability{.bSupported = bSupported, .bIndependent = bSupported && bIndependent};
 }
 
-RhiQueueCapability RhiQueueCapabilities::Get(ERhiQueueType queue) const noexcept
+RhiQueueCapability RhiQueueCapabilities::Get(RhiQueueType queue) const noexcept
 {
 	return IsRhiQueueTypeValid(queue) ? Entries[RhiQueueTypeToIndex(queue)] : RhiQueueCapability{};
 }
 
-bool RhiQueueCapabilities::Supports(ERhiQueueType queue) const noexcept
+bool RhiQueueCapabilities::Supports(RhiQueueType queue) const noexcept
 {
 	return Get(queue).bSupported;
 }
 
-bool RhiQueueCapabilities::SupportsIndependent(ERhiQueueType queue) const noexcept
+bool RhiQueueCapabilities::SupportsIndependent(RhiQueueType queue) const noexcept
 {
 	const RhiQueueCapability capability = Get(queue);
 	return capability.bSupported && capability.bIndependent;

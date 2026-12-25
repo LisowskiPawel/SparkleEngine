@@ -20,9 +20,9 @@ public:
 	RhiResourceService(RhiResourceService&&) = delete;
 	RhiResourceService& operator=(RhiResourceService&&) = delete;
 
-	virtual RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) = 0;
+	virtual RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) = 0;
 
-	virtual RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) = 0;
+	virtual RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) = 0;
 
 	RhiOwnedResourceHandle CreateHostUploadBuffer(const RhiBufferResourceDesc& desc, const void* data, std::wstring_view debugName);
 	RhiOwnedResourceHandle CreateTlasInstanceBuffer(std::span<const RhiRayTracingInstanceDesc> instances, std::wstring_view debugName);
@@ -54,6 +54,6 @@ protected:
 	RhiResourceService() noexcept = default;
 
 private:
-	friend class RenderDeviceServices;
+	friend class RhiDeviceResources;
 	virtual void DrainCompletedResourceReleases() noexcept = 0;
 };

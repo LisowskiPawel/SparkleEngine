@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
-#include "RHI/Public/Frame/RhiFrameConstants.h"
+#include "RHI/Public/Device/RhiFrameConstants.h"
 
 #include <cstdint>
 

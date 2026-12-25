@@ -26,5 +26,5 @@ namespace RhiRayTracingShaderTablePacking
 
 	using ShaderIdentifierLookup = std::function<std::span<const std::byte>(std::string_view exportName)>;
 
-	PackedTable Pack(const RayTracingShaderTableDesc& description, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier);
+	PackedTable Pack(const RhiRayTracingShaderTableDesc& description, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier);
 }

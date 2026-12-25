@@ -2,4 +2,4 @@
 
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 
-std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter);
+std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayoutDesc& desc, std::size_t maximumLocationsPerParameter);

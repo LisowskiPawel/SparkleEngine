@@ -64,7 +64,7 @@ namespace RhiRayTracingShaderTablePacking
 		return RhiRayTracingShaderTableRegion{.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
 	}
 
-	PackedTable Pack(const RayTracingShaderTableDesc& desc, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier)
+	PackedTable Pack(const RhiRayTracingShaderTableDesc& desc, const RhiRayTracingShaderTablePackingRules& rules, const ShaderIdentifierLookup& findIdentifier)
 	{
 		PackedTable table;
 		table.Regions.RayGeneration = AppendRegion(desc.RayGenerationExports, findIdentifier, rules, table.Bytes);

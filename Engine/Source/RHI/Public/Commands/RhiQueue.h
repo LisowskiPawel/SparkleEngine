@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-enum class ERhiQueueType : std::uint8_t
+enum class RhiQueueType : std::uint8_t
 {
 	Graphics = 0,
 	Compute,
@@ -13,17 +13,17 @@ enum class ERhiQueueType : std::uint8_t
 	Count,
 };
 
-constexpr std::size_t RhiQueueTypeCount = static_cast<std::size_t>(ERhiQueueType::Count);
+constexpr std::size_t RhiQueueTypeCount = static_cast<std::size_t>(RhiQueueType::Count);
 
-SPARKLE_RHI_API bool IsRhiQueueTypeValid(ERhiQueueType queue) noexcept;
+SPARKLE_RHI_API bool IsRhiQueueTypeValid(RhiQueueType queue) noexcept;
 
-SPARKLE_RHI_API std::size_t RhiQueueTypeToIndex(ERhiQueueType queue) noexcept;
+SPARKLE_RHI_API std::size_t RhiQueueTypeToIndex(RhiQueueType queue) noexcept;
 
-SPARKLE_RHI_API const char* RhiQueueTypeToString(ERhiQueueType queue) noexcept;
+SPARKLE_RHI_API const char* RhiQueueTypeToString(RhiQueueType queue) noexcept;
 
 struct RhiSubmissionToken final
 {
-	ERhiQueueType Queue = ERhiQueueType::Graphics;
+	RhiQueueType Queue = RhiQueueType::Graphics;
 	std::uint64_t Value = 0;
 
 	SPARKLE_RHI_API bool IsValid() const noexcept;
@@ -41,7 +41,7 @@ struct RhiSubmissionState final
 
 	SPARKLE_RHI_API void MarkUsed(RhiSubmissionToken token) noexcept;
 
-	SPARKLE_RHI_API RhiSubmissionToken GetToken(ERhiQueueType queue) const noexcept;
+	SPARKLE_RHI_API RhiSubmissionToken GetToken(RhiQueueType queue) const noexcept;
 
 
 	SPARKLE_RHI_API bool IsComplete(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept;

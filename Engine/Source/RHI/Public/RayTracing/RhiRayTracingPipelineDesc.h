@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/RHIAPI.h"
 
@@ -26,7 +26,7 @@ struct RhiRayTracingHitGroupDesc final
 	std::string_view AnyHitExport;
 };
 
-struct RayTracingPipelineDesc final
+struct RhiRayTracingPipelineDesc final
 {
 	const RhiBindingLayout* GlobalBindingLayout = nullptr;
 	std::span<const RhiRayTracingShaderExportDesc> ShaderExports;
@@ -38,7 +38,7 @@ struct RayTracingPipelineDesc final
 	const wchar_t* DebugName = L"RHI_RayTracingPipeline";
 };
 
-class SPARKLE_RHI_API RayTracingPipeline
+class SPARKLE_RHI_API RhiRayTracingPipeline
 {
 public:
 	struct RecordContract final
@@ -47,12 +47,12 @@ public:
 		ShaderStage Stage = ShaderStage::Count;
 	};
 
-	explicit RayTracingPipeline(const RayTracingPipelineDesc& desc);
-	virtual ~RayTracingPipeline() noexcept;
-	RayTracingPipeline(const RayTracingPipeline&) = delete;
-	RayTracingPipeline& operator=(const RayTracingPipeline&) = delete;
-	RayTracingPipeline(RayTracingPipeline&&) = delete;
-	RayTracingPipeline& operator=(RayTracingPipeline&&) = delete;
+	explicit RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& desc);
+	virtual ~RhiRayTracingPipeline() noexcept;
+	RhiRayTracingPipeline(const RhiRayTracingPipeline&) = delete;
+	RhiRayTracingPipeline& operator=(const RhiRayTracingPipeline&) = delete;
+	RhiRayTracingPipeline(RhiRayTracingPipeline&&) = delete;
+	RhiRayTracingPipeline& operator=(RhiRayTracingPipeline&&) = delete;
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
@@ -64,9 +64,9 @@ private:
 	std::vector<RecordContract> m_recordContracts;
 };
 
-struct RayTracingShaderTableDesc final
+struct RhiRayTracingShaderTableDesc final
 {
-	const RayTracingPipeline* Pipeline = nullptr;
+	const RhiRayTracingPipeline* Pipeline = nullptr;
 	std::span<const std::string_view> RayGenerationExports;
 	std::span<const std::string_view> MissExports;
 	std::span<const std::string_view> HitGroupExports;
@@ -88,18 +88,18 @@ struct RhiRayTracingShaderTableRegions final
 	RhiRayTracingShaderTableRegion HitGroup;
 };
 
-class SPARKLE_RHI_API RayTracingShaderTable
+class SPARKLE_RHI_API RhiRayTracingShaderTable
 {
 public:
 	// The pipeline must outlive its shader tables and pending dispatches.
-	explicit RayTracingShaderTable(const RayTracingShaderTableDesc& desc);
-	virtual ~RayTracingShaderTable() noexcept;
-	RayTracingShaderTable(const RayTracingShaderTable&) = delete;
-	RayTracingShaderTable& operator=(const RayTracingShaderTable&) = delete;
-	RayTracingShaderTable(RayTracingShaderTable&&) = delete;
-	RayTracingShaderTable& operator=(RayTracingShaderTable&&) = delete;
+	explicit RhiRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc);
+	virtual ~RhiRayTracingShaderTable() noexcept;
+	RhiRayTracingShaderTable(const RhiRayTracingShaderTable&) = delete;
+	RhiRayTracingShaderTable& operator=(const RhiRayTracingShaderTable&) = delete;
+	RhiRayTracingShaderTable(RhiRayTracingShaderTable&&) = delete;
+	RhiRayTracingShaderTable& operator=(RhiRayTracingShaderTable&&) = delete;
 
-	const RayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
+	const RhiRayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
 	const RhiRayTracingShaderTableRegions& GetRegions() const noexcept { return m_regions; }
 	std::uint64_t GetSizeInBytes() const noexcept { return m_sizeInBytes; }
 	virtual RhiResourceHandle GetResource() const noexcept = 0;
@@ -114,12 +114,12 @@ protected:
 private:
 	RhiRayTracingShaderTableRegions m_regions;
 	std::uint64_t m_sizeInBytes = 0;
-	const RayTracingPipeline* m_pipeline;
+	const RhiRayTracingPipeline* m_pipeline;
 };
 
-struct TraceRaysDesc final
+struct RhiTraceRaysDesc final
 {
-	const RayTracingShaderTable* ShaderTable = nullptr;
+	const RhiRayTracingShaderTable* ShaderTable = nullptr;
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
 	std::uint32_t Depth = 1;

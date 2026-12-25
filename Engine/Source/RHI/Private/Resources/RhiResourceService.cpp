@@ -1,6 +1,6 @@
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
 RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBufferResourceDesc& desc, const void* data, std::wstring_view debugName)
 {
@@ -11,7 +11,7 @@ RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBuffe
 		return {};
 	}
 
-	const RhiOwnedResourceHandle resource = CreateBufferResource(desc, ResourceState::Common, RhiMemoryResidencyClass::HostUpload, debugName);
+	const RhiOwnedResourceHandle resource = CreateBufferResource(desc, RhiResourceState::Common, RhiMemoryResidencyClass::HostUpload, debugName);
 	if (!resource)
 	{
 		return {};
@@ -27,7 +27,7 @@ RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBuffe
 
 RhiOwnedResourceHandle RhiResourceService::CreateTlasInstanceBuffer(std::span<const RhiRayTracingInstanceDesc> instances, std::wstring_view debugName)
 {
-	if (!RhiContract::IsRayTracingInstanceListUsable(instances))
+	if (!RhiValidation::IsRayTracingInstanceListUsable(instances))
 	{
 		return {};
 	}
