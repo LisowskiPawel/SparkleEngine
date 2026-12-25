@@ -3,13 +3,13 @@
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 
 #include <utility>
 
-VulkanFrameSubmission::VulkanFrameSubmission(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanCommandRecordingContext& commandContext, const std::uint32_t& frameIndex) noexcept :
-	m_rhi(rhi),
+VulkanFrameSubmission::VulkanFrameSubmission(VulkanDevice& device, VulkanSwapChain& swapChain, VulkanCommandRecordingContext& commandContext, const std::uint32_t& frameIndex) noexcept :
+	m_device(device),
 	m_swapChain(swapChain),
 	m_commandContext(commandContext),
 	m_currentFrameIndex(frameIndex)
@@ -47,21 +47,21 @@ RhiSubmissionToken VulkanFrameSubmission::SubmitBatch(std::span<RhiCommandRecord
 	return m_commandContext.SubmitBatch(*queue, leases, waits, acquireSemaphore);
 }
 
-RhiSubmissionState VulkanFrameSubmission::ConsumeQueueWaits(ERhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept
+RhiSubmissionState VulkanFrameSubmission::ConsumeQueueWaits(RhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept
 {
 	const std::size_t queueIndex = RhiQueueTypeToIndex(queueType);
 	auto resolvedWaits = std::exchange(m_pendingQueueWaits[queueIndex], {});
 	for (std::size_t producerIndex = 0; producerIndex < RhiQueueTypeCount; ++producerIndex)
 	{
-		resolvedWaits.MarkUsed(dependencies.GetToken(static_cast<ERhiQueueType>(producerIndex)));
+		resolvedWaits.MarkUsed(dependencies.GetToken(static_cast<RhiQueueType>(producerIndex)));
 	}
 
 	return resolvedWaits;
 }
 
-VkSemaphore VulkanFrameSubmission::ConsumeAcquireSemaphore(ERhiQueueType queueType) noexcept
+VkSemaphore VulkanFrameSubmission::ConsumeAcquireSemaphore(RhiQueueType queueType) noexcept
 {
-	if (queueType == ERhiQueueType::Graphics && m_bHasAcquiredBackBuffer && !m_bHasConsumedAcquireSemaphore)
+	if (queueType == RhiQueueType::Graphics && m_bHasAcquiredBackBuffer && !m_bHasConsumedAcquireSemaphore)
 	{
 		m_bHasConsumedAcquireSemaphore = true;
 		return m_swapChain.GetImageAvailableSemaphore(m_currentFrameIndex);
@@ -70,7 +70,7 @@ VkSemaphore VulkanFrameSubmission::ConsumeAcquireSemaphore(ERhiQueueType queueTy
 	return VK_NULL_HANDLE;
 }
 
-void VulkanFrameSubmission::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
+void VulkanFrameSubmission::QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
 	if (!IsRhiQueueTypeValid(waitQueue) || !executionToken.IsValid() || waitQueue == executionToken.Queue)
 	{
@@ -81,17 +81,17 @@ void VulkanFrameSubmission::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToke
 
 bool VulkanFrameSubmission::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 {
-	return !token.IsValid() || m_rhi.GetCommandQueue(token.Queue).IsSubmissionComplete(token.Value);
+	return !token.IsValid() || m_device.GetCommandQueue(token.Queue).IsSubmissionComplete(token.Value);
 }
 
-RhiSubmissionToken VulkanFrameSubmission::GetLastSubmittedToken(ERhiQueueType queueType) const noexcept
+RhiSubmissionToken VulkanFrameSubmission::GetLastSubmittedToken(RhiQueueType queueType) const noexcept
 {
-	return IsRhiQueueTypeValid(queueType) ? m_rhi.GetCommandQueue(queueType).GetLastSubmittedToken() : RhiSubmissionToken{};
+	return IsRhiQueueTypeValid(queueType) ? m_device.GetCommandQueue(queueType).GetLastSubmittedToken() : RhiSubmissionToken{};
 }
 
 void VulkanFrameSubmission::DrainForSwapChainRecreation() noexcept
 {
-	VulkanCommandQueue& graphicsQueue = m_rhi.GetCommandQueue(ERhiQueueType::Graphics);
+	VulkanCommandQueue& graphicsQueue = m_device.GetCommandQueue(RhiQueueType::Graphics);
 	const RhiSubmissionToken lastSubmission = graphicsQueue.GetLastSubmittedToken();
 	if (lastSubmission.IsValid())
 	{
@@ -103,11 +103,11 @@ void VulkanFrameSubmission::DrainForSwapChainRecreation() noexcept
 
 RhiSubmissionState VulkanFrameSubmission::ConsumePresentationWaits() noexcept
 {
-	auto& pendingWaits = m_pendingQueueWaits[RhiQueueTypeToIndex(ERhiQueueType::Graphics)];
+	auto& pendingWaits = m_pendingQueueWaits[RhiQueueTypeToIndex(RhiQueueType::Graphics)];
 	auto waits = std::exchange(pendingWaits, {});
-	for (const ERhiQueueType queueType : {ERhiQueueType::Compute, ERhiQueueType::Copy})
+	for (const RhiQueueType queueType : {RhiQueueType::Compute, RhiQueueType::Copy})
 	{
-		waits.MarkUsed(m_rhi.GetCommandQueue(queueType).GetLastSubmittedToken());
+		waits.MarkUsed(m_device.GetCommandQueue(queueType).GetLastSubmittedToken());
 	}
 
 	return waits;
@@ -123,10 +123,10 @@ bool VulkanFrameSubmission::SubmitAndPresent(RhiCommandRecordingLease lease) noe
 
 	const VkSemaphore renderFinishedSemaphore = m_swapChain.GetCurrentRenderFinishedSemaphore();
 	const auto waits = ConsumePresentationWaits();
-	const auto acquireSemaphore = ConsumeAcquireSemaphore(ERhiQueueType::Graphics);
+	const auto acquireSemaphore = ConsumeAcquireSemaphore(RhiQueueType::Graphics);
 
 	const RhiSubmissionToken frameToken = m_commandContext.SubmitBatch(
-		ERhiQueueType::Graphics,
+		RhiQueueType::Graphics,
 		std::span(&lease, 1),
 		waits,
 		acquireSemaphore,

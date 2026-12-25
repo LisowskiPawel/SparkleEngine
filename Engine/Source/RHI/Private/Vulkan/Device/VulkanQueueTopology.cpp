@@ -8,34 +8,34 @@
 class VulkanQueueSelection final
 {
 public:
-	static bool SupportsQueueWork(VkQueueFlags flags, ERhiQueueType queueType) noexcept
+	static bool SupportsQueueWork(VkQueueFlags flags, RhiQueueType queueType) noexcept
 	{
 		switch (queueType)
 		{
-			case ERhiQueueType::Graphics:
+			case RhiQueueType::Graphics:
 				return (flags & VK_QUEUE_GRAPHICS_BIT) != 0;
-			case ERhiQueueType::Compute:
+			case RhiQueueType::Compute:
 				return (flags & VK_QUEUE_COMPUTE_BIT) != 0;
-			case ERhiQueueType::Copy:
+			case RhiQueueType::Copy:
 				return (flags & (VK_QUEUE_TRANSFER_BIT | VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) != 0;
 			default:
 				return false;
 		}
 	}
 
-	static std::uint32_t QueueSpecializationScore(VkQueueFlags flags, ERhiQueueType queueType) noexcept
+	static std::uint32_t QueueSpecializationScore(VkQueueFlags flags, RhiQueueType queueType) noexcept
 	{
-		if (queueType == ERhiQueueType::Graphics)
+		if (queueType == RhiQueueType::Graphics)
 		{
 			return 0;
 		}
 
 		std::uint32_t score = std::popcount(static_cast<std::uint32_t>(flags));
-		if (queueType == ERhiQueueType::Compute && (flags & VK_QUEUE_GRAPHICS_BIT) != 0)
+		if (queueType == RhiQueueType::Compute && (flags & VK_QUEUE_GRAPHICS_BIT) != 0)
 		{
 			score += 100;
 		}
-		else if (queueType == ERhiQueueType::Copy)
+		else if (queueType == RhiQueueType::Copy)
 		{
 			if ((flags & VK_QUEUE_GRAPHICS_BIT) != 0)
 			{
@@ -49,7 +49,7 @@ public:
 		return score;
 	}
 
-	static VulkanQueueLocation SelectUnusedQueue(std::span<const VkQueueFamilyProperties> families, std::vector<std::uint32_t>& usedQueueCounts, ERhiQueueType queueType) noexcept
+	static VulkanQueueLocation SelectUnusedQueue(std::span<const VkQueueFamilyProperties> families, std::vector<std::uint32_t>& usedQueueCounts, RhiQueueType queueType) noexcept
 	{
 		std::uint32_t selectedFamily = UINT32_MAX;
 		std::uint32_t selectedScore = std::numeric_limits<std::uint32_t>::max();
@@ -77,7 +77,7 @@ public:
 		return VulkanQueueLocation{.FamilyIndex = selectedFamily, .QueueIndex = usedQueueCounts[selectedFamily]++};
 	}
 
-	static VulkanQueueLocation SelectFallbackQueue(std::span<const VkQueueFamilyProperties> families, ERhiQueueType queueType, std::span<const VulkanQueueLocation> selectedLocations) noexcept
+	static VulkanQueueLocation SelectFallbackQueue(std::span<const VkQueueFamilyProperties> families, RhiQueueType queueType, std::span<const VulkanQueueLocation> selectedLocations) noexcept
 	{
 		for (auto location = selectedLocations.rbegin(); location != selectedLocations.rend(); ++location)
 		{
@@ -104,8 +104,8 @@ VulkanQueueTopology VulkanQueueTopology::Select(VkPhysicalDevice physicalDevice)
 	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
 	std::vector<std::uint32_t> usedQueueCounts(familyCount, 0);
 
-	topology.m_locations[RhiQueueTypeToIndex(ERhiQueueType::Graphics)] = VulkanQueueSelection::SelectUnusedQueue(families, usedQueueCounts, ERhiQueueType::Graphics);
-	for (const ERhiQueueType queueType : {ERhiQueueType::Compute, ERhiQueueType::Copy})
+	topology.m_locations[RhiQueueTypeToIndex(RhiQueueType::Graphics)] = VulkanQueueSelection::SelectUnusedQueue(families, usedQueueCounts, RhiQueueType::Graphics);
+	for (const RhiQueueType queueType : {RhiQueueType::Compute, RhiQueueType::Copy})
 	{
 		VulkanQueueLocation& location = topology.m_locations[RhiQueueTypeToIndex(queueType)];
 		location = VulkanQueueSelection::SelectUnusedQueue(families, usedQueueCounts, queueType);
@@ -126,17 +126,17 @@ VulkanQueueTopology VulkanQueueTopology::Select(VkPhysicalDevice physicalDevice)
 	return topology;
 }
 
-const VulkanQueueLocation& VulkanQueueTopology::Get(ERhiQueueType queueType) const noexcept
+const VulkanQueueLocation& VulkanQueueTopology::Get(RhiQueueType queueType) const noexcept
 {
 	return m_locations[RhiQueueTypeToIndex(queueType)];
 }
 
-bool VulkanQueueTopology::Supports(ERhiQueueType queueType) const noexcept
+bool VulkanQueueTopology::Supports(RhiQueueType queueType) const noexcept
 {
 	return Get(queueType).IsValid();
 }
 
-bool VulkanQueueTopology::HasIndependentQueue(ERhiQueueType queueType) const noexcept
+bool VulkanQueueTopology::HasIndependentQueue(RhiQueueType queueType) const noexcept
 {
-	return Supports(queueType) && (queueType == ERhiQueueType::Graphics || Get(queueType) != Get(ERhiQueueType::Graphics));
+	return Supports(queueType) && (queueType == RhiQueueType::Graphics || Get(queueType) != Get(RhiQueueType::Graphics));
 }

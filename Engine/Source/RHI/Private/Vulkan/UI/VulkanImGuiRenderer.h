@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/UI/RhiImGuiRenderer.h"
+#include "RHI/Public/Device/RhiImGuiRenderer.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <cstdint>
@@ -9,13 +9,13 @@
 struct ImDrawData;
 struct ImGuiContext;
 class VulkanDescriptorService;
-class VulkanRhi;
+class VulkanDevice;
 class VulkanSwapChain;
 
-class VulkanImGuiBackend final : public RhiImGuiRenderer
+class VulkanImGuiRenderer final : public RhiImGuiRenderer
 {
 public:
-	VulkanImGuiBackend(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept;
+	VulkanImGuiRenderer(VulkanDevice& device, VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept;
 
 	void Initialize() override;
 	void BeginFrame() noexcept override;
@@ -36,7 +36,7 @@ private:
 
 	std::uint64_t GetTextureId(VkImageView imageView) noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	VulkanSwapChain& m_swapChain;
 	VulkanDescriptorService& m_descriptorService;
 	VkSampler m_imguiSampler = VK_NULL_HANDLE;

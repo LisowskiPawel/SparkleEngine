@@ -3,9 +3,9 @@
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 
 #include "Core/Public/Strings/StringUtils.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 #include "Vulkan/Pipeline/VulkanShaderModule.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -22,7 +22,7 @@ static std::string ToDebugName(const wchar_t* debugName)
 	return debugName != nullptr ? Strings::ToNarrow(debugName) : std::string{"VulkanPipeline"};
 }
 
-static VkStencilOpState BuildStencilFaceState(CompareOp compareOp, RhiStencilOp failOp, RhiStencilOp depthFailOp, RhiStencilOp passOp, const RhiStencilState& desc) noexcept
+static VkStencilOpState BuildStencilFaceState(RhiCompareOp compareOp, RhiStencilOp failOp, RhiStencilOp depthFailOp, RhiStencilOp passOp, const RhiStencilState& desc) noexcept
 {
 	return VkStencilOpState{
 		.failOp = VulkanTypeConversions::ToVkStencilOp(failOp),
@@ -42,13 +42,13 @@ static void HandlePipelineCreateFailure(std::string_view debugName, const char* 
 	Diagnostics::Fatal(g_vulkanPipelineLogger, __FILE__, __LINE__, failureMessage);
 }
 
-static VkFrontFace ToVkFrontFace(ERhiFrontFaceWinding winding) noexcept
+static VkFrontFace ToVkFrontFace(RhiFrontFaceWinding winding) noexcept
 {
 	switch (winding)
 	{
-		case ERhiFrontFaceWinding::Clockwise:
+		case RhiFrontFaceWinding::Clockwise:
 			return VK_FRONT_FACE_CLOCKWISE;
-		case ERhiFrontFaceWinding::CounterClockwise:
+		case RhiFrontFaceWinding::CounterClockwise:
 			return VK_FRONT_FACE_COUNTER_CLOCKWISE;
 	}
 	Diagnostics::Fatal(g_vulkanPipelineLogger, __FILE__, __LINE__, "Vulkan received an unsupported front-face winding.");
@@ -184,7 +184,7 @@ static VkPipelineMultisampleStateCreateInfo BuildMultisampleState(std::uint32_t 
 	return multisampleState;
 }
 
-static std::array<VkPipelineColorBlendAttachmentState, 8> BuildBlendAttachments(const GraphicsPipelineDesc& desc)
+static std::array<VkPipelineColorBlendAttachmentState, 8> BuildBlendAttachments(const RhiGraphicsPipelineDesc& desc)
 {
 	std::array<VkPipelineColorBlendAttachmentState, 8> blendAttachments = {};
 	for (std::uint32_t renderTargetIndex = 0; renderTargetIndex < desc.ColorAttachmentCount; ++renderTargetIndex)
@@ -205,7 +205,7 @@ static std::array<VkPipelineColorBlendAttachmentState, 8> BuildBlendAttachments(
 	return blendAttachments;
 }
 
-static VkPipelineDepthStencilStateCreateInfo BuildDepthStencilState(const GraphicsPipelineDesc& desc, bool bHasDepthStencilFormat, bool bHasStencilFormat)
+static VkPipelineDepthStencilStateCreateInfo BuildDepthStencilState(const RhiGraphicsPipelineDesc& desc, bool bHasDepthStencilFormat, bool bHasStencilFormat)
 {
 	const VkPipelineDepthStencilStateCreateInfo depthStencilState{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
@@ -230,7 +230,7 @@ static VkPipelineDepthStencilStateCreateInfo BuildDepthStencilState(const Graphi
 	return depthStencilState;
 }
 
-static std::array<VkFormat, 8> BuildColorFormats(const GraphicsPipelineDesc& desc)
+static std::array<VkFormat, 8> BuildColorFormats(const RhiGraphicsPipelineDesc& desc)
 {
 	std::array<VkFormat, 8> renderTargetFormats = {};
 	for (std::uint32_t renderTargetIndex = 0; renderTargetIndex < desc.ColorAttachmentCount; ++renderTargetIndex)
@@ -240,17 +240,17 @@ static std::array<VkFormat, 8> BuildColorFormats(const GraphicsPipelineDesc& des
 	return renderTargetFormats;
 }
 
-VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc) :
-	m_device(rhi.GetDevice()),
+VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc) :
+	m_device(device.GetNativeDevice()),
 	m_bindPoint(VK_PIPELINE_BIND_POINT_GRAPHICS)
 {
-	RhiContract::ValidateGraphicsPipelineDesc(desc);
+	RhiValidation::ValidateGraphicsPipelineDesc(desc);
 
 	const std::string debugName = ToDebugName(desc.DebugName);
-	m_pipelineLayout.emplace(rhi, desc.BindingLayout, debugName);
+	m_pipelineLayout.emplace(device, desc.BindingLayout, debugName);
 
-	VulkanShaderModule vertexShader(rhi, desc.VertexShader, debugName);
-	VulkanShaderModule pixelShader(rhi, desc.PixelShader, debugName);
+	VulkanShaderModule vertexShader(device, desc.VertexShader, debugName);
+	VulkanShaderModule pixelShader(device, desc.PixelShader, debugName);
 
 	std::vector<VkPipelineShaderStageCreateInfo> shaderStages;
 	shaderStages.push_back(vertexShader.BuildStageCreateInfo());
@@ -259,10 +259,10 @@ VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc)
 		shaderStages.push_back(pixelShader.BuildStageCreateInfo());
 	}
 
-	CreateGraphicsPipeline(rhi, desc, shaderStages, debugName);
+	CreateGraphicsPipeline(device, desc, shaderStages, debugName);
 }
 
-void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName)
+void VulkanPipeline::CreateGraphicsPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName)
 {
 	const bool bHasDepthStencilFormat = desc.DepthStencilAttachmentFormat != PixelFormat::Unknown;
 	const bool bHasStencilFormat = PixelFormatHasStencilAspect(desc.DepthStencilAttachmentFormat);
@@ -350,18 +350,18 @@ void VulkanPipeline::CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipeli
 		HandlePipelineCreateFailure(debugName, "vkCreateGraphicsPipelines", result);
 	}
 
-	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
+	device.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
-VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) :
-	m_device(rhi.GetDevice()),
+VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiComputePipelineDesc& desc) :
+	m_device(device.GetNativeDevice()),
 	m_bindPoint(VK_PIPELINE_BIND_POINT_COMPUTE)
 {
-	RhiContract::ValidateComputePipelineDesc(desc);
+	RhiValidation::ValidateComputePipelineDesc(desc);
 	const std::string debugName = ToDebugName(desc.DebugName);
-	m_pipelineLayout.emplace(rhi, desc.BindingLayout, debugName);
+	m_pipelineLayout.emplace(device, desc.BindingLayout, debugName);
 
-	VulkanShaderModule computeShader(rhi, desc.ComputeShader, debugName);
+	VulkanShaderModule computeShader(device, desc.ComputeShader, debugName);
 	const VkPipelineShaderStageCreateInfo shaderStage = computeShader.BuildStageCreateInfo();
 
 	const VkComputePipelineCreateInfo createInfo{
@@ -380,7 +380,7 @@ VulkanPipeline::VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc) 
 		HandlePipelineCreateFailure(debugName, "vkCreateComputePipelines", result);
 	}
 
-	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
+	device.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
 VulkanPipeline::~VulkanPipeline() noexcept

@@ -1,19 +1,149 @@
+// Builds the Vulkan ray-tracing pipeline from shader stages and shader groups and resolves its group indices.
 #include "Vulkan/VulkanPCH.h"
 
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
 
+#include "RHI/Public/Shaders/ResolvedShader.h"
+#include "Vulkan/Pipeline/VulkanShaderModule.h"
+#include "Vulkan/Device/VulkanDevice.h"
+#include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Vulkan/Device/VulkanRhi.h"
-#include "Vulkan/Pipeline/VulkanRayTracingPipelineCreation.h"
 
 #include <limits>
+#include <span>
+#include <unordered_map>
 
-VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanRhi& rhi, const RayTracingPipelineDesc& desc) :
-	RayTracingPipeline(desc),
-	m_device(rhi.GetDevice())
+class VulkanRayTracingPipelineAssembly final
 {
-	const RhiRayTracingCapabilities capabilities = rhi.GetRayTracingCapabilities();
+public:
+	VulkanRayTracingPipelineAssembly(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc, std::string_view debugName, std::vector<std::string>& groupNames)
+	{
+		BuildShaderStages(device, desc, debugName);
+		BuildGeneralGroups(desc, groupNames);
+		BuildHitGroups(desc, groupNames);
+	}
+
+	VulkanRayTracingPipelineAssembly(const VulkanRayTracingPipelineAssembly&) = delete;
+	VulkanRayTracingPipelineAssembly& operator=(const VulkanRayTracingPipelineAssembly&) = delete;
+	VulkanRayTracingPipelineAssembly(VulkanRayTracingPipelineAssembly&&) = delete;
+	VulkanRayTracingPipelineAssembly& operator=(VulkanRayTracingPipelineAssembly&&) = delete;
+
+	std::span<const VkPipelineShaderStageCreateInfo> GetStages() const noexcept { return m_stages; }
+
+	std::span<const VkRayTracingShaderGroupCreateInfoKHR> GetGroups() const noexcept { return m_groups; }
+
+private:
+	void BuildShaderStages(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc, std::string_view debugName)
+	{
+		m_modules.reserve(desc.ShaderExports.size());
+		m_stages.reserve(desc.ShaderExports.size());
+		for (const RhiRayTracingShaderExportDesc& shaderExport : desc.ShaderExports)
+		{
+			m_modules.emplace_back(device, shaderExport.Shader, debugName);
+			m_stages.push_back(m_modules.back().BuildStageCreateInfo());
+			m_stageIndices.emplace(shaderExport.ExportName, static_cast<std::uint32_t>(m_stages.size() - 1));
+		}
+	}
+
+	void BuildGeneralGroups(const RhiRayTracingPipelineDesc& desc, std::vector<std::string>& groupNames)
+	{
+		m_groups.reserve(desc.ShaderExports.size() + desc.HitGroups.size());
+		for (std::uint32_t index = 0; index < desc.ShaderExports.size(); ++index)
+		{
+			const RhiRayTracingShaderExportDesc& shaderExport = desc.ShaderExports[index];
+			const ShaderStage stage = shaderExport.Shader->Entry->Stage;
+			if (stage != ShaderStage::RayGeneration && stage != ShaderStage::Miss)
+			{
+				continue;
+			}
+
+			m_groups.push_back(
+				VkRayTracingShaderGroupCreateInfoKHR{
+					.sType = VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR,
+					.pNext = nullptr,
+					.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR,
+					.generalShader = index,
+					.closestHitShader = VK_SHADER_UNUSED_KHR,
+					.anyHitShader = VK_SHADER_UNUSED_KHR,
+					.intersectionShader = VK_SHADER_UNUSED_KHR,
+					.pShaderGroupCaptureReplayHandle = nullptr
+				});
+
+			groupNames.emplace_back(shaderExport.ExportName);
+		}
+	}
+
+	void BuildHitGroups(const RhiRayTracingPipelineDesc& desc, std::vector<std::string>& groupNames)
+	{
+		const auto stageIndex = [this](std::string_view name)
+		{
+			const auto found = m_stageIndices.find(name);
+			return found != m_stageIndices.end() ? found->second : VK_SHADER_UNUSED_KHR;
+		};
+
+		for (const RhiRayTracingHitGroupDesc& hitGroup : desc.HitGroups)
+		{
+			const std::uint32_t closestHitShader = stageIndex(hitGroup.ClosestHitExport);
+			const std::uint32_t anyHitShader = stageIndex(hitGroup.AnyHitExport);
+
+			m_groups.push_back(
+				VkRayTracingShaderGroupCreateInfoKHR{
+					.sType = VK_STRUCTURE_TYPE_RAY_TRACING_SHADER_GROUP_CREATE_INFO_KHR,
+					.pNext = nullptr,
+					.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR,
+					.generalShader = VK_SHADER_UNUSED_KHR,
+					.closestHitShader = closestHitShader,
+					.anyHitShader = anyHitShader,
+					.intersectionShader = VK_SHADER_UNUSED_KHR,
+					.pShaderGroupCaptureReplayHandle = nullptr
+				});
+
+			groupNames.emplace_back(hitGroup.ExportName);
+		}
+	}
+
+	std::vector<VulkanShaderModule> m_modules;
+	std::vector<VkPipelineShaderStageCreateInfo> m_stages;
+	std::unordered_map<std::string_view, std::uint32_t> m_stageIndices;
+	std::vector<VkRayTracingShaderGroupCreateInfoKHR> m_groups;
+};
+
+static VkPipeline CreateVulkanRayTracingPipeline(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc, VkPipelineLayout pipelineLayout, std::string_view debugName, std::vector<std::string>& groupNames)
+{
+	VulkanRayTracingPipelineAssembly assembly(device, desc, debugName, groupNames);
+	VkPipeline pipeline = VK_NULL_HANDLE;
+
+	const VkRayTracingPipelineCreateInfoKHR createInfo{
+		.sType = VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR,
+		.pNext = nullptr,
+		.flags = 0,
+		.stageCount = static_cast<std::uint32_t>(assembly.GetStages().size()),
+		.pStages = assembly.GetStages().data(),
+		.groupCount = static_cast<std::uint32_t>(assembly.GetGroups().size()),
+		.pGroups = assembly.GetGroups().data(),
+		.maxPipelineRayRecursionDepth = desc.MaxRecursionDepth,
+		.pLibraryInfo = nullptr,
+		.pLibraryInterface = nullptr,
+		.pDynamicState = nullptr,
+		.layout = pipelineLayout,
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1
+	};
+
+	const VkResult result = device.GetRayTracingFunctions().CreateRayTracingPipelines(device.GetNativeDevice(), VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
+	if (!VulkanResult::Succeeded(result))
+	{
+		throw Diagnostics::Error(VulkanResult::FormatFailure("vkCreateRayTracingPipelinesKHR", result));
+	}
+	return pipeline;
+}
+
+VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc) :
+	RhiRayTracingPipeline(desc),
+	m_device(device.GetNativeDevice())
+{
+	const RhiRayTracingCapabilities capabilities = device.GetRayTracingCapabilities();
 	const bool bUnsupportedTracingPipelineInBytes = !capabilities.bSupportsRayTracingPipeline || desc.MaxPayloadSizeInBytes > capabilities.MaxRayPayloadSizeInBytes;
 	const bool bAttributeSizeUnsupported = bUnsupportedTracingPipelineInBytes || (desc.MaxAttributeSizeInBytes > capabilities.MaxRayAttributeSizeInBytes);
 	const bool bUnsupportedRayTracingPipeline = bAttributeSizeUnsupported || (desc.MaxRecursionDepth > capabilities.MaxTraceRecursionDepth);
@@ -23,10 +153,10 @@ VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanRhi& rhi, const RayTrac
 		throw Diagnostics::Error("Vulkan ray-tracing pipeline is not fully ready.");
 	}
 	const std::string debugName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "VulkanRayTracingPipeline";
-	m_pipelineLayout.emplace(rhi, desc.GlobalBindingLayout, debugName);
+	m_pipelineLayout.emplace(device, desc.GlobalBindingLayout, debugName);
 
-	m_pipeline = CreateVulkanRayTracingPipeline(rhi, desc, GetPipelineLayout(), debugName, m_groupNames);
-	rhi.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
+	m_pipeline = CreateVulkanRayTracingPipeline(device, desc, GetPipelineLayout(), debugName, m_groupNames);
+	device.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 }
 
 VulkanRayTracingPipeline::~VulkanRayTracingPipeline() noexcept

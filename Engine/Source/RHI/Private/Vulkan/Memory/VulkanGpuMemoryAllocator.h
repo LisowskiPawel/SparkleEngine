@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 struct VmaAllocator_T;
 
 struct VulkanMemoryRequest final
@@ -31,7 +31,7 @@ struct VulkanMemoryRequest final
 class VulkanGpuMemoryAllocator final
 {
 public:
-	explicit VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept;
+	explicit VulkanGpuMemoryAllocator(VulkanDevice& device) noexcept;
 	~VulkanGpuMemoryAllocator() noexcept;
 
 	VulkanGpuMemoryAllocator(const VulkanGpuMemoryAllocator&) = delete;
@@ -73,7 +73,7 @@ private:
 		const VulkanMemoryRequest& request,
 		std::wstring_view debugName) noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	Threading::OwnerThread m_owner{"Vulkan GPU memory allocator"};
 	VmaAllocator_T* m_allocator = nullptr;
 	mutable std::mutex m_recordsMutex;

@@ -10,12 +10,12 @@
 #include <string_view>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 
-class VulkanRayTracingPipeline final : public RayTracingPipeline
+class VulkanRayTracingPipeline final : public RhiRayTracingPipeline
 {
 public:
-	VulkanRayTracingPipeline(VulkanRhi& rhi, const RayTracingPipelineDesc& desc);
+	VulkanRayTracingPipeline(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc);
 	~VulkanRayTracingPipeline() noexcept override;
 
 	VkPipeline GetPipeline() const noexcept { return m_pipeline; }

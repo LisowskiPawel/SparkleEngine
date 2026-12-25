@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Presentation/RhiPresentationService.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 #include "Vulkan/VulkanIncludes.h"
 
@@ -9,18 +9,17 @@
 
 class VulkanSwapChain;
 class VulkanDescriptorService;
-class VulkanRhiCommandList;
+class VulkanCommandList;
 
-class VulkanBackBufferPresentation final : public RhiPresentationService
+class VulkanPresentationService final : public RhiPresentationService
 {
 public:
-	VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept;
+	VulkanPresentationService(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept;
 	void RebuildSwapChainBackBufferViews() noexcept;
-	void PrepareCurrentBackBufferForPresentation(VulkanRhiCommandList& commandList) noexcept;
-	void TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, ResourceState newState) noexcept;
+	void PrepareCurrentBackBufferForPresentation(VulkanCommandList& commandList) noexcept;
+	void TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, RhiResourceState newState) noexcept;
 
 	RhiViewport GetBackBufferViewport() const noexcept override;
-	RhiRect GetBackBufferScissorRect() const noexcept override;
 	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept override;
 	RhiResourceHandle GetBackBufferResource() const noexcept override;
 

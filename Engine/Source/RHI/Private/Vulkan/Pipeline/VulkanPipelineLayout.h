@@ -5,12 +5,12 @@
 #include <string_view>
 
 class RhiBindingLayout;
-class VulkanRhi;
+class VulkanDevice;
 
 class VulkanPipelineLayout final
 {
 public:
-	VulkanPipelineLayout(VulkanRhi& rhi, const RhiBindingLayout* bindingLayout, std::string_view debugName);
+	VulkanPipelineLayout(VulkanDevice& device, const RhiBindingLayout* bindingLayout, std::string_view debugName);
 	~VulkanPipelineLayout() noexcept;
 
 	VulkanPipelineLayout(const VulkanPipelineLayout&) = delete;

@@ -1,29 +1,28 @@
 #include "Vulkan/VulkanPCH.h"
-#include "RHI/Public/Interop/RhiInteropService.h"
 
-#include "Vulkan/UI/VulkanImGuiBackend.h"
+#include "Vulkan/UI/VulkanImGuiRenderer.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "UI/RhiImGuiContext.h"
+#include "Device/RhiImGuiContext.h"
 
 #include <backends/imgui_impl_vulkan.h>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanImGuiBackendLogger, "RHI.Vulkan.ImGui");
 
-VulkanImGuiBackend::VulkanImGuiBackend(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
-	m_rhi(rhi),
+VulkanImGuiRenderer::VulkanImGuiRenderer(VulkanDevice& device, VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
+	m_device(device),
 	m_swapChain(swapChain),
 	m_descriptorService(descriptors)
 {
 }
 
-void VulkanImGuiBackend::Initialize()
+void VulkanImGuiRenderer::Initialize()
 {
 	if (m_imguiContext != nullptr)
 	{
@@ -37,7 +36,7 @@ void VulkanImGuiBackend::Initialize()
 	RestoreImGuiContext(previousContext);
 }
 
-void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext)
+void VulkanImGuiRenderer::InitializeRendererBackend(ImGuiContext* previousContext)
 {
 	const std::uint32_t backBufferCount = m_swapChain.GetBackBufferCount();
 	if (backBufferCount < 2)
@@ -58,12 +57,12 @@ void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext
 	};
 
 	ImGui_ImplVulkan_InitInfo initInfo = {};
-	initInfo.ApiVersion = m_rhi.GetAdapterInfo().ApiVersion;
-	initInfo.Instance = m_rhi.GetInstance();
-	initInfo.PhysicalDevice = m_rhi.GetPhysicalDevice();
-	initInfo.Device = m_rhi.GetDevice();
-	initInfo.QueueFamily = m_rhi.GetQueueFamilyIndex(ERhiQueueType::Graphics);
-	initInfo.Queue = m_rhi.GetQueue(ERhiQueueType::Graphics);
+	initInfo.ApiVersion = m_device.GetAdapterInfo().ApiVersion;
+	initInfo.Instance = m_device.GetInstance();
+	initInfo.PhysicalDevice = m_device.GetPhysicalDevice();
+	initInfo.Device = m_device.GetNativeDevice();
+	initInfo.QueueFamily = m_device.GetQueueFamilyIndex(RhiQueueType::Graphics);
+	initInfo.Queue = m_device.GetQueue(RhiQueueType::Graphics);
 	initInfo.DescriptorPoolSize = 1024;
 	initInfo.MinImageCount = backBufferCount;
 	initInfo.ImageCount = backBufferCount;
@@ -87,7 +86,7 @@ void VulkanImGuiBackend::InitializeRendererBackend(ImGuiContext* previousContext
 	}
 }
 
-void VulkanImGuiBackend::CreateTextureSampler(ImGuiContext* previousContext)
+void VulkanImGuiRenderer::CreateTextureSampler(ImGuiContext* previousContext)
 {
 	const VkSamplerCreateInfo samplerInfo{
 		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -110,7 +109,7 @@ void VulkanImGuiBackend::CreateTextureSampler(ImGuiContext* previousContext)
 		.unnormalizedCoordinates = VK_FALSE
 	};
 
-	const VkResult samplerResult = vkCreateSampler(m_rhi.GetDevice(), &samplerInfo, nullptr, &m_imguiSampler);
+	const VkResult samplerResult = vkCreateSampler(m_device.GetNativeDevice(), &samplerInfo, nullptr, &m_imguiSampler);
 	if (!VulkanResult::Succeeded(samplerResult) || m_imguiSampler == VK_NULL_HANDLE)
 	{
 		const std::string failureMessage = VulkanResult::FormatFailure("vkCreateSampler", samplerResult);
@@ -120,14 +119,14 @@ void VulkanImGuiBackend::CreateTextureSampler(ImGuiContext* previousContext)
 	}
 }
 
-void VulkanImGuiBackend::BeginFrame() noexcept
+void VulkanImGuiRenderer::BeginFrame() noexcept
 {
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 	ImGui_ImplVulkan_NewFrame();
 	RestoreImGuiContext(previousContext);
 }
 
-std::uint64_t VulkanImGuiBackend::ResolveTextureId(RhiGpuDescriptorHandle shaderResourceView) noexcept
+std::uint64_t VulkanImGuiRenderer::ResolveTextureId(RhiGpuDescriptorHandle shaderResourceView) noexcept
 {
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 	const std::uint64_t textureId = GetTextureId(m_descriptorService.GetRegisteredImageView(shaderResourceView));
@@ -135,14 +134,14 @@ std::uint64_t VulkanImGuiBackend::ResolveTextureId(RhiGpuDescriptorHandle shader
 	return textureId;
 }
 
-void VulkanImGuiBackend::UpdateTexture(ImTextureData& texture) noexcept
+void VulkanImGuiRenderer::UpdateTexture(ImTextureData& texture) noexcept
 {
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 	ImGui_ImplVulkan_UpdateTexture(&texture);
 	RestoreImGuiContext(previousContext);
 }
 
-void VulkanImGuiBackend::RenderDrawData(RhiCommandList& commandList, ImDrawData* drawData) noexcept
+void VulkanImGuiRenderer::RenderDrawData(RhiCommandList& commandList, ImDrawData* drawData) noexcept
 {
 	if (drawData == nullptr)
 	{
@@ -151,8 +150,7 @@ void VulkanImGuiBackend::RenderDrawData(RhiCommandList& commandList, ImDrawData*
 
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 
-	VkCommandBuffer commandBuffer = static_cast<VkCommandBuffer>(
-		commandList.GetNativeHandle(RhiNativeInteropRequest{.Consumer = ERhiNativeInteropConsumer::Presentation, .Reason = "Render ImGui draw data through Vulkan backend"}).Value);
+	VkCommandBuffer commandBuffer = static_cast<VkCommandBuffer>(commandList.GetNativeHandle().Value);
 
 	if (commandBuffer == VK_NULL_HANDLE)
 	{
@@ -164,7 +162,7 @@ void VulkanImGuiBackend::RenderDrawData(RhiCommandList& commandList, ImDrawData*
 	RestoreImGuiContext(previousContext);
 }
 
-std::uint64_t VulkanImGuiBackend::GetTextureId(VkImageView imageView) noexcept
+std::uint64_t VulkanImGuiRenderer::GetTextureId(VkImageView imageView) noexcept
 {
 	if (imageView == VK_NULL_HANDLE || m_imguiSampler == VK_NULL_HANDLE)
 	{
@@ -189,7 +187,7 @@ std::uint64_t VulkanImGuiBackend::GetTextureId(VkImageView imageView) noexcept
 	return reinterpret_cast<std::uint64_t>(descriptorSet);
 }
 
-void VulkanImGuiBackend::Shutdown() noexcept
+void VulkanImGuiRenderer::Shutdown() noexcept
 {
 	if (m_imguiContext == nullptr)
 	{
@@ -207,7 +205,7 @@ void VulkanImGuiBackend::Shutdown() noexcept
 
 	if (m_imguiSampler != VK_NULL_HANDLE)
 	{
-		vkDestroySampler(m_rhi.GetDevice(), m_imguiSampler, nullptr);
+		vkDestroySampler(m_device.GetNativeDevice(), m_imguiSampler, nullptr);
 		m_imguiSampler = VK_NULL_HANDLE;
 	}
 

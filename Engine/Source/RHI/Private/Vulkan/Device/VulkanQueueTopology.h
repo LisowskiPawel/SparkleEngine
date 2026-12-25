@@ -29,9 +29,9 @@ class VulkanQueueTopology final
 public:
 	static VulkanQueueTopology Select(VkPhysicalDevice physicalDevice);
 
-	const VulkanQueueLocation& Get(ERhiQueueType queueType) const noexcept;
-	bool Supports(ERhiQueueType queueType) const noexcept;
-	bool HasIndependentQueue(ERhiQueueType queueType) const noexcept;
+	const VulkanQueueLocation& Get(RhiQueueType queueType) const noexcept;
+	bool Supports(RhiQueueType queueType) const noexcept;
+	bool HasIndependentQueue(RhiQueueType queueType) const noexcept;
 
 	std::span<const VulkanQueueFamilyRequest> GetFamilyRequests() const noexcept { return m_familyRequests; }
 

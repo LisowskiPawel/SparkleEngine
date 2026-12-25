@@ -8,7 +8,7 @@
 #include <span>
 
 class VulkanCommandRecordingContext;
-class VulkanRhi;
+class VulkanDevice;
 class VulkanSwapChain;
 
 // Coordinator-thread ownership of frame waits and the acquired image's binary semaphore.
@@ -16,7 +16,7 @@ class VulkanSwapChain;
 class VulkanFrameSubmission final
 {
 public:
-	VulkanFrameSubmission(VulkanRhi& rhi, VulkanSwapChain& swapChain, VulkanCommandRecordingContext& commandContext, const std::uint32_t& frameIndex) noexcept;
+	VulkanFrameSubmission(VulkanDevice& device, VulkanSwapChain& swapChain, VulkanCommandRecordingContext& commandContext, const std::uint32_t& frameIndex) noexcept;
 
 	VulkanFrameSubmission(const VulkanFrameSubmission&) = delete;
 	VulkanFrameSubmission& operator=(const VulkanFrameSubmission&) = delete;
@@ -31,20 +31,20 @@ public:
 	void ResetPresentation() noexcept;
 	void DrainForSwapChainRecreation() noexcept;
 
-	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
+	void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
-	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
+	RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept;
 	RhiSubmissionToken SubmitBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& dependencies) noexcept;
 	// Returns whether presentation requested swapchain recreation.
 	bool SubmitAndPresent(RhiCommandRecordingLease lease) noexcept;
 
 private:
-	RhiSubmissionState ConsumeQueueWaits(ERhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept;
+	RhiSubmissionState ConsumeQueueWaits(RhiQueueType queueType, const RhiSubmissionState& dependencies) noexcept;
 	RhiSubmissionState ConsumePresentationWaits() noexcept;
-	VkSemaphore ConsumeAcquireSemaphore(ERhiQueueType queueType) noexcept;
+	VkSemaphore ConsumeAcquireSemaphore(RhiQueueType queueType) noexcept;
 	bool CompletePresentation(RhiSubmissionToken frameToken, VkSemaphore renderFinishedSemaphore) noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	VulkanSwapChain& m_swapChain;
 	VulkanCommandRecordingContext& m_commandContext;
 	const std::uint32_t& m_currentFrameIndex;

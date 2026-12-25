@@ -1,48 +1,43 @@
 #include "Vulkan/VulkanPCH.h"
-#include "Vulkan/Presentation/VulkanBackBufferPresentation.h"
+#include "Vulkan/Presentation/VulkanPresentationService.h"
 
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
-#include "Vulkan/Commands/VulkanRhiCommandList.h"
+#include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_backBufferPresentationLogger, "RHI.Vulkan.Interface");
 
-VulkanBackBufferPresentation::VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
-	RhiPresentationService(ERhiBackendApi::Vulkan),
+VulkanPresentationService::VulkanPresentationService(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept :
+	RhiPresentationService(RhiBackendApi::Vulkan),
 	m_swapChain(&swapChain),
 	m_descriptorService(&descriptors)
 {
 }
 
-RhiViewport VulkanBackBufferPresentation::GetBackBufferViewport() const noexcept
+RhiViewport VulkanPresentationService::GetBackBufferViewport() const noexcept
 {
 	return m_swapChain->GetDefaultViewport();
 }
 
-RhiRect VulkanBackBufferPresentation::GetBackBufferScissorRect() const noexcept
-{
-	return m_swapChain->GetDefaultScissorRect();
-}
-
-RhiCpuDescriptorHandle VulkanBackBufferPresentation::GetBackBufferRenderTargetView() const noexcept
+RhiCpuDescriptorHandle VulkanPresentationService::GetBackBufferRenderTargetView() const noexcept
 {
 	return m_descriptorService->GetResourceViewCpuHandle(GetCurrentBackBufferViewHandle());
 }
 
-RhiResourceHandle VulkanBackBufferPresentation::GetBackBufferResource() const noexcept
+RhiResourceHandle VulkanPresentationService::GetBackBufferResource() const noexcept
 {
 	return m_swapChain->GetCurrentBackBufferResource();
 }
 
-RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHandle() const noexcept
+RhiResourceViewHandle VulkanPresentationService::GetCurrentBackBufferViewHandle() const noexcept
 {
 	const std::uint32_t backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	return m_descriptorService->GetSwapChainBackBufferView(backBufferIndex);
 }
 
-void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiCommandList& recording, RhiClearColorView clearColor) noexcept
+void VulkanPresentationService::RecordBeginPresentPass(RhiCommandList& recording, RhiClearColorView clearColor) noexcept
 {
 	const VkImage backBuffer = m_swapChain->GetCurrentBackBufferImage();
 	const RhiCpuDescriptorHandle backBufferView = GetBackBufferRenderTargetView();
@@ -51,29 +46,30 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiCommandList& record
 		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering has no acquired swap-chain image and view.");
 	}
 
-	auto& commandList = static_cast<VulkanRhiCommandList&>(recording);
+	auto& commandList = static_cast<VulkanCommandList&>(recording);
 	commandList.SetViewport(GetBackBufferViewport());
-	commandList.SetScissorRect(GetBackBufferScissorRect());
+	const RhiRect backBufferScissorRect = m_swapChain->GetDefaultScissorRect();
+	commandList.SetScissorRect(backBufferScissorRect);
 
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
-	TransitionCurrentBackBuffer(commandBuffer, ResourceState::RenderTarget);
+	TransitionCurrentBackBuffer(commandBuffer, RhiResourceState::RenderTarget);
 	const RhiRasterColorAttachment color{.View = backBufferView, .Format = RhiPresentationDefaults::SdrColorFormat, .Clear = clearColor};
 	commandList.BeginRasterPass(std::span(&color, 1));
 }
 
-void VulkanBackBufferPresentation::RecordEndPresentPass(RhiCommandList& recording) noexcept
+void VulkanPresentationService::RecordEndPresentPass(RhiCommandList& recording) noexcept
 {
-	auto& commandList = static_cast<VulkanRhiCommandList&>(recording);
+	auto& commandList = static_cast<VulkanCommandList&>(recording);
 	commandList.EndRasterPass();
-	TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
+	TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), RhiResourceState::Present);
 }
 
-void VulkanBackBufferPresentation::PrepareCurrentBackBufferForPresentation(VulkanRhiCommandList& commandList) noexcept
+void VulkanPresentationService::PrepareCurrentBackBufferForPresentation(VulkanCommandList& commandList) noexcept
 {
 	const RhiResourceHandle backBuffer = m_swapChain->GetCurrentBackBufferResource();
 	if (!commandList.TracksResource(backBuffer))
 	{
-		TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
+		TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), RhiResourceState::Present);
 		return;
 	}
 
@@ -86,7 +82,7 @@ void VulkanBackBufferPresentation::PrepareCurrentBackBufferForPresentation(Vulka
 	Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present preparation addressed an invalid swap-chain image index.");
 }
 
-void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, ResourceState newState) noexcept
+void VulkanPresentationService::TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, RhiResourceState newState) noexcept
 {
 	if (commandBuffer == VK_NULL_HANDLE)
 	{
@@ -107,11 +103,11 @@ void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer c
 		return;
 	}
 
-	const ResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
-		? ResourceState::Present
+	const RhiResourceState currentState = currentLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+		? RhiResourceState::Present
 		: currentLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-		? ResourceState::RenderTarget
-		: ResourceState::Common;
+		? RhiResourceState::RenderTarget
+		: RhiResourceState::Common;
 
 	auto sourceState = currentLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VulkanResourceStateMapping{} : VulkanTypeConversions::ToResourceStateMapping(currentState);
 	sourceState.ImageLayout = currentLayout;
@@ -120,7 +116,7 @@ void VulkanBackBufferPresentation::TransitionCurrentBackBuffer(VkCommandBuffer c
 	currentLayout = newLayout;
 }
 
-void VulkanBackBufferPresentation::RebuildSwapChainBackBufferViews() noexcept
+void VulkanPresentationService::RebuildSwapChainBackBufferViews() noexcept
 {
 	m_swapChainBackBufferLayouts.clear();
 	const std::uint32_t backBufferCount = m_swapChain->GetBackBufferCount();

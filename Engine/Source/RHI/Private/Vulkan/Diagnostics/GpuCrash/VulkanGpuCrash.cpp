@@ -1,9 +1,13 @@
+// Enables NVIDIA Vulkan device diagnostics, records command checkpoints and reports them after a device loss.
 #include "Vulkan/VulkanPCH.h"
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Device/VulkanDeviceExtensions.h"
 
+#include <algorithm>
 #include <array>
+#include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogVulkanGpuCrash, "RHI.Vulkan.GpuCrash");
 
@@ -48,26 +52,26 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(
 	    | VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_ERROR_REPORTING_BIT_NV;
 }
 
-void VulkanGpuCrashConfiguration::Attach(VkDeviceCreateInfo& device, VkPhysicalDeviceFeatures2& features) noexcept
+void VulkanGpuCrashConfiguration::Attach(VkDeviceCreateInfo& nativeDevice, VkPhysicalDeviceFeatures2& features) noexcept
 {
 	if (m_features.diagnosticsConfig == VK_TRUE)
 	{
 		m_features.pNext = features.pNext;
 		features.pNext = &m_features;
-		m_config.pNext = device.pNext;
-		device.pNext = &m_config;
+		m_config.pNext = nativeDevice.pNext;
+		nativeDevice.pNext = &m_config;
 	}
 }
 
-void VulkanGpuCrash::Initialize(VkDevice device)
+void VulkanGpuCrash::Initialize(VkDevice nativeDevice)
 {
 	if (GpuCrashSession::Current() == nullptr)
 	{
 		return;
 	}
 
-	SetCheckpoint = reinterpret_cast<PFN_vkCmdSetCheckpointNV>(vkGetDeviceProcAddr(device, "vkCmdSetCheckpointNV"));
-	GetCheckpoints = reinterpret_cast<PFN_vkGetQueueCheckpointDataNV>(vkGetDeviceProcAddr(device, "vkGetQueueCheckpointDataNV"));
+	SetCheckpoint = reinterpret_cast<PFN_vkCmdSetCheckpointNV>(vkGetDeviceProcAddr(nativeDevice, "vkCmdSetCheckpointNV"));
+	GetCheckpoints = reinterpret_cast<PFN_vkGetQueueCheckpointDataNV>(vkGetDeviceProcAddr(nativeDevice, "vkGetQueueCheckpointDataNV"));
 	if (!SupportsCheckpoints())
 	{
 		Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, "Requested Vulkan checkpoint functions are unavailable.");
@@ -87,7 +91,54 @@ void VulkanGpuCrash::Checkpoint(VkCommandBuffer commands, const void* token) noe
 	}
 }
 
-void VulkanGpuCrash::ObserveLoss(VulkanRhi& rhi, ERhiQueueType observedQueue, VkResult result) noexcept
+static void CollectDeviceLossReport(VulkanDevice& device, RhiQueueType observedQueue, GpuCrashSession& session) noexcept
+{
+	try
+	{
+		const PFN_vkGetQueueCheckpointDataNV readCheckpoints = VulkanGpuCrash::GetCheckpoints;
+		auto report = std::format("Vulkan device loss observed on logical queue {}\n", static_cast<unsigned>(observedQueue));
+		if (readCheckpoints == nullptr)
+		{
+			session.Incomplete();
+			report += "Native checkpoints unavailable.\n";
+		}
+		else
+		{
+			for (std::size_t index = 0; index < RhiQueueTypeCount; ++index)
+			{
+				const auto queue = device.GetQueue(static_cast<RhiQueueType>(index));
+				if (queue == VK_NULL_HANDLE)
+				{
+					continue;
+				}
+
+				std::array<VkCheckpointDataNV, 64> data;
+				data.fill({.sType = VK_STRUCTURE_TYPE_CHECKPOINT_DATA_NV});
+				std::uint32_t count = 0;
+				readCheckpoints(queue, &count, nullptr);
+				const bool bTruncated = count > data.size();
+				if (bTruncated)
+				{
+					session.Incomplete();
+				}
+				report += std::format("Logical queue {} native={:#x} checkpoints={}{}\n", index, reinterpret_cast<std::uintptr_t>(queue), count, bTruncated ? " [truncated]" : "");
+				count = (std::min) (count, static_cast<std::uint32_t>(data.size()));
+				readCheckpoints(queue, &count, data.data());
+				for (const auto& item : std::span(data).first((std::min) (static_cast<std::size_t>(count), data.size())))
+				{
+					report += std::format("  stage={:#x} scope={}\n", static_cast<unsigned>(item.stage), session.Markers().Resolve(item.pCheckpointMarker));
+				}
+			}
+		}
+		session.Enqueue("vulkan-checkpoints.txt", std::as_bytes(std::span(report)));
+	}
+	catch (...)
+	{
+		session.Incomplete();
+	}
+}
+
+void VulkanGpuCrash::ObserveLoss(VulkanDevice& device, RhiQueueType observedQueue, VkResult result) noexcept
 {
 	auto* session = GpuCrashSession::Current();
 	if (session == nullptr || result != VK_ERROR_DEVICE_LOST || !session->BeginLoss())
@@ -95,6 +146,6 @@ void VulkanGpuCrash::ObserveLoss(VulkanRhi& rhi, ERhiQueueType observedQueue, Vk
 		return;
 	}
 
-	CollectDeviceLossReport(rhi, observedQueue, GetCheckpoints, *session);
+	CollectDeviceLossReport(device, observedQueue, *session);
 	session->Finish(result);
 }

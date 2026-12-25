@@ -5,7 +5,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Memory/RhiRecordingResourceSnapshot.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -54,21 +54,21 @@ static VkImageAspectFlags ResolveImageAspectMask(VkFormat format) noexcept
 	}
 }
 
-VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanRhi& rhi) noexcept :
-	m_rhi(rhi)
+VulkanGpuMemoryAllocator::VulkanGpuMemoryAllocator(VulkanDevice& device) noexcept :
+	m_device(device)
 {
-	VmaAllocatorCreateFlags allocatorFlags = m_rhi.GetFeatureStatus().bEnabledMemoryBudget ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0;
-	if (m_rhi.GetRayTracingCapabilities().bSupportsAccelerationStructure)
+	VmaAllocatorCreateFlags allocatorFlags = m_device.GetFeatureStatus().bEnabledMemoryBudget ? VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT : 0;
+	if (m_device.GetRayTracingCapabilities().bSupportsAccelerationStructure)
 	{
 		allocatorFlags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
 	}
 
 	const VmaAllocatorCreateInfo allocatorCreateInfo{
 		.flags = allocatorFlags,
-		.physicalDevice = m_rhi.GetPhysicalDevice(),
-		.device = m_rhi.GetDevice(),
-		.instance = m_rhi.GetInstance(),
-		.vulkanApiVersion = std::min(m_rhi.GetAdapterInfo().ApiVersion, static_cast<std::uint32_t>(VK_API_VERSION_1_3))
+		.physicalDevice = m_device.GetPhysicalDevice(),
+		.device = m_device.GetNativeDevice(),
+		.instance = m_device.GetInstance(),
+		.vulkanApiVersion = std::min(m_device.GetAdapterInfo().ApiVersion, static_cast<std::uint32_t>(VK_API_VERSION_1_3))
 	};
 
 	const VkResult result = vmaCreateAllocator(&allocatorCreateInfo, &m_allocator);
@@ -94,7 +94,7 @@ VkMemoryRequirements VulkanGpuMemoryAllocator::GetMemoryRequirements(const VkIma
 {
 	const VkDeviceImageMemoryRequirements query{.sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS, .pCreateInfo = &createInfo};
 	VkMemoryRequirements2 result{.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
-	vkGetDeviceImageMemoryRequirements(m_rhi.GetDevice(), &query, &result);
+	vkGetDeviceImageMemoryRequirements(m_device.GetNativeDevice(), &query, &result);
 	return result.memoryRequirements;
 }
 
@@ -102,13 +102,13 @@ VkMemoryRequirements VulkanGpuMemoryAllocator::GetMemoryRequirements(const VkBuf
 {
 	const VkDeviceBufferMemoryRequirements query{.sType = VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS, .pCreateInfo = &createInfo};
 	VkMemoryRequirements2 result{.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
-	vkGetDeviceBufferMemoryRequirements(m_rhi.GetDevice(), &query, &result);
+	vkGetDeviceBufferMemoryRequirements(m_device.GetNativeDevice(), &query, &result);
 	return result.memoryRequirements;
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffer(VkBufferCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept
 {
-	const auto queueFamilies = m_rhi.GetResourceQueueFamilies();
+	const auto queueFamilies = m_device.GetResourceQueueFamilies();
 	createInfo.sharingMode = queueFamilies.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
@@ -132,18 +132,18 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 	}
 
 	const bool bDeviceAddressRequested = (createInfo.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0;
-	const auto getBufferAddress = m_rhi.GetRayTracingFunctions().GetBufferDeviceAddress;
+	const auto getBufferAddress = m_device.GetRayTracingFunctions().GetBufferDeviceAddress;
 	if (bDeviceAddressRequested && getBufferAddress)
 	{
 		const VkBufferDeviceAddressInfo addressInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, .buffer = native.Buffer};
-		native.BufferDeviceAddress = getBufferAddress(m_rhi.GetDevice(), &addressInfo);
+		native.BufferDeviceAddress = getBufferAddress(m_device.GetNativeDevice(), &addressInfo);
 	}
 	return RegisterResource(native, allocation, request, debugName);
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage(VkImageCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept
 {
-	const auto queueFamilies = m_rhi.GetResourceQueueFamilies();
+	const auto queueFamilies = m_device.GetResourceQueueFamilies();
 	createInfo.sharingMode = queueFamilies.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
@@ -359,7 +359,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterRes
 		vmaSetAllocationName(m_allocator, allocation, name.c_str());
 	}
 	const bool bBuffer = native.ResourceKind == VulkanGpuAllocationResourceKind::Buffer;
-	m_rhi.SetObjectName(bBuffer ? VK_OBJECT_TYPE_BUFFER : VK_OBJECT_TYPE_IMAGE, GetVulkanResourceHandle(*record).Value, name);
+	m_device.SetObjectName(bBuffer ? VK_OBJECT_TYPE_BUFFER : VK_OBJECT_TYPE_IMAGE, GetVulkanResourceHandle(*record).Value, name);
 
 	std::scoped_lock lock(m_recordsMutex);
 	m_liveRecords.push_back(record.get());
@@ -380,7 +380,7 @@ void VulkanGpuMemoryAllocator::DestroyAllocation(VulkanGpuAllocationRecord& reco
 	const auto& native = record.Native;
 	if (native.AccelerationStructure != VK_NULL_HANDLE)
 	{
-		m_rhi.GetRayTracingFunctions().DestroyAccelerationStructure(m_rhi.GetDevice(), native.AccelerationStructure, nullptr);
+		m_device.GetRayTracingFunctions().DestroyAccelerationStructure(m_device.GetNativeDevice(), native.AccelerationStructure, nullptr);
 	}
 
 	// The memory block owns the allocation of an aliased resource.

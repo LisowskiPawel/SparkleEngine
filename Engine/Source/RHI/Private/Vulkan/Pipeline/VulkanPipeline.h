@@ -9,13 +9,13 @@
 
 #include <optional>
 
-class VulkanRhi;
+class VulkanDevice;
 
 class VulkanPipeline final : public RhiPipeline
 {
 public:
-	VulkanPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc);
-	VulkanPipeline(VulkanRhi& rhi, const ComputePipelineDesc& desc);
+	VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc);
+	VulkanPipeline(VulkanDevice& device, const RhiComputePipelineDesc& desc);
 	~VulkanPipeline() noexcept override;
 
 	VulkanPipeline(const VulkanPipeline&) = delete;
@@ -30,7 +30,7 @@ public:
 	VkPipelineBindPoint GetBindPoint() const noexcept { return m_bindPoint; }
 
 private:
-	void CreateGraphicsPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName);
+	void CreateGraphicsPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName);
 
 	VkDevice m_device = VK_NULL_HANDLE;
 	VkPipeline m_pipeline = VK_NULL_HANDLE;
