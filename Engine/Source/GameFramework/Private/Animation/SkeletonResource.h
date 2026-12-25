@@ -1,6 +1,9 @@
+// One skeleton ready for animation evaluation and skinning.
+
 #pragma once
 
-#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Public/AssetId.h"
+#include "Assets/Public/Scene/Animation/SkeletonJoint.h"
 
 #include <ozz/animation/runtime/skeleton.h>
 
@@ -8,7 +11,7 @@
 
 struct SkeletonResource final
 {
-	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	std::vector<Assets::CookedSkeletonJointRecord> joints;
+	Assets::AssetId assetId = Assets::InvalidAssetId;
+	std::vector<Assets::SkeletonJoint> joints;
 	ozz::animation::Skeleton evaluation;
 };

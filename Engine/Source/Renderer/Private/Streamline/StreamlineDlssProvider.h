@@ -1,3 +1,5 @@
+// One DLSS feature as the renderer uses it: whether it is available, what resolution it wants and its evaluation each frame.
+
 #pragma once
 
 #include "Providers/ImageProviderFrameInput.h"
@@ -35,7 +37,7 @@ private:
 	ImageProviderFrameInput m_frameInput{};
 	RenderViewportExtent m_outputExtent{};
 	RenderViewportExtent m_renderExtent{};
-	EUpscalerQualityMode m_qualityMode;
+	UpscalerQualityMode m_qualityMode;
 	bool m_bInitialized = false;
 	bool m_bFrameValid = false;
 };

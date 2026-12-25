@@ -1,3 +1,4 @@
+# The build-time step that brings one owner's staged runtime files up to date inside a product.
 cmake_minimum_required(VERSION 3.30)
 include("${SPARKLE_RUNTIME_MANIFEST}")
 file(MAKE_DIRECTORY "${root}")

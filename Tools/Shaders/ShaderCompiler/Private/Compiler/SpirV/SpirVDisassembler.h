@@ -1,3 +1,5 @@
+// Produces human-readable SPIR-V for the shader debug export.
+
 #pragma once
 
 #include <cstdint>

@@ -13,7 +13,7 @@ namespace BRDF
 			const float alpha = roughness * roughness;
 
 			const float distribution = Distribution::GGX(context.Normal, context.HalfVector, alpha);
-			const float visibility = Geometry::Smith_HeightCorrelated_GGX(context.NoV, context.NoL, alpha);
+			const float visibility = Geometry::Vis_SmithJoint(context.NoV, context.NoL, alpha);
 
 			return distribution * fresnel * visibility;
 		}

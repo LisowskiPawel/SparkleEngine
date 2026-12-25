@@ -1,3 +1,5 @@
+// Makes SPIR-V shaders agree on descriptor bindings across the catalog and translates their reflection for the cook.
+
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Compiler/ShaderCompileJob.h"
 #include <spirv_reflect.h>
@@ -5,6 +7,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
+#include <cstring>
 #include <format>
 #include <span>
 #include <string_view>
@@ -42,7 +45,7 @@ static CookedShaderResourceKind MapDescriptorType(SpvReflectDescriptorType type,
 
 static CookedShaderResourceDimension MapDescriptorDimension(const SpvReflectDescriptorBinding& descriptor)
 {
-	const auto& image = descriptor.image;
+	const SpvReflectImageTraits& image = descriptor.image;
 	switch (descriptor.descriptor_type)
 	{
 		case SPV_REFLECT_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
@@ -79,9 +82,9 @@ static CookedShaderResourceDimension MapDescriptorDimension(const SpvReflectDesc
 
 static void ReadBlockMembers(const SpvReflectBlockVariable& block, std::uint32_t parentOffset, std::vector<ShaderReflectionConstantBufferMember>& members)
 {
-	for (const auto& member : std::span(block.members, block.member_count))
+	for (const SpvReflectBlockVariable& member : std::span(block.members, block.member_count))
 	{
-		const auto offset = parentOffset + member.offset;
+		const std::uint32_t offset = parentOffset + member.offset;
 		members.push_back({.Name = member.name ? member.name : "", .OffsetInBytes = offset, .SizeInBytes = member.size});
 		ReadBlockMembers(member, offset, members);
 	}
@@ -89,13 +92,12 @@ static void ReadBlockMembers(const SpvReflectBlockVariable& block, std::uint32_t
 
 static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBinding* const> bindings, ShaderReflection& reflection)
 {
-	for (const auto* descriptor : bindings)
+	for (const SpvReflectDescriptorBinding* descriptor : bindings)
 	{
-		const auto& image = descriptor->image;
 		reflection.Bindings.push_back(
 			{
 				.Name = descriptor->name,
-				.Kind = MapDescriptorType(descriptor->descriptor_type, image.dim, descriptor->decoration_flags),
+				.Kind = MapDescriptorType(descriptor->descriptor_type, descriptor->image.dim, descriptor->decoration_flags),
 				.Dimension = MapDescriptorDimension(*descriptor),
 				.Set = descriptor->set,
 				.Slot = descriptor->binding,
@@ -103,14 +105,15 @@ static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBindin
 			});
 		if (reflection.Bindings.back().Kind == CookedShaderResourceKind::ConstantBuffer)
 		{
-			ReadBlockMembers(descriptor->block, 0u, reflection.ConstantBuffers.emplace_back(descriptor->name).Members);
+			ShaderReflectionConstantBuffer& buffer = reflection.ConstantBuffers.emplace_back(descriptor->name);
+			ReadBlockMembers(descriptor->block, 0u, buffer.Members);
 		}
 	}
 }
 
 static void ReflectPushConstants(const SpvReflectShaderModule& module, ShaderReflection& reflection)
 {
-	for (const auto& block : std::span(module.push_constant_blocks, module.push_constant_block_count))
+	for (const SpvReflectBlockVariable& block : std::span(module.push_constant_blocks, module.push_constant_block_count))
 	{
 		ShaderReflectionConstantBuffer buffer{.Name = block.name ? block.name : "PushConstants"};
 		ReadBlockMembers(block, 0u, buffer.Members);
@@ -127,9 +130,9 @@ ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, s
 		throw Diagnostics::Error("SPIR-V reflection could not read the compiler output.");
 	}
 
-	const auto& module = owner.GetShaderModule();
+	const SpvReflectShaderModule& module = owner.GetShaderModule();
 	std::vector<const SpvReflectDescriptorBinding*> bindings;
-	for (const auto& binding : std::span(module.descriptor_bindings, module.descriptor_binding_count))
+	for (const SpvReflectDescriptorBinding& binding : std::span(module.descriptor_bindings, module.descriptor_binding_count))
 	{
 		const std::string_view name = binding.name ? binding.name : "";
 		const auto remap = std::ranges::find(remaps, name, &ShaderDescriptorBinding::Name);

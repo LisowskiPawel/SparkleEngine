@@ -1,18 +1,20 @@
+// Replaces one final file with its staged file and can restore the previous one.
+
 #pragma once
 
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/StagedFileSet.h"
 
 #include <cstdint>
 
 namespace Files
 {
-	// Replaces one published file and can restore the previous one until its backup is discarded.
-	class FileSetReplacement final
+	// The previous file stays restorable until its backup is discarded.
+	class StagedFileReplacement final
 	{
 	public:
-		FileSetReplacement(const FilePublication& file, bool bOwnsStaging);
+		StagedFileReplacement(const StagedFile& file, bool bOwnsStaging);
 
-		const FilePublication& GetFile() const noexcept { return m_file; }
+		const StagedFile& GetFile() const noexcept { return m_file; }
 
 		const std::filesystem::path& GetBackupPath() const noexcept { return m_backupPath; }
 
@@ -30,7 +32,7 @@ namespace Files
 			Installed
 		};
 
-		FilePublication m_file;
+		StagedFile m_file;
 		std::filesystem::path m_backupPath;
 		bool m_bOwnsStaging = false;
 		bool m_bHasPrevious = false;

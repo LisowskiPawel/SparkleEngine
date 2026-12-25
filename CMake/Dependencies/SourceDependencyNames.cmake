@@ -1,3 +1,4 @@
+# Which third-party dependencies each part of the suite needs.
 set(SPARKLE_LAUNCHER_DEPENDENCIES nlohmann_json spdlog)
 set(SPARKLE_SUITE_DEPENDENCIES ${SPARKLE_LAUNCHER_DEPENDENCIES}
         cli11 enkits sdl3 imgui

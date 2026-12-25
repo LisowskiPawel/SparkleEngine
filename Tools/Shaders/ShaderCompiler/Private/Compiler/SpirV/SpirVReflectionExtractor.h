@@ -1,3 +1,5 @@
+// Makes SPIR-V shaders agree on descriptor bindings across the catalog and translates their reflection for the cook.
+
 #pragma once
 
 #include "Compiler/ShaderReflection.h"

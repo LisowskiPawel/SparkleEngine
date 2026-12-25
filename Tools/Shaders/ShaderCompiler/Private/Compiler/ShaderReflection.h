@@ -1,3 +1,5 @@
+// What the cook learns about a compiled shader's resources and constants, independent of the backend that reported it.
+
 #pragma once
 
 #include "RHI/Public/Shaders/ShaderReflection.h"
@@ -5,9 +7,6 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-
-// In-memory ShaderReflection used by the cook pipeline.
-// Strings stay inline here and are interned during serialization.
 
 struct ShaderReflectionConstantBufferMember final
 {

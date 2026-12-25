@@ -1,3 +1,5 @@
+// Translates the renderer's upscaling settings into the options the DLSS features understand.
+
 #include "PCH.h"
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineViewConstants.h"
@@ -7,26 +9,26 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineDlssOptionsLogger, "Renderer.Streamline.DLSS");
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRayReconstructionLogger, "Renderer.Streamline.DLSS_RR");
 
-sl::DLSSMode ToStreamlineDlssMode(EUpscalerQualityMode mode) noexcept
+static sl::DLSSMode ToStreamlineDlssMode(UpscalerQualityMode mode) noexcept
 {
 	switch (mode)
 	{
-		case EUpscalerQualityMode::NativeAA:
+		case UpscalerQualityMode::NativeAA:
 			return sl::DLSSMode::eDLAA;
-		case EUpscalerQualityMode::Quality:
+		case UpscalerQualityMode::Quality:
 			return sl::DLSSMode::eMaxQuality;
-		case EUpscalerQualityMode::Balanced:
+		case UpscalerQualityMode::Balanced:
 			return sl::DLSSMode::eBalanced;
-		case EUpscalerQualityMode::Performance:
+		case UpscalerQualityMode::Performance:
 			return sl::DLSSMode::eMaxPerformance;
-		case EUpscalerQualityMode::UltraPerformance:
+		case UpscalerQualityMode::UltraPerformance:
 			return sl::DLSSMode::eUltraPerformance;
 	}
 
 	return sl::DLSSMode::eMaxQuality;
 }
 
-sl::DLSSOptions BuildStreamlineDlssOptions(EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
+sl::DLSSOptions BuildStreamlineDlssOptions(UpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
 {
 	sl::DLSSOptions options{};
 	options.mode = ToStreamlineDlssMode(qualityMode);
@@ -38,9 +40,9 @@ sl::DLSSOptions BuildStreamlineDlssOptions(EUpscalerQualityMode qualityMode, Ren
 	return options;
 }
 
-bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
+bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, UpscalerQualityMode qualityMode, RenderViewportExtent outputExtent) noexcept
 {
-	const auto options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
+	const sl::DLSSOptions options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
 	const sl::Result result = slDLSSSetOptions(viewport, options);
 	if (result != sl::Result::eOk)
 	{
@@ -49,7 +51,7 @@ bool ConfigureStreamlineDlss(sl::ViewportHandle viewport, EUpscalerQualityMode q
 	return result == sl::Result::eOk;
 }
 
-bool ConfigureStreamlineRayReconstruction(sl::ViewportHandle viewport, EUpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
+bool ConfigureStreamlineRayReconstruction(sl::ViewportHandle viewport, UpscalerQualityMode qualityMode, RenderViewportExtent outputExtent, const ViewCameraUniformData& camera) noexcept
 {
 	sl::DLSSDOptions options{};
 	options.mode = ToStreamlineDlssMode(qualityMode);

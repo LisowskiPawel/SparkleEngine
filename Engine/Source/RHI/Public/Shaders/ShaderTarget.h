@@ -58,8 +58,3 @@ constexpr ShaderTarget GetRuntimeShaderTarget(ShaderBinaryFormat format) noexcep
 {
 	return format == ShaderBinaryFormat::Dxil ? ShaderTarget::DxilSm66 : ShaderTarget::SpirV16;
 }
-
-constexpr const char* ShaderBinaryFormatToString(ShaderBinaryFormat format) noexcept
-{
-	return format == ShaderBinaryFormat::Dxil ? "DXIL" : "SPIR-V";
-}

@@ -1,7 +1,9 @@
+// One DLSS feature as the renderer uses it: whether it is available, what resolution it wants and its evaluation each frame.
+
 #include "Streamline/StreamlineDlssProvider.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
-#include "RHI/Public/Interop/RhiInteropService.h"
+#include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "Streamline/StreamlineDlssOptions.h"
 #include "Streamline/StreamlineFeatureSupport.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
@@ -18,7 +20,7 @@ static sl::ViewportHandle GetViewport(StreamlineDlssProvider::Mode mode) noexcep
 	return sl::ViewportHandle{mode == StreamlineDlssProvider::Mode::SuperResolution ? 1u : 2u};
 }
 
-static RenderViewportExtent ResolveDlssRenderExtent(RenderViewportExtent outputExtent, EUpscalerQualityMode qualityMode) noexcept
+static RenderViewportExtent ResolveDlssRenderExtent(RenderViewportExtent outputExtent, UpscalerQualityMode qualityMode) noexcept
 {
 	sl::DLSSOptimalSettings settings{};
 	const sl::DLSSOptions options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
@@ -37,9 +39,10 @@ StreamlineDlssProvider::StreamlineDlssProvider(Mode mode) noexcept :
 
 StreamlineDlssProvider::~StreamlineDlssProvider() noexcept
 {
-	if (m_bInitialized)
+	const bool bFreed = !m_bInitialized || slFreeResources(GetFeature(m_mode), GetViewport(m_mode)) == sl::Result::eOk;
+	if (!bFreed)
 	{
-		(void) slFreeResources(GetFeature(m_mode), GetViewport(m_mode));
+		SPDLOG_LOGGER_WARN(g_streamlineDlssEvaluationLogger, "Streamline did not release the DLSS viewport resources.");
 	}
 }
 
@@ -66,7 +69,7 @@ void StreamlineDlssProvider::SetExtents(RenderViewportExtent renderExtent, Rende
 void StreamlineDlssProvider::SetupFrame(const ImageProviderFrameInput& input) noexcept
 {
 	m_frameInput = input;
-	const auto qualityMode = CVarUpscalerQualityMode.Get();
+	const UpscalerQualityMode qualityMode = CVarUpscalerQualityMode.Get();
 	if (qualityMode != m_qualityMode)
 	{
 		m_qualityMode = qualityMode;
@@ -91,8 +94,8 @@ bool StreamlineDlssProvider::Evaluate(const StreamlineFrameResources& resources,
 	const bool bReconstruct = m_mode == Mode::RayReconstruction;
 	// Ray Reconstruction upscales in the configured quality mode; without an upscaling extent it resolves natively.
 	const bool bNativeReconstruction = bReconstruct && m_renderExtent == m_outputExtent;
-	const auto quality = bNativeReconstruction ? EUpscalerQualityMode::NativeAA : m_qualityMode;
-	const auto viewport = GetViewport(m_mode);
+	const UpscalerQualityMode quality = bNativeReconstruction ? UpscalerQualityMode::NativeAA : m_qualityMode;
+	const sl::ViewportHandle viewport = GetViewport(m_mode);
 	StreamlineFrameEvaluation evaluation(viewport, resources);
 	const bool bHasToken = evaluation.AcquireFrameToken(m_frameInput.FrameId);
 	if (!bHasToken || !ConfigureStreamlineDlss(viewport, quality, outputExtent))

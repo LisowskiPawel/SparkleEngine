@@ -1,9 +1,10 @@
+// The virtual shader path space: which authored files a shader may name and where they live on disk.
+
 #pragma once
 
 #include <filesystem>
 #include <string_view>
 
-// Virtual shader paths name files below the /Engine and /Project shader roots.
 namespace ShaderSourceMounts
 {
 	void ValidateVirtualPath(std::string_view path);

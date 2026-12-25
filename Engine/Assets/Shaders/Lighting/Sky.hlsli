@@ -1,7 +1,7 @@
 #pragma once
 
 #include "/Engine/Common/Constants.hlsli"
-#include "/Engine/Lighting/SkyUniform.hlsli"
+#include "/Engine/Resources/SkyUniformData.hlsli"
 
 float2 ComputeSkyUv(float3 direction)
 {

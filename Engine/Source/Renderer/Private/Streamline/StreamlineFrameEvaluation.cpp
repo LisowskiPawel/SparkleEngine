@@ -1,3 +1,5 @@
+// Runs a Streamline feature for one frame of one viewport.
+
 #include "PCH.h"
 #include "Streamline/StreamlineFrameEvaluation.h"
 
@@ -37,18 +39,7 @@ bool StreamlineFrameEvaluation::AcquireFrameToken(std::uint64_t frameId) noexcep
 sl::Result StreamlineFrameEvaluation::SetViewConstants(const ImageProviderFrameInput& frameInput) const noexcept
 {
 	sl::Constants constants{};
-
-	FillStreamlineViewConstants(
-		constants,
-		StreamlineViewConstantsInput{
-			.Camera = frameInput.Camera,
-			.Temporal = frameInput.Temporal,
-			.RenderExtent = frameInput.RenderExtent,
-			.bMotionVectorsCurrentMinusPrevious = true,
-			.bReversedDeviceDepth = true,
-			.bResetRequested = frameInput.bResetHistory
-		});
-
+	FillStreamlineViewConstants(constants, frameInput);
 	return slSetConstants(constants, *m_frameToken, m_viewport);
 }
 

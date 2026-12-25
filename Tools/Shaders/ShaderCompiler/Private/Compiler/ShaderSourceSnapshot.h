@@ -1,3 +1,5 @@
+// Keeps the shader sources of one cook consistent: every compile sees the same text for a file.
+
 #pragma once
 
 #include <map>
@@ -5,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-// Every shader in one cook reads the same captured text for a virtual path. Compiles may read concurrently.
+// Compiles may read concurrently.
 class ShaderSourceSnapshot final
 {
 public:
@@ -13,7 +15,7 @@ public:
 	void VerifyCurrent() const;
 
 	// Valid once the compiles that read from this snapshot have settled.
-	const auto& GetFiles() const noexcept { return m_files; }
+	const std::map<std::string, std::string, std::less<>>& GetFiles() const noexcept { return m_files; }
 
 private:
 	std::map<std::string, std::string, std::less<>> m_files;

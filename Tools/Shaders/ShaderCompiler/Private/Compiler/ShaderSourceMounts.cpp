@@ -1,3 +1,5 @@
+// The virtual shader path space: which authored files a shader may name and where they live on disk.
+
 #include "Compiler/ShaderSourceMounts.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
@@ -37,7 +39,7 @@ namespace ShaderSourceMounts
 			const std::string_view name(segment.begin(), segment.end());
 			return name.empty() || name == "." || name == "..";
 		};
-		const auto relative = path.substr(FindMount(path).VirtualRoot.size());
+		const std::string_view relative = path.substr(FindMount(path).VirtualRoot.size());
 		const bool bForeignSeparator = relative.find_first_of("\\:") != std::string_view::npos;
 		if (bForeignSeparator || std::ranges::any_of(relative | std::views::split('/'), isUnsafeSegment))
 		{
@@ -49,9 +51,10 @@ namespace ShaderSourceMounts
 	{
 		const Mount& mount = FindMount(virtualPath);
 		const std::filesystem::path relative = virtualPath.substr(mount.VirtualRoot.size());
+		const std::filesystem::path authored = mount.PhysicalRoot / relative;
 		// Normalization reports authored casing and follows links, so any other spelling or escape changes the path.
-		const auto physical = Paths::Normalize(mount.PhysicalRoot / relative);
-		if (physical.generic_wstring() != (mount.PhysicalRoot / relative).generic_wstring())
+		const std::filesystem::path physical = Paths::Normalize(authored);
+		if (physical.generic_wstring() != authored.generic_wstring())
 		{
 			throw Diagnostics::Error(std::format("Shader source path '{}' does not match an authored file below its mount.", virtualPath));
 		}

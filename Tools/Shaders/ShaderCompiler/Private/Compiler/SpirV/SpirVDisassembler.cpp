@@ -1,3 +1,5 @@
+// Produces human-readable SPIR-V for the shader debug export.
+
 #include "Compiler/SpirV/SpirVDisassembler.h"
 
 #include "Core/Public/Diagnostics/Error.h"

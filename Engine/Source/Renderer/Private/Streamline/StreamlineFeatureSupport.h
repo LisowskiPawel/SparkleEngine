@@ -1,3 +1,5 @@
+// Answers whether a Streamline feature can run on this machine.
+
 #pragma once
 
 #include <sl.h>

@@ -1,3 +1,4 @@
+# Runs one build command as a reader of the source cache, so the cache cannot change underneath it.
 $ErrorActionPreference = 'Stop'
 # Forward the native command text so compiler switches, definitions and quotes keep their spelling.
 $argument = '("[^"]*"|\S+)'

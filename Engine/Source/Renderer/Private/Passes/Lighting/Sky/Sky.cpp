@@ -4,7 +4,7 @@
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Sky/SkyShader.h"
 #include "Passes/SceneShaderParameters.h"
-#include "Scene/LightRenderingControls.h"
+#include "Scene/LightRenderingCVars.h"
 
 void AddSkyPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
 {

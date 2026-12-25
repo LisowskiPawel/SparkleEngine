@@ -1,3 +1,4 @@
+# Shared use of the source cache during a build: readers coexist and each build re-checks the sources it was configured with.
 find_program(SPARKLE_POWERSHELL_EXECUTABLE NAMES powershell pwsh REQUIRED)
 include("${CMAKE_CURRENT_LIST_DIR}/SourceCacheLock.cmake")
 

@@ -4,7 +4,7 @@
 #include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/SkyMotionVectorShader.h"
-#include "Scene/LightRenderingControls.h"
+#include "Scene/LightRenderingCVars.h"
 #include "View/RenderView.h"
 
 void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
@@ -24,5 +24,5 @@ void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, RenderV
 	parameters->ViewTemporal = frame.View.temporalUniform;
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
-	graph.Dispatch<SkyMotionVectorCS>(parameters, groupCount, ERhiQueueType::Compute);
+	graph.Dispatch<SkyMotionVectorCS>(parameters, groupCount, RhiQueueType::Compute);
 }

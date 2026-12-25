@@ -1,3 +1,5 @@
+// Keeps the shader sources of one cook consistent: every compile sees the same text for a file.
+
 #include "Compiler/ShaderSourceSnapshot.h"
 
 #include "Compiler/ShaderSourceMounts.h"
@@ -15,7 +17,7 @@ const std::string& ShaderSourceSnapshot::Read(std::string_view virtualPath)
 		return captured->second;
 	}
 
-	const auto physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
+	const std::filesystem::path physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
 	return m_files.emplace(virtualPath, Files::ReadFileText(physicalPath)).first->second;
 }
 
@@ -23,7 +25,7 @@ void ShaderSourceSnapshot::VerifyCurrent() const
 {
 	for (const auto& [path, contents] : m_files)
 	{
-		const auto physicalPath = ShaderSourceMounts::ResolvePhysicalPath(path);
+		const std::filesystem::path physicalPath = ShaderSourceMounts::ResolvePhysicalPath(path);
 		if (Files::ReadFileText(physicalPath) != contents)
 		{
 			throw Diagnostics::Error(std::format("Shader source '{}' changed during the cook.", path));
