@@ -10,14 +10,16 @@ static std::vector<ConsoleVariableBase*>& RegisteredVariables() noexcept
 	return variables;
 }
 
-ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view description) noexcept :
+ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view description, ConsoleVariableScope scope) noexcept :
 	m_name(name),
-	m_description(description)
+	m_description(description),
+	m_scope(scope)
 {
 	if (Find(name) != nullptr)
 	{
 		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, "Duplicate console variable registration for '" + std::string(name) + "'");
 	}
+	
 	RegisteredVariables().push_back(this);
 }
 

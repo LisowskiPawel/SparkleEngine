@@ -1,4 +1,4 @@
 sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparkleGameFramework SPARKLE_GAMEFRAMEWORK_EXPORTS ${sources})
 target_precompile_headers(SparkleGameFramework PRIVATE Private/PCH.h)
-target_link_libraries(SparkleGameFramework PUBLIC SparkleCore SparkleAssets PRIVATE enkiTS ozz_animation)
+target_link_libraries(SparkleGameFramework PUBLIC SparkleCore SparkleAssets SparklePlatform PRIVATE ozz_animation)

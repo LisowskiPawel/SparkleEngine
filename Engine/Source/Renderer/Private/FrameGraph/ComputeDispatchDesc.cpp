@@ -1,3 +1,5 @@
+// Sizes a compute dispatch in thread groups.
+
 #include "FrameGraph/ComputeDispatchDesc.h"
 
 #include "Core/Public/Math/MathUtils.h"
@@ -5,5 +7,7 @@
 
 ComputeDispatchDesc ComputeDispatchDesc::Cover2D(RenderViewportExtent extent, std::uint32_t threadsX, std::uint32_t threadsY) noexcept
 {
-	return {MathUtils::DivideRoundUp(extent.Width, threadsX), MathUtils::DivideRoundUp(extent.Height, threadsY), 1u};
+	const std::uint32_t groupsX = MathUtils::DivideRoundUp(extent.Width, threadsX);
+	const std::uint32_t groupsY = MathUtils::DivideRoundUp(extent.Height, threadsY);
+	return {groupsX, groupsY, 1u};
 }

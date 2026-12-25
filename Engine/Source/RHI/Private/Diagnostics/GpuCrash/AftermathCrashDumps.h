@@ -27,7 +27,7 @@ public:
 	AftermathCrashDumps& operator=(const AftermathCrashDumps&) = delete;
 
 	void LoadStagedRuntime();
-	void Enable(ERhiBackendApi api, const AftermathCrashCallbacks& callbacks);
+	void Enable(RhiBackendApi api, const AftermathCrashCallbacks& callbacks);
 	bool WaitForDump(std::chrono::steady_clock::time_point deadline) const noexcept;
 	bool Disable() const noexcept;
 

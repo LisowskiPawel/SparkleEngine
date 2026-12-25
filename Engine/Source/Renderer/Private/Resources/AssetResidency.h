@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-class RhiCommandSubmissionService;
+class RhiCommandListExecutor;
 
 enum class AssetResidencyState : std::uint8_t
 {
@@ -46,9 +46,9 @@ public:
 	bool BeginUpload(AssetResidencyRequest& request) noexcept;
 	static bool RecordUploadSubmission(AssetResidencyRequest& request, RhiSubmissionToken token) noexcept;
 	void Cancel(AssetResidencyRequest& request) noexcept;
-	void SettleUpload(AssetResidencyRequest& request, const RhiCommandSubmissionService& submissions) noexcept;
+	void SettleUpload(AssetResidencyRequest& request, const RhiCommandListExecutor& submissions) noexcept;
 	void Retire(std::uint64_t bytes, const RhiSubmissionState& lastUse);
-	void SettleRetirements(const RhiCommandSubmissionService& submissions) noexcept;
+	void SettleRetirements(const RhiCommandListExecutor& submissions) noexcept;
 
 	bool HasRequestCapacity() const noexcept { return m_requestBacklog < m_budget.MaximumRequestBacklog; }
 	const AssetResidencyBudget& GetBudget() const noexcept { return m_budget; }

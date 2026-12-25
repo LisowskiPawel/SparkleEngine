@@ -27,7 +27,7 @@ public:
 	CommandRecordingSlot(CommandRecordingSlot&&) = delete;
 	CommandRecordingSlot& operator=(CommandRecordingSlot&&) = delete;
 
-	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
+	RhiQueueType GetQueueType() const noexcept { return m_queueType; }
 
 	RhiCommandList& BeginRecording() noexcept;
 	void Close() noexcept;
@@ -59,7 +59,7 @@ private:
 
 	const std::uint32_t m_frameSlot;
 	const std::uint32_t m_contextIndex;
-	const ERhiQueueType m_queueType;
+	const RhiQueueType m_queueType;
 	Status m_status = Status::Available;
 	std::thread::id m_recordingThread;
 };
@@ -76,8 +76,8 @@ public:
 	CommandRecordingContext& operator=(CommandRecordingContext&&) = delete;
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
-	RhiCommandRecordingLease Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
-	std::optional<ERhiQueueType> AdmitBatch(std::span<const RhiCommandRecordingLease> leases) const noexcept;
+	RhiCommandRecordingLease Acquire(RhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
+	std::optional<RhiQueueType> AdmitBatch(std::span<const RhiCommandRecordingLease> leases) const noexcept;
 
 protected:
 	static constexpr std::size_t SlotsPerFrameQueue = 8;

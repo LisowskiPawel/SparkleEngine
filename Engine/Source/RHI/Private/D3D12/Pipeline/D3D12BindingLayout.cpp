@@ -2,12 +2,12 @@
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 
 #include "D3D12/D3DX12Includes.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include "Bindings/RhiShaderBindingReflection.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <cassert>
 #include <limits>
@@ -39,13 +39,13 @@ static D3D12_SHADER_VISIBILITY ToD3D12Visibility(ShaderStageMask visibilityMask)
 	return D3D12_SHADER_VISIBILITY_ALL;
 }
 
-static D3D12_DESCRIPTOR_RANGE_TYPE ResolveRangeType(CompiledBindingType type) noexcept
+static D3D12_DESCRIPTOR_RANGE_TYPE ResolveRangeType(RhiBindingType type) noexcept
 {
 	switch (type)
 	{
-		case CompiledBindingType::ReadOnlyResourceTable:
+		case RhiBindingType::ReadOnlyResourceTable:
 			return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-		case CompiledBindingType::ReadWriteResourceTable:
+		case RhiBindingType::ReadWriteResourceTable:
 			return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
 		default:
 			assert(false);
@@ -53,24 +53,21 @@ static D3D12_DESCRIPTOR_RANGE_TYPE ResolveRangeType(CompiledBindingType type) no
 	}
 }
 
-static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD3DX12_DESCRIPTOR_RANGE>& ranges, const CompiledBinding& binding) noexcept
+static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD3DX12_DESCRIPTOR_RANGE>& ranges, const RhiBindingLayoutItem& binding) noexcept
 {
 	const auto registerSpace = binding.BindingPoint.Set;
 	const auto shaderRegister = binding.BindingPoint.Binding;
 	const auto visibility = ToD3D12Visibility(binding.VisibilityMask);
 	switch (binding.Type)
 	{
-		case CompiledBindingType::ConstantBuffer:
+		case RhiBindingType::ConstantBuffer:
 			parameter.InitAsConstantBufferView(shaderRegister, registerSpace, visibility);
 			break;
-		case CompiledBindingType::AccelerationStructure:
+		case RhiBindingType::AccelerationStructure:
 			parameter.InitAsShaderResourceView(shaderRegister, registerSpace, visibility);
 			break;
-		case CompiledBindingType::PushConstants:
-			parameter.InitAsConstants(binding.PushConstantCount, shaderRegister, registerSpace, visibility);
-			break;
-		case CompiledBindingType::ReadOnlyResourceTable:
-		case CompiledBindingType::ReadWriteResourceTable:
+		case RhiBindingType::ReadOnlyResourceTable:
+		case RhiBindingType::ReadWriteResourceTable:
 		{
 			auto& range = ranges.emplace_back();
 			const auto rangeType = ResolveRangeType(binding.Type);
@@ -111,7 +108,7 @@ static D3D12_TEXTURE_ADDRESS_MODE ToD3D12Address(RhiSamplerAddressMode address)
 	Diagnostics::Fatal(g_d3d12BindingLayoutLogger, __FILE__, __LINE__, "D3D12 received an unsupported sampler address mode.");
 }
 
-static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const CompiledBinding& binding) noexcept
+static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const RhiBindingLayoutItem& binding) noexcept
 {
 	const RhiSamplerDesc& sampler = binding.Sampler;
 	const auto maxAnisotropy = static_cast<std::uint32_t>(sampler.MaxAnisotropy);
@@ -130,7 +127,7 @@ static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const CompiledBinding& bind
 	};
 }
 
-static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi& rhi, std::span<CompiledBinding> bindings, const RhiBindingLayoutCompileDesc& desc)
+static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std::span<RhiBindingLayoutItem> bindings, const RhiBindingLayoutDesc& desc)
 {
 	// Native parameters borrow descriptor ranges through serialization.
 	std::vector<CD3DX12_DESCRIPTOR_RANGE> ranges;
@@ -138,9 +135,9 @@ static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi&
 	std::vector<CD3DX12_ROOT_PARAMETER> parameters;
 	std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
 	parameters.reserve(bindings.size());
-	for (CompiledBinding& binding : bindings)
+	for (RhiBindingLayoutItem& binding : bindings)
 	{
-		if (binding.Type == CompiledBindingType::ImmutableSampler)
+		if (binding.Type == RhiBindingType::ImmutableSampler)
 		{
 			samplers.push_back(CreateStaticSampler(binding));
 			continue;
@@ -156,25 +153,25 @@ static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi&
 	CHECK_D3D12(serializeResult);
 
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
-	const HRESULT createResult = rhi.GetDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(rootSignature.GetAddressOf()));
+	const HRESULT createResult = device.GetNativeDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(rootSignature.GetAddressOf()));
 	CHECK_D3D12(createResult);
 	rootSignature->SetName(desc.DebugName);
 	return rootSignature;
 }
 
 D3D12BindingLayout::D3D12BindingLayout(
-	const PassParameterLayout& parameterLayout,
+	const ShaderParameterLayout& parameterLayout,
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
-	std::vector<CompiledBinding> bindings) noexcept :
+	std::vector<RhiBindingLayoutItem> bindings) noexcept :
 	RhiBindingLayout(parameterLayout, std::move(bindings)),
 	m_rootSignature(std::move(rootSignature))
 {
 	assert(m_rootSignature != nullptr);
 }
 
-std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RhiBindingLayoutCompileDesc& desc)
+std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Device& device, const RhiBindingLayoutDesc& desc)
 {
 	auto bindings = CompileReflectedBindings(desc, std::numeric_limits<std::size_t>::max());
-	auto rootSignature = CreateRootSignature(rhi, bindings, desc);
+	auto rootSignature = CreateRootSignature(device, bindings, desc);
 	return std::make_unique<D3D12BindingLayout>(*desc.ParameterLayout, std::move(rootSignature), std::move(bindings));
 }

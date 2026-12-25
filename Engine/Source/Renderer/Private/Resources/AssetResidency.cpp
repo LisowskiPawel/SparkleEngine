@@ -2,7 +2,7 @@
 
 #include "Resources/AssetResidency.h"
 
-#include "RHI/Public/Commands/RhiCommandSubmissionService.h"
+#include "RHI/Public/Commands/RhiCommandListExecutor.h"
 
 static bool HasUploadReservation(AssetResidencyState state) noexcept
 {
@@ -105,7 +105,7 @@ void AssetResidency::Cancel(AssetResidencyRequest& request) noexcept
 	}
 }
 
-void AssetResidency::SettleUpload(AssetResidencyRequest& request, const RhiCommandSubmissionService& submissions) noexcept
+void AssetResidency::SettleUpload(AssetResidencyRequest& request, const RhiCommandListExecutor& submissions) noexcept
 {
 	if (!HasUploadReservation(request.State) || !request.Upload || !submissions.IsSubmissionComplete(request.Upload))
 	{
@@ -134,7 +134,7 @@ void AssetResidency::Retire(std::uint64_t bytes, const RhiSubmissionState& lastU
 	m_retirements.push_back({bytes, lastUse});
 }
 
-void AssetResidency::SettleRetirements(const RhiCommandSubmissionService& submissions) noexcept
+void AssetResidency::SettleRetirements(const RhiCommandListExecutor& submissions) noexcept
 {
 	std::erase_if(m_retirements,
 	              [&](const Retirement& retirement)

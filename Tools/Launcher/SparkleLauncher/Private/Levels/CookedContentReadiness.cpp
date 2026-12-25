@@ -7,7 +7,7 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
 #include "ToolSupport/Public/ProjectLevelCatalog.h"
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
 #include <algorithm>

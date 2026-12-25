@@ -12,7 +12,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_commandRecordingLogger, "RHI.Commands");
 CommandRecordingSlot::CommandRecordingSlot(std::size_t ordinal) noexcept :
 	m_frameSlot(static_cast<std::uint32_t>(ordinal / CommandRecordingContext::SlotsPerFrame)),
 	m_contextIndex(static_cast<std::uint32_t>(ordinal % CommandRecordingContext::SlotsPerFrameQueue)),
-	m_queueType(static_cast<ERhiQueueType>(ordinal % CommandRecordingContext::SlotsPerFrame / CommandRecordingContext::SlotsPerFrameQueue))
+	m_queueType(static_cast<RhiQueueType>(ordinal % CommandRecordingContext::SlotsPerFrame / CommandRecordingContext::SlotsPerFrameQueue))
 {
 }
 
@@ -107,7 +107,7 @@ void CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 	}
 }
 
-RhiCommandRecordingLease CommandRecordingContext::Acquire(ERhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
+RhiCommandRecordingLease CommandRecordingContext::Acquire(RhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
 	m_owner.AssertAccess();
 	const auto offset = frameIndex % m_frameRetirements.size() * SlotsPerFrame + RhiQueueTypeToIndex(queueType) * SlotsPerFrameQueue;
@@ -124,7 +124,7 @@ RhiCommandRecordingLease CommandRecordingContext::Acquire(ERhiQueueType queueTyp
 	return RhiCommandRecordingLease(slot);
 }
 
-std::optional<ERhiQueueType> CommandRecordingContext::AdmitBatch(std::span<const RhiCommandRecordingLease> leases) const noexcept
+std::optional<RhiQueueType> CommandRecordingContext::AdmitBatch(std::span<const RhiCommandRecordingLease> leases) const noexcept
 {
 	if (leases.empty() || leases.size() > SlotsPerFrameQueue)
 	{
@@ -167,7 +167,7 @@ void CommandRecordingContext::WaitForFrame(RhiSubmissionState& frame) noexcept
 {
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		const RhiSubmissionToken token = frame.GetToken(static_cast<ERhiQueueType>(queueIndex));
+		const RhiSubmissionToken token = frame.GetToken(static_cast<RhiQueueType>(queueIndex));
 		if (token.IsValid())
 		{
 			WaitForSubmission(token);

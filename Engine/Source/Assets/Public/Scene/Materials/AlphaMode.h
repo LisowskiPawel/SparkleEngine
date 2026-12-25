@@ -1,3 +1,5 @@
+// Names how a material's alpha is used.
+
 #pragma once
 
 #include <cstdint>

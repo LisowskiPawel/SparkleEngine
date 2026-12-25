@@ -11,7 +11,7 @@ void StageCookedTextureAsset(const DirectX::ScratchImage& texture, TextureMipPol
 	const auto levels = policy == TextureMipPolicy::NoMips ? 1u : metadata.mipLevels;
 	const auto subresourceCount = metadata.arraySize * levels;
 	const auto intent = DirectX::IsSRGB(metadata.format) ? TextureFormatIntent::ColorSrgb : TextureFormatIntent::DataLinear;
-	const auto dimension = metadata.IsCubemap() ? TextureResourceDimension::TextureCube : TextureResourceDimension::Texture2D;
+	const auto dimension = metadata.IsCubemap() ? RhiTextureDimension::TextureCube : RhiTextureDimension::Texture2D;
 	const CookedTextureAssetHeader header{
 		.width = static_cast<std::uint32_t>(metadata.width),
 		.height = static_cast<std::uint32_t>(metadata.height),

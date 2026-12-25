@@ -32,6 +32,8 @@ Use one blank line between logical paragraphs, none within a cohesive group and 
 | Includes/comments | Keep authored include groups; attach explanations to their operation |
 | Blocks/lists | No interior padding or arbitrary gaps inside one expression |
 
+Order declarations and calls by data flow: a value is declared where it is first needed, and unrelated statements are not interleaved. A blank line separates each unrelated step, such as a guard from the work it protects or the creation of a value from an independent call.
+
 Keep `else`, `catch` and trailing `do/while` attached. Enclosing braces supply a wrapped statement's outer boundary. A wrapped record field still follows the wrapped-statement rule. Use the same spacing in shaders; review logical grouping after formatting.
 
 ## Expressions and decisions
@@ -62,13 +64,25 @@ Use typed settings as supplied. State their units and supported ranges at the co
 
 Use `nullptr`, scoped enums, explicit constructors, domain values and designated initialization where clear. Use `final` for concrete classes and `noexcept` only for a real no-throw contract. Prefer direct typed code over unnecessary macros, reflection, type erasure or metaprogramming. Use a domain enum/value instead of boolean mode combinations. Classes/structs have at most one direct base.
 
+Use `auto` when the type is stated or evident on the same line (a cast, `std::make_unique`, an iterator, a lambda, a structured binding) or cannot be spelled. Spell the type when the reader would otherwise have to open another file to learn what a call returns.
+
+Do not discard a value with a `(void)` cast. Use the result, mark a conditionally unused parameter `[[maybe_unused]]`, or remove the parameter.
+
 Use a short local lambda when clearer; name substantial validation, conversion or control flow. Prefer direct value bindings; keep cohesive initialization with its owner instead of adding factory/getter pairs or forwarding functions.
 
 ### Function responsibility and orchestration
 
 Each function owns one cohesive responsibility or invariant, expressed by an intent-based name. Its operations belong at one useful level of abstraction. A workflow function shows the ordered domain steps and their explicit inputs/results; substantial I/O, decoding, algorithms, native calls and UI mechanics belong to cohesive operations with their actual owner. Do not mix workflow selection with the detailed implementation of each step in a large function.
 
+A file follows the same rule as a function. A file that orchestrates contains orchestration; a mechanism it needs lives in its own file beside its owner. An entry point (`main`, a product's run function, a frame function) reads as the ordered product steps in domain words and holds no input collection, parsing, file writing or native calls. Place each call with the owner whose responsibility it is, at the level of the call chain where its inputs exist, instead of threading work through whichever function happened to run first.
+
+A function body is always its own `{}` block. Write `try`/`catch` inside that block; function-try-blocks are not used.
+
+Keep parameter lists minimal. When several arguments always travel together from one owner, pass the owner. Remove a parameter that every caller supplies with the same value.
+
 Extract by responsibility and shared lifetime, not by arbitrary line count. Keep small related work together; do not replace a large function with numbered fragments, forwarding-only helpers, one-method classes or generic context/service bags. Inspect callers and neighboring implementations to remove duplicate policy, derived state and representations with the refactor.
+
+Finish each change by removing what it made redundant: duplicated state, forwarding wrappers, unused parameters, stale comments and files with nothing left to own. The delivered change is the smallest footprint that expresses the design.
 
 Review every changed function manually for purpose, abstraction level, ownership, naming, data flow and failure behavior before running mechanical checks. Formatting success does not establish single responsibility or correct separation of orchestration and mechanisms.
 
@@ -100,11 +114,27 @@ once and kept readable. Keep an existing compile-time boundary only while a conc
 type or layout guarantee, break an external contract or duplicate a substantial invariant. Name the affected caller and
 invariant in the review. Put ordinary mechanics in the owning source file.
 
+### Macros
+
+A macro serves a build, export or preprocessor requirement, or declares a shader or shader-parameter block at its use site in the Unreal style (`IMPLEMENT_GLOBAL_SHADER`, the shader parameter struct macros). A project macro does not expand another project macro, and a macro does not hide control flow, ownership or a type hierarchy. Prefer a function, constant or type.
+
+### System boundaries and state
+
+A system lives in one folder with a thin `Public` surface and its implementation in `Private`; removing the system means deleting that folder and the calls into it. A system does one job. A class that collects unrelated services because several callers need them is split by owner, and its name states the one thing it owns.
+
+Shared services expose only what is common. A general getter returns a high-level root, such as the per-user state root; each system names its own files, folders and settings beneath it in its own code. A record that lists every client's path, option or dependency couples those clients and is not used.
+
+Every piece of state has one owner. Do not add a struct or members that copy values another owner already holds, such as console variables, a description or a neighbour's result; read the owner where the decision is made. A member belongs to the class whose responsibility it serves and is declared in dependency order, so construction and destruction order follow from the declaration.
+
+Each third-party library has one owning system that creates and configures its objects. Clients receive that owner instead of constructing or validating the library object themselves.
+
 ### Comments
 
 Express routine intent with names, domain types, function boundaries and control flow. Omit comments that restate the
 code, label obvious steps or compensate for unclear orchestration. Improve the code when an ordinary operation needs a
 prose explanation.
+
+Start each source and header with one sentence that names the file's responsibility. It is the only routine comment a file needs.
 
 Reserve comments for critical constraints the code cannot fully express, such as a queue or thread lifetime, a required
 API ordering, a host/shader ABI assumption, or units and numerical assumptions that affect correctness. Explain the
@@ -119,6 +149,8 @@ Declare an explicit underlying type. Use `std::uint8_t` for bounded internal set
 Headers contain declarations, trivial direct accessors and template definitions that require visibility at instantiation. Put constructors/destructors, algorithms, transforms, validation, orchestration, factories, non-template operators, nontrivial `constexpr` and policy-bearing convenience functions in the matching `.cpp`. Deleted special-member declarations stay. Do not define classes, structs or enum-like implementation records inside functions.
 
 Anonymous namespaces are forbidden. Use an established domain namespace or the actual owner; do not substitute `Detail/Internal/Private/Local/Implementation/Helpers/Common/Misc`. Indent named namespaces and omit namespace-end comments.
+
+A namespace groups several related declarations. Do not open one for a single function, constant or type, and do not open one only to forward-declare a type: include the owning header, or depend on the engine type that owns the object. A qualified name contains at most one `::`. Namespaces are not nested, and a nested class does not have out-of-line members; give that type its own name and file.
 
 Match the filename to its primary type or operation. Independent state/lifetime/responsibility may justify a file pair; small records can stay with their sole owner. Folders express ownership, lifetime, capability or backend.
 
@@ -179,7 +211,9 @@ Mathematical convention and byte layout are different contracts. Pack or transpo
 
 Read a runtime CVar where its subsystem decides policy. Do not forward the CVar or values copied solely from it through application-defined parameters, settings/context records or helpers. Standard-library calls and immediate output construction are ordinary value use.
 
-A topology owner may remember what it built for change detection, without sending that cache back as policy. Editor/persistence may capture/apply complete settings for their actual role.
+Console variables are the only source of truth for settings. Do not mirror them in a settings struct, a draft or a cache. A variable declared with `ConsoleVariableScope::UserSetting` is a saved user preference: declaring it is all that is needed for the console, the command line, the settings UI and the saved user config to reach it. UI reads the variable by name and edits it through the console-variable control path.
+
+A topology owner may remember what it built for change detection, without sending that cache back as policy.
 
 A frontend must not mutate Renderer CVars across threads. Global changes use the sequenced owner-thread control path. Per-view choices use one `RenderViewMode` stored in the viewport/View, without mirrored Editor enums, show flags, RHI fields or UI metadata.
 

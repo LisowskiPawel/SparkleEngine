@@ -1,7 +1,7 @@
 #include "Cooking/CookShaders.h"
 
 #include "Compiler/ShaderSourceSnapshot.h"
-#include "Cooking/Compilation/Dxc/DxcCompiler.h"
+#include "Compiler/Dxc/DxcCompiler.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/Publication/ShaderArtifactPublication.h"
 #include "Cooking/ShaderCookSettings.h"

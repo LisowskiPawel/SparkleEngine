@@ -62,7 +62,7 @@ void AftermathCrashDumps::LoadStagedRuntime()
 	m_debugIdentifier = reinterpret_cast<PFN_GFSDK_Aftermath_GetShaderDebugInfoIdentifier>(RequireExport("GFSDK_Aftermath_GetShaderDebugInfoIdentifier"));
 }
 
-void AftermathCrashDumps::Enable(ERhiBackendApi api, const AftermathCrashCallbacks& callbacks)
+void AftermathCrashDumps::Enable(RhiBackendApi api, const AftermathCrashCallbacks& callbacks)
 {
 	HMODULE callbackModule = nullptr;
 	const bool bPinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<const wchar_t*>(callbacks.Dump), &callbackModule);
@@ -72,8 +72,8 @@ void AftermathCrashDumps::Enable(ERhiBackendApi api, const AftermathCrashCallbac
 		throw Diagnostics::Error("Cannot retain GPU crash callback code for the process lifetime.");
 	}
 
-	const bool bD3D12 = api == ERhiBackendApi::D3D12;
-	if (!bD3D12 && api != ERhiBackendApi::Vulkan)
+	const bool bD3D12 = api == RhiBackendApi::D3D12;
+	if (!bD3D12 && api != RhiBackendApi::Vulkan)
 	{
 		throw Diagnostics::Error("Aftermath requires the D3D12 or Vulkan backend.");
 	}

@@ -9,7 +9,7 @@ function(sparkle_configure_showcase_product target_name product_role product_nam
     sparkle_stage_aftermath_runtime(${target_name})
     sparkle_configure_gpu_crash_artifacts(${target_name})
 endfunction()
-add_executable(ShowcaseEditor Source/EditorMain.cpp)
+add_executable(ShowcaseEditor Source/EditorMain.cpp Source/EditorShaderCompile.cpp Source/EditorShaderCompile.h)
 add_executable(ShowcaseGame Source/GameMain.cpp)
 target_compile_definitions(ShowcaseEditor PRIVATE SPARKLE_EDITOR_TOOL_PROFILE="$<CONFIG>")
 target_link_libraries(ShowcaseEditor PRIVATE ToolSupport SparkleAssets SparkleApplicationEditor SparkleGameFramework)
