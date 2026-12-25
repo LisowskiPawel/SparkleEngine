@@ -1,7 +1,7 @@
 #include "Vulkan/Resources/VulkanUploadService.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -31,13 +31,13 @@ static VkDeviceSize BuildTextureCopyRegions(const RhiTextureUploadDesc& upload, 
 	return stagingBytes;
 }
 
-static VulkanRenderCommandList* GetUploadCommandList(RenderCommandList& commandList) noexcept
+static VulkanRhiCommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
 {
 	if (commandList.GetBackendApi() != ERhiBackendApi::Vulkan)
 	{
 		return nullptr;
 	}
-	auto& native = static_cast<VulkanRenderCommandList&>(commandList);
+	auto& native = static_cast<VulkanRhiCommandList&>(commandList);
 	return native.IsCoordinatorRecording() ? &native : nullptr;
 }
 
@@ -48,7 +48,7 @@ VulkanUploadService::VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocat
 
 VulkanUploadService::~VulkanUploadService() noexcept = default;
 
-bool VulkanUploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
+bool VulkanUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
 {
 	auto* native = GetUploadCommandList(commandList);
 	const auto* record = GetVulkanGpuAllocationRecord(destination);
@@ -74,7 +74,7 @@ bool VulkanUploadService::UploadBuffer(RenderCommandList& commandList, RhiOwnedR
 }
 
 bool VulkanUploadService::UploadTexture(
-	RenderCommandList& commandList,
+	RhiCommandList& commandList,
 	RhiOwnedResourceHandle destination,
 	const RhiTextureUploadDesc& textureUpload,
 	ResourceState finalState,
@@ -117,7 +117,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateStagingBuf
 	return m_memoryAllocator.CreateBuffer(desc, {.ResidencyClass = RhiMemoryResidencyClass::HostUpload}, debugName);
 }
 
-void VulkanUploadService::RetireStaging(VulkanRenderCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
+void VulkanUploadService::RetireStaging(VulkanRhiCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
 {
 	commandList.TrackResource(GetVulkanResourceHandle(destination));
 	commandList.TrackResource(GetVulkanResourceHandle(*staging));
@@ -125,7 +125,7 @@ void VulkanUploadService::RetireStaging(VulkanRenderCommandList& commandList, co
 }
 
 void VulkanUploadService::RecordBufferUpload(
-	VulkanRenderCommandList& commandList,
+	VulkanRhiCommandList& commandList,
 	const VulkanGpuAllocationRecord& destination,
 	const VulkanGpuAllocationRecord& stagingResource,
 	std::uint64_t sizeInBytes,
@@ -141,7 +141,7 @@ void VulkanUploadService::RecordBufferUpload(
 }
 
 void VulkanUploadService::RecordTextureUpload(
-	VulkanRenderCommandList& commandList,
+	VulkanRhiCommandList& commandList,
 	const VulkanGpuAllocationRecord& destination,
 	const VulkanGpuAllocationRecord& stagingResource,
 	const RhiTextureUploadDesc& textureUpload,

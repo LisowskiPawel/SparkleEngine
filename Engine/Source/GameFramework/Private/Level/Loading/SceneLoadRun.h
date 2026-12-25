@@ -4,7 +4,7 @@
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Level/LevelDesc.h"
-#include "Level/Loading/SceneLoadPackage.h"
+#include "Assets/SceneLoadPackage.h"
 
 #include <TaskScheduler.h>
 

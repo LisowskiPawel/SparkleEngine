@@ -3,7 +3,7 @@
 
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
@@ -42,7 +42,7 @@ RhiResourceViewHandle VulkanBackBufferPresentation::GetCurrentBackBufferViewHand
 	return m_descriptorService->GetSwapChainBackBufferView(backBufferIndex);
 }
 
-void VulkanBackBufferPresentation::RecordBeginPresentPass(RenderCommandList& recording, RhiClearColorView clearColor) noexcept
+void VulkanBackBufferPresentation::RecordBeginPresentPass(RhiCommandList& recording, RhiClearColorView clearColor) noexcept
 {
 	const VkImage backBuffer = m_swapChain->GetCurrentBackBufferImage();
 	const RhiCpuDescriptorHandle backBufferView = GetBackBufferRenderTargetView();
@@ -51,7 +51,7 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RenderCommandList& rec
 		Diagnostics::Fatal(g_backBufferPresentationLogger, __FILE__, __LINE__, "Vulkan present rendering has no acquired swap-chain image and view.");
 	}
 
-	auto& commandList = static_cast<VulkanRenderCommandList&>(recording);
+	auto& commandList = static_cast<VulkanRhiCommandList&>(recording);
 	commandList.SetViewport(GetBackBufferViewport());
 	commandList.SetScissorRect(GetBackBufferScissorRect());
 
@@ -61,14 +61,14 @@ void VulkanBackBufferPresentation::RecordBeginPresentPass(RenderCommandList& rec
 	commandList.BeginRasterPass(std::span(&color, 1));
 }
 
-void VulkanBackBufferPresentation::RecordEndPresentPass(RenderCommandList& recording) noexcept
+void VulkanBackBufferPresentation::RecordEndPresentPass(RhiCommandList& recording) noexcept
 {
-	auto& commandList = static_cast<VulkanRenderCommandList&>(recording);
+	auto& commandList = static_cast<VulkanRhiCommandList&>(recording);
 	commandList.EndRasterPass();
 	TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 }
 
-void VulkanBackBufferPresentation::PrepareCurrentBackBufferForPresentation(VulkanRenderCommandList& commandList) noexcept
+void VulkanBackBufferPresentation::PrepareCurrentBackBufferForPresentation(VulkanRhiCommandList& commandList) noexcept
 {
 	const RhiResourceHandle backBuffer = m_swapChain->GetCurrentBackBufferResource();
 	if (!commandList.TracksResource(backBuffer))

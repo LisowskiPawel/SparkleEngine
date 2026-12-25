@@ -4,7 +4,7 @@
 #include "Vulkan/UI/VulkanImGuiBackend.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
@@ -142,7 +142,7 @@ void VulkanImGuiBackend::UpdateTexture(ImTextureData& texture) noexcept
 	RestoreImGuiContext(previousContext);
 }
 
-void VulkanImGuiBackend::RenderDrawData(RenderCommandList& commandList, ImDrawData* drawData) noexcept
+void VulkanImGuiBackend::RenderDrawData(RhiCommandList& commandList, ImDrawData* drawData) noexcept
 {
 	if (drawData == nullptr)
 	{

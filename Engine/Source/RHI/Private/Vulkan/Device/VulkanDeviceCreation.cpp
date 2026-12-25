@@ -6,8 +6,10 @@
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
-#include <vector>
+#include <algorithm>
 #include <span>
+#include <string_view>
+#include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDeviceLogger, "RHI.Vulkan");
 
@@ -35,21 +37,13 @@ static std::vector<VkDeviceQueueCreateInfo> BuildQueueCreateInfos(const VulkanQu
 	return queueCreateInfos;
 }
 
-static std::vector<const char*> SelectDeviceExtensions(std::span<const VkExtensionProperties> available, VulkanFeatureStatus& status)
+static std::vector<const char*> SelectDeviceExtensions(std::span<const VkExtensionProperties> available, std::span<const char* const> interposerExtensions, VulkanFeatureStatus& status)
 {
 	status.bEnabledMemoryBudget = VulkanDeviceExtensions::Contains(available, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
-	constexpr const char* optional[] = {
-		VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-		"VK_NVX_binary_import",
-		"VK_NVX_image_view_handle"
-	};
 	std::vector<const char*> deviceExtensions;
-	for (const char* name : optional)
+	if (VulkanDeviceExtensions::Contains(available, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
 	{
-		if (VulkanDeviceExtensions::Contains(available, name))
-		{
-			deviceExtensions.push_back(name);
-		}
+		deviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 	}
 	if (status.bEnabledMemoryBudget)
 	{
@@ -66,6 +60,17 @@ static std::vector<const char*> SelectDeviceExtensions(std::span<const VkExtensi
 		if (status.RayTracing.bEnabledRayTracingPipeline)
 		{
 			deviceExtensions.push_back(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+		}
+	}
+	for (const char* name : interposerExtensions)
+	{
+		// Core bufferDeviceAddress is enabled, which excludes the EXT extension (VUID-VkDeviceCreateInfo-pNext-04748).
+		const std::string_view extension = name;
+		const bool bCoreFeature = extension == VK_EXT_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME;
+		const bool bListed = std::ranges::find(deviceExtensions, extension, [](const char* enabled) { return std::string_view(enabled); }) != deviceExtensions.end();
+		if (!bCoreFeature && !bListed && VulkanDeviceExtensions::Contains(available, extension))
+		{
+			deviceExtensions.push_back(name);
 		}
 	}
 	return deviceExtensions;
@@ -110,6 +115,7 @@ private:
 		m_features12.timelineSemaphore = VK_TRUE;
 		m_features12.shaderSampledImageArrayNonUniformIndexing = status.bNonUniformSampledImagesEnabled ? VK_TRUE : VK_FALSE;
 		m_features12.descriptorBindingPartiallyBound = status.bEnabledPartiallyBoundDescriptorArrays ? VK_TRUE : VK_FALSE;
+		m_features12.descriptorIndexing = status.bSupportsDescriptorIndexing ? VK_TRUE : VK_FALSE;
 	}
 
 	void EnableVulkan13Features(const VulkanFeatureStatus& status) noexcept
@@ -153,13 +159,14 @@ private:
 VkDevice CreateVulkanLogicalDevice(
 	VkPhysicalDevice physicalDevice,
 	const VulkanQueueTopology& topology,
+	std::span<const char* const> interposerExtensions,
 	VulkanFeatureStatus& status) noexcept
 {
 	std::vector<std::vector<float>> queuePriorities;
 	const std::vector<VkDeviceQueueCreateInfo> queueCreateInfos = BuildQueueCreateInfos(topology, queuePriorities);
 	const auto available = VulkanDeviceExtensions::Read(physicalDevice);
 	status.RayTracing = VulkanRayTracingFeatureQuery::Query(physicalDevice, available);
-	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(available, status);
+	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(available, interposerExtensions, status);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrashConfiguration gpuCrash(physicalDevice, available, deviceExtensions);
 	#endif

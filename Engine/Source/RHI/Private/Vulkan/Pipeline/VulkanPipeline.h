@@ -11,7 +11,7 @@
 
 class VulkanRhi;
 
-class VulkanPipeline final : public RenderPipeline
+class VulkanPipeline final : public RhiPipeline
 {
 public:
 	VulkanPipeline(VulkanRhi& rhi, const GraphicsPipelineDesc& desc);

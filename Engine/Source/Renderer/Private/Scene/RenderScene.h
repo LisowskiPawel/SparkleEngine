@@ -21,7 +21,6 @@ class TextureCache;
 struct PreparedRenderPrimitive;
 struct PreparedRenderScene;
 struct RenderSceneGpuBindings;
-struct RenderView;
 
 class RenderScene final
 {
@@ -32,7 +31,7 @@ public:
 	bool Apply(RenderSceneUpdate&& scene);
 	void PromoteResidentGpuMeshes() noexcept;
 	void BuildMaterials(PreparedRenderScene& preparedScene);
-	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
+	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
 	RenderRayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
 

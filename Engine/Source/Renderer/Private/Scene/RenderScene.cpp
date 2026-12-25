@@ -5,7 +5,7 @@
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/GpuScene/RenderGpuScene.h"
 #include "Scene/Materials/MaterialCache.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 
 #include <utility>
 
@@ -20,9 +20,9 @@ RenderScene::RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache,
 
 RenderScene::~RenderScene() noexcept = default;
 
-const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
+const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	return m_renderGpuScene->Update(preparedScene, view, frameIndex);
+	return m_renderGpuScene->Update(preparedScene, rasterInstanceSlots, frameIndex);
 }
 
 bool RenderScene::Apply(RenderSceneUpdate&& scene)

@@ -5,7 +5,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
-#include "Passes/Lighting/Sky/Sky.h"
+#include "Scene/LightRenderingControls.h"
 #include "Scene/Materials/MaterialHandleResolver.h"
 #include "Scene/MeshRenderingControls.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -83,7 +83,7 @@ static void ResolveSky(const RenderScene& scene, const TextureCache& textureCach
 		.texture = skyTexture,
 		.color = sky.color,
 		.brightness = sky.brightness,
-		.bEnabled = sky.bEnabled && CVarSkyEnabled.Get()
+		.bEnabled = sky.bEnabled && IsSkyRenderingEnabled()
 	};
 }
 

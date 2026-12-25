@@ -5,7 +5,7 @@
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
-#include "Vulkan/Diagnostics/VulkanRenderDiagnostics.h"
+#include "Vulkan/Diagnostics/VulkanRhiDiagnostics.h"
 #include "RHI/Public/Interop/RhiInteropService.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
@@ -36,7 +36,7 @@ VulkanRenderHardwareInterface::VulkanRenderHardwareInterface(VulkanRhi& rhi, Vul
 	m_presentationService = std::make_unique<VulkanBackBufferPresentation>(swapChain, *descriptors);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
 	m_imguiBackend = std::make_unique<VulkanImGuiBackend>(rhi, swapChain, *descriptors);
-	m_diagnostics = CreateVulkanRenderDiagnostics(rhi);
+	m_diagnostics = CreateVulkanRhiDiagnostics(rhi);
 	m_descriptorService = std::move(descriptors);
 	RebuildSwapChainBackBufferViews();
 	m_capabilities = BuildVulkanCapabilities(rhi, swapChain);

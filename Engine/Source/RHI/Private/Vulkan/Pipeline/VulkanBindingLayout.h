@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <memory>
@@ -9,7 +9,7 @@
 
 class VulkanRhi;
 
-class VulkanBindingLayout final : public RenderBindingLayout
+class VulkanBindingLayout final : public RhiBindingLayout
 {
 public:
 	VulkanBindingLayout(
@@ -40,4 +40,4 @@ private:
 	std::vector<VkPushConstantRange> m_pushConstantRanges;
 };
 
-std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RenderBindingLayoutCompileDesc& desc);
+std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RhiBindingLayoutCompileDesc& desc);

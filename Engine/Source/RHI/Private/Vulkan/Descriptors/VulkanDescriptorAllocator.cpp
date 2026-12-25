@@ -2,7 +2,7 @@
 
 #include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Core/Public/Diagnostics/Verify.h"
 

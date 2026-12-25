@@ -11,7 +11,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanPipelineLayoutLogger, "RHI.Vulkan.PipelineLayout");
 
-VulkanPipelineLayout::VulkanPipelineLayout(VulkanRhi& rhi, const RenderBindingLayout* bindingLayout, std::string_view debugName) :
+VulkanPipelineLayout::VulkanPipelineLayout(VulkanRhi& rhi, const RhiBindingLayout* bindingLayout, std::string_view debugName) :
 	m_device(rhi.GetDevice())
 {
 	std::span<const VkDescriptorSetLayout> descriptorSetLayouts;

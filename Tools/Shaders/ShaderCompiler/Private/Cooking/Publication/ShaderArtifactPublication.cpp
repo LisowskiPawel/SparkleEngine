@@ -43,7 +43,8 @@ void PublishShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCo
 	const auto library = publisher.StageFile(Filesystem::GetCookedShaderLibraryPath());
 	const auto dependencies = publisher.StageFile(GetShaderDependenciesPath(shaderRoot));
 
-	ShaderArtifactWriter::Write(plan, results, RetainsAcceptedEntries(settings, map.PublishedPath), map, library);
+	const bool bRetainAcceptedEntries = RetainsAcceptedEntries(settings, map.PublishedPath);
+	ShaderArtifactWriter::Write(plan, results, bRetainAcceptedEntries, map, library);
 	// Admit the staged pair through the runtime reader before it replaces the accepted pair.
 	const auto stagedLibrary = CookedShaderLibrary::Open(library.StagedPath);
 	(void) GlobalShaderMap::Open(map.StagedPath, stagedLibrary);

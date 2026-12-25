@@ -4,7 +4,7 @@
 #include "Icons/EditorGlyphs.h"
 #include "Scene/EditorSceneSession.h"
 #include "Scene/SceneObjectPresentation.h"
-#include "Workspace/EditorWorkspaceLayout.h"
+#include "EditorWorkspaceLayout.h"
 
 #include <cfloat>
 #include <string>

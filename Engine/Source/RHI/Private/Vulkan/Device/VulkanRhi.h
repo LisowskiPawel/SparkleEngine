@@ -3,7 +3,9 @@
 #include "Vulkan/VulkanIncludes.h"
 
 #include "RHI/Public/Commands/RhiQueue.h"
+#include "RHI/Public/Interop/RhiInterposerHooks.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
+#include "RHI/Public/Samplers/RhiSamplerDesc.h"
 #include "Vulkan/Diagnostics/VulkanDebugLayer.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 #include "Vulkan/Device/VulkanQueueTopology.h"
@@ -11,7 +13,9 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 
@@ -22,6 +26,8 @@ struct VulkanAdapterInfo final
 	std::uint32_t VendorId = 0;
 	std::uint32_t DeviceId = 0;
 	std::uint32_t ApiVersion = 0;
+	std::array<std::uint8_t, VK_LUID_SIZE> Luid = {};
+	bool bLuidValid = false;
 };
 
 struct VulkanFeatureStatus final
@@ -36,6 +42,7 @@ struct VulkanFeatureStatus final
 	bool bNonUniformSampledImagesEnabled = false;
 	bool bEnabledPartiallyBoundDescriptorArrays = false;
 	bool bSupportsShaderDemoteToHelperInvocation = false;
+	bool bSupportsDescriptorIndexing = false;
 	VulkanRayTracingFeatureStatus RayTracing;
 };
 
@@ -57,7 +64,7 @@ class VulkanCommandQueue;
 class VulkanRhi final
 {
 public:
-	VulkanRhi() noexcept;
+	explicit VulkanRhi(RhiInterposerHooks interposerHooks) noexcept;
 	~VulkanRhi() noexcept;
 
 	VulkanRhi(const VulkanRhi&) = delete;
@@ -66,6 +73,9 @@ public:
 	VulkanRhi& operator=(VulkanRhi&&) = delete;
 
 	void WaitForIdle() noexcept;
+	PFN_vkQueuePresentKHR GetQueuePresent() const noexcept { return m_queuePresent; }
+	void NotifyInterposerPresentationReady(bool bReady) noexcept;
+	void ShutdownInterposer() noexcept;
 
 	VkInstance GetInstance() const noexcept { return m_instance; }
 
@@ -73,7 +83,8 @@ public:
 
 	VkDevice GetDevice() const noexcept { return m_device; }
 
-	const VkSampler& GetImmutableSampler() const noexcept { return m_immutableSampler; }
+	// Layouts keep the returned address, so samplers live at a stable address until the device goes.
+	const VkSampler& GetImmutableSampler(const RhiSamplerDesc& desc) noexcept;
 
 	VkQueue GetQueue(ERhiQueueType queueType) const noexcept;
 	VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) noexcept;
@@ -96,11 +107,19 @@ public:
 	const VulkanRayTracingFunctions& GetRayTracingFunctions() const noexcept;
 
 private:
+	struct ImmutableSampler final
+	{
+		RhiSamplerDesc Desc;
+		VkSampler Sampler = VK_NULL_HANDLE;
+	};
+
 	void CreateInstance() noexcept;
 	void CreateDebugMessenger() noexcept;
 	void SelectPhysicalDevice() noexcept;
 	void CreateLogicalDevice() noexcept;
 	void CreateCommandQueues() noexcept;
+	void NotifyInterposerDeviceCreated() noexcept;
+	RhiVulkanExtensionRequirements GetInterposerExtensionRequirements() const noexcept;
 	void LoadDeviceDebugFunctions() noexcept;
 	void LoadRayTracingFunctions() noexcept;
 	void BuildRayTracingCapabilities() noexcept;
@@ -114,7 +133,8 @@ private:
 	VulkanDebugLayer m_debugLayer;
 	VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
 	VkDevice m_device = VK_NULL_HANDLE;
-	VkSampler m_immutableSampler = VK_NULL_HANDLE;
+	std::mutex m_immutableSamplerMutex;
+	std::deque<ImmutableSampler> m_immutableSamplers;
 	std::array<std::unique_ptr<VulkanCommandQueue>, RhiQueueTypeCount> m_queues{};
 	VulkanQueueTopology m_queueTopology;
 	PFN_vkSetDebugUtilsObjectNameEXT m_setDebugUtilsObjectName = nullptr;
@@ -123,5 +143,8 @@ private:
 	VulkanFeatureStatus m_featureStatus;
 	RhiRayTracingCapabilities m_rayTracingCapabilities;
 	VulkanRayTracingFunctions m_rayTracingFunctions;
+	RhiInterposerHooks m_interposerHooks = {};
+	PFN_vkQueuePresentKHR m_queuePresent = vkQueuePresentKHR;
 	bool m_bDebugUtilsEnabled = false;
+	bool m_bInterposerActive = false;
 };

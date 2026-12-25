@@ -17,7 +17,7 @@
 class VulkanRhi;
 class VulkanSwapChain;
 class VulkanGpuMemoryAllocator;
-class VulkanRenderCommandList;
+class VulkanRhiCommandList;
 class VulkanRenderHardwareInterface;
 struct RhiCapabilities;
 struct VulkanRecordingResource;
@@ -36,7 +36,7 @@ public:
 	VulkanDescriptorAllocator& GetAllocator() noexcept { return m_allocator; }
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
-	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
+	void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept override;
 
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) override;
 	void ReleaseResourceView(RhiResourceViewHandle view) noexcept override;
@@ -49,7 +49,7 @@ public:
 private:
 	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) override;
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
-	friend class VulkanRenderCommandList;
+	friend class VulkanRhiCommandList;
 	friend class VulkanRenderDeviceServices;
 	friend class VulkanRenderHardwareInterface;
 

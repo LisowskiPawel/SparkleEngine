@@ -1,6 +1,6 @@
 #include "Passes/Scene/SceneVisualizationPasses.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "Passes/Visualization/GBufferVisualization.h"
 #include "Passes/Visualization/GpuSceneVisualization.h"
 #include "Passes/Visualization/LightingVisualization.h"

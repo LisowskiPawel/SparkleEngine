@@ -45,7 +45,7 @@ VulkanBindingLayout::VulkanBindingLayout(
 	std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
 	std::vector<VkPushConstantRange> pushConstantRanges,
 	std::vector<CompiledBinding> bindings) noexcept :
-	RenderBindingLayout(parameterLayout, std::move(bindings)),
+	RhiBindingLayout(parameterLayout, std::move(bindings)),
 	m_device(device),
 	m_descriptorSetLayouts(std::move(descriptorSetLayouts)),
 	m_descriptorSetRequirements(std::move(descriptorSetRequirements)),
@@ -91,7 +91,7 @@ static void DeclareDescriptorBinding(VulkanRhi& rhi, const CompiledBinding& bind
 		.descriptorType = descriptorType,
 		.descriptorCount = binding.DescriptorCount,
 		.stageFlags = VulkanTypeConversions::ToVkShaderStages(binding.VisibilityMask),
-		.pImmutableSamplers = bImmutableSampler ? &rhi.GetImmutableSampler() : nullptr
+		.pImmutableSamplers = bImmutableSampler ? &rhi.GetImmutableSampler(binding.Sampler) : nullptr
 	};
 
 	UpsertDescriptorBinding(descriptorBindingsBySet[binding.BindingPoint.Set], nativeBinding, bPartiallyBound ? VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT : 0u);
@@ -174,7 +174,7 @@ static void CreateMissingDescriptorSetLayouts(VulkanRhi& rhi, std::vector<VkDesc
 	}
 }
 
-std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RenderBindingLayoutCompileDesc& desc)
+std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RhiBindingLayoutCompileDesc& desc)
 {
 	auto bindings = CompileReflectedBindings(desc, 1);
 	std::vector<VkPushConstantRange> pushConstantRanges;

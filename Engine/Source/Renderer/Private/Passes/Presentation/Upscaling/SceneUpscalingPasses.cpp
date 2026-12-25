@@ -2,9 +2,9 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Frame/RenderFrameGraphFormats.h"
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrameGraphFormats.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Passes/Presentation/Upscaling/LinearUpscale.h"

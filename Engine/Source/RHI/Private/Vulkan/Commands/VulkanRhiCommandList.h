@@ -1,10 +1,10 @@
 #pragma once
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
 #include "Vulkan/VulkanIncludes.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
 #endif
@@ -23,10 +23,10 @@ class VulkanBindingLayout;
 class VulkanRhi;
 struct VulkanResourceStateMapping;
 
-class VulkanRenderCommandList final : public RenderCommandList
+class VulkanRhiCommandList final : public RhiCommandList
 {
 public:
-	VulkanRenderCommandList(
+	VulkanRhiCommandList(
 		const VulkanRhi& rhi,
 		const VulkanGpuMemoryAllocator& memoryAllocator,
 		const VulkanDescriptorService& descriptorService,
@@ -35,7 +35,7 @@ public:
 		VulkanRecordingUploadPage& uploadPage,
 		VkCommandBuffer commandBuffer,
 		ERhiQueueType queueType);
-	~VulkanRenderCommandList() noexcept override;
+	~VulkanRhiCommandList() noexcept override;
 
 	ERhiBackendApi GetBackendApi() const noexcept override;
 
@@ -46,8 +46,8 @@ public:
 	void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept override;
 	void EndDiagnosticScope() noexcept override;
 	void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept override;
-	void SetPipeline(const RenderPipeline& pipeline) noexcept override;
-	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
+	void SetPipeline(const RhiPipeline& pipeline) noexcept override;
+	void SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
 	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept override;

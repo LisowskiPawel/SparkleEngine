@@ -5,7 +5,7 @@
 #include "Assets/SceneMeshDecoder.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Level/Loading/SceneObjectOverrides.h"
+#include "Assets/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 #include "World/GameWorldState.h"
 

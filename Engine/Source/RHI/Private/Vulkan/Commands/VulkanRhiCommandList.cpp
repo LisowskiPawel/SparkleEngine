@@ -1,4 +1,4 @@
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
@@ -8,7 +8,7 @@
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 #include "RHI/Public/Interop/RhiInteropService.h"
 
-VulkanRenderCommandList::VulkanRenderCommandList(
+VulkanRhiCommandList::VulkanRhiCommandList(
 	const VulkanRhi& rhi,
 	const VulkanGpuMemoryAllocator& memoryAllocator,
 	const VulkanDescriptorService& descriptorService,
@@ -17,7 +17,7 @@ VulkanRenderCommandList::VulkanRenderCommandList(
 	VulkanRecordingUploadPage& uploadPage,
 	VkCommandBuffer commandBuffer,
 	ERhiQueueType queueType) :
-	RenderCommandList(queueType),
+	RhiCommandList(queueType),
 	m_rhi(rhi),
 	m_memoryAllocator(memoryAllocator),
 	m_descriptorService(descriptorService),
@@ -32,27 +32,27 @@ VulkanRenderCommandList::VulkanRenderCommandList(
 	m_rayTracingBindings.DescriptorSets.reserve(8);
 }
 
-VulkanRenderCommandList::~VulkanRenderCommandList() noexcept
+VulkanRhiCommandList::~VulkanRhiCommandList() noexcept
 {
 	ResetTrackedResources();
 }
 
-ERhiBackendApi VulkanRenderCommandList::GetBackendApi() const noexcept
+ERhiBackendApi VulkanRhiCommandList::GetBackendApi() const noexcept
 {
 	return ERhiBackendApi::Vulkan;
 }
 
-RhiRecordingResourceLifetime* VulkanRenderCommandList::RetainResource(RhiResourceHandle resource) noexcept
+RhiRecordingResourceLifetime* VulkanRhiCommandList::RetainResource(RhiResourceHandle resource) noexcept
 {
 	return m_memoryAllocator.RetainRecordingResource(resource, IsCoordinatorRecording());
 }
 
-NativeGraphicsCommandListHandle VulkanRenderCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
+NativeGraphicsCommandListHandle VulkanRhiCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
 {
 	return IsRhiNativeInteropRequestValid(request) ? NativeGraphicsCommandListHandle{m_commandBuffer} : NativeGraphicsCommandListHandle{};
 }
 
-bool VulkanRenderCommandList::SupportsDiagnosticScopes() const noexcept
+bool VulkanRhiCommandList::SupportsDiagnosticScopes() const noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (VulkanGpuCrash::SupportsCheckpoints())
@@ -63,7 +63,7 @@ bool VulkanRenderCommandList::SupportsDiagnosticScopes() const noexcept
 	return m_debugEvents.SupportsScopes();
 }
 
-void VulkanRenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
+void VulkanRhiCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Begin(label));
@@ -71,7 +71,7 @@ void VulkanRenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDi
 	VulkanDebugEvents::BeginScope(m_commandBuffer, m_debugEvents, label, color);
 }
 
-void VulkanRenderCommandList::EndDiagnosticScope() noexcept
+void VulkanRhiCommandList::EndDiagnosticScope() noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.End());
@@ -79,7 +79,7 @@ void VulkanRenderCommandList::EndDiagnosticScope() noexcept
 	VulkanDebugEvents::EndScope(m_commandBuffer, m_debugEvents);
 }
 
-void VulkanRenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
+void VulkanRhiCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Insert(label));
@@ -87,7 +87,7 @@ void VulkanRenderCommandList::InsertDiagnosticMarker(std::string_view label, Rhi
 	VulkanDebugEvents::InsertMarker(m_commandBuffer, m_debugEvents, label, color);
 }
 
-void VulkanRenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexcept
+void VulkanRhiCommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 {
 	const auto& vulkanPipeline = static_cast<const VulkanPipeline&>(pipeline);
 	if (vulkanPipeline.GetBindPoint() == VK_PIPELINE_BIND_POINT_COMPUTE)

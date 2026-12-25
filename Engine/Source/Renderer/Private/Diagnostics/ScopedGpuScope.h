@@ -4,13 +4,13 @@
 
 #include <string_view>
 
-class RenderCommandList;
+class RhiCommandList;
 
 class ScopedGpuScope final
 {
 public:
 	ScopedGpuScope() noexcept = default;
-	ScopedGpuScope(RenderCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept;
+	ScopedGpuScope(RhiCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept;
 	~ScopedGpuScope() noexcept;
 
 	ScopedGpuScope(const ScopedGpuScope&) = delete;
@@ -21,5 +21,5 @@ public:
 private:
 	void Reset() noexcept;
 
-	RenderCommandList* m_commands = nullptr;
+	RhiCommandList* m_commands = nullptr;
 };

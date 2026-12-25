@@ -1,10 +1,10 @@
 #include "Diagnostics/ScopedGpuScope.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 
 #include <utility>
 
-ScopedGpuScope::ScopedGpuScope(RenderCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color) noexcept
+ScopedGpuScope::ScopedGpuScope(RhiCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	if (label.empty() || !commands.SupportsDiagnosticScopes())
 	{

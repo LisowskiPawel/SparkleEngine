@@ -3,7 +3,7 @@
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
 #include "Scene/GpuScene/RenderGpuScene.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 
 #include <utility>
 

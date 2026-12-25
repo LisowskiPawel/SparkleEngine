@@ -4,13 +4,13 @@
 
 #include <string_view>
 
-class RenderBindingLayout;
+class RhiBindingLayout;
 class VulkanRhi;
 
 class VulkanPipelineLayout final
 {
 public:
-	VulkanPipelineLayout(VulkanRhi& rhi, const RenderBindingLayout* bindingLayout, std::string_view debugName);
+	VulkanPipelineLayout(VulkanRhi& rhi, const RhiBindingLayout* bindingLayout, std::string_view debugName);
 	~VulkanPipelineLayout() noexcept;
 
 	VulkanPipelineLayout(const VulkanPipelineLayout&) = delete;

@@ -1,7 +1,7 @@
 #include "Vulkan/VulkanPCH.h"
 
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/VulkanTypeConversions.h"

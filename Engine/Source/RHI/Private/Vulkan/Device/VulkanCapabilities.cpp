@@ -32,6 +32,17 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 	return support;
 }
 
+RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanAdapterInfo& adapter)
+{
+	RhiAdapterIdentity identity{.Name = adapter.Name, .DriverDescription = adapter.Driver, .VendorId = adapter.VendorId, .DeviceId = adapter.DeviceId};
+	if (adapter.bLuidValid)
+	{
+		identity.NativeLuid = adapter.Luid;
+		identity.NativeLuidSizeInBytes = static_cast<std::uint32_t>(adapter.Luid.size());
+	}
+	return identity;
+}
+
 RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
@@ -61,7 +72,6 @@ RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapCha
 	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(ERhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && rhi.HasIndependentQueue(ERhiQueueType::Compute));
 	capabilities.Queues.Set(ERhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && rhi.HasIndependentQueue(ERhiQueueType::Copy));
-	const VulkanAdapterInfo& adapter = rhi.GetAdapterInfo();
-	capabilities.Adapter = {.Name = adapter.Name, .DriverDescription = adapter.Driver, .VendorId = adapter.VendorId, .DeviceId = adapter.DeviceId};
+	capabilities.Adapter = BuildVulkanAdapterIdentity(rhi.GetAdapterInfo());
 	return capabilities;
 }

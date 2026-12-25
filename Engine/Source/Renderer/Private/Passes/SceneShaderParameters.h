@@ -1,12 +1,12 @@
 #pragma once
 
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
 #include "Scene/GpuScene/RenderSceneGpuBindings.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "ShaderData/FrameUniformData.h"
-#include "ShaderData/SkyUniformData.h"
+#include "Passes/Lighting/Sky/SkyUniformData.h"
 #include "View/RenderView.h"
 
 template <typename TParameterInstance> void BindSceneShaderParameters(const RenderFrame& frame, TParameterInstance& parameters, const RenderFrameGraphResources& resources)

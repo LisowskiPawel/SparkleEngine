@@ -8,7 +8,7 @@
 
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 #include "Vulkan/Commands/VulkanFrameSubmission.h"
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Device/VulkanRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -19,7 +19,7 @@
 class VulkanRenderDeviceServices final : public RenderDeviceServices
 {
 public:
-	VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept;
+	VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
 	~VulkanRenderDeviceServices() noexcept override;
 
 private:
@@ -52,24 +52,28 @@ private:
 	VulkanFrameSubmission m_frameSubmission;
 };
 
-std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept
+std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept
 {
-	return std::make_unique<VulkanRenderDeviceServices>(window, presentationConfiguration);
+	return std::make_unique<VulkanRenderDeviceServices>(window, presentationConfiguration, interposerHooks);
 }
 
-VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration) noexcept :
+VulkanRenderDeviceServices::VulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept :
+	m_rhi(interposerHooks),
 	m_memoryAllocator(m_rhi),
 	m_swapChain(m_rhi, window, presentationConfiguration),
 	m_renderHardwareInterface(m_rhi, m_swapChain, m_memoryAllocator),
 	m_commandRecordingContext(m_rhi, m_memoryAllocator, m_renderHardwareInterface.GetVulkanDescriptors(), m_swapChain.GetMaximumFramesInFlight()),
 	m_frameSubmission(m_rhi, m_swapChain, m_commandRecordingContext, m_currentFrameIndex)
 {
+	m_rhi.NotifyInterposerPresentationReady(true);
 }
 
 VulkanRenderDeviceServices::~VulkanRenderDeviceServices() noexcept
 {
 	AssertOwner();
 	DiscardCurrentGraphicsRecording();
+	// Streamline shutdown requires the native swap chain and device to remain alive.
+	m_rhi.ShutdownInterposer();
 }
 
 RenderHardwareInterface& VulkanRenderDeviceServices::GetRenderHardwareInterface() noexcept
@@ -134,7 +138,7 @@ bool VulkanRenderDeviceServices::AcquireFrameBackBuffer()
 		return false;
 	}
 
-	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
+	auto& commandList = static_cast<VulkanRhiCommandList&>(GetCurrentGraphicsCommandList());
 	// Graph imports and direct presentation share a present-ready acquired image.
 	m_renderHardwareInterface.GetVulkanPresentation().TransitionCurrentBackBuffer(commandList.GetVulkanCommandBuffer(), ResourceState::Present);
 	return true;
@@ -177,7 +181,7 @@ void VulkanRenderDeviceServices::SubmitNativeFrame(std::uint64_t) noexcept
 		return;
 	}
 
-	auto& commandList = static_cast<VulkanRenderCommandList&>(GetCurrentGraphicsCommandList());
+	auto& commandList = static_cast<VulkanRhiCommandList&>(GetCurrentGraphicsCommandList());
 	m_renderHardwareInterface.GetVulkanPresentation().PrepareCurrentBackBufferForPresentation(commandList);
 	if (m_frameSubmission.SubmitAndPresent(TakeCurrentGraphicsCommandRecordingLease()))
 	{

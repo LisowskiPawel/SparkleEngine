@@ -1,6 +1,6 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -9,22 +9,22 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderCommandListLogger, "RHI.Vulkan.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanRenderCommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
+void VulkanRhiCommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
 {
 	const VulkanRecordingResource destination = PrepareResource(destinationResource);
 	const VulkanRecordingResource source = PrepareResource(sourceResource);
 	if (destination.ResourceKind != source.ResourceKind)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires two resources of the same kind.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires two resources of the same kind.");
 	}
 
 	if (destination.ResourceKind == VulkanGpuAllocationResourceKind::Buffer)
 	{
 		if (destination.ResourceSizeInBytes != source.ResourceSizeInBytes)
 		{
-			Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires equal buffer sizes.");
+			Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires equal buffer sizes.");
 		}
 		const VkBufferCopy copyRegion{.size = destination.ResourceSizeInBytes};
 		vkCmdCopyBuffer(m_commandBuffer, source.Buffer, destination.Buffer, 1, &copyRegion);
@@ -36,18 +36,18 @@ void VulkanRenderCommandList::CopyResource(RhiResourceHandle destinationResource
 	const bool bExtentsMatch = bPlaneExtentsMatch && extent.depth == source.Extent.depth;
 	if (!bExtentsMatch || destination.AspectMask != source.AspectMask)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires equal image extents and aspect masks.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires equal image extents and aspect masks.");
 	}
 	const VkImageSubresourceLayers layers{.aspectMask = source.AspectMask, .layerCount = 1};
 	const VkImageCopy copyRegion{.srcSubresource = layers, .dstSubresource = layers, .extent = extent};
 	vkCmdCopyImage(m_commandBuffer, source.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion);
 }
 
-void VulkanRenderCommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
+void VulkanRhiCommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
 {
 	if (!beforeResource || !afterResource)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan aliasing barriers require two valid resources.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan aliasing barriers require two valid resources.");
 	}
 
 	TrackResource(beforeResource);
@@ -59,7 +59,7 @@ void VulkanRenderCommandList::AliasResource(RhiResourceHandle beforeResource, Rh
 	RecordVulkanMemoryBarrier(m_commandBuffer, before, after);
 }
 
-void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept
+void VulkanRhiCommandList::TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept
 {
 	if (before == after)
 	{
@@ -73,7 +73,7 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 	const auto unsupportedTarget = bBuffer ? VulkanTransitionTargets::ImageOnly : VulkanTransitionTargets::BufferOnly;
 	if (source.Targets == unsupportedTarget || destination.Targets == unsupportedTarget)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan transition uses a state that does not apply to its resource kind.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan transition uses a state that does not apply to its resource kind.");
 	}
 
 	if (bBuffer)
@@ -85,7 +85,7 @@ void VulkanRenderCommandList::TransitionResource(RhiResourceHandle resource, Res
 	RecordVulkanImageTransition(m_commandBuffer, native.Image, range, source, destination);
 }
 
-void VulkanRenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
+void VulkanRhiCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
 {
 	const VulkanRecordingResource native = PrepareResource(resource);
 	VulkanResourceStateMapping source{.StageMask = GetShaderStages(), .AccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
@@ -98,35 +98,35 @@ void VulkanRenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource)
 	RecordVulkanMemoryBarrier(m_commandBuffer, source, destination);
 }
 
-VkPipelineStageFlags2 VulkanRenderCommandList::GetShaderStages() const noexcept
+VkPipelineStageFlags2 VulkanRhiCommandList::GetShaderStages() const noexcept
 {
 	constexpr VkPipelineStageFlags2 computeStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 	return m_queueType == ERhiQueueType::Graphics ? computeStage | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT : computeStage;
 }
 
-VulkanRecordingResource VulkanRenderCommandList::PrepareResource(RhiResourceHandle resource) noexcept
+VulkanRecordingResource VulkanRhiCommandList::PrepareResource(RhiResourceHandle resource) noexcept
 {
 	VulkanRecordingResource native;
 	if (!ResolveResource(resource, native))
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan command references a resource that is not registered for command recording.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan command references a resource that is not registered for command recording.");
 	}
 	TrackResource(resource);
 	EndRasterPass();
 	return native;
 }
 
-bool VulkanRenderCommandList::ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
+bool VulkanRhiCommandList::ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
 {
 	return m_memoryAllocator.ResolveRecordingResource(resource, IsCoordinatorRecording(), outResource) || m_descriptorService.ResolveRegisteredImageResource(resource, outResource);
 }
 
-VkBuffer VulkanRenderCommandList::ResolveVertexInputBuffer(RhiResourceHandle resource) const noexcept
+VkBuffer VulkanRhiCommandList::ResolveVertexInputBuffer(RhiResourceHandle resource) const noexcept
 {
 	VulkanRecordingResource buffer;
 	if (!ResolveResource(resource, buffer) || buffer.Buffer == VK_NULL_HANDLE)
 	{
-		Diagnostics::Fatal(g_vulkanRenderCommandListLogger, __FILE__, __LINE__, "Vulkan vertex input references an unavailable buffer.");
+		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan vertex input references an unavailable buffer.");
 	}
 	return buffer.Buffer;
 }

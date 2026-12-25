@@ -1,7 +1,7 @@
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
-#include "Vulkan/Commands/VulkanRenderCommandList.h"
+#include "Vulkan/Commands/VulkanRhiCommandList.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
@@ -34,7 +34,7 @@ public:
 		};
 		VulkanResult::RequireSuccess(vkAllocateCommandBuffers(rhi.GetDevice(), &allocateInfo, &m_commandBuffer), "vkAllocateCommandBuffers", g_vulkanCommandRecordingLogger);
 
-		m_commandList = std::make_unique<VulkanRenderCommandList>(
+		m_commandList = std::make_unique<VulkanRhiCommandList>(
 			rhi,
 			memoryAllocator,
 			descriptorService,
@@ -43,9 +43,12 @@ public:
 			m_uploadPage,
 			m_commandBuffer,
 			GetQueueType());
-		rhi.SetObjectName(VK_OBJECT_TYPE_COMMAND_POOL, m_commandPool, MakeDebugName("Command Pool"));
-		rhi.SetObjectName(VK_OBJECT_TYPE_COMMAND_BUFFER, m_commandBuffer, MakeDebugName("Command Buffer"));
-		rhi.SetObjectName(VK_OBJECT_TYPE_DESCRIPTOR_POOL, m_descriptorPool.GetNativePool(), MakeDebugName("Recording Descriptor Pool"));
+		const std::string commandPoolName = MakeDebugName("Command Pool");
+		const std::string commandBufferName = MakeDebugName("Command Buffer");
+		const std::string descriptorPoolName = MakeDebugName("Recording Descriptor Pool");
+		rhi.SetObjectName(VK_OBJECT_TYPE_COMMAND_POOL, m_commandPool, commandPoolName);
+		rhi.SetObjectName(VK_OBJECT_TYPE_COMMAND_BUFFER, m_commandBuffer, commandBufferName);
+		rhi.SetObjectName(VK_OBJECT_TYPE_DESCRIPTOR_POOL, m_descriptorPool.GetNativePool(), descriptorPoolName);
 	}
 
 	~VulkanCommandRecordingSlot() noexcept override

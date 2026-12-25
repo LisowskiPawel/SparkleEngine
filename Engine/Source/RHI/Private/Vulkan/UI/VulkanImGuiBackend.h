@@ -21,7 +21,7 @@ public:
 	void BeginFrame() noexcept override;
 	std::uint64_t ResolveTextureId(RhiGpuDescriptorHandle shaderResourceView) noexcept override;
 	void UpdateTexture(ImTextureData& texture) noexcept override;
-	void RenderDrawData(RenderCommandList& commandList, ImDrawData* drawData) noexcept override;
+	void RenderDrawData(RhiCommandList& commandList, ImDrawData* drawData) noexcept override;
 	void Shutdown() noexcept override;
 
 private:

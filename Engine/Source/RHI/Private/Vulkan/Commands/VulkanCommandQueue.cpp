@@ -111,7 +111,7 @@ VkResult VulkanCommandQueue::Present(const VkPresentInfoKHR& presentInfo) noexce
 		return VK_ERROR_INITIALIZATION_FAILED;
 	}
 
-	const VkResult result = vkQueuePresentKHR(m_nativeQueue, &presentInfo);
+	const VkResult result = m_rhi.GetQueuePresent()(m_nativeQueue, &presentInfo);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::ObserveLoss(m_rhi, m_queueType, result);
 	#endif

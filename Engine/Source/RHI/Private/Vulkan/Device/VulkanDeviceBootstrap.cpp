@@ -34,6 +34,14 @@ void VulkanRhi::CreateInstance() noexcept
 	{
 		instanceExtensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 	}
+	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
+	for (const char* name : interposerRequirements.Instance)
+	{
+		if (IsInstanceExtensionAvailable(name))
+		{
+			instanceExtensions.push_back(name);
+		}
+	}
 
 	#if ENGINE_GPU_VALIDATION
 	if (IsLayerAvailable("VK_LAYER_KHRONOS_validation"))
@@ -197,6 +205,7 @@ static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, Vulk
 	status.bNonUniformSampledImagesEnabled = selected.Features12.shaderSampledImageArrayNonUniformIndexing == VK_TRUE;
 	status.bEnabledPartiallyBoundDescriptorArrays = selected.Features12.descriptorBindingPartiallyBound == VK_TRUE;
 	status.bSupportsShaderDemoteToHelperInvocation = selected.Features13.shaderDemoteToHelperInvocation == VK_TRUE;
+	status.bSupportsDescriptorIndexing = selected.Features12.descriptorIndexing == VK_TRUE;
 }
 
 void VulkanRhi::SelectPhysicalDevice() noexcept
@@ -218,11 +227,18 @@ void VulkanRhi::SelectPhysicalDevice() noexcept
 	m_queueTopology = std::move(selected.QueueTopology);
 	m_adapterInfo = BuildAdapterInfo(selected.Properties);
 	ApplySupportedFeatures(selected, m_featureStatus);
+
+	VkPhysicalDeviceIDProperties identity{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+	VkPhysicalDeviceProperties2 properties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &identity};
+	vkGetPhysicalDeviceProperties2(m_physicalDevice, &properties);
+	std::copy_n(identity.deviceLUID, VK_LUID_SIZE, m_adapterInfo.Luid.begin());
+	m_adapterInfo.bLuidValid = identity.deviceLUIDValid == VK_TRUE;
 }
 
 void VulkanRhi::CreateLogicalDevice() noexcept
 {
-	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, m_featureStatus);
+	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
+	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, interposerRequirements.Device, m_featureStatus);
 	CreateCommandQueues();
 }
 

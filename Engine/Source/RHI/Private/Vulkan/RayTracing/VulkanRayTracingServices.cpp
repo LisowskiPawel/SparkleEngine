@@ -53,7 +53,8 @@ RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingServices::GetTlas
 		return {};
 	}
 	const auto mode = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate) ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
-	return QueryBuildSizes(m_rhi, VulkanTypeConversions::BuildInstanceGeometry(), VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, mode, std::max(instanceCount, 1u));
+	const auto instanceGeometry = VulkanTypeConversions::BuildInstanceGeometry();
+	return QueryBuildSizes(m_rhi, instanceGeometry, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, mode, std::max(instanceCount, 1u));
 }
 
 RhiOwnedResourceHandle VulkanRayTracingServices::CreateRayTracingScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName)

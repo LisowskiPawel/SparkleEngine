@@ -49,7 +49,7 @@ void VulkanDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 	m_allocator.BeginFrame(frameIndex);
 }
 
-void VulkanDescriptorService::BindGlobalDescriptorState(RenderCommandList&) const noexcept
+void VulkanDescriptorService::BindGlobalDescriptorState(RhiCommandList&) const noexcept
 {
 }
 

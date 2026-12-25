@@ -1,8 +1,8 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Diagnostics/VulkanRenderDiagnostics.h"
+#include "Vulkan/Diagnostics/VulkanRhiDiagnostics.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Diagnostics/RhiTimestampQueryAllocator.h"
 #include "RHI/Public/Interop/RhiInteropService.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
@@ -13,19 +13,19 @@
 #include <string>
 #include <vector>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRenderDiagnosticsLogger, "RHI.Vulkan.Diagnostics");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiDiagnosticsLogger, "RHI.Vulkan.Diagnostics");
 
-class VulkanRenderDiagnostics final : public RenderDiagnostics
+class VulkanRhiDiagnostics final : public RhiDiagnostics
 {
 public:
-	explicit VulkanRenderDiagnostics(VulkanRhi& rhi) noexcept :
+	explicit VulkanRhiDiagnostics(VulkanRhi& rhi) noexcept :
 		m_rhi(rhi),
 		m_queryAllocator(static_cast<std::uint32_t>(RhiQueueTypeCount), kQueriesPerQueue)
 	{
 		Initialize();
 	}
 
-	~VulkanRenderDiagnostics() noexcept override
+	~VulkanRhiDiagnostics() noexcept override
 	{
 		if (m_rhi.GetDevice() == VK_NULL_HANDLE)
 		{
@@ -47,14 +47,14 @@ public:
 	{
 		if (!IsRhiQueueTypeValid(queueType))
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Timestamp query requested for an invalid Vulkan queue.");
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Timestamp query requested for an invalid Vulkan queue.");
 		}
 
 		const std::uint32_t poolIndex = static_cast<std::uint32_t>(RhiQueueTypeToIndex(queueType));
 		QueueTimingState& queueState = m_queueStates[poolIndex];
 		if (queueState.QueryPool == VK_NULL_HANDLE)
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, std::string("Vulkan queue does not support timestamp queries: ") + RhiQueueTypeToString(queueType));
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, std::string("Vulkan queue does not support timestamp queries: ") + RhiQueueTypeToString(queueType));
 		}
 
 		const RhiTimestampQueryHandle query = m_queryAllocator.Allocate(poolIndex);
@@ -66,13 +66,13 @@ public:
 
 	void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept override { m_queryAllocator.Release(query); }
 
-	void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
+	void WriteTimestamp(RhiCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
 	{
 		const RhiTimestampQueryLocation location = m_queryAllocator.Resolve(query);
 		const ERhiQueueType queueType = static_cast<ERhiQueueType>(location.PoolIndex);
 		if (commandList.GetQueueType() != queueType)
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timestamp query was written on a different queue than it was allocated for.");
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timestamp query was written on a different queue than it was allocated for.");
 		}
 
 		const VkCommandBuffer commandBuffer = static_cast<VkCommandBuffer>(
@@ -80,7 +80,7 @@ public:
 
 		if (commandBuffer == VK_NULL_HANDLE)
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timestamp query has no native command buffer.");
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timestamp query has no native command buffer.");
 		}
 
 		vkCmdWriteTimestamp2(commandBuffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, m_queueStates[location.PoolIndex].QueryPool, location.QueryIndex);
@@ -96,7 +96,7 @@ public:
 		{
 			return false;
 		}
-		VulkanResult::RequireSuccess(result, "vkGetQueryPoolResults", g_vulkanRenderDiagnosticsLogger);
+		VulkanResult::RequireSuccess(result, "vkGetQueryPoolResults", g_vulkanRhiDiagnosticsLogger);
 		if (queueState.TimestampValidBits < 64)
 		{
 			outTicks &= (std::uint64_t{1} << queueState.TimestampValidBits) - 1;
@@ -121,7 +121,7 @@ private:
 	{
 		if (m_rhi.GetPhysicalDevice() == VK_NULL_HANDLE || m_rhi.GetDevice() == VK_NULL_HANDLE)
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Cannot initialize Vulkan timing without a physical device and logical device.");
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Cannot initialize Vulkan timing without a physical device and logical device.");
 		}
 
 		// Host resets keep timestamp writes valid inside render passes as well as outside them.
@@ -139,7 +139,7 @@ private:
 		vkGetPhysicalDeviceQueueFamilyProperties(m_rhi.GetPhysicalDevice(), &queueFamilyCount, queueFamilyProperties.data());
 		if (physicalDeviceProperties.limits.timestampPeriod <= 0.0f)
 		{
-			Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Vulkan physical device reported an invalid timestamp period.");
+			Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Vulkan physical device reported an invalid timestamp period.");
 		}
 
 		const VkQueryPoolCreateInfo queryPoolCreateInfo{
@@ -157,7 +157,7 @@ private:
 			const std::uint32_t familyIndex = m_rhi.GetQueueFamilyIndex(queueType);
 			if (familyIndex >= queueFamilyProperties.size())
 			{
-				Diagnostics::Fatal(g_vulkanRenderDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timing addressed an invalid queue family.");
+				Diagnostics::Fatal(g_vulkanRhiDiagnosticsLogger, __FILE__, __LINE__, "Vulkan timing addressed an invalid queue family.");
 			}
 
 			QueueTimingState& queueState = m_queueStates[queueIndex];
@@ -167,7 +167,7 @@ private:
 				continue;
 			}
 			const VkResult result = vkCreateQueryPool(m_rhi.GetDevice(), &queryPoolCreateInfo, nullptr, &queueState.QueryPool);
-			VulkanResult::RequireSuccess(result, "vkCreateQueryPool", g_vulkanRenderDiagnosticsLogger);
+			VulkanResult::RequireSuccess(result, "vkCreateQueryPool", g_vulkanRhiDiagnosticsLogger);
 			const std::string queryPoolName = std::string("VulkanTimestampQueryPool_") + RhiQueueTypeToString(queueType);
 			m_rhi.SetObjectName(VK_OBJECT_TYPE_QUERY_POOL, queueState.QueryPool, queryPoolName);
 		}
@@ -182,7 +182,7 @@ private:
 	double m_timestampPeriodNanoseconds = 0.0;
 };
 
-std::unique_ptr<RenderDiagnostics> CreateVulkanRenderDiagnostics(VulkanRhi& rhi)
+std::unique_ptr<RhiDiagnostics> CreateVulkanRhiDiagnostics(VulkanRhi& rhi)
 {
-	return std::make_unique<VulkanRenderDiagnostics>(rhi);
+	return std::make_unique<VulkanRhiDiagnostics>(rhi);
 }

@@ -9,14 +9,14 @@
 
 class VulkanSwapChain;
 class VulkanDescriptorService;
-class VulkanRenderCommandList;
+class VulkanRhiCommandList;
 
 class VulkanBackBufferPresentation final : public RhiPresentationService
 {
 public:
 	VulkanBackBufferPresentation(VulkanSwapChain& swapChain, VulkanDescriptorService& descriptors) noexcept;
 	void RebuildSwapChainBackBufferViews() noexcept;
-	void PrepareCurrentBackBufferForPresentation(VulkanRenderCommandList& commandList) noexcept;
+	void PrepareCurrentBackBufferForPresentation(VulkanRhiCommandList& commandList) noexcept;
 	void TransitionCurrentBackBuffer(VkCommandBuffer commandBuffer, ResourceState newState) noexcept;
 
 	RhiViewport GetBackBufferViewport() const noexcept override;
@@ -26,8 +26,8 @@ public:
 
 private:
 	RhiResourceViewHandle GetCurrentBackBufferViewHandle() const noexcept;
-	void RecordBeginPresentPass(RenderCommandList& recording, RhiClearColorView clearColor) noexcept override;
-	void RecordEndPresentPass(RenderCommandList& recording) noexcept override;
+	void RecordBeginPresentPass(RhiCommandList& recording, RhiClearColorView clearColor) noexcept override;
+	void RecordEndPresentPass(RhiCommandList& recording) noexcept override;
 
 	VulkanSwapChain* m_swapChain;
 	VulkanDescriptorService* m_descriptorService;
