@@ -1,8 +1,8 @@
 #include "Passes/Presentation/PresentationPasses.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Passes/Presentation/Display/ToneMapping.h"
@@ -18,7 +18,7 @@ static void CopyEncodedColorToBackBuffer(FrameGraph& graph, FrameGraphTextureHan
 			resources.DeclareUsage(encodedColor, ResourceUsage::CopySource, "Source");
 			resources.DeclareUsage(backBuffer, ResourceUsage::CopyDest, "Destination");
 		},
-		[backBuffer, encodedColor](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRenderCommandList(), backBuffer, encodedColor); },
+		[backBuffer, encodedColor](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRhiCommandList(), backBuffer, encodedColor); },
 		ERhiQueueType::Copy);
 }
 

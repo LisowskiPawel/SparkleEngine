@@ -1,9 +1,9 @@
-#include "Pipeline/RayTracingPipelineRuntime.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineRuntime.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Pipeline/PipelineMaterialization.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "FrameGraph/Pipeline/PipelineMaterialization.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Pipeline/RhiPipelineService.h"

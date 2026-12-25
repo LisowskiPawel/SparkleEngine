@@ -1,4 +1,4 @@
-#include "RayTracing/RayTracingMaterialPipelineShaders.h"
+#include "Passes/RayTracing/RayTracingMaterialPipelineShaders.h"
 
 IMPLEMENT_GLOBAL_SHADER(RayTracingMaterialMiss, "/Engine/RayTracing/RayTracingMaterialPipeline.hlsl", "RayTracingMaterialMiss", Miss);
 IMPLEMENT_GLOBAL_SHADER(RayTracingMaterialClosestHit, "/Engine/RayTracing/RayTracingMaterialPipeline.hlsl", "RayTracingMaterialClosestHit", ClosestHit);

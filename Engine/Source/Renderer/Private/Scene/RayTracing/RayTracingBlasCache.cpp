@@ -2,13 +2,13 @@
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-#include "RayTracing/Acceleration/RayTracingBlasCache.h"
-#include "RayTracing/Acceleration/RayTracingBlasGeometryBuilder.h"
+#include "Scene/RayTracing/RayTracingBlasCache.h"
+#include "Scene/RayTracing/RayTracingBlasGeometryBuilder.h"
 
 #include "Meshes/GpuMeshCache.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Meshes/GpuMesh.h"
-#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "ShaderData/MeshInstanceShaderData.h"
@@ -42,7 +42,7 @@ void RayTracingBlasCache::BeginFrame() noexcept
 }
 
 RayTracingBlasCache::BlasHandle RayTracingBlasCache::EnsureBlas(
-	RenderCommandList& commandList,
+	RhiCommandList& commandList,
 	const PreparedRenderScene& preparedScene,
 	const MeshDraw& draw,
 	std::uint32_t gpuSceneSlot,
@@ -72,7 +72,7 @@ RayTracingBlasCache::BlasHandle RayTracingBlasCache::EnsureBlas(
 	return BuildBlas(commandList, geometry, entry, diagnostics);
 }
 
-RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildBlas(RenderCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept
+RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildBlas(RhiCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept
 {
 	const RhiRayTracingAccelerationStructurePrebuildInfo prebuildInfo = m_renderHardwareInterface.GetRayTracingService().GetBottomLevelAccelerationStructurePrebuildInfo(geometry);
 	if (prebuildInfo.ResultDataMaxSizeInBytes == 0 || prebuildInfo.ScratchDataSizeInBytes == 0)

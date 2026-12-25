@@ -1,9 +1,9 @@
 #include "PCH.h"
-#include "Pipeline/PassBinder.h"
+#include "FrameGraph/Pipeline/PassBinder.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
-#include "ShaderParameters/PassParameterSet.h"
+#include "FrameGraph/ShaderParameters/PassParameterSet.h"
 
 #include <format>
 #include <string_view>
@@ -18,7 +18,7 @@ static void Require(bool bCondition, std::string_view message)
 	}
 }
 
-static void BindResourceTable(RenderCommandList& commandList, const FrameGraphResourceCommands& resources, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
+static void BindResourceTable(RhiCommandList& commandList, const FrameGraphResourceCommands& resources, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
 {
 	if (const auto* descriptors = std::get_if<PassParameterDescriptorTableBindingData>(&parameter))
 	{
@@ -41,7 +41,7 @@ static void BindResourceTable(RenderCommandList& commandList, const FrameGraphRe
 	commandList.BindDescriptorTable(domain, binding.BindingIndex, view);
 }
 
-static void BindUniformData(RenderCommandList& commandList, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
+static void BindUniformData(RhiCommandList& commandList, const CompiledBinding& binding, const PassParameterBinding& parameter, ERhiBindPoint domain)
 {
 	const auto* uniform = std::get_if<PassParameterUniformBindingData>(&parameter);
 	Require(uniform != nullptr, "Uniform binding has incompatible parameter data.");
@@ -57,7 +57,7 @@ static void BindUniformData(RenderCommandList& commandList, const CompiledBindin
 }
 
 static void BindCompiledPassParameter(
-	RenderCommandList& commandList,
+	RhiCommandList& commandList,
 	const FrameGraphResourceCommands& resources,
 	const CompiledBinding& binding,
 	const PassParameterBinding& parameter,
@@ -87,7 +87,7 @@ static void BindCompiledPassParameter(
 	}
 }
 
-void BindPassParameters(RenderCommandList& commandList, const FrameGraphResourceCommands& resources, const RenderBindingLayout& layout, const PassParameterSet& parameterSet, ERhiBindPoint domain)
+void BindPassParameters(RhiCommandList& commandList, const FrameGraphResourceCommands& resources, const RhiBindingLayout& layout, const PassParameterSet& parameterSet, ERhiBindPoint domain)
 {
 	// Raster permutations consume a subset of the shared draw parameters.
 	if (domain != ERhiBindPoint::Graphics)

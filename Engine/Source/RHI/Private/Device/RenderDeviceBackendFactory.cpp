@@ -55,11 +55,7 @@ std::unique_ptr<RenderDeviceServices> CreateRenderDeviceBackend(Window& window, 
 		case ERhiBackendApi::D3D12:
 			return CreateD3D12RenderDeviceServices(window, presentationConfiguration, interposerHooks);
 		case ERhiBackendApi::Vulkan:
-			if (static_cast<bool>(interposerHooks))
-			{
-				FailCreation("Vulkan device creation received interposer hooks that only the D3D12 bridge implements.");
-			}
-			return CreateVulkanRenderDeviceServices(window, presentationConfiguration);
+			return CreateVulkanRenderDeviceServices(window, presentationConfiguration, interposerHooks);
 		case ERhiBackendApi::Unknown:
 		default:
 			FailUnsupportedBackend(backendApi);

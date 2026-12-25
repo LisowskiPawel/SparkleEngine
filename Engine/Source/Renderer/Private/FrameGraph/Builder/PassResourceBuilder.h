@@ -3,7 +3,7 @@
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "FrameGraph/PassResourceDeclaration.h"
 #include "FrameGraph/ResourceUsage.h"
-#include "ShaderParameters/PassParameterSet.h"
+#include "FrameGraph/ShaderParameters/PassParameterSet.h"
 
 #include <string_view>
 #include <vector>

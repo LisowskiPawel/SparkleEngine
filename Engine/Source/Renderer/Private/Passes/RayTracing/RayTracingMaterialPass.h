@@ -2,11 +2,11 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RayTracing/RayTracingExecutionFrontend.h"
-#include "RayTracing/RayTracingMaterialPipelineShaders.h"
-#include "RayTracing/RayTracingPipelineComposition.h"
+#include "Scene/RayTracing/RayTracingExecutionFrontend.h"
+#include "Passes/RayTracing/RayTracingMaterialPipelineShaders.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineComposition.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 
 #include <vector>
 

@@ -1,11 +1,11 @@
 #include "Passes/GBuffer/RayTracing/RayTracingGBufferMesh.h"
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/RayTracing/RayTracingGBufferShaders.h"
-#include "RayTracing/RayTracingMaterialPass.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/RayTracing/RayTracingMaterialPass.h"
+#include "Passes/SceneShaderParameters.h"
 
 template <typename TShader> static auto& BuildRayTracingGBufferParameters(FrameGraph& graph, const RenderFrame& frame, const RenderFrameGraphResources& resources)
 {

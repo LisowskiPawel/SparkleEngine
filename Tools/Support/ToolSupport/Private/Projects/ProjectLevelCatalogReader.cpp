@@ -88,7 +88,8 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 	const auto path = root / kProjectLevelCatalogFile;
 	try
 	{
-		return ReadCatalog(nlohmann::json::parse(Files::ReadFileText(path, MaximumCatalogBytes)), root);
+		const auto text = Files::ReadFileText(path, MaximumCatalogBytes);
+		return ReadCatalog(nlohmann::json::parse(text), root);
 	}
 	catch (const std::exception& failure)
 	{
@@ -107,7 +108,8 @@ void SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std:
 	if (!level.bSelected)
 	{
 		const auto path = projectRoot / kProjectLevelCatalogFile;
-		auto document = nlohmann::ordered_json::parse(Files::ReadFileText(path, MaximumCatalogBytes));
+		const auto text = Files::ReadFileText(path, MaximumCatalogBytes);
+		auto document = nlohmann::ordered_json::parse(text);
 		document["levels"][static_cast<std::size_t>(&level - catalog.levels.data())]["bSelected"] = true;
 		Files::WriteFileTextAtomic(path, document.dump(1, '\t') + '\n');
 	}

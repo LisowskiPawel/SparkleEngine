@@ -1,7 +1,7 @@
 #include "Passes/Lighting/RealTimePathTracerPasses.h"
 
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/GBufferPasses.h"
 #include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"

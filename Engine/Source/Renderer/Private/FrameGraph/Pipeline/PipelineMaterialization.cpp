@@ -1,7 +1,7 @@
-#include "Pipeline/PipelineMaterialization.h"
+#include "FrameGraph/Pipeline/PipelineMaterialization.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -49,7 +49,7 @@ ResolvedShader PipelineMaterialization::ResolveShader(
 	return shader;
 }
 
-std::unique_ptr<RenderBindingLayout> PipelineMaterialization::CreateBindingLayout(
+std::unique_ptr<RhiBindingLayout> PipelineMaterialization::CreateBindingLayout(
 	RenderHardwareInterface& renderHardwareInterface,
 	const PassParameterLayout& parameterLayout,
 	std::span<const ResolvedShader> shaders,
@@ -57,5 +57,5 @@ std::unique_ptr<RenderBindingLayout> PipelineMaterialization::CreateBindingLayou
 	const wchar_t* debugName)
 {
 	return renderHardwareInterface.GetPipelineService().CreateBindingLayout(
-		RenderBindingLayoutCompileDesc{.ParameterLayout = &parameterLayout, .Shaders = shaders, .bAllowInputAssemblerInputLayout = bAllowInputAssemblerInputLayout, .DebugName = debugName});
+		RhiBindingLayoutCompileDesc{.ParameterLayout = &parameterLayout, .Shaders = shaders, .bAllowInputAssemblerInputLayout = bAllowInputAssemblerInputLayout, .DebugName = debugName});
 }

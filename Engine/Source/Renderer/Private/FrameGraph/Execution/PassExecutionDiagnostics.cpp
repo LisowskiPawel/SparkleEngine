@@ -1,11 +1,11 @@
-#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "CVars/RendererCVars.h"
 
 #include <format>
 
-PassExecutionDiagnostics::PassExecutionDiagnostics(RenderCommandList& commands, std::string_view passScopeLabel, EFrameGraphPassKind passKind) noexcept :
+PassExecutionDiagnostics::PassExecutionDiagnostics(RhiCommandList& commands, std::string_view passScopeLabel, EFrameGraphPassKind passKind) noexcept :
 	m_commands(commands),
 	m_passScopeLabel(passScopeLabel),
 	m_passColor(GetPassEventColor(passKind))
@@ -22,7 +22,7 @@ ScopedGpuScope PassExecutionDiagnostics::BeginGpuScope(std::string_view label) n
 	return EmitsDetailedMarkers(m_commands) ? ScopedGpuScope(m_commands, std::format("{}/{}", m_passScopeLabel, label), m_passColor) : ScopedGpuScope{};
 }
 
-bool PassExecutionDiagnostics::EmitsDetailedMarkers(const RenderCommandList& commands) noexcept
+bool PassExecutionDiagnostics::EmitsDetailedMarkers(const RhiCommandList& commands) noexcept
 {
 	return CVarRendererDiagnosticMarkerVerbosity.Get() == RendererDiagnosticMarkerVerbosity::Detailed && commands.SupportsDiagnosticScopes();
 }

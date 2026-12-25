@@ -1,9 +1,9 @@
 #pragma once
 
 #include "ShaderData/MaterialShaderData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
-#include "RayTracing/RayTracingShaderFeatureFlags.h"
+#include "Passes/RayTracing/RayTracingShaderFeatureFlags.h"
 #include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
 #include "ShaderData/RayTracingMaterialPayload.h"
 #include "ShaderData/ViewCameraUniformData.h"

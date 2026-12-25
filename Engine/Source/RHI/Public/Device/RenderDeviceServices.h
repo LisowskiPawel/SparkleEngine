@@ -31,8 +31,8 @@ public:
 	virtual RenderHardwareInterface& GetRenderHardwareInterface() noexcept = 0;
 	virtual const RenderHardwareInterface& GetRenderHardwareInterface() const noexcept = 0;
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept;
-	RenderCommandList& GetCurrentGraphicsCommandList() noexcept final;
-	RenderCommandList& BeginCurrentGraphicsCommandList() noexcept final;
+	RhiCommandList& GetCurrentGraphicsCommandList() noexcept final;
+	RhiCommandList& BeginCurrentGraphicsCommandList() noexcept final;
 	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept final;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;

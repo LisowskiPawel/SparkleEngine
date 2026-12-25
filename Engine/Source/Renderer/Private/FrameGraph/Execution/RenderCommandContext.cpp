@@ -1,11 +1,11 @@
 #include "FrameGraph/Execution/RenderCommandContext.h"
 
-#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
 
 #include <format>
 
-RenderCommandContext::RenderCommandContext(RenderCommandList& commandList) noexcept :
+RenderCommandContext::RenderCommandContext(RhiCommandList& commandList) noexcept :
 	m_commandList(commandList),
 	m_bDetailedMarkers(PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
 {

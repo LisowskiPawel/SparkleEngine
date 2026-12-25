@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Providers/RendererImageProviderStack.h"
 
+#include "Passes/Presentation/PresentationPolicy.h"
 #include "Providers/ImageProviderFrameInput.h"
 #include "View/RenderView.h"
 #include "Providers/RayReconstructionSettings.h"
@@ -116,30 +117,32 @@ static ImageProviderFrameInput BuildImageProviderFrameInput(const RenderView& vi
 
 void RendererImageProviderStack::SetupFrame(const RenderView& view, std::uint64_t frameId)
 {
-	ImageProviderFrameInput providerInput = BuildImageProviderFrameInput(view, frameId, m_bResetHistoryPending);
+	const ImageProviderFrameInput providerInput = BuildImageProviderFrameInput(view, frameId, m_bResetHistoryPending);
 
 	m_bResetHistoryPending = false;
 
-	if (m_upscaler.Active)
+	// Ray Reconstruction denoises and upscales in one evaluation, so it replaces the upscaler for the frame.
+	StreamlineDlssProvider* const provider = ShouldUseRayReconstruction(view.viewMode) ? m_rayReconstruction.Active.get() : m_upscaler.Active.get();
+	if (provider != nullptr)
 	{
-		m_upscaler.Active->SetupFrame(providerInput);
-	}
-
-	if (ShouldUseRayReconstruction(view.viewMode))
-	{
-		providerInput.OutputExtent = providerInput.RenderExtent;
-		m_rayReconstruction.Active->ResolveRenderExtent(providerInput.RenderExtent);
-		m_rayReconstruction.Active->SetupFrame(providerInput);
+		provider->SetupFrame(providerInput);
 	}
 }
 
 RenderViewportExtent RendererImageProviderStack::ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept
 {
-	if (m_upscaler.Active)
+	const RenderViewportExtent renderExtent = m_upscaler.Active ? m_upscaler.Active->ResolveRenderExtent(outputExtent) : outputExtent;
+	if (m_rayReconstruction.Active)
 	{
-		return m_upscaler.Active->ResolveRenderExtent(outputExtent);
+		m_rayReconstruction.Active->SetExtents(renderExtent, outputExtent);
 	}
-	return outputExtent;
+	return renderExtent;
+}
+
+bool RendererImageProviderStack::HasTemporalResolve(RenderViewMode viewMode) const noexcept
+{
+	const bool bUpscalerResolves = m_upscaler.Active != nullptr && ResolveSceneUpscalingMethod(viewMode) == SceneUpscalingMethod::ConfiguredProvider;
+	return bUpscalerResolves || ShouldUseRayReconstruction(viewMode);
 }
 
 ImageProviderGraphKey RendererImageProviderStack::GetFrameGraphKey() const noexcept

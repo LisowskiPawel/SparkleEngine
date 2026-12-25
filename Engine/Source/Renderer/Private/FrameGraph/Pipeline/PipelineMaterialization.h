@@ -6,7 +6,7 @@
 #include <span>
 
 class PassParameterLayout;
-class RenderBindingLayout;
+class RhiBindingLayout;
 class RenderHardwareInterface;
 struct ShaderRegistrationDesc;
 
@@ -20,7 +20,7 @@ namespace PipelineMaterialization
 		const ShaderRegistrationDesc& registration,
 		ShaderTarget target);
 
-	std::unique_ptr<RenderBindingLayout> CreateBindingLayout(
+	std::unique_ptr<RhiBindingLayout> CreateBindingLayout(
 		RenderHardwareInterface& renderHardwareInterface,
 		const PassParameterLayout& parameterLayout,
 		std::span<const ResolvedShader> shaders,

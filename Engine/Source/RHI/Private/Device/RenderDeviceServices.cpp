@@ -73,14 +73,14 @@ RhiImGuiRenderer& RenderDeviceServices::GetImGuiRenderer() noexcept
 	return GetRenderHardwareInterface().GetImGuiRenderer();
 }
 
-RenderCommandList& RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
+RhiCommandList& RenderDeviceServices::GetCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();
 	GetRenderHardwareInterface().GetResourceService().DrainCompletedResourceReleases();
 	return m_currentGraphicsRecording.GetCommandList();
 }
 
-RenderCommandList& RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
+RhiCommandList& RenderDeviceServices::BeginCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();
 	m_currentGraphicsRecording = AcquireCommandRecordingLease(ERhiQueueType::Graphics, RhiCommandRecordingOwner::Coordinator);

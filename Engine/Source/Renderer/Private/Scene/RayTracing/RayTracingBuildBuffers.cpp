@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
+#include "Scene/RayTracing/RayTracingBuildBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"

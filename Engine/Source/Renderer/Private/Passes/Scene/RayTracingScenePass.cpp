@@ -1,11 +1,11 @@
 #include "PCH.h"
 #include "Passes/Scene/RayTracingScenePass.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 
 static constexpr std::string_view RayTracingSceneBuildPassName = "RayTracingSceneBuild";
 
@@ -26,5 +26,5 @@ void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RenderR
 		RayTracingSceneBuildPassName,
 		EFrameGraphPassKind::Compute,
 		[sceneTlas](PassResourceBuilder& resourceBuilder) { resourceBuilder.DeclareUsage(sceneTlas, ResourceUsage::AccelerationStructureBuild, "SceneTlas"); },
-		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRenderCommandList(), frame.PreparedScene, &context.Diagnostics); });
+		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRhiCommandList(), frame.PreparedScene, &context.Diagnostics); });
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 
 #include <cstdint>
 #include <string_view>
@@ -9,7 +9,7 @@
 class RenderCommandContext final
 {
 public:
-	explicit RenderCommandContext(RenderCommandList& commandList) noexcept;
+	explicit RenderCommandContext(RhiCommandList& commandList) noexcept;
 
 	RenderCommandContext(const RenderCommandContext&) = delete;
 	RenderCommandContext& operator=(const RenderCommandContext&) = delete;
@@ -20,12 +20,12 @@ public:
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ);
 	void TraceRays(const TraceRaysDesc& desc);
 
-	RenderCommandList& GetRenderCommandList() const noexcept { return m_commandList; }
+	RhiCommandList& GetRhiCommandList() const noexcept { return m_commandList; }
 
 private:
 	void MarkDispatch(std::string_view name, std::uint32_t width, std::uint32_t height, std::uint32_t depth);
 
-	RenderCommandList& m_commandList;
+	RhiCommandList& m_commandList;
 	bool m_bDetailedMarkers = false;
 	std::uint32_t m_drawCount = 0;
 	std::uint32_t m_dispatchCount = 0;

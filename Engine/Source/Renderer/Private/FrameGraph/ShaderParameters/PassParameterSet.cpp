@@ -1,6 +1,6 @@
 #include "PCH.h"
 
-#include "ShaderParameters/PassParameterSet.h"
+#include "FrameGraph/ShaderParameters/PassParameterSet.h"
 #include "Core/Public/Diagnostics/Logger.h"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-#include "RayTracing/RayTracingPipelineComposition.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineComposition.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 

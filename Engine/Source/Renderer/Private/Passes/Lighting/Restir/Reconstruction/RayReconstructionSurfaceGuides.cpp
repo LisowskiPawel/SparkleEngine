@@ -1,11 +1,11 @@
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuides.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuidesShader.h"
 #include "Providers/RayReconstructionSettings.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/SceneShaderParameters.h"
 
 void AddRayReconstructionSurfaceGuidesPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
@@ -28,5 +28,6 @@ void AddRayReconstructionSurfaceGuidesPass(FrameGraph& graph, const RenderFrame&
 	parameters->RayReconstructionSpecularHitDistance = guides.SpecularHitDistance;
 	BindSceneShaderParameters(frame, parameters, resources);
 
-	graph.Dispatch<RayReconstructionSurfaceGuidesCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	graph.Dispatch<RayReconstructionSurfaceGuidesCS>(parameters, groupCount);
 }

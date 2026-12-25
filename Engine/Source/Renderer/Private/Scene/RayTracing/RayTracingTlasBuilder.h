@@ -1,12 +1,12 @@
 #pragma once
 
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
-#include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
+#include "Scene/RayTracing/RayTracingBuildBuffers.h"
 
 #include <cstdint>
 #include <optional>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderHardwareInterface;
 class PassExecutionDiagnostics;
 class RayTracingBlasCache;
@@ -25,7 +25,7 @@ public:
 	RayTracingTlasBuilder& operator=(RayTracingTlasBuilder&&) = delete;
 
 	void Prepare(std::uint32_t instanceCapacity) noexcept;
-	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+	void Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 
 	RhiOwnedResourceHandle GetResource() const noexcept { return m_buffers.Structure; }
 
@@ -38,13 +38,13 @@ private:
 	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
 	static RhiRayTracingInstanceFlags ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept;
 	static void CollectInstances(
-		RenderCommandList& commandList,
+		RhiCommandList& commandList,
 		const PreparedRenderScene& preparedScene,
 		RayTracingBlasCache& blasCache,
 		PassExecutionDiagnostics* diagnostics,
 		BuildState& state) noexcept;
 	void PrepareBuild(BuildState& state) noexcept;
-	void RecordBuild(RenderCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept;
+	void RecordBuild(RhiCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept;
 	RhiRayTracingAccelerationStructurePrebuildInfo EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept;
 
 	RenderHardwareInterface& m_renderHardwareInterface;

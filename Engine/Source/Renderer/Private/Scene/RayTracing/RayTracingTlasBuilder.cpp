@@ -2,16 +2,16 @@
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-#include "RayTracing/Acceleration/RayTracingTlasBuilder.h"
-#include "RayTracing/Acceleration/RayTracingBlasCache.h"
+#include "Scene/RayTracing/RayTracingTlasBuilder.h"
+#include "Scene/RayTracing/RayTracingBlasCache.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "CVars/RendererCVars.h"
-#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/RayTracing/RhiRayTracingTransformPacking.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "RayTracing/RayTracingMaterialHitGroup.h"
+#include "Scene/RayTracing/RayTracingMaterialHitGroup.h"
 
 #include <algorithm>
 #include <cassert>
@@ -81,7 +81,7 @@ void RayTracingTlasBuilder::Prepare(std::uint32_t instanceCapacity) noexcept
 	}
 }
 
-void RayTracingTlasBuilder::Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics) noexcept
+void RayTracingTlasBuilder::Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, RayTracingBlasCache& blasCache, PassExecutionDiagnostics* diagnostics) noexcept
 {
 	BuildState state;
 	state.Instances.reserve(preparedScene.primitives.size());
@@ -94,7 +94,7 @@ void RayTracingTlasBuilder::Build(RenderCommandList& commandList, const Prepared
 }
 
 void RayTracingTlasBuilder::CollectInstances(
-	RenderCommandList& commandList,
+	RhiCommandList& commandList,
 	const PreparedRenderScene& preparedScene,
 	RayTracingBlasCache& blasCache,
 	PassExecutionDiagnostics* diagnostics,
@@ -148,7 +148,7 @@ void RayTracingTlasBuilder::PrepareBuild(BuildState& state) noexcept
 	state.Mode = bCanRefit ? ERhiTlasBuildMode::Update : buildMode;
 }
 
-void RayTracingTlasBuilder::RecordBuild(RenderCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept
+void RayTracingTlasBuilder::RecordBuild(RhiCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept
 {
 	for (void* resourceValue : state.BuiltBlasResources)
 	{

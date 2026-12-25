@@ -1,6 +1,6 @@
 #include "PCH.h"
 
-#include "RayTracing/Acceleration/RayTracingBlasGeometryBuilder.h"
+#include "Scene/RayTracing/RayTracingBlasGeometryBuilder.h"
 
 #include "Meshes/GpuMesh.h"
 #include "Scene/Preparation/PreparedRenderScene.h"

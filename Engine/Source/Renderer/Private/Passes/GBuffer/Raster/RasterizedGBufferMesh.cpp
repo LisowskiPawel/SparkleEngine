@@ -1,9 +1,9 @@
 #include "Passes/GBuffer/Raster/RasterizedGBufferMesh.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "RHI/Public/Config/DepthConvention.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"

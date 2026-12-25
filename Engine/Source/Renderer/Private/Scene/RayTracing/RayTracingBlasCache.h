@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Meshes/GpuMeshHandle.h"
-#include "RayTracing/Acceleration/RayTracingBuildBuffers.h"
+#include "Scene/RayTracing/RayTracingBuildBuffers.h"
 
 #include <DirectXMath.h>
 
@@ -14,7 +14,7 @@
 class GpuMesh;
 class GpuMeshCache;
 class PassExecutionDiagnostics;
-class RenderCommandList;
+class RhiCommandList;
 class RenderHardwareInterface;
 struct MeshDraw;
 struct PreparedRenderScene;
@@ -41,7 +41,7 @@ public:
 
 	void BeginFrame() noexcept;
 	BlasHandle EnsureBlas(
-		RenderCommandList& commandList,
+		RhiCommandList& commandList,
 		const PreparedRenderScene& preparedScene,
 		const MeshDraw& draw,
 		std::uint32_t gpuSceneSlot,
@@ -67,7 +67,7 @@ private:
 	};
 
 	void ReleaseEntryResources(Entry& entry) noexcept;
-	BlasHandle BuildBlas(RenderCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept;
+	BlasHandle BuildBlas(RhiCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept;
 	RhiRayTracingGeometryDesc BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept;
 	void ReplaceDynamicVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept;
 	BlasHandle BuildHandle(const Entry& entry) const noexcept;
