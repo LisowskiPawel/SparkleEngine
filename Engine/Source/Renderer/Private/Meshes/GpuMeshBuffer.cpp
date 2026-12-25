@@ -3,7 +3,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
@@ -22,7 +22,7 @@ GpuMeshBuffer::~GpuMeshBuffer() noexcept
 
 void GpuMeshBuffer::Upload(
 	RenderHardwareInterface& renderHardwareInterface,
-	RenderCommandList& commandList,
+	RhiCommandList& commandList,
 	std::span<const std::byte> payload,
 	RhiBufferKind kind,
 	std::uint32_t strideInBytes,

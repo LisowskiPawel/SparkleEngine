@@ -28,7 +28,8 @@ namespace Assets
 
 		MaterialDesc material{.properties = header.properties};
 		const auto count = header.textureReferenceCount;
-		Files::BinarySpanReader records(reader.ReadArrayBytes(count, sizeof(CookedTextureReferenceRecord)));
+		const auto recordBytes = reader.ReadArrayBytes(count, sizeof(CookedTextureReferenceRecord));
+		Files::BinarySpanReader records(recordBytes);
 		budget.ReserveArray<CookedTextureReference>(count);
 		material.textureReferences.reserve(count);
 		for (std::uint32_t index = 0; index < count; ++index)

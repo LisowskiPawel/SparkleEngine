@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <span>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderHardwareInterface;
 struct GpuMeshPreparedData;
 
@@ -29,7 +29,7 @@ struct GpuMeshBounds final
 class GpuMesh final
 {
 public:
-	GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RenderCommandList& commandList, GpuMeshPreparedData preparedData);
+	GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData);
 	~GpuMesh() noexcept;
 
 	GpuMesh(const GpuMesh&) = delete;
@@ -37,7 +37,7 @@ public:
 	GpuMesh(GpuMesh&&) = delete;
 	GpuMesh& operator=(GpuMesh&&) = delete;
 
-	void Bind(RenderCommandList& commandList) const noexcept;
+	void Bind(RhiCommandList& commandList) const noexcept;
 
 	std::uint32_t GetIndexCount() const noexcept { return m_indexCount; }
 
@@ -73,9 +73,9 @@ public:
 	std::span<const VertexSkinInfluence> GetSkinInfluences() const noexcept;
 
 private:
-	void CreateVertexBuffer(RenderCommandList& commandList, const MeshData& meshData);
-	void CreateIndexBuffer(RenderCommandList& commandList, const MeshData& meshData);
-	void CreateSkinInfluenceBuffer(RenderCommandList& commandList, GpuMeshPreparedData& preparedData);
+	void CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData);
+	void CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData);
+	void CreateSkinInfluenceBuffer(RhiCommandList& commandList, GpuMeshPreparedData& preparedData);
 
 	RenderHardwareInterface& m_rhi;
 	ImmutableRenderMeshHandle m_source;

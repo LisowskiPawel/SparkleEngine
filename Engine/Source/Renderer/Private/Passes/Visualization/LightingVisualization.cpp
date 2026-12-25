@@ -1,8 +1,8 @@
 #include "Passes/Visualization/LightingVisualization.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/SceneShaderParameters.h"
 #include "Passes/Visualization/LightingVisualizationShader.h"
 
 void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
@@ -18,5 +18,6 @@ void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, R
 	parameters->IndirectSpecular = lighting.IndirectSpecular;
 	BindSceneShaderParameters(frame, parameters, resources);
 
-	graph.Dispatch<LightingVisualizationCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	graph.Dispatch<LightingVisualizationCS>(parameters, groupCount);
 }

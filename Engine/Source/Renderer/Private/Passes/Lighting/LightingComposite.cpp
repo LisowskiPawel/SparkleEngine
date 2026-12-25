@@ -1,7 +1,7 @@
 #include "Passes/Lighting/LightingComposite.h"
 
 #include "Passes/Lighting/LightingCompositeShader.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 
 void AddLightingCompositePass(FrameGraph& graph, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
@@ -18,5 +18,6 @@ void AddLightingCompositePass(FrameGraph& graph, RenderViewportExtent sceneExten
 	parameters->IndirectSpecular = lighting.IndirectSpecular;
 	parameters->GBufferEmissive = resources.Transient.GBuffer.Emissive;
 
-	graph.Dispatch<LightingCompositeCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	graph.Dispatch<LightingCompositeCS>(parameters, groupCount);
 }

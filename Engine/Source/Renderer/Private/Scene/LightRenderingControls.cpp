@@ -6,6 +6,7 @@ static ConsoleVariable<bool> CVarDirectionalLights("r.Lighting.Lights.Directiona
 static ConsoleVariable<bool> CVarPointLights("r.Lighting.Lights.Point", true, "Evaluate point lights.");
 static ConsoleVariable<bool> CVarSpotLights("r.Lighting.Lights.Spot", true, "Evaluate spot lights.");
 static ConsoleVariable<bool> CVarRectLights("r.Lighting.Lights.Rect", true, "Evaluate rectangular area lights.");
+static ConsoleVariable<bool> CVarSkyEnabled("r.Sky.Enabled", true, "Render the sky and evaluate its environment illumination.");
 
 bool IsLightRenderingEnabled(SceneLightKind kind) noexcept
 {
@@ -23,4 +24,9 @@ bool IsLightRenderingEnabled(SceneLightKind kind) noexcept
 			return false;
 	}
 	return false;
+}
+
+bool IsSkyRenderingEnabled() noexcept
+{
+	return CVarSkyEnabled.Get();
 }

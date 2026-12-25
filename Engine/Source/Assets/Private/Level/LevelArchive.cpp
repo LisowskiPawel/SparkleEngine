@@ -81,7 +81,8 @@ namespace LevelParsing
 	{
 		if (!IsLoading())
 		{
-			WriteField(name, FormatFloat3(value));
+			const auto text = FormatFloat3(value);
+			WriteField(name, text);
 		}
 		else if (SelectField(name))
 		{

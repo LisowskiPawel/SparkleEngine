@@ -3,6 +3,8 @@
 #include "Assets/Public/Cooked/CookedAssetCommon.h"
 #include "Assets/Public/Scene/Transform.h"
 
+#include <cstdint>
+
 struct LevelObjectOverride final
 {
 	std::uint64_t SourceInstance = 0;

@@ -11,7 +11,7 @@
 #include <string_view>
 
 class RenderHardwareInterface;
-class RenderCommandList;
+class RhiCommandList;
 
 class GpuMeshBuffer final
 {
@@ -26,7 +26,7 @@ public:
 
 	void Upload(
 		RenderHardwareInterface& renderHardwareInterface,
-		RenderCommandList& commandList,
+		RhiCommandList& commandList,
 		std::span<const std::byte> payload,
 		RhiBufferKind kind,
 		std::uint32_t strideInBytes,

@@ -35,7 +35,8 @@ int main(int argc, char** argv)
 	{
 		std::string cookedRoot;
 		Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot);
-		SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath(), Strings::ToWide(cookedRoot));
+		const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
+		SparkleTools::InitializeShowcasePaths(workspaceRoot, Strings::ToWide(cookedRoot));
 		return CookShaders(settings) ? 0 : kExitCodeNoWork;
 	}
 	catch (const std::exception& error)

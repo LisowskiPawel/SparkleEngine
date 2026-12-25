@@ -9,5 +9,6 @@ void AddLinearUpscalePass(FrameGraph& graph, FrameGraphTextureHandle inputColor,
 	parameters->ScalingInputColor = inputColor;
 	parameters->ScalingOutputColor = outputColor;
 
-	graph.Dispatch<LinearUpscaleCS>(parameters, ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u);
+	graph.Dispatch<LinearUpscaleCS>(parameters, groupCount);
 }

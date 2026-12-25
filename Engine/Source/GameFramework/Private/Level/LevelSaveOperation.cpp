@@ -10,7 +10,7 @@
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Level/LevelAsset.h"
-#include "Level/Loading/SceneObjectOverrides.h"
+#include "Assets/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
 
 #include <optional>

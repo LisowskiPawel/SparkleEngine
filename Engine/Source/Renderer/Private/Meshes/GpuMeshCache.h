@@ -12,7 +12,7 @@
 #include <memory>
 #include <unordered_map>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderHardwareInterface;
 class RhiCommandSubmissionService;
 
@@ -36,7 +36,7 @@ public:
 	GpuMeshCache& operator=(GpuMeshCache&&) = delete;
 
 	GpuMeshHandle Request(const ImmutableRenderMeshHandle& mesh);
-	void UploadReadyMeshes(RenderCommandList& commandList);
+	void UploadReadyMeshes(RhiCommandList& commandList);
 	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
 	void PollResidency() noexcept;
 	void RetireSceneMeshes() noexcept;

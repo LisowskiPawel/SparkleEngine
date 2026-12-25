@@ -98,12 +98,14 @@ void InputSystem::State::RouteMouseWheelEvent(const SdlWindowEvent& message)
 	const float direction = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
 	if (event.y != 0.0f)
 	{
-		Publish(MouseWheelEvent{event.y * direction, position, false}, ResolvePointLayer(position));
+		const auto layer = ResolvePointLayer(position);
+		Publish(MouseWheelEvent{event.y * direction, position, false}, layer);
 	}
 	const bool bRouteHorizontal = event.x != 0.0f && !message.IsCanceled();
 	if (bRouteHorizontal)
 	{
-		Publish(MouseWheelEvent{event.x * direction, position, true}, ResolvePointLayer(position));
+		const auto layer = ResolvePointLayer(position);
+		Publish(MouseWheelEvent{event.x * direction, position, true}, layer);
 	}
 }
 

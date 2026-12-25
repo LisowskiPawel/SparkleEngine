@@ -104,7 +104,7 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 	return pending->second.Handle;
 }
 
-void GpuMeshCache::UploadReadyMeshes(RenderCommandList& commandList)
+void GpuMeshCache::UploadReadyMeshes(RhiCommandList& commandList)
 {
 	ConsumeCompletedPreparations();
 	LaunchPendingPreparations();

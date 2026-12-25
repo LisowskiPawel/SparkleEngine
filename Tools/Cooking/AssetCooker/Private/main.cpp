@@ -26,7 +26,8 @@ static void CookShowcaseContent(const std::string& requestedRoot, const std::str
 	}
 
 	SparkleTools::InitializeShowcasePaths(*workspaceRoot);
-	const auto plan = BuildShowcaseCookPlan(Filesystem::GetProjectPath(), CookObservationTime());
+	const auto observationTime = CookObservationTime();
+	const auto plan = BuildShowcaseCookPlan(Filesystem::GetProjectPath(), observationTime);
 	const auto tools = SparkleTools::ResolveToolOutputPaths(*workspaceRoot);
 	const auto scratch = tools.ToolScratchDirectory("AssetCooker", toolProfile);
 	if (bTextures)

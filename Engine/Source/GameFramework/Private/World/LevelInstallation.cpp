@@ -3,7 +3,7 @@
 #include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Assets/Public/Level/LevelDesc.h"
 #include "Assets/SceneAssetObjectTranslator.h"
-#include "Level/Loading/SceneLoadPackage.h"
+#include "Assets/SceneLoadPackage.h"
 
 #include <utility>
 

@@ -113,7 +113,9 @@ namespace LevelParsing
 			throw Diagnostics::Error(std::format("Lighting field '{}' requires a canonical index.", key));
 		}
 		archive.SetPrefix(key.substr(0, nameBegin));
-		SerializeLight(archive, ResolveLight(lights, type->Default, ParseIndex(digits, "light index")));
+		const auto lightIndex = ParseIndex(digits, "light index");
+		SceneLightDesc& light = ResolveLight(lights, type->Default, lightIndex);
+		SerializeLight(archive, light);
 	}
 
 	void SerializeLights(LevelArchive& archive, LevelDesc& level)

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 
 class LinearUpscaleCS final : public GlobalShader<LinearUpscaleCS>

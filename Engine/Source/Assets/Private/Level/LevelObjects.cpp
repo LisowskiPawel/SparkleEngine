@@ -76,7 +76,9 @@ namespace LevelParsing
 	{
 		if (archive.IsLoading())
 		{
-			ReadObject(archive.GetKey(), archive.ReadRecord(), level);
+			const std::string_view identity = archive.GetKey();
+			const std::string_view fields = archive.ReadRecord();
+			ReadObject(identity, fields, level);
 			return;
 		}
 

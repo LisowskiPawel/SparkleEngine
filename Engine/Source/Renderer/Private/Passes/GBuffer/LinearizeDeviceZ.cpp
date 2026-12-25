@@ -1,7 +1,7 @@
 #include "Passes/GBuffer/LinearizeDeviceZ.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/SceneDepthShader.h"
 #include "View/RenderView.h"
@@ -13,5 +13,6 @@ void AddLinearizeDeviceZPass(FrameGraph& graph, const RenderFrame& frame, Render
 	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
 	parameters->ViewCamera = frame.View.cameraUniform;
 
-	graph.Dispatch<SceneDepthCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u), ERhiQueueType::Compute);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	graph.Dispatch<SceneDepthCS>(parameters, groupCount, ERhiQueueType::Compute);
 }

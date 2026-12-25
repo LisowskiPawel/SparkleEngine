@@ -4,7 +4,7 @@
 
 #include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Shaders/Material/MaterialTextureFlags.hlsli"
-#include "RHI/Public/Bindings/RenderBindingSet.h"
+#include "RHI/Public/Bindings/RhiBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/Materials/MaterialData.h"
@@ -125,7 +125,7 @@ static std::uint32_t ResolveNormalTextureFlags(const RendererTexture* texture)
 	}
 }
 
-static std::unique_ptr<RenderBindingSet> BuildMaterialTextureBindings(
+static std::unique_ptr<RhiBindingSet> BuildMaterialTextureBindings(
 	RhiDescriptorService& descriptors,
 	const MaterialTextures& textures,
 	MaterialTextureTable& materialTextureTable,

@@ -104,7 +104,8 @@ namespace SparkleLauncher
 			painter.setFont(textFont);
 			painter.setPen(QColor("#f4f6f3"));
 			const QRect title = heading.adjusted(11, 0, 0, 0);
-			painter.drawText(title, Qt::AlignVCenter, painter.fontMetrics().elidedText(m_title, Qt::ElideRight, title.width()));
+			const QString elidedTitle = painter.fontMetrics().elidedText(m_title, Qt::ElideRight, title.width());
+			painter.drawText(title, Qt::AlignVCenter, elidedTitle);
 
 			textFont.setBold(false);
 			textFont.setPointSizeF(8.75);
@@ -245,7 +246,8 @@ namespace SparkleLauncher
 				const auto readiness = bReady ? SceneReadiness::Ready : pendingState;
 				const bool bNeedsDownload = bSync && acquisition.Pack != nullptr;
 				const auto downloadBytes = bNeedsDownload ? acquisition.Pack->archiveBytes : 0;
-				auto* card = new SceneCard(level, ResolveSourceUrl(catalog, level), readiness, downloadBytes, m_grid);
+				const QUrl sourceUrl = ResolveSourceUrl(catalog, level);
+				auto* card = new SceneCard(level, sourceUrl, readiness, downloadBytes, m_grid);
 				m_grid->Cards.push_back(card);
 				card->show();
 				connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync]() { emit LevelRequested(card->Id, bSync); });

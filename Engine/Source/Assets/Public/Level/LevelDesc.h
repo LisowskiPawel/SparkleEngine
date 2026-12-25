@@ -5,6 +5,7 @@
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
 #include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <optional>
