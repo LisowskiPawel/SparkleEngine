@@ -50,9 +50,9 @@ public:
 		std::wstring_view debugName,
 		std::uint64_t alignment = 0,
 		HRESULT* mapStatus = nullptr) noexcept;
-	std::unique_ptr<D3D12GpuHeapRecord> CreateTransientHeap(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
+	std::unique_ptr<D3D12GpuMemoryBlockRecord> CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName) noexcept;
 	std::unique_ptr<D3D12GpuAllocationRecord> CreateAliasingResource(
-		D3D12GpuHeapRecord& heap,
+		D3D12GpuMemoryBlockRecord& heap,
 		std::uint64_t heapOffset,
 		const D3D12_RESOURCE_DESC& resourceDesc,
 		D3D12_RESOURCE_STATES initialState,

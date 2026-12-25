@@ -5,13 +5,12 @@
 class D3D12SwapChain;
 class D3D12DescriptorService;
 
-class D3D12BackBufferPresentation final : public RhiPresentationService
+class D3D12PresentationService final : public RhiPresentationService
 {
 public:
-	D3D12BackBufferPresentation(D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors) noexcept;
+	D3D12PresentationService(D3D12SwapChain& swapChain, D3D12DescriptorService& descriptors) noexcept;
 
 	RhiViewport GetBackBufferViewport() const noexcept override;
-	RhiRect GetBackBufferScissorRect() const noexcept override;
 	RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept override;
 	RhiResourceHandle GetBackBufferResource() const noexcept override;
 

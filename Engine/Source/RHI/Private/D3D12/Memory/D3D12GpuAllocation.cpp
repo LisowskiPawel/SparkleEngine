@@ -4,8 +4,8 @@
 
 #include <D3D12MemAlloc.h>
 
-D3D12GpuHeapRecord::D3D12GpuHeapRecord() noexcept = default;
-D3D12GpuHeapRecord::~D3D12GpuHeapRecord() noexcept = default;
+D3D12GpuMemoryBlockRecord::D3D12GpuMemoryBlockRecord() noexcept = default;
+D3D12GpuMemoryBlockRecord::~D3D12GpuMemoryBlockRecord() noexcept = default;
 D3D12GpuAllocationRecord::D3D12GpuAllocationRecord() noexcept = default;
 
 D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
@@ -20,9 +20,9 @@ D3D12GpuAllocationRecord::~D3D12GpuAllocationRecord() noexcept
 	}
 
 	Resource.Reset();
-	if (ParentHeap != nullptr)
+	if (ParentMemoryBlock != nullptr)
 	{
-		--ParentHeap->AliasingResourceCount;
+		--ParentMemoryBlock->AliasingResourceCount;
 	}
 }
 
@@ -37,7 +37,7 @@ ID3D12Resource* GetD3D12Resource(RhiOwnedResourceHandle handle) noexcept
 	return record != nullptr ? record->Resource.Get() : nullptr;
 }
 
-D3D12GpuHeapRecord* GetD3D12GpuHeapRecord(RhiOwnedMemoryBlockHandle handle) noexcept
+D3D12GpuMemoryBlockRecord* GetD3D12GpuMemoryBlockRecord(RhiOwnedMemoryBlockHandle handle) noexcept
 {
-	return static_cast<D3D12GpuHeapRecord*>(handle.Value);
+	return static_cast<D3D12GpuMemoryBlockRecord*>(handle.Value);
 }

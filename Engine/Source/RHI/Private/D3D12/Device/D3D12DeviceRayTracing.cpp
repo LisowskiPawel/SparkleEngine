@@ -1,18 +1,18 @@
 #include "PCH.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 
 static constexpr std::uint32_t kD3D12RayTracingMaxDeclarableShaderPayloadSizeInBytes = 4096;
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiLogger, "RHI.D3D12");
 
-void D3D12Rhi::CheckRayTracingSupport() noexcept
+void D3D12Device::BuildRayTracingCapabilities() noexcept
 {
 	m_rayTracingCapabilities = {};
 
 	if (!m_device)
 	{
-		Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "CheckRayTracingSupport called before device creation");
+		Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "BuildRayTracingCapabilities called before device creation");
 		return;
 	}
 
@@ -42,7 +42,7 @@ void D3D12Rhi::CheckRayTracingSupport() noexcept
 	}
 }
 
-RhiRayTracingCapabilities D3D12Rhi::GetRayTracingCapabilities() const noexcept
+RhiRayTracingCapabilities D3D12Device::GetRayTracingCapabilities() const noexcept
 {
 	return m_rayTracingCapabilities;
 }

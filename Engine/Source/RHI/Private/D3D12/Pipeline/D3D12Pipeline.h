@@ -9,13 +9,13 @@
 
 using Microsoft::WRL::ComPtr;
 
-class D3D12Rhi;
+class D3D12Device;
 
 class D3D12Pipeline final : public RhiPipeline
 {
 public:
-	D3D12Pipeline(D3D12Rhi& rhi, const GraphicsPipelineDesc& desc);
-	D3D12Pipeline(D3D12Rhi& rhi, const ComputePipelineDesc& desc);
+	D3D12Pipeline(D3D12Device& device, const RhiGraphicsPipelineDesc& desc);
+	D3D12Pipeline(D3D12Device& device, const RhiComputePipelineDesc& desc);
 
 	~D3D12Pipeline() noexcept;
 
@@ -35,15 +35,15 @@ private:
 	void SetDepthTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiDepthState& depthDesc) noexcept;
 	void SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiStencilState& stencilDesc) noexcept;
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC BuildGraphicsState(
-		const GraphicsPipelineDesc& desc,
+		const RhiGraphicsPipelineDesc& desc,
 		std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
 		D3D12_SHADER_BYTECODE vertexShader,
 		D3D12_SHADER_BYTECODE pixelShader);
-	void Create(const GraphicsPipelineDesc& desc);
-	void Create(const ComputePipelineDesc& desc);
+	void Create(const RhiGraphicsPipelineDesc& desc);
+	void Create(const RhiComputePipelineDesc& desc);
 
 private:
-	D3D12Rhi& m_rhi;
+	D3D12Device& m_device;
 	ComPtr<ID3D12PipelineState> m_pso = nullptr;
 	D3D12_PRIMITIVE_TOPOLOGY m_primitiveTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
 };

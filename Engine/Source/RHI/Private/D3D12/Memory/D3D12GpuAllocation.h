@@ -16,26 +16,26 @@ namespace D3D12MA
 
 class D3D12GpuMemoryAllocator;
 
-struct D3D12GpuHeapRecord final
+struct D3D12GpuMemoryBlockRecord final
 {
 	Microsoft::WRL::ComPtr<D3D12MA::Allocation> Allocation;
 	std::uint32_t AliasingResourceCount = 0;
 	RhiRecordingResourceLifetime RecordingLifetime;
 
-	D3D12GpuHeapRecord() noexcept;
-	~D3D12GpuHeapRecord() noexcept;
+	D3D12GpuMemoryBlockRecord() noexcept;
+	~D3D12GpuMemoryBlockRecord() noexcept;
 
-	D3D12GpuHeapRecord(const D3D12GpuHeapRecord&) = delete;
-	D3D12GpuHeapRecord& operator=(const D3D12GpuHeapRecord&) = delete;
-	D3D12GpuHeapRecord(D3D12GpuHeapRecord&&) = delete;
-	D3D12GpuHeapRecord& operator=(D3D12GpuHeapRecord&&) = delete;
+	D3D12GpuMemoryBlockRecord(const D3D12GpuMemoryBlockRecord&) = delete;
+	D3D12GpuMemoryBlockRecord& operator=(const D3D12GpuMemoryBlockRecord&) = delete;
+	D3D12GpuMemoryBlockRecord(D3D12GpuMemoryBlockRecord&&) = delete;
+	D3D12GpuMemoryBlockRecord& operator=(D3D12GpuMemoryBlockRecord&&) = delete;
 };
 
 struct D3D12GpuAllocationRecord final
 {
 	Microsoft::WRL::ComPtr<D3D12MA::Allocation> Allocation;
 	Microsoft::WRL::ComPtr<ID3D12Resource> Resource;
-	D3D12GpuHeapRecord* ParentHeap = nullptr;
+	D3D12GpuMemoryBlockRecord* ParentMemoryBlock = nullptr;
 	std::wstring DebugName;
 	D3D12GpuMemoryAllocator* Owner = nullptr;
 	bool bPendingRelease = false;
@@ -58,4 +58,4 @@ struct D3D12GpuAllocationRecord final
 
 D3D12GpuAllocationRecord* GetD3D12GpuAllocationRecord(RhiOwnedResourceHandle handle) noexcept;
 ID3D12Resource* GetD3D12Resource(RhiOwnedResourceHandle handle) noexcept;
-D3D12GpuHeapRecord* GetD3D12GpuHeapRecord(RhiOwnedMemoryBlockHandle handle) noexcept;
+D3D12GpuMemoryBlockRecord* GetD3D12GpuMemoryBlockRecord(RhiOwnedMemoryBlockHandle handle) noexcept;

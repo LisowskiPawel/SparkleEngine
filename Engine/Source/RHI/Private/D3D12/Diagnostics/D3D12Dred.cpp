@@ -25,9 +25,9 @@ static std::string ReadDredName(const char* narrow, const wchar_t* wide)
 	return "(unnamed)";
 }
 
-static void AppendDredMessage(std::deque<RhiDiagnosticMessage>& messages, ERhiDiagnosticMessageSeverity severity, std::string text)
+static void AppendDredMessage(std::deque<RhiDiagnosticMessage>& messages, RhiDiagnosticMessageSeverity severity, std::string text)
 {
-	messages.push_back({.Severity = severity, .Category = ERhiDiagnosticMessageCategory::Driver, .Text = std::move(text)});
+	messages.push_back({.Severity = severity, .Category = RhiDiagnosticMessageCategory::Driver, .Text = std::move(text)});
 }
 
 static std::string ReadBreadcrumbContext(const D3D12_AUTO_BREADCRUMB_NODE1& node, UINT completed)
@@ -67,11 +67,11 @@ static void AppendBreadcrumbs(std::deque<RhiDiagnosticMessage>& messages, const 
 			node->BreadcrumbCount,
 			operation,
 			context);
-		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Error, std::move(message));
+		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Error, std::move(message));
 	}
 	if (node != nullptr)
 	{
-		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb list truncated after 16 nodes.");
+		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb list truncated after 16 nodes.");
 	}
 }
 
@@ -81,11 +81,11 @@ static void AppendAllocations(std::deque<RhiDiagnosticMessage>& messages, const 
 	{
 		const auto name = ReadDredName(node->ObjectNameA, node->ObjectNameW);
 		auto message = std::format("DRED {} allocation type={} (D3D12_DRED_ALLOCATION_TYPE) name='{}'", disposition, static_cast<unsigned>(node->AllocationType), name);
-		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Error, std::move(message));
+		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Error, std::move(message));
 	}
 	if (node != nullptr)
 	{
-		AppendDredMessage(messages, ERhiDiagnosticMessageSeverity::Warning, std::format("DRED {} allocations truncated after 8 nodes.", disposition));
+		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Warning, std::format("DRED {} allocations truncated after 8 nodes.", disposition));
 	}
 }
 
@@ -102,12 +102,12 @@ void D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device* device)
 	}
 
 	DrainStoredMessages();
-	AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Fatal, std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
+	AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Fatal, std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
 
 	ComPtr<ID3D12DeviceRemovedExtendedData1> dred;
 	if (FAILED(device->QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()))))
 	{
-		AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb and allocation data unavailable.");
+		AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb and allocation data unavailable.");
 		return;
 	}
 
@@ -121,7 +121,7 @@ void D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device* device)
 	const bool bFaultAvailable = SUCCEEDED(dred->GetPageFaultAllocationOutput1(&fault));
 	if (bFaultAvailable && fault.PageFaultVA != 0)
 	{
-		AppendDredMessage(m_messages, ERhiDiagnosticMessageSeverity::Fatal, std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
+		AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Fatal, std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
 		AppendAllocations(m_messages, fault.pHeadExistingAllocationNode, "existing");
 		AppendAllocations(m_messages, fault.pHeadRecentFreedAllocationNode, "recent-freed");
 	}

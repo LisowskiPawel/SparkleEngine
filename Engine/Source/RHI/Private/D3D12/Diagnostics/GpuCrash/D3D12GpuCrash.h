@@ -21,7 +21,7 @@ namespace D3D12GpuCrash
 class D3D12GpuCrashContext final
 {
 public:
-	static std::unique_ptr<D3D12GpuCrashContext> CreateIfEnabled(ID3D12GraphicsCommandList* commands, ERhiQueueType queue);
+	static std::unique_ptr<D3D12GpuCrashContext> CreateIfEnabled(ID3D12GraphicsCommandList* commands, RhiQueueType queue);
 	~D3D12GpuCrashContext();
 	D3D12GpuCrashContext(const D3D12GpuCrashContext&) = delete;
 	D3D12GpuCrashContext& operator=(const D3D12GpuCrashContext&) = delete;
@@ -31,12 +31,12 @@ public:
 	void Reset() noexcept;
 
 private:
-	D3D12GpuCrashContext(GpuCrashSession& session, ID3D12GraphicsCommandList* commands, ERhiQueueType queue);
+	D3D12GpuCrashContext(GpuCrashSession& session, ID3D12GraphicsCommandList* commands, RhiQueueType queue);
 	void Emit(const void* token) noexcept;
 	GpuCrashSession& m_session;
 	GFSDK_Aftermath_ContextHandle m_context = nullptr;
 	GpuCrashScopes m_scopes;
 	std::uint64_t m_contextId = 0;
 	std::uint64_t m_recordingId = 0;
-	ERhiQueueType m_queue;
+	RhiQueueType m_queue;
 };

@@ -97,7 +97,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateInitial
 	return allocation;
 }
 
-std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap(
+std::unique_ptr<D3D12GpuMemoryBlockRecord> D3D12GpuMemoryAllocator::CreateTransientMemoryBlock(
 	RhiTransientAllocationPool pool,
 	std::uint64_t sizeInBytes,
 	std::uint64_t alignment,
@@ -106,7 +106,7 @@ std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap
 	m_owner.AssertAccess();
 	const D3D12MA::ALLOCATION_DESC allocationDesc{.HeapType = D3D12_HEAP_TYPE_DEFAULT, .ExtraHeapFlags = ToTransientHeapFlags(pool)};
 	const D3D12_RESOURCE_ALLOCATION_INFO allocationInfo{.SizeInBytes = sizeInBytes, .Alignment = alignment};
-	auto record = std::make_unique<D3D12GpuHeapRecord>();
+	auto record = std::make_unique<D3D12GpuMemoryBlockRecord>();
 	const HRESULT hr = m_allocator->AllocateMemory(&allocationDesc, &allocationInfo, record->Allocation.ReleaseAndGetAddressOf());
 	if (FAILED(hr) || record->Allocation->GetHeap() == nullptr)
 	{
@@ -149,7 +149,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasingResource(
-	D3D12GpuHeapRecord& heap,
+	D3D12GpuMemoryBlockRecord& heap,
 	std::uint64_t heapOffset,
 	const D3D12_RESOURCE_DESC& resourceDesc,
 	D3D12_RESOURCE_STATES initialState,
@@ -165,7 +165,7 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAliasin
 	}
 
 	record->Allocation = heap.Allocation;
-	record->ParentHeap = &heap;
+	record->ParentMemoryBlock = &heap;
 	record->RecordingLifetime.SetParent(heap.RecordingLifetime);
 	++heap.AliasingResourceCount;
 	return RegisterResource(std::move(record), debugName);

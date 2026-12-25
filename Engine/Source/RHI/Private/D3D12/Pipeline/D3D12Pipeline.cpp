@@ -1,12 +1,12 @@
 #include "PCH.h"
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
+#include "Diagnostics/RhiDiagnosticMessage.h"
 #include "D3D12/Pipeline/D3D12Pipeline.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/D3D12TypeConversions.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
 #include <cassert>
 #include <cstdio>
@@ -20,27 +20,27 @@ void D3D12Pipeline::SetStreamOutput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc)
 	psoDesc.StreamOutput = {};
 }
 
-static D3D12_CULL_MODE ToD3D12CullMode(ERhiCullMode cullMode) noexcept
+static D3D12_CULL_MODE ToD3D12CullMode(RhiCullMode cullMode) noexcept
 {
 	switch (cullMode)
 	{
-		case ERhiCullMode::None:
+		case RhiCullMode::None:
 			return D3D12_CULL_MODE_NONE;
-		case ERhiCullMode::Front:
+		case RhiCullMode::Front:
 			return D3D12_CULL_MODE_FRONT;
-		case ERhiCullMode::Back:
+		case RhiCullMode::Back:
 			return D3D12_CULL_MODE_BACK;
 	}
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported cull mode.");
 }
 
-static BOOL ToD3D12FrontCounterClockwise(ERhiFrontFaceWinding winding) noexcept
+static BOOL ToD3D12FrontCounterClockwise(RhiFrontFaceWinding winding) noexcept
 {
 	switch (winding)
 	{
-		case ERhiFrontFaceWinding::Clockwise:
+		case RhiFrontFaceWinding::Clockwise:
 			return FALSE;
-		case ERhiFrontFaceWinding::CounterClockwise:
+		case RhiFrontFaceWinding::CounterClockwise:
 			return TRUE;
 	}
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported front-face winding.");
@@ -269,21 +269,21 @@ void D3D12Pipeline::SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoD
 	ds.BackFace.StencilPassOp = ToD3D12StencilOp(stencilDesc.BackFaceStencilPassOp);
 }
 
-D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const GraphicsPipelineDesc& desc) :
-	m_rhi(rhi),
+D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiGraphicsPipelineDesc& desc) :
+	m_device(device),
 	m_primitiveTopology(D3D12TypeConversions::ToPrimitiveTopology(desc.PrimitiveTopology))
 {
 	Create(desc);
 }
 
-D3D12Pipeline::D3D12Pipeline(D3D12Rhi& rhi, const ComputePipelineDesc& desc) :
-	m_rhi(rhi)
+D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiComputePipelineDesc& desc) :
+	m_device(device)
 {
 	Create(desc);
 }
 
 D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
-	const GraphicsPipelineDesc& desc,
+	const RhiGraphicsPipelineDesc& desc,
 	std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
 	D3D12_SHADER_BYTECODE vertexShader,
 	D3D12_SHADER_BYTECODE pixelShader)
@@ -326,9 +326,9 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
 	return psoDesc;
 }
 
-void D3D12Pipeline::Create(const GraphicsPipelineDesc& desc)
+void D3D12Pipeline::Create(const RhiGraphicsPipelineDesc& desc)
 {
-	RhiContract::ValidateGraphicsPipelineDesc(desc);
+	RhiValidation::ValidateGraphicsPipelineDesc(desc);
 	const std::string pipelineName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "RHI_GraphicsPipeline";
 	const D3D12_SHADER_BYTECODE vertexShader = ResolveD3D12ShaderStage(desc.VertexShader, pipelineName);
 	const D3D12_SHADER_BYTECODE pixelShader = ResolveD3D12ShaderStage(desc.PixelShader, pipelineName);
@@ -336,7 +336,7 @@ void D3D12Pipeline::Create(const GraphicsPipelineDesc& desc)
 	const std::vector<D3D12_INPUT_ELEMENT_DESC> vertexLayout = BuildVertexInput(desc.VertexInput);
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = BuildGraphicsState(desc, vertexLayout, vertexShader, pixelShader);
 
-	HRESULT hr = m_rhi.GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
+	HRESULT hr = m_device.GetNativeDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
 	if (FAILED(hr))
 	{
 		HandlePsoCreateFailure(hr);
@@ -345,9 +345,9 @@ void D3D12Pipeline::Create(const GraphicsPipelineDesc& desc)
 	m_pso->SetName(desc.DebugName);
 }
 
-void D3D12Pipeline::Create(const ComputePipelineDesc& desc)
+void D3D12Pipeline::Create(const RhiComputePipelineDesc& desc)
 {
-	RhiContract::ValidateComputePipelineDesc(desc);
+	RhiValidation::ValidateComputePipelineDesc(desc);
 	D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
 	const std::string pipelineName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "RHI_ComputePipeline";
 	const D3D12_SHADER_BYTECODE computeShader = ResolveD3D12ShaderStage(desc.ComputeShader, pipelineName);
@@ -358,7 +358,7 @@ void D3D12Pipeline::Create(const ComputePipelineDesc& desc)
 	psoDesc.CachedPSO = {};
 	psoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 
-	HRESULT hr = m_rhi.GetDevice()->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
+	HRESULT hr = m_device.GetNativeDevice()->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
 	if (FAILED(hr))
 	{
 		HandlePsoCreateFailure(hr);
@@ -369,10 +369,10 @@ void D3D12Pipeline::Create(const ComputePipelineDesc& desc)
 
 void D3D12Pipeline::HandlePsoCreateFailure(HRESULT hr) const noexcept
 {
-	m_rhi.CollectCrashDiagnostics();
+	m_device.CollectCrashDiagnostics();
 
 	RhiDiagnosticMessage diagnosticMessage{};
-	while (m_rhi.TryPopDebugMessage(diagnosticMessage))
+	while (m_device.TryPopDebugMessage(diagnosticMessage))
 	{
 		SPDLOG_LOGGER_ERROR(g_pipelineLogger, "D3D12 pipeline validation: {}", diagnosticMessage.Text);
 	}
