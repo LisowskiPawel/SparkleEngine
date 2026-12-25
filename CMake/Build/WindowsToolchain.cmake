@@ -1,4 +1,4 @@
-# The invoking toolchain initializes the x64 Windows SDK and VC library environment.
+# The Windows toolchain the suite is built with, taken from the x64 SDK environment of the invoking shell.
 find_program(CMAKE_C_COMPILER NAMES $ENV{SPARKLE_CLANG_CL_EXE} clang-cl REQUIRED)
 set(CMAKE_CXX_COMPILER "${CMAKE_C_COMPILER}" CACHE FILEPATH "Sparkle Windows C++ compiler")
 get_filename_component(_sparkle_llvm_bin "${CMAKE_C_COMPILER}" DIRECTORY)

@@ -18,7 +18,7 @@ public:
 
 	void DrawIndexedInstanced(std::uint32_t indexCount, std::uint32_t instanceCount);
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ);
-	void TraceRays(const TraceRaysDesc& desc);
+	void TraceRays(const RhiTraceRaysDesc& desc);
 
 	RhiCommandList& GetRhiCommandList() const noexcept { return m_commandList; }
 

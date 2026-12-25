@@ -1,3 +1,4 @@
+# The build profiles of the suite and what each one means for compiling and linking.
 set(CMAKE_CONFIGURATION_TYPES DevelopmentEditor DevelopmentGame DebugEditor DebugGame ShippingEditor ShippingGame
         CACHE STRING "Sparkle build profiles" FORCE)
 

@@ -1,3 +1,5 @@
+// Turns failed Windows calls into engine errors that carry the system's explanation.
+
 #pragma once
 
 #include "Windows/WindowsHandle.h"

@@ -1,4 +1,4 @@
-# Both native entry points use the same generator and artifact layout.
+# The build contract a native entry point accepts before it declares its project.
 if(NOT CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
     message(FATAL_ERROR
         "Sparkle requires Ninja Multi-Config. In Rider, disable the generic Debug profile "

@@ -1,3 +1,5 @@
+// Writes the skeleton and animation assets of a cooked scene.
+
 #pragma once
 
 #include <filesystem>

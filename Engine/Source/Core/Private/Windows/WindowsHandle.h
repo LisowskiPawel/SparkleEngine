@@ -1,3 +1,5 @@
+// Scoped ownership of Windows kernel handles.
+
 #pragma once
 
 #include <Windows.h>

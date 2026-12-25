@@ -1,4 +1,6 @@
-﻿#include "PCH.h"
+// DLSS Ray Reconstruction as a pass of the frame's render graph.
+
+#include "PCH.h"
 #include "Streamline/RayReconstructionPass.h"
 
 #include "FrameGraph/FrameGraph.h"
@@ -31,7 +33,7 @@ void AddRayReconstructionPass(
 
 	graph.AddPass(
 		passName,
-		EFrameGraphPassKind::ExternalProvider,
+		FrameGraphPassKind::ExternalProvider,
 		[textures](PassResourceBuilder& resources) { DeclareStreamlineTextures(resources, textures); },
 		[&provider, textures, outputExtent, passName](PassCommandContext& context)
 		{

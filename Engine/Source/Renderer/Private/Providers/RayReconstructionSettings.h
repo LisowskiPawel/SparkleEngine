@@ -1,3 +1,5 @@
+// The ray-reconstruction setting and the rule for when a view uses it.
+
 #pragma once
 
 #include "Core/Public/Console/CVar.h"
@@ -6,5 +8,4 @@
 
 extern ConsoleVariable<EngineRayReconstructionMode> CVarRayReconstructionMode;
 
-bool IsRayReconstructionEnabled() noexcept;
 bool ShouldUseRayReconstruction(RenderViewMode viewMode) noexcept;

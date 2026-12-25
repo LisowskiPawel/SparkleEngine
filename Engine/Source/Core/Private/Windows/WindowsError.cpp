@@ -1,3 +1,5 @@
+// Turns failed Windows calls into engine errors that carry the system's explanation.
+
 #include "Windows/WindowsError.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -17,7 +19,9 @@ namespace Windows
 		{
 			return std::format("Windows error {}", error);
 		}
-		return std::string(Strings::TrimAsciiWhitespace(Strings::ToNarrow({message.get(), length})));
+
+		const std::string description = Strings::ToNarrow({message.get(), length});
+		return std::string(Strings::TrimAsciiWhitespace(description));
 	}
 
 	void ThrowError(std::string_view operation, DWORD error)

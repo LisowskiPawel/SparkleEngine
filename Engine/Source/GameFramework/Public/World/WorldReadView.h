@@ -1,6 +1,8 @@
+// Exposes one immutable snapshot of the world's cameras, lights, meshes and sky.
+
 #pragma once
 
-#include "Assets/Public/Cooked/CookedAssetCommon.h"
+#include "Assets/Public/AssetId.h"
 #include "GameFramework/Public/GameFrameworkAPI.h"
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
@@ -15,7 +17,6 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 
 namespace ECS
 {
@@ -25,7 +26,6 @@ namespace ECS
 struct WorldCameraReadData final
 {
 	EntityId Entity;
-	std::string Name;
 	CameraDesc Description;
 	DirectX::XMFLOAT3 LocalScale{1.0f, 1.0f, 1.0f};
 	float RollRadians = 0.0f;
@@ -45,7 +45,7 @@ struct WorldMeshReadData final
 	EntityId Entity;
 	Transform LocalTransform;
 	MaterialHandle Material;
-	Assets::CookedAssetId MeshAssetId = Assets::InvalidCookedAssetId;
+	Assets::AssetId MeshAssetId = Assets::InvalidAssetId;
 	SceneMeshKind Kind = SceneMeshKind::Static;
 	bool bVisible = true;
 };

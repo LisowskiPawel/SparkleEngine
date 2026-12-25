@@ -1,3 +1,5 @@
+// The world coordinate convention: which axes point right, up and forward.
+
 #pragma once
 
 #include <DirectXMath.h>

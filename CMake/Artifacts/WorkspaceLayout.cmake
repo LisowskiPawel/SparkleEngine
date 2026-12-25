@@ -1,3 +1,4 @@
+# Where a workspace builds and publishes, and which build trees that layout admits.
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(SPARKLE_ARTIFACT_VARIANT "" CACHE STRING "Artifact namespace for an isolated build/variants/<name> workspace.")
 set(_sparkle_expected_build_root "${SPARKLE_REPOSITORY_ROOT}/build")

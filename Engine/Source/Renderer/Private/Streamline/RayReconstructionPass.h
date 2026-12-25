@@ -1,3 +1,5 @@
+// DLSS Ray Reconstruction as a pass of the frame's render graph.
+
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"

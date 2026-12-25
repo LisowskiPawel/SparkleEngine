@@ -7,7 +7,7 @@
 #include "Passes/GBuffer/Raster/GBufferMeshPass.h"
 #include "Passes/GBuffer/Raster/GBufferShaders.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "Scene/Materials/MaterialEmissionControls.h"
+#include "Scene/Materials/MaterialEmissionCVars.h"
 #include "View/RenderView.h"
 
 #include <cstdint>
@@ -37,10 +37,10 @@ static auto& BuildGBufferRasterParameters(FrameGraph& graph, const RenderFrame& 
 
 void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources)
 {
-	const GraphicsPipelineDesc pipelineState{.Depth = {.DepthFunc = DepthConvention::RasterComparison}};
+	const RhiGraphicsPipelineDesc pipelineState{.Depth = {.DepthFunc = DepthConvention::RasterComparison}};
 	const auto& targets = resources.Transient.GBuffer;
 	constexpr auto clear = FrameGraphAttachmentLoadAction::Clear;
-	FrameGraphRasterPass attachments{
+	FrameGraphRenderTargetBindings attachments{
 		.Colors =
 		{
 			{

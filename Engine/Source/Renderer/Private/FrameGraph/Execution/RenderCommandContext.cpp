@@ -34,7 +34,7 @@ void RenderCommandContext::Dispatch(std::uint32_t groupCountX, std::uint32_t gro
 	m_commandList.Dispatch(groupCountX, groupCountY, groupCountZ);
 }
 
-void RenderCommandContext::TraceRays(const TraceRaysDesc& desc)
+void RenderCommandContext::TraceRays(const RhiTraceRaysDesc& desc)
 {
 	MarkDispatch("TraceRays", desc.Width, desc.Height, desc.Depth);
 	m_commandList.TraceRays(desc);

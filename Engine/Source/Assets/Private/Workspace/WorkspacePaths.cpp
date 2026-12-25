@@ -3,7 +3,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/UserStatePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <utility>
@@ -62,7 +62,7 @@ namespace Filesystem
 		}
 		try
 		{
-			Logging::ConfigureFileLogging(GetProductUserStatePaths().LogsRoot);
+			Logging::ConfigureFileLogging(GetUserStateRootPath() / "Logs");
 		}
 		catch (const std::exception&)
 		{
