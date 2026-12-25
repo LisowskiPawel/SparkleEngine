@@ -7,15 +7,15 @@
 #include <unordered_map>
 #include <wrl/client.h>
 
-class D3D12Rhi;
+class D3D12Device;
 
-class D3D12DescriptorAllocator final
+class D3D12DescriptorHeap final
 {
 public:
-	D3D12DescriptorAllocator(D3D12Rhi& rhi, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_DESCRIPTOR_HEAP_FLAGS flags, UINT count, const wchar_t* name) noexcept;
-	~D3D12DescriptorAllocator() noexcept;
+	D3D12DescriptorHeap(D3D12Device& device, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_DESCRIPTOR_HEAP_FLAGS flags, UINT count, const wchar_t* name) noexcept;
+	~D3D12DescriptorHeap() noexcept;
 
-	ID3D12DescriptorHeap* GetHeap() const noexcept { return m_heap.Get(); }
+	ID3D12DescriptorHeap* GetNativeHeap() const noexcept { return m_heap.Get(); }
 
 	D3D12DescriptorHandle Allocate(UINT count = 1);
 	void Free(const D3D12DescriptorHandle& handle, UINT count = 1) noexcept;

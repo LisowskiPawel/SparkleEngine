@@ -1,9 +1,9 @@
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Commands/D3D12CommandQueue.h"
 #include "D3D12/Diagnostics/D3D12DebugLayer.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 
-D3D12Rhi::D3D12Rhi(RhiInterposerHooks interposerHooks) noexcept :
+D3D12Device::D3D12Device(RhiInterposerHooks interposerHooks) noexcept :
 	m_interposerHooks(interposerHooks)
 {
 	InitializeDebugLayer();
@@ -20,42 +20,42 @@ D3D12Rhi::D3D12Rhi(RhiInterposerHooks interposerHooks) noexcept :
 	SetCurrentFrameIndex(kInitialFrameIndex);
 }
 
-void D3D12Rhi::SetCurrentFrameIndex(uint32_t frameInFlightIndex) noexcept
+void D3D12Device::SetCurrentFrameIndex(uint32_t frameInFlightIndex) noexcept
 {
 	m_currentFrameIndex = frameInFlightIndex;
 }
 
-uint32_t D3D12Rhi::GetCurrentFrameIndex() const noexcept
+uint32_t D3D12Device::GetCurrentFrameIndex() const noexcept
 {
 	return m_currentFrameIndex;
 }
 
-const ComPtr<IDXGIFactory7>& D3D12Rhi::GetDxgiFactory() const noexcept
+const ComPtr<IDXGIFactory7>& D3D12Device::GetDxgiFactory() const noexcept
 {
 	return m_dxgiFactory;
 }
 
-const ComPtr<IDXGIAdapter1>& D3D12Rhi::GetAdapter() const noexcept
+const ComPtr<IDXGIAdapter1>& D3D12Device::GetAdapter() const noexcept
 {
 	return m_adapter;
 }
 
-const ComPtr<ID3D12Device10>& D3D12Rhi::GetDevice() const noexcept
+const ComPtr<ID3D12Device10>& D3D12Device::GetNativeDevice() const noexcept
 {
 	return m_device;
 }
 
-D3D12GpuMemoryAllocator& D3D12Rhi::GetMemoryAllocator() noexcept
+D3D12GpuMemoryAllocator& D3D12Device::GetMemoryAllocator() noexcept
 {
 	return *m_memoryAllocator;
 }
 
-const D3D12GpuMemoryAllocator& D3D12Rhi::GetMemoryAllocator() const noexcept
+const D3D12GpuMemoryAllocator& D3D12Device::GetMemoryAllocator() const noexcept
 {
 	return *m_memoryAllocator;
 }
 
-D3D12Rhi::~D3D12Rhi() noexcept
+D3D12Device::~D3D12Device() noexcept
 {
 	ShutdownInterposer();
 
@@ -69,7 +69,7 @@ D3D12Rhi::~D3D12Rhi() noexcept
 	m_memoryAllocator.reset();
 
 	#if ENGINE_GPU_VALIDATION
-	m_debugLayer->ReportLiveDeviceObjects(*m_device.Get());
+	m_debugMessenger->ReportLiveDeviceObjects(*m_device.Get());
 	#endif
 
 	m_device.Reset();
@@ -77,9 +77,9 @@ D3D12Rhi::~D3D12Rhi() noexcept
 	m_dxgiFactory.Reset();
 
 	#if ENGINE_GPU_VALIDATION
-	m_debugLayer->ReportLiveDXGIObjects();
+	m_debugMessenger->ReportLiveDXGIObjects();
 	#endif
 	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_debugLayer.reset();
+	m_debugMessenger.reset();
 	#endif
 }

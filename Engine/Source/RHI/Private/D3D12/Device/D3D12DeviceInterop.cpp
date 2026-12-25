@@ -1,8 +1,8 @@
 #include "PCH.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 
-ComPtr<ID3D12CommandQueue> D3D12Rhi::CreateInterposerGraphicsQueue() noexcept
+ComPtr<ID3D12CommandQueue> D3D12Device::CreateInterposerGraphicsQueue() noexcept
 {
 	ComPtr<ID3D12CommandQueue> nativeGraphicsQueue;
 	D3D12_COMMAND_QUEUE_DESC graphicsQueueDesc = {};
@@ -13,7 +13,7 @@ ComPtr<ID3D12CommandQueue> D3D12Rhi::CreateInterposerGraphicsQueue() noexcept
 	if (m_bInterposerActive)
 	{
 		ComPtr<ID3D12Device10> externalDevice;
-		const bool bDeviceUpgraded = TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind::GraphicsDevice, m_device.Get(), IID_PPV_ARGS(externalDevice.ReleaseAndGetAddressOf()));
+		const bool bDeviceUpgraded = TryUpgradeInterposerInterface(RhiInterposerInterfaceKind::GraphicsDevice, m_device.Get(), IID_PPV_ARGS(externalDevice.ReleaseAndGetAddressOf()));
 
 		if (bDeviceUpgraded)
 		{
@@ -22,7 +22,7 @@ ComPtr<ID3D12CommandQueue> D3D12Rhi::CreateInterposerGraphicsQueue() noexcept
 			if (SUCCEEDED(createResult))
 			{
 				ComPtr<ID3D12CommandQueue> nativeQueue;
-				const bool bQueueResolved = TryResolveNativeInterface(ERhiInterposerInterfaceKind::GraphicsQueue, externalQueue.Get(), IID_PPV_ARGS(nativeQueue.ReleaseAndGetAddressOf()));
+				const bool bQueueResolved = TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsQueue, externalQueue.Get(), IID_PPV_ARGS(nativeQueue.ReleaseAndGetAddressOf()));
 
 				if (bQueueResolved)
 				{
@@ -42,7 +42,7 @@ ComPtr<ID3D12CommandQueue> D3D12Rhi::CreateInterposerGraphicsQueue() noexcept
 	return nativeGraphicsQueue;
 }
 
-bool D3D12Rhi::TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept
+bool D3D12Device::TryUpgradeInterposerInterface(RhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept
 {
 	if (!m_bInterposerActive || m_interposerHooks.UpgradeInterface == nullptr || nativeInterface == nullptr || upgradedInterface == nullptr)
 	{
@@ -67,7 +67,7 @@ bool D3D12Rhi::TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, I
 	return SUCCEEDED(result) && *upgradedInterface != nullptr;
 }
 
-bool D3D12Rhi::TryResolveNativeInterface(ERhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept
+bool D3D12Device::TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept
 {
 	if (m_interposerHooks.ResolveNativeInterface == nullptr || externalInterface == nullptr || nativeInterface == nullptr)
 	{
@@ -92,7 +92,7 @@ bool D3D12Rhi::TryResolveNativeInterface(ERhiInterposerInterfaceKind kind, IUnkn
 	return SUCCEEDED(result) && *nativeInterface != nullptr;
 }
 
-void D3D12Rhi::NotifyInterposerPresentationReady(bool bReady) noexcept
+void D3D12Device::NotifyInterposerPresentationReady(bool bReady) noexcept
 {
 	if (m_interposerHooks.PresentationReady != nullptr)
 	{
@@ -100,7 +100,7 @@ void D3D12Rhi::NotifyInterposerPresentationReady(bool bReady) noexcept
 	}
 }
 
-void D3D12Rhi::NotifyFrameLatencyMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
+void D3D12Device::NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
 {
 	if (m_bInterposerActive && m_interposerHooks.FrameMarker != nullptr)
 	{
@@ -108,13 +108,13 @@ void D3D12Rhi::NotifyFrameLatencyMarker(ERhiFrameLatencyMarker marker, std::uint
 	}
 }
 
-void D3D12Rhi::DisableInterposer() noexcept
+void D3D12Device::DisableInterposer() noexcept
 {
 	m_bInterposerActive = false;
 	NotifyInterposerPresentationReady(false);
 }
 
-void D3D12Rhi::ShutdownInterposer() noexcept
+void D3D12Device::ShutdownInterposer() noexcept
 {
 	DisableInterposer();
 	const RhiRuntimeShutdownCallback shutdown = m_interposerHooks.RuntimeShutdown;

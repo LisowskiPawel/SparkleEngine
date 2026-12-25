@@ -1,10 +1,10 @@
 #include "PCH.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Device/D3D12Capabilities.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-#include "RHI/Public/CVars/RhiCVars.h"
+#include "RHI/Public/Device/RhiCVars.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
@@ -22,7 +22,7 @@ static bool SupportsRequiredDevice(IDXGIAdapter1& adapter, D3D_FEATURE_LEVEL fea
 	return SUCCEEDED(D3D12CreateDevice(&adapter, featureLevel, _uuidof(ID3D12Device), nullptr));
 }
 
-void D3D12Rhi::SelectAdapter() noexcept
+void D3D12Device::SelectAdapter() noexcept
 {
 	const DXGI_GPU_PREFERENCE pref = CVarPreferHighPerformanceAdapter.Get() ? DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE : DXGI_GPU_PREFERENCE_MINIMUM_POWER;
 
@@ -59,7 +59,7 @@ void D3D12Rhi::SelectAdapter() noexcept
 	}
 }
 
-void D3D12Rhi::CheckShaderModel6Support() const noexcept
+void D3D12Device::CheckShaderModel6Support() const noexcept
 {
 	D3D12_FEATURE_DATA_SHADER_MODEL shaderModel = {};
 	shaderModel.HighestShaderModel = D3D_SHADER_MODEL_6_6;
@@ -75,7 +75,7 @@ void D3D12Rhi::CheckShaderModel6Support() const noexcept
 	}
 }
 
-void D3D12Rhi::CreateFactory()
+void D3D12Device::CreateFactory()
 {
 	#if ENGINE_GPU_VALIDATION
 	UINT dxgiFactoryFlags = DXGI_CREATE_FACTORY_DEBUG;
@@ -87,7 +87,7 @@ void D3D12Rhi::CreateFactory()
 	if (m_interposerHooks.ResolveNativeInterface != nullptr)
 	{
 		ComPtr<IDXGIFactory7> nativeFactory;
-		const bool bFactoryResolved = TryResolveNativeInterface(ERhiInterposerInterfaceKind::PresentationFactory, createdFactory.Get(), IID_PPV_ARGS(nativeFactory.ReleaseAndGetAddressOf()));
+		const bool bFactoryResolved = TryResolveNativeInterface(RhiInterposerInterfaceKind::PresentationFactory, createdFactory.Get(), IID_PPV_ARGS(nativeFactory.ReleaseAndGetAddressOf()));
 
 		if (bFactoryResolved)
 		{
@@ -98,7 +98,7 @@ void D3D12Rhi::CreateFactory()
 	m_dxgiFactory = std::move(createdFactory);
 }
 
-void D3D12Rhi::CreateDevice()
+void D3D12Device::CreateDevice()
 {
 	SelectAdapter();
 	if (!m_adapter)
@@ -111,7 +111,7 @@ void D3D12Rhi::CreateDevice()
 	if (m_interposerHooks.ResolveNativeInterface != nullptr)
 	{
 		ComPtr<ID3D12Device10> nativeDevice;
-		const bool bDeviceResolved = TryResolveNativeInterface(ERhiInterposerInterfaceKind::GraphicsDevice, createdDevice.Get(), IID_PPV_ARGS(nativeDevice.ReleaseAndGetAddressOf()));
+		const bool bDeviceResolved = TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsDevice, createdDevice.Get(), IID_PPV_ARGS(nativeDevice.ReleaseAndGetAddressOf()));
 
 		if (bDeviceResolved)
 		{
@@ -130,10 +130,10 @@ void D3D12Rhi::CreateDevice()
 		const auto adapterIdentity = BuildD3D12AdapterIdentity(*this);
 		m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{m_device.Get()}, adapterIdentity, m_interposerHooks.UserData);
 	}
-	CheckRayTracingSupport();
+	BuildRayTracingCapabilities();
 }
 
-void D3D12Rhi::CreateMemoryAllocator()
+void D3D12Device::CreateMemoryAllocator()
 {
 	if (!m_adapter || !m_device)
 	{

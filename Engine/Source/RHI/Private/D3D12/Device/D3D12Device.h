@@ -23,29 +23,29 @@ class D3D12DebugLayer;
 class D3D12GpuMemoryAllocator;
 class D3D12CommandQueue;
 
-class D3D12Rhi final
+class D3D12Device final
 {
 public:
-	explicit D3D12Rhi(RhiInterposerHooks interposerHooks = {}) noexcept;
+	explicit D3D12Device(RhiInterposerHooks interposerHooks = {}) noexcept;
 
-	~D3D12Rhi() noexcept;
+	~D3D12Device() noexcept;
 
-	D3D12Rhi(const D3D12Rhi&) = delete;
-	D3D12Rhi& operator=(const D3D12Rhi&) = delete;
-	D3D12Rhi(D3D12Rhi&&) = delete;
-	D3D12Rhi& operator=(D3D12Rhi&&) = delete;
+	D3D12Device(const D3D12Device&) = delete;
+	D3D12Device& operator=(const D3D12Device&) = delete;
+	D3D12Device(D3D12Device&&) = delete;
+	D3D12Device& operator=(D3D12Device&&) = delete;
 
-	RhiSubmissionToken SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies = {}) noexcept;
-	RhiSubmissionToken SignalQueue(ERhiQueueType queueType) noexcept;
+	RhiSubmissionToken SubmitCommandLists(RhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies = {}) noexcept;
+	RhiSubmissionToken SignalQueue(RhiQueueType queueType) noexcept;
 
 	void SetCurrentFrameIndex(uint32_t frameInFlightIndex) noexcept;
 	uint32_t GetCurrentFrameIndex() const noexcept;
 
-	void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
+	void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept;
 	void WaitForSubmission(RhiSubmissionToken token) noexcept;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept;
-	RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept;
-	std::uint64_t GetCompletedSubmissionValue(ERhiQueueType queueType) const noexcept;
+	RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept;
+	std::uint64_t GetCompletedSubmissionValue(RhiQueueType queueType) const noexcept;
 
 	void WaitForIdle() noexcept;
 	bool TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept;
@@ -61,17 +61,17 @@ public:
 
 	const ComPtr<IDXGIFactory7>& GetDxgiFactory() const noexcept;
 	const ComPtr<IDXGIAdapter1>& GetAdapter() const noexcept;
-	const ComPtr<ID3D12Device10>& GetDevice() const noexcept;
+	const ComPtr<ID3D12Device10>& GetNativeDevice() const noexcept;
 	const ComPtr<ID3D12CommandQueue>& GetCommandQueue() const noexcept;
-	const ComPtr<ID3D12CommandQueue>& GetCommandQueue(ERhiQueueType queueType) const noexcept;
+	const ComPtr<ID3D12CommandQueue>& GetCommandQueue(RhiQueueType queueType) const noexcept;
 	ID3D12CommandQueue* GetPresentationCommandQueue() const noexcept;
 	D3D12GpuMemoryAllocator& GetMemoryAllocator() noexcept;
 	const D3D12GpuMemoryAllocator& GetMemoryAllocator() const noexcept;
-	bool TryUpgradeInterposerInterface(ERhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;
-	bool TryResolveNativeInterface(ERhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept;
+	bool TryUpgradeInterposerInterface(RhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept;
+	bool TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept;
 	void NotifyInterposerPresentationReady(bool bReady) noexcept;
 	void ShutdownInterposer() noexcept;
-	void NotifyFrameLatencyMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
+	void NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
 
 private:
 	void InitializeDebugLayer() noexcept;
@@ -80,13 +80,13 @@ private:
 	void CreateFactory();
 	void CreateDevice();
 	void CreateMemoryAllocator();
-	void CheckRayTracingSupport() noexcept;
+	void BuildRayTracingCapabilities() noexcept;
 	void CreateCommandQueues();
 	ComPtr<ID3D12CommandQueue> CreateInterposerGraphicsQueue() noexcept;
 	void DisableInterposer() noexcept;
 
 	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	std::unique_ptr<D3D12DebugLayer> m_debugLayer;
+	std::unique_ptr<D3D12DebugLayer> m_debugMessenger;
 	#endif
 
 	ComPtr<IDXGIFactory7> m_dxgiFactory = nullptr;

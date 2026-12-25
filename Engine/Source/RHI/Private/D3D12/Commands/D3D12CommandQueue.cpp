@@ -21,7 +21,7 @@ namespace D3D12CommandQueuePolicy
 	#endif
 }
 
-D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept :
+D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, RhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept :
 	m_queueType(queueType),
 	m_queue(std::move(nativeQueue)),
 	m_crashDiagnostics(crashDiagnostics)
@@ -56,17 +56,17 @@ D3D12CommandQueue::~D3D12CommandQueue() noexcept
 	}
 }
 
-D3D12_COMMAND_LIST_TYPE D3D12CommandQueue::GetNativeCommandListType(ERhiQueueType queueType) noexcept
+D3D12_COMMAND_LIST_TYPE D3D12CommandQueue::GetNativeCommandListType(RhiQueueType queueType) noexcept
 {
 	switch (queueType)
 	{
-		case ERhiQueueType::Graphics:
+		case RhiQueueType::Graphics:
 			return D3D12_COMMAND_LIST_TYPE_DIRECT;
-		case ERhiQueueType::Compute:
+		case RhiQueueType::Compute:
 			return D3D12_COMMAND_LIST_TYPE_COMPUTE;
-		case ERhiQueueType::Copy:
+		case RhiQueueType::Copy:
 			return D3D12_COMMAND_LIST_TYPE_COPY;
-		case ERhiQueueType::Count:
+		case RhiQueueType::Count:
 		default:
 			Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Invalid RHI queue type");
 			return D3D12_COMMAND_LIST_TYPE_DIRECT;

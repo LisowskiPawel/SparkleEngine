@@ -21,44 +21,44 @@ namespace D3D12DebugLayerDiagnostics
 		return std::format("0x{:08X}", static_cast<std::uint32_t>(hr));
 	}
 
-	ERhiDiagnosticMessageSeverity ToDiagnosticSeverity(D3D12_MESSAGE_SEVERITY severity) noexcept
+	RhiDiagnosticMessageSeverity ToDiagnosticSeverity(D3D12_MESSAGE_SEVERITY severity) noexcept
 	{
 		switch (severity)
 		{
 			case D3D12_MESSAGE_SEVERITY_CORRUPTION:
-				return ERhiDiagnosticMessageSeverity::Fatal;
+				return RhiDiagnosticMessageSeverity::Fatal;
 			case D3D12_MESSAGE_SEVERITY_ERROR:
-				return ERhiDiagnosticMessageSeverity::Error;
+				return RhiDiagnosticMessageSeverity::Error;
 			case D3D12_MESSAGE_SEVERITY_WARNING:
-				return ERhiDiagnosticMessageSeverity::Warning;
+				return RhiDiagnosticMessageSeverity::Warning;
 			case D3D12_MESSAGE_SEVERITY_INFO:
-				return ERhiDiagnosticMessageSeverity::Info;
+				return RhiDiagnosticMessageSeverity::Info;
 			case D3D12_MESSAGE_SEVERITY_MESSAGE:
 			default:
-				return ERhiDiagnosticMessageSeverity::Verbose;
+				return RhiDiagnosticMessageSeverity::Verbose;
 		}
 	}
 
-	ERhiDiagnosticMessageCategory ToDiagnosticCategory(D3D12_MESSAGE_CATEGORY category) noexcept
+	RhiDiagnosticMessageCategory ToDiagnosticCategory(D3D12_MESSAGE_CATEGORY category) noexcept
 	{
 		switch (category)
 		{
 			case D3D12_MESSAGE_CATEGORY_COMPILATION:
 			case D3D12_MESSAGE_CATEGORY_SHADER:
-				return ERhiDiagnosticMessageCategory::Shader;
+				return RhiDiagnosticMessageCategory::Shader;
 			case D3D12_MESSAGE_CATEGORY_RESOURCE_MANIPULATION:
-				return ERhiDiagnosticMessageCategory::ResourceLifetime;
+				return RhiDiagnosticMessageCategory::ResourceLifetime;
 			case D3D12_MESSAGE_CATEGORY_STATE_CREATION:
 			case D3D12_MESSAGE_CATEGORY_STATE_SETTING:
 			case D3D12_MESSAGE_CATEGORY_STATE_GETTING:
 			case D3D12_MESSAGE_CATEGORY_EXECUTION:
-				return ERhiDiagnosticMessageCategory::Validation;
+				return RhiDiagnosticMessageCategory::Validation;
 			case D3D12_MESSAGE_CATEGORY_APPLICATION_DEFINED:
 			case D3D12_MESSAGE_CATEGORY_MISCELLANEOUS:
 			case D3D12_MESSAGE_CATEGORY_INITIALIZATION:
 			case D3D12_MESSAGE_CATEGORY_CLEANUP:
 			default:
-				return ERhiDiagnosticMessageCategory::General;
+				return RhiDiagnosticMessageCategory::General;
 		}
 	}
 
@@ -303,8 +303,8 @@ void D3D12DebugLayer::DrainStoredMessages()
 	{
 		m_messages.push_back(
 			RhiDiagnosticMessage{
-				.Severity = ERhiDiagnosticMessageSeverity::Warning,
-				.Category = ERhiDiagnosticMessageCategory::Driver,
+				.Severity = RhiDiagnosticMessageSeverity::Warning,
+				.Category = RhiDiagnosticMessageCategory::Driver,
 				.Text = "D3D12 validation messages truncated to 256 entries of at most 64 KiB."
 			});
 	}

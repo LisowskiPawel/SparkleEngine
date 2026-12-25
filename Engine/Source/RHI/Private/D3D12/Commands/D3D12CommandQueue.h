@@ -21,7 +21,7 @@ struct D3D12QueueWait final
 class D3D12CommandQueue final
 {
 public:
-	D3D12CommandQueue(ID3D12Device& device, ERhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept;
+	D3D12CommandQueue(ID3D12Device& device, RhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept;
 	~D3D12CommandQueue() noexcept;
 
 	D3D12CommandQueue(const D3D12CommandQueue&) = delete;
@@ -29,7 +29,7 @@ public:
 	D3D12CommandQueue(D3D12CommandQueue&&) = delete;
 	D3D12CommandQueue& operator=(D3D12CommandQueue&&) = delete;
 
-	static D3D12_COMMAND_LIST_TYPE GetNativeCommandListType(ERhiQueueType queueType) noexcept;
+	static D3D12_COMMAND_LIST_TYPE GetNativeCommandListType(RhiQueueType queueType) noexcept;
 
 	RhiSubmissionToken Submit(std::span<ID3D12CommandList* const> commandLists, std::span<const D3D12QueueWait> waits = {}) noexcept;
 	RhiSubmissionToken Signal() noexcept;
@@ -42,8 +42,6 @@ public:
 	RhiSubmissionToken GetLastSubmittedToken() const noexcept;
 	std::uint64_t GetCompletedSubmissionValue() const noexcept;
 
-	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
-
 	const Microsoft::WRL::ComPtr<ID3D12CommandQueue>& GetNativeQueue() const noexcept
 	{
 		m_owner.AssertAccess();
@@ -55,7 +53,7 @@ private:
 
 	Threading::OwnerThread m_owner{"D3D12 command queue"};
 
-	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
+	RhiQueueType m_queueType = RhiQueueType::Graphics;
 	Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
 	Microsoft::WRL::ComPtr<ID3D12Fence1> m_fence;
 	[[maybe_unused]] D3D12DebugLayer* const m_crashDiagnostics;

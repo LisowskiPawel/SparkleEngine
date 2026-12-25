@@ -1,17 +1,17 @@
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Commands/D3D12RhiCommandList.h"
-#include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
-#include "D3D12/Device/D3D12Rhi.h"
-#include "Validation/RhiContract.h"
+#include "D3D12/Commands/D3D12CommandList.h"
+#include "D3D12/Descriptors/D3D12DescriptorHeaps.h"
+#include "D3D12/Device/D3D12Device.h"
+#include "Validation/RhiValidation.h"
 
 #include <d3d12.h>
 
-D3D12DescriptorService::D3D12DescriptorService(D3D12Rhi& rhi, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiCapabilities& capabilities) noexcept :
+D3D12DescriptorService::D3D12DescriptorService(D3D12Device& device, D3D12DescriptorHeaps& descriptorHeapManager, const RhiCapabilities& capabilities) noexcept :
 	RhiDescriptorService(capabilities),
-	m_rhi(rhi),
-	m_descriptorHeapManager(descriptorHeapManager)
+	m_device(device),
+	m_descriptorHeaps(descriptorHeapManager)
 {
 }
 
@@ -22,13 +22,13 @@ D3D12DescriptorService::~D3D12DescriptorService() noexcept
 
 void D3D12DescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 {
-	if (frameIndex >= m_retiredUiDescriptors.size())
+	if (frameIndex >= m_retiredShaderVisibleDescriptors.size())
 	{
 		return;
 	}
 
-	auto& uiDescriptors = m_retiredUiDescriptors[frameIndex];
-	auto& shaderResources = m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	auto& uiDescriptors = m_retiredShaderVisibleDescriptors[frameIndex];
+	auto& shaderResources = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	for (const auto cpu : uiDescriptors)
 	{
 		shaderResources.Free(cpu);
@@ -50,27 +50,27 @@ void D3D12DescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 
 ID3D12DescriptorHeap* D3D12DescriptorService::GetShaderResourceDescriptorHeap() const noexcept
 {
-	return m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).GetHeap();
+	return m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).GetNativeHeap();
 }
 
 void D3D12DescriptorService::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
 {
-	if (commandList.GetBackendApi() == ERhiBackendApi::D3D12)
+	if (commandList.GetBackendApi() == RhiBackendApi::D3D12)
 	{
-		m_descriptorHeapManager.BindGlobalDescriptorState(static_cast<D3D12RhiCommandList&>(commandList));
+		m_descriptorHeaps.BindGlobalDescriptorState(static_cast<D3D12CommandList&>(commandList));
 	}
 }
 
-D3D12DescriptorHandle D3D12DescriptorService::AllocateUiDescriptor()
+D3D12DescriptorHandle D3D12DescriptorService::AllocateShaderVisibleDescriptor()
 {
-	return m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Allocate();
+	return m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Allocate();
 }
 
-void D3D12DescriptorService::ReleaseUiDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept
+void D3D12DescriptorService::RetireShaderVisibleDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept
 {
 	if (cpu.ptr != 0)
 	{
-		m_retiredUiDescriptors[m_currentFrameIndex].push_back(cpu);
+		m_retiredShaderVisibleDescriptors[m_currentFrameIndex].push_back(cpu);
 	}
 }
 
@@ -87,7 +87,7 @@ RhiDescriptorTableHandle D3D12DescriptorService::CreateDescriptorTable(std::span
 	}
 
 	const auto count = static_cast<std::uint32_t>(views.size());
-	auto& allocator = m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	auto& allocator = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	const auto allocation = allocator.Allocate(count);
 	for (std::uint32_t slot = 0; slot < count; ++slot)
 	{
@@ -97,7 +97,7 @@ RhiDescriptorTableHandle D3D12DescriptorService::CreateDescriptorTable(std::span
 			allocator.Free(allocation, count);
 			return {};
 		}
-		m_rhi.GetDevice()->CopyDescriptorsSimple(1, allocation.GetCPU(slot), view->CopySource.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		m_device.GetNativeDevice()->CopyDescriptorsSimple(1, allocation.GetCPU(slot), view->CopySource.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	}
 	m_descriptorTableRecords[index] = {.DescriptorCount = count, .NativeHandle = allocation};
 	return RhiDescriptorTableHandle{m_descriptorTableSlots.Activate(index)};
@@ -116,7 +116,7 @@ void D3D12DescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle tab
 
 RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
 {
-	if (!RhiContract::IsResourceViewDescUsable(desc))
+	if (!RhiValidation::IsResourceViewDescUsable(desc))
 	{
 		return {};
 	}
@@ -131,7 +131,7 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 	}
 
 	const auto heapType = ResolveViewHeapType(desc.Kind);
-	auto& allocator = m_descriptorHeapManager.GetAllocator(heapType);
+	auto& allocator = m_descriptorHeaps.GetHeap(heapType);
 	ResourceViewRecord record{.HeapType = heapType, .NativeHandle = allocator.Allocate()};
 	if (!record.NativeHandle.IsValid())
 	{
@@ -139,7 +139,7 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 	}
 	if (heapType == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
 	{
-		record.CopySource = m_descriptorHeapManager.GetCopySourceAllocator().Allocate();
+		record.CopySource = m_descriptorHeaps.GetCopySourceHeap().Allocate();
 		if (!record.CopySource.IsValid())
 		{
 			DestroyResourceView(record);
@@ -153,7 +153,7 @@ RhiResourceViewHandle D3D12DescriptorService::CreateResourceView(const RhiResour
 	}
 	if (record.CopySource.IsValid())
 	{
-		m_rhi.GetDevice()->CopyDescriptorsSimple(1, record.NativeHandle.GetCPU(), record.CopySource.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		m_device.GetNativeDevice()->CopyDescriptorsSimple(1, record.NativeHandle.GetCPU(), record.CopySource.GetCPU(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	}
 
 	m_resourceViewRecords[index] = record;
@@ -167,8 +167,8 @@ void D3D12DescriptorService::ReleaseResourceView(RhiResourceViewHandle view) noe
 
 void D3D12DescriptorService::DestroyResourceView(ResourceViewRecord& record) noexcept
 {
-	m_descriptorHeapManager.GetAllocator(record.HeapType).Free(record.NativeHandle);
-	m_descriptorHeapManager.GetCopySourceAllocator().Free(record.CopySource);
+	m_descriptorHeaps.GetHeap(record.HeapType).Free(record.NativeHandle);
+	m_descriptorHeaps.GetCopySourceHeap().Free(record.CopySource);
 	record = {};
 }
 
@@ -176,15 +176,15 @@ void D3D12DescriptorService::DestroyDescriptorTable(DescriptorTableRecord& recor
 {
 	if (record.NativeHandle.IsValid())
 	{
-		m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Free(record.NativeHandle, record.DescriptorCount);
+		m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Free(record.NativeHandle, record.DescriptorCount);
 		record = {};
 	}
 }
 
 void D3D12DescriptorService::ReleaseAllDescriptors() noexcept
 {
-	auto& shaderResources = m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	for (const auto& retired : m_retiredUiDescriptors)
+	auto& shaderResources = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+	for (const auto& retired : m_retiredShaderVisibleDescriptors)
 	{
 		for (const auto cpu : retired)
 		{
@@ -218,29 +218,29 @@ RhiGpuDescriptorHandle D3D12DescriptorService::GetResourceViewGpuHandle(RhiResou
 	return record != nullptr ? RhiGpuDescriptorHandle{record->NativeHandle.GetGPU().ptr} : RhiGpuDescriptorHandle{};
 }
 
-NativeTextureViewInfo D3D12DescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle, RhiResourceHandle resource, ResourceState state) const noexcept
+NativeTextureViewInfo D3D12DescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle, RhiResourceHandle resource, RhiResourceState state) const noexcept
 {
 	return NativeTextureViewInfo{.Resource = NativeResourceHandle{resource.Value}, .NativeState = static_cast<std::uint32_t>(D3D12TypeConversions::ToResourceStates(state))};
 }
 
-D3D12_DESCRIPTOR_HEAP_TYPE D3D12DescriptorService::ResolveViewHeapType(ERhiResourceViewKind kind) noexcept
+D3D12_DESCRIPTOR_HEAP_TYPE D3D12DescriptorService::ResolveViewHeapType(RhiResourceViewKind kind) noexcept
 {
 	switch (kind)
 	{
-		case ERhiResourceViewKind::RenderTarget:
+		case RhiResourceViewKind::RenderTarget:
 			return D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
-		case ERhiResourceViewKind::DepthStencil:
+		case RhiResourceViewKind::DepthStencil:
 			return D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
-		case ERhiResourceViewKind::TextureShaderResource:
-		case ERhiResourceViewKind::TextureUnorderedAccess:
-		case ERhiResourceViewKind::BufferShaderResource:
-		case ERhiResourceViewKind::BufferUnorderedAccess:
+		case RhiResourceViewKind::TextureShaderResource:
+		case RhiResourceViewKind::TextureUnorderedAccess:
+		case RhiResourceViewKind::BufferShaderResource:
+		case RhiResourceViewKind::BufferUnorderedAccess:
 		default:
 			return D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 	}
 }
 
-static bool WriteRenderTargetDescriptor(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteRenderTargetDescriptor(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource)
 	{
@@ -250,11 +250,11 @@ static bool WriteRenderTargetDescriptor(ID3D12Device* device, const RhiResourceV
 	D3D12_RENDER_TARGET_VIEW_DESC viewDesc{};
 	viewDesc.Format = D3D12TypeConversions::ToDxgiFormat(desc.Format);
 	viewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-	device->CreateRenderTargetView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
+	nativeDevice->CreateRenderTargetView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
 	return true;
 }
 
-static bool WriteDepthStencilDescriptor(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteDepthStencilDescriptor(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource)
 	{
@@ -265,11 +265,11 @@ static bool WriteDepthStencilDescriptor(ID3D12Device* device, const RhiResourceV
 	viewDesc.Format = D3D12TypeConversions::ToDxgiFormat(desc.Format);
 	viewDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
 	viewDesc.Flags = D3D12_DSV_FLAG_NONE;
-	device->CreateDepthStencilView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
+	nativeDevice->CreateDepthStencilView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
 	return true;
 }
 
-static bool WriteTextureSrv(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteTextureSrv(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource)
 	{
@@ -279,7 +279,7 @@ static bool WriteTextureSrv(ID3D12Device* device, const RhiResourceViewDesc& des
 	D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
 	viewDesc.Format = D3D12TypeConversions::ToDxgiShaderResourceViewFormat(desc.Format);
 	viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-	if (desc.TextureDimension == TextureResourceDimension::TextureCube)
+	if (desc.TextureDimension == RhiTextureDimension::TextureCube)
 	{
 		viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
 		viewDesc.TextureCube.MostDetailedMip = desc.Texture.MostDetailedMip;
@@ -302,11 +302,11 @@ static bool WriteTextureSrv(ID3D12Device* device, const RhiResourceViewDesc& des
 		viewDesc.Texture2D.MipLevels = desc.Texture.MipCount;
 		viewDesc.Texture2D.ResourceMinLODClamp = 0.0f;
 	}
-	device->CreateShaderResourceView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
+	nativeDevice->CreateShaderResourceView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
 	return true;
 }
 
-static bool WriteTextureUav(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteTextureUav(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource)
 	{
@@ -318,11 +318,11 @@ static bool WriteTextureUav(ID3D12Device* device, const RhiResourceViewDesc& des
 	viewDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
 	viewDesc.Texture2D.MipSlice = desc.Texture.MostDetailedMip;
 	viewDesc.Texture2D.PlaneSlice = 0;
-	device->CreateUnorderedAccessView(D3D12TypeConversions::ToResource(desc.Resource), nullptr, &viewDesc, nativeDestination);
+	nativeDevice->CreateUnorderedAccessView(D3D12TypeConversions::ToResource(desc.Resource), nullptr, &viewDesc, nativeDestination);
 	return true;
 }
 
-static bool WriteBufferSrv(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteBufferSrv(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource || desc.Buffer.SizeInBytes == 0)
 	{
@@ -348,11 +348,11 @@ static bool WriteBufferSrv(ID3D12Device* device, const RhiResourceViewDesc& desc
 		viewDesc.Buffer.StructureByteStride = 0;
 		viewDesc.Buffer.NumElements = static_cast<UINT>(desc.Buffer.SizeInBytes / sizeof(std::uint32_t));
 	}
-	device->CreateShaderResourceView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
+	nativeDevice->CreateShaderResourceView(D3D12TypeConversions::ToResource(desc.Resource), &viewDesc, nativeDestination);
 	return true;
 }
 
-static bool WriteBufferUav(ID3D12Device* device, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
+static bool WriteBufferUav(ID3D12Device* nativeDevice, const RhiResourceViewDesc& desc, D3D12_CPU_DESCRIPTOR_HANDLE nativeDestination) noexcept
 {
 	if (!desc.Resource || desc.Buffer.SizeInBytes == 0)
 	{
@@ -377,7 +377,7 @@ static bool WriteBufferUav(ID3D12Device* device, const RhiResourceViewDesc& desc
 		viewDesc.Buffer.StructureByteStride = 0;
 		viewDesc.Buffer.NumElements = static_cast<UINT>(desc.Buffer.SizeInBytes / sizeof(std::uint32_t));
 	}
-	device->CreateUnorderedAccessView(D3D12TypeConversions::ToResource(desc.Resource), nullptr, &viewDesc, nativeDestination);
+	nativeDevice->CreateUnorderedAccessView(D3D12TypeConversions::ToResource(desc.Resource), nullptr, &viewDesc, nativeDestination);
 	return true;
 }
 
@@ -388,26 +388,26 @@ bool D3D12DescriptorService::WriteResourceViewDescriptor(const RhiResourceViewDe
 		return false;
 	}
 
-	ID3D12Device* const device = m_rhi.GetDevice().Get();
-	if (device == nullptr)
+	ID3D12Device* const nativeDevice = m_device.GetNativeDevice().Get();
+	if (nativeDevice == nullptr)
 	{
 		return false;
 	}
 
 	switch (desc.Kind)
 	{
-		case ERhiResourceViewKind::RenderTarget:
-			return WriteRenderTargetDescriptor(device, desc, nativeDestination);
-		case ERhiResourceViewKind::DepthStencil:
-			return WriteDepthStencilDescriptor(device, desc, nativeDestination);
-		case ERhiResourceViewKind::TextureShaderResource:
-			return WriteTextureSrv(device, desc, nativeDestination);
-		case ERhiResourceViewKind::TextureUnorderedAccess:
-			return WriteTextureUav(device, desc, nativeDestination);
-		case ERhiResourceViewKind::BufferShaderResource:
-			return WriteBufferSrv(device, desc, nativeDestination);
-		case ERhiResourceViewKind::BufferUnorderedAccess:
-			return WriteBufferUav(device, desc, nativeDestination);
+		case RhiResourceViewKind::RenderTarget:
+			return WriteRenderTargetDescriptor(nativeDevice, desc, nativeDestination);
+		case RhiResourceViewKind::DepthStencil:
+			return WriteDepthStencilDescriptor(nativeDevice, desc, nativeDestination);
+		case RhiResourceViewKind::TextureShaderResource:
+			return WriteTextureSrv(nativeDevice, desc, nativeDestination);
+		case RhiResourceViewKind::TextureUnorderedAccess:
+			return WriteTextureUav(nativeDevice, desc, nativeDestination);
+		case RhiResourceViewKind::BufferShaderResource:
+			return WriteBufferSrv(nativeDevice, desc, nativeDestination);
+		case RhiResourceViewKind::BufferUnorderedAccess:
+			return WriteBufferUav(nativeDevice, desc, nativeDestination);
 		default:
 			return false;
 	}

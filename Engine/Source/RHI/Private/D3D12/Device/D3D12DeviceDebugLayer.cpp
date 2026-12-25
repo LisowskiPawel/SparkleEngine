@@ -1,8 +1,8 @@
 #include "PCH.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Diagnostics/D3D12DebugLayer.h"
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
+#include "Diagnostics/RhiDiagnosticMessage.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
@@ -12,7 +12,7 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12GpuCrashLogger, "RHI.D3D12.GpuCrash");
 #endif
 
-void D3D12Rhi::InitializeDebugLayer() noexcept
+void D3D12Device::InitializeDebugLayer() noexcept
 {
 	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	constexpr bool bEnableValidation = ENGINE_GPU_VALIDATION != 0;
@@ -23,9 +23,9 @@ void D3D12Rhi::InitializeDebugLayer() noexcept
 	#endif
 	if (bEnableValidation || bRequireDred)
 	{
-		m_debugLayer = std::make_unique<D3D12DebugLayer>(bEnableValidation, bRequireDred);
+		m_debugMessenger = std::make_unique<D3D12DebugLayer>(bEnableValidation, bRequireDred);
 		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		if (bRequireDred && !m_debugLayer->SupportsCrashDiagnostics())
+		if (bRequireDred && !m_debugMessenger->SupportsCrashDiagnostics())
 		{
 			Diagnostics::Fatal(g_d3d12GpuCrashLogger, __FILE__, __LINE__, "Requested GPU crash diagnostics require pre-device DRED configuration.");
 		}
@@ -34,48 +34,48 @@ void D3D12Rhi::InitializeDebugLayer() noexcept
 	#endif
 	#if ENGINE_GPU_VALIDATION
 	// The render owner creates and destroys the RHI on the thread that tracks DXGI leaks.
-	m_debugLayer->InitDXGIDebug();
+	m_debugMessenger->InitDXGIDebug();
 	#endif
 }
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-void D3D12Rhi::ObserveGpuCrash(HRESULT result) noexcept
+void D3D12Device::ObserveGpuCrash(HRESULT result) noexcept
 {
-	D3D12GpuCrash::ObserveLoss(m_device.Get(), result, m_debugLayer.get());
+	D3D12GpuCrash::ObserveLoss(m_device.Get(), result, m_debugMessenger.get());
 }
 #endif
 
-void D3D12Rhi::InitializeDeviceDiagnostics() noexcept
+void D3D12Device::InitializeDeviceDiagnostics() noexcept
 {
 	#if ENGINE_GPU_VALIDATION
-	m_debugLayer->InitializeInfoQueue(*m_device.Get());
+	m_debugMessenger->InitializeInfoQueue(*m_device.Get());
 	#endif
 }
 
-bool D3D12Rhi::TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept
+bool D3D12Device::TryPopDebugMessage(RhiDiagnosticMessage& outMessage) noexcept
 {
 	#if ENGINE_GPU_VALIDATION
-	return m_debugLayer != nullptr && m_debugLayer->TryPopMessage(outMessage);
+	return m_debugMessenger != nullptr && m_debugMessenger->TryPopMessage(outMessage);
 	#else
 	return false;
 	#endif
 }
 
-bool D3D12Rhi::SupportsCrashDiagnostics() const noexcept
+bool D3D12Device::SupportsCrashDiagnostics() const noexcept
 {
 	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	return m_debugLayer != nullptr && m_debugLayer->SupportsCrashDiagnostics();
+	return m_debugMessenger != nullptr && m_debugMessenger->SupportsCrashDiagnostics();
 	#else
 	return false;
 	#endif
 }
 
-void D3D12Rhi::CollectCrashDiagnostics() noexcept
+void D3D12Device::CollectCrashDiagnostics() noexcept
 {
 	#if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_debugLayer != nullptr)
+	if (m_debugMessenger != nullptr)
 	{
-		m_debugLayer->CollectCrashDiagnostics(m_device.Get());
+		m_debugMessenger->CollectCrashDiagnostics(m_device.Get());
 	}
 	#endif
 }

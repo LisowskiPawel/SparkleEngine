@@ -1,5 +1,5 @@
 #pragma once
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
+#include "Diagnostics/RhiDiagnosticMessage.h"
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 

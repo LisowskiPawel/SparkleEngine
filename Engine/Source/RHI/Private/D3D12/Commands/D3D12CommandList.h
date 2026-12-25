@@ -1,0 +1,75 @@
+#pragma once
+
+#include "RHI/Public/Commands/RhiCommandList.h"
+
+#include <string_view>
+#include <d3d12.h>
+#include <cstdint>
+
+class D3D12DynamicRhi;
+class D3D12RecordingUploadAllocator;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+class D3D12GpuCrashContext;
+#endif
+
+class D3D12CommandList final : public RhiCommandList
+{
+public:
+	D3D12CommandList(D3D12DynamicRhi& owner, D3D12RecordingUploadAllocator& uploadPage, ID3D12GraphicsCommandList7* commandList, RhiQueueType queueType) noexcept;
+	~D3D12CommandList() noexcept override;
+
+	RhiBackendApi GetBackendApi() const noexcept override;
+
+	ID3D12GraphicsCommandList7* GetD3D12CommandList() const noexcept { return m_commandList; }
+
+	NativeGraphicsCommandListHandle GetNativeHandle() const noexcept override;
+	bool SupportsDiagnosticScopes() const noexcept override;
+	void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept override;
+	void EndDiagnosticScope() noexcept override;
+	void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept override;
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	void BeginDiagnosticRecording() noexcept;
+	#endif
+	void SetPipeline(const RhiPipeline& pipeline) noexcept override;
+	void SetBindingLayout(RhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept override;
+	void SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept override;
+	void ResetBoundState() noexcept override;
+	bool BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) override;
+	void BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
+	void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept override;
+	void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
+	void BindVertexBuffer(const RhiVertexBufferView& view) noexcept override;
+	void BindIndexBuffer(const RhiIndexBufferView& view) noexcept override;
+	void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept override;
+	void EndRasterPass() noexcept override;
+	void SetViewport(const RhiViewport& viewport) noexcept override;
+	void SetScissorRect(const RhiRect& rect) noexcept override;
+	void DrawIndexedInstanced(
+		std::uint32_t indexCountPerInstance,
+		std::uint32_t instanceCount,
+		std::uint32_t startIndexLocation,
+		std::int32_t baseVertexLocation,
+		std::uint32_t startInstanceLocation) noexcept override;
+	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
+	void TraceRays(const RhiTraceRaysDesc& desc) noexcept override;
+	void BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
+	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode = RhiTlasBuildMode::Build) noexcept
+	override;
+	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
+	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
+	void TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept override;
+	void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept override;
+
+private:
+	static D3D12_GPU_VIRTUAL_ADDRESS ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) noexcept;
+	D3D12_RESOURCE_STATES ResolveResourceState(RhiResourceState state) const noexcept;
+	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
+
+	D3D12DynamicRhi& m_owner;
+	ID3D12GraphicsCommandList7* const m_commandList;
+	D3D12RecordingUploadAllocator& m_recordingUploadPage;
+	const RhiRayTracingPipeline* m_boundRayTracingPipeline = nullptr;
+	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;
+	#endif
+};

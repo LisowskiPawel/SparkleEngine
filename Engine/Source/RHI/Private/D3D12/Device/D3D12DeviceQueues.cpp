@@ -1,42 +1,42 @@
 #include "PCH.h"
 
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Commands/D3D12CommandQueue.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiLogger, "RHI.D3D12");
 
-void D3D12Rhi::CreateCommandQueues()
+void D3D12Device::CreateCommandQueues()
 {
 	ComPtr<ID3D12CommandQueue> nativeGraphicsQueue = CreateInterposerGraphicsQueue();
 
 	D3D12DebugLayer* crashDiagnostics = nullptr;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	crashDiagnostics = m_debugLayer.get();
+	crashDiagnostics = m_debugMessenger.get();
 	#endif
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		const ERhiQueueType queueType = static_cast<ERhiQueueType>(queueIndex);
-		ComPtr<ID3D12CommandQueue> nativeQueue = queueType == ERhiQueueType::Graphics ? std::move(nativeGraphicsQueue) : ComPtr<ID3D12CommandQueue>{};
+		const RhiQueueType queueType = static_cast<RhiQueueType>(queueIndex);
+		ComPtr<ID3D12CommandQueue> nativeQueue = queueType == RhiQueueType::Graphics ? std::move(nativeGraphicsQueue) : ComPtr<ID3D12CommandQueue>{};
 		m_queues[queueIndex] = std::make_unique<D3D12CommandQueue>(*m_device.Get(), queueType, std::move(nativeQueue), crashDiagnostics);
 	}
 }
 
-const ComPtr<ID3D12CommandQueue>& D3D12Rhi::GetCommandQueue() const noexcept
+const ComPtr<ID3D12CommandQueue>& D3D12Device::GetCommandQueue() const noexcept
 {
-	return GetCommandQueue(ERhiQueueType::Graphics);
+	return GetCommandQueue(RhiQueueType::Graphics);
 }
 
-const ComPtr<ID3D12CommandQueue>& D3D12Rhi::GetCommandQueue(ERhiQueueType queueType) const noexcept
+const ComPtr<ID3D12CommandQueue>& D3D12Device::GetCommandQueue(RhiQueueType queueType) const noexcept
 {
 	return m_queues[RhiQueueTypeToIndex(queueType)]->GetNativeQueue();
 }
 
-ID3D12CommandQueue* D3D12Rhi::GetPresentationCommandQueue() const noexcept
+ID3D12CommandQueue* D3D12Device::GetPresentationCommandQueue() const noexcept
 {
 	return m_externalCommandQueue != nullptr ? m_externalCommandQueue.Get() : GetCommandQueue().Get();
 }
 
-RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies) noexcept
+RhiSubmissionToken D3D12Device::SubmitCommandLists(RhiQueueType queueType, std::span<ID3D12CommandList* const> commandLists, const RhiSubmissionState& dependencies) noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))
 	{
@@ -48,7 +48,7 @@ RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::sp
 	std::size_t waitCount = 0;
 	for (std::size_t waitQueueIndex = 0; waitQueueIndex < RhiQueueTypeCount; ++waitQueueIndex)
 	{
-		const ERhiQueueType waitQueue = static_cast<ERhiQueueType>(waitQueueIndex);
+		const RhiQueueType waitQueue = static_cast<RhiQueueType>(waitQueueIndex);
 		const RhiSubmissionToken token = dependencies.GetToken(waitQueue);
 		if (waitQueue != queueType && token.Value != 0)
 		{
@@ -58,7 +58,7 @@ RhiSubmissionToken D3D12Rhi::SubmitCommandLists(ERhiQueueType queueType, std::sp
 	return m_queues[RhiQueueTypeToIndex(queueType)]->Submit(commandLists, std::span<const D3D12QueueWait>(waits.data(), waitCount));
 }
 
-RhiSubmissionToken D3D12Rhi::SignalQueue(ERhiQueueType queueType) noexcept
+RhiSubmissionToken D3D12Device::SignalQueue(RhiQueueType queueType) noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))
 	{
@@ -69,7 +69,7 @@ RhiSubmissionToken D3D12Rhi::SignalQueue(ERhiQueueType queueType) noexcept
 	return m_queues[RhiQueueTypeToIndex(queueType)]->Signal();
 }
 
-void D3D12Rhi::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
+void D3D12Device::QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
 {
 	if (!IsRhiQueueTypeValid(waitQueue) || !executionToken.IsValid() || waitQueue == executionToken.Queue)
 	{
@@ -79,7 +79,7 @@ void D3D12Rhi::QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionTo
 	m_queues[RhiQueueTypeToIndex(waitQueue)]->WaitFor(*m_queues[RhiQueueTypeToIndex(executionToken.Queue)], executionToken.Value);
 }
 
-void D3D12Rhi::WaitForSubmission(RhiSubmissionToken token) noexcept
+void D3D12Device::WaitForSubmission(RhiSubmissionToken token) noexcept
 {
 	if (!token.IsValid())
 	{
@@ -89,7 +89,7 @@ void D3D12Rhi::WaitForSubmission(RhiSubmissionToken token) noexcept
 	m_queues[RhiQueueTypeToIndex(token.Queue)]->WaitForSubmission(token.Value);
 }
 
-bool D3D12Rhi::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
+bool D3D12Device::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 {
 	if (!token.IsValid())
 	{
@@ -99,7 +99,7 @@ bool D3D12Rhi::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
 	return m_queues[RhiQueueTypeToIndex(token.Queue)]->IsSubmissionComplete(token.Value);
 }
 
-RhiSubmissionToken D3D12Rhi::GetLastSubmittedToken(ERhiQueueType queueType) const noexcept
+RhiSubmissionToken D3D12Device::GetLastSubmittedToken(RhiQueueType queueType) const noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))
 	{
@@ -108,7 +108,7 @@ RhiSubmissionToken D3D12Rhi::GetLastSubmittedToken(ERhiQueueType queueType) cons
 	return m_queues[RhiQueueTypeToIndex(queueType)]->GetLastSubmittedToken();
 }
 
-std::uint64_t D3D12Rhi::GetCompletedSubmissionValue(ERhiQueueType queueType) const noexcept
+std::uint64_t D3D12Device::GetCompletedSubmissionValue(RhiQueueType queueType) const noexcept
 {
 	if (!IsRhiQueueTypeValid(queueType))
 	{
@@ -117,7 +117,7 @@ std::uint64_t D3D12Rhi::GetCompletedSubmissionValue(ERhiQueueType queueType) con
 	return m_queues[RhiQueueTypeToIndex(queueType)]->GetCompletedSubmissionValue();
 }
 
-void D3D12Rhi::WaitForIdle() noexcept
+void D3D12Device::WaitForIdle() noexcept
 {
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
