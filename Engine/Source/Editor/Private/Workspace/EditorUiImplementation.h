@@ -1,4 +1,4 @@
-// The editor UI's panels and the state they share.
+// The editor workspace: owns every panel and decides what one frame of the editor shows.
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// Imports, cooks and commits the scenes of one cook run, skipping scenes whose inputs are unchanged.
+// Cooks the scenes of one cook run, reusing every scene whose inputs are unchanged.
 
 #include "Cooking/AssetCookStages.h"
 

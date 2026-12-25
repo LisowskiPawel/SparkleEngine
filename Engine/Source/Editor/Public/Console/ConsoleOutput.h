@@ -1,4 +1,4 @@
-// One record of console output and whether it reports an error.
+// A message for the editor console, either a result or an error.
 
 #pragma once
 

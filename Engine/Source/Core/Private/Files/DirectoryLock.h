@@ -1,4 +1,4 @@
-// Owns the cross-process lock of one output directory and its interrupted-write marker.
+// Coordinates processes that read and replace the files of one directory.
 
 #pragma once
 

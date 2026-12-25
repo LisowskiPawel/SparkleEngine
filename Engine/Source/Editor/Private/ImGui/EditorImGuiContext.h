@@ -1,4 +1,4 @@
-// Owns the editor's ImGui context and its SDL platform backend for one window.
+// The editor's immediate-mode UI session: its look, its fonts and the window input it reacts to.
 
 #pragma once
 

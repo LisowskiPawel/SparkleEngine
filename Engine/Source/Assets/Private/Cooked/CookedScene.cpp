@@ -1,4 +1,4 @@
-// Reads and writes the cooked scene file: asset references, instances, cameras and lights.
+// Owns the stored form of a scene asset.
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 

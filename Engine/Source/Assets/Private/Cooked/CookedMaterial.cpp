@@ -1,4 +1,4 @@
-// Reads and writes the cooked material file: properties, texture reference records, then texture paths.
+// Owns the stored form of a material asset.
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 

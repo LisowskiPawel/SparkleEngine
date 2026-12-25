@@ -1,4 +1,4 @@
-// Reads and decodes a cooked texture file into an upload description.
+// Turns a cooked texture file into pixels ready for upload and rejects malformed files.
 
 #pragma once
 

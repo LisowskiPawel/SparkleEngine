@@ -1,4 +1,4 @@
-// One texture file load: a read task and a decode task whose result the texture cache takes when both settle.
+// One texture's journey from file to decoded pixels, kept off the render thread.
 
 #pragma once
 

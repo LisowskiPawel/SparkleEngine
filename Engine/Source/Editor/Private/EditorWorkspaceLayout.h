@@ -1,4 +1,4 @@
-// The editor workspace's side-panel widths and the placement of a side panel against its screen edge.
+// How the editor's side panels share the screen with the viewport.
 
 #pragma once
 

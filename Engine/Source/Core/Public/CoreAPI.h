@@ -1,4 +1,4 @@
-// Defines the SparkleCore DLL export and import macro.
+// Marks the symbols Core exports to the modules that link it.
 
 #pragma once
 

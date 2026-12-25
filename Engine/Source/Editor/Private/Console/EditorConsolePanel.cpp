@@ -1,4 +1,4 @@
-// Draws the console panel and runs submitted lines through the console commands.
+// The editor console: where the user types commands and reads what the engine reported.
 
 #include "Console/EditorConsolePanel.h"
 #include "Icons/EditorGlyphs.h"

@@ -1,4 +1,4 @@
-// Executes one console-variable control request: a list, a query or an all-or-nothing batch of assignments.
+// The control path for console variables: one request lists, queries or assigns them as an all-or-nothing batch.
 
 #include "Core/Public/Console/CVarControl.h"
 #include "Core/Public/Console/CVar.h"

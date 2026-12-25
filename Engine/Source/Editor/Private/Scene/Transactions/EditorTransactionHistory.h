@@ -1,3 +1,5 @@
+// The undo and redo history of the user's edits to the world.
+
 #pragma once
 
 #include "GameFramework/Public/World/WorldEditCommand.h"
@@ -38,6 +40,7 @@ private:
 	};
 
 	bool Apply(const WorldEditPayload& payload);
+
 	SubmitFunction m_submit;
 	std::vector<Transaction> m_transactions;
 	std::size_t m_position = 0;

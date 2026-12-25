@@ -1,3 +1,5 @@
+// The editor's working view of the world: what the user currently sees, has selected and can undo.
+
 #include "Scene/EditorSceneSession.h"
 
 #include <algorithm>
@@ -23,30 +25,31 @@ void EditorSceneSession::Refresh()
 	m_history.InvalidateForWorldGeneration(m_world.GetGeneration());
 	if (bWorldChanged || !Contains(m_selection))
 	{
-		const auto cameras = m_world.GetCameras();
+		const std::span<const WorldCameraReadData> cameras = m_world.GetCameras();
 		m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
 	}
 }
 
-template <typename T> static const T* FindByEntity(std::span<const T> values, EntityId entity) noexcept
-{
-	const auto iterator = std::ranges::lower_bound(values, entity, {}, &T::Entity);
-	return iterator != values.end() && iterator->Entity == entity ? &*iterator : nullptr;
-}
-
+// The lookups rely on the world listing its objects in ascending entity order.
 const WorldCameraReadData* EditorSceneSession::FindCamera(EntityId entity) const noexcept
 {
-	return FindByEntity(m_world.GetCameras(), entity);
+	const std::span<const WorldCameraReadData> cameras = m_world.GetCameras();
+	const auto camera = std::ranges::lower_bound(cameras, entity, {}, &WorldCameraReadData::Entity);
+	return camera != cameras.end() && camera->Entity == entity ? &*camera : nullptr;
 }
 
 const WorldLightReadData* EditorSceneSession::FindLight(EntityId entity) const noexcept
 {
-	return FindByEntity(m_world.GetLights(), entity);
+	const std::span<const WorldLightReadData> lights = m_world.GetLights();
+	const auto light = std::ranges::lower_bound(lights, entity, {}, &WorldLightReadData::Entity);
+	return light != lights.end() && light->Entity == entity ? &*light : nullptr;
 }
 
 const WorldMeshReadData* EditorSceneSession::FindMesh(EntityId entity) const noexcept
 {
-	return FindByEntity(m_world.GetMeshes(), entity);
+	const std::span<const WorldMeshReadData> meshes = m_world.GetMeshes();
+	const auto mesh = std::ranges::lower_bound(meshes, entity, {}, &WorldMeshReadData::Entity);
+	return mesh != meshes.end() && mesh->Entity == entity ? &*mesh : nullptr;
 }
 
 bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const noexcept
@@ -77,12 +80,11 @@ void EditorSceneSession::Select(const SceneObjectSelection& selection)
 	{
 		m_history.FinishInteraction();
 	}
-
 	m_selection = selection;
 
 	if (selection.Type == SceneObjectType::Camera)
 	{
-		const auto* active = m_world.GetActiveCamera();
+		const WorldCameraReadData* active = m_world.GetActiveCamera();
 		if (active && active->Entity != selection.Entity)
 		{
 			m_history.Execute(SetActiveCameraCommand{selection.Entity}, SetActiveCameraCommand{active->Entity});
@@ -94,7 +96,7 @@ void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection,
 {
 	if (selection.Type == SceneObjectType::Sky && m_world.IsValid())
 	{
-		const auto& before = m_world.GetSkyEnvironment();
+		const std::optional<SceneSkyDesc>& before = m_world.GetSkyEnvironment();
 		SceneSkyDesc after = before.value_or(SceneSkyDesc{});
 		after.bEnabled = before && !before->bEnabled;
 		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});

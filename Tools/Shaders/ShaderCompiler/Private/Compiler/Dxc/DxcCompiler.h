@@ -1,4 +1,4 @@
-// Compiles one shader job with DXC and verifies its reflection against the registered parameters.
+// The compiler backend: turns one compile job into verified code and reflection, plus debug evidence when asked.
 
 #pragma once
 

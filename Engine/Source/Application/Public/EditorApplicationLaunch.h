@@ -1,4 +1,4 @@
-// Entry point of the editor product, with the project's shader compile action.
+// Entry point of the editor product for a project executable.
 
 #pragma once
 

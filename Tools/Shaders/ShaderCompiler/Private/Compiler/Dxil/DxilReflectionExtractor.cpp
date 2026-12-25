@@ -1,3 +1,5 @@
+// Translates what the D3D12 backend reports about a compiled shader into the cook's backend-neutral reflection.
+
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
 
 #include "Core/Public/Diagnostics/Error.h"

@@ -1,4 +1,4 @@
-// Tone-mapping and exposure values shared by the display settings and the per-viewport overrides.
+// The display choices a user can select, named for the settings that store them and the tools that show them.
 
 #pragma once
 

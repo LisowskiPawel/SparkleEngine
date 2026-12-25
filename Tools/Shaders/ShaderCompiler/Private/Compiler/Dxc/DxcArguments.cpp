@@ -1,4 +1,4 @@
-// Builds the DXC arguments of one compile job: everything the compiler receives besides the source.
+// The compiler invocation policy: how a job's stage, target and cook options translate into compiler flags.
 
 #include "Compiler/Dxc/DxcArguments.h"
 

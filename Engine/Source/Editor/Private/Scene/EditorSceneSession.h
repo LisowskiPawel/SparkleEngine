@@ -1,3 +1,5 @@
+// The editor's working view of the world: what the user currently sees, has selected and can undo.
+
 #pragma once
 
 #include "Scene/SceneObjectSelection.h"

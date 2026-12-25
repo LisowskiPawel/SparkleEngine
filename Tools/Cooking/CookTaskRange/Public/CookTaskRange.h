@@ -1,4 +1,4 @@
-// Runs one cook step over a range of items on worker threads and reports the first failure with its source.
+// Runs one cook step over many items in parallel and attributes a failure to its source item.
 
 #pragma once
 

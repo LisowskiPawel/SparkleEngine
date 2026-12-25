@@ -1,4 +1,4 @@
-// Constructs the editor panels from the host services and forwards the public EditorUi calls to them.
+// The boundary between the editor workspace and its host application.
 
 #include "Workspace/EditorUiImplementation.h"
 

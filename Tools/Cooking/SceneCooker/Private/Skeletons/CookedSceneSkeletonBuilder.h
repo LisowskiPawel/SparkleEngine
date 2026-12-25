@@ -1,4 +1,4 @@
-// Builds Ozz skeletons and joint tables from the imported skeletons of one scene.
+// Builds the runtime skeletons of one imported scene.
 
 #pragma once
 

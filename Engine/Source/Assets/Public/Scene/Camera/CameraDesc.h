@@ -1,4 +1,4 @@
-// Describes one camera: its name, pose and perspective projection.
+// Describes one camera: where it looks from and how it projects.
 
 #pragma once
 

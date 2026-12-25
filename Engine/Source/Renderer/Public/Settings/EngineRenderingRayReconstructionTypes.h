@@ -1,4 +1,4 @@
-// The ray-reconstruction choices the console variable accepts.
+// The ray-reconstruction choices a user can select, named for the settings that store them and the tools that show them.
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// Builds Ozz animations from the imported animation clips of one scene.
+// Builds the runtime animations of one imported scene.
 
 #pragma once
 

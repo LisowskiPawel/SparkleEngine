@@ -1,4 +1,4 @@
-// The icon-font glyphs the editor uses in labels, and the merge of that font into the default ImGui font.
+// The icon symbols the editor places beside the text of its menus, buttons and lists.
 
 #pragma once
 

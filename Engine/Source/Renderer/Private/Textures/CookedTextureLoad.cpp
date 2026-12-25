@@ -1,4 +1,4 @@
-// Runs a texture file's read and decode on the I/O and background lanes and settles them.
+// One texture's journey from file to decoded pixels, kept off the render thread.
 
 #include "PCH.h"
 #include "Textures/CookedTextureLoad.h"

@@ -1,4 +1,4 @@
-// Merges the packaged icon font into the default ImGui font and builds glyph-prefixed labels.
+// The icon symbols the editor places beside the text of its menus, buttons and lists.
 
 #include "Icons/EditorGlyphs.h"
 

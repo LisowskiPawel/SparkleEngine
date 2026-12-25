@@ -1,4 +1,4 @@
-// Validates a cooked texture file's headers and builds its upload description.
+// Turns a cooked texture file into pixels ready for upload and rejects malformed files.
 
 #include "Textures/CookedTextureLoader.h"
 

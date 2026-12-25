@@ -1,4 +1,4 @@
-// Cooks the selected shaders: plans the jobs, compiles them in parallel and replaces the cooked artifacts.
+// One shader cook from selection to accepted output: decides what runs and in which order.
 
 #include "Cooking/CookShaders.h"
 

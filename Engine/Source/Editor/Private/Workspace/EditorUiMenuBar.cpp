@@ -1,4 +1,4 @@
-// Draws the main menu bar: level and shader actions, panel toggles, help and the window controls.
+// The editor's main menu: the level, shader and panel actions a user reaches from the top of the window.
 
 #include "Workspace/EditorUiImplementation.h"
 #include "Icons/EditorGlyphs.h"

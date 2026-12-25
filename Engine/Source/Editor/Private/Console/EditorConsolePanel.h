@@ -1,4 +1,4 @@
-// The docked console panel: output scrollback, a command input line and its history.
+// The editor console: where the user types commands and reads what the engine reported.
 
 #pragma once
 

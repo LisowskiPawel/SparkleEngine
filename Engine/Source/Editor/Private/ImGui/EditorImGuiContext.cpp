@@ -1,4 +1,4 @@
-// Creates the ImGui context with the editor fonts and style, and feeds it window events, DPI changes and input cancellation.
+// The editor's immediate-mode UI session: its look, its fonts and the window input it reacts to.
 
 #include "ImGui/EditorImGuiContext.h"
 

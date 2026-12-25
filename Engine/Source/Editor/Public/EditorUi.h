@@ -1,4 +1,4 @@
-// The editor UI as its host sees it: built each frame from host services into a UI render packet and a viewport request.
+// The editor's user interface as its host application sees it: what the host must provide and what each frame hands back.
 
 #pragma once
 

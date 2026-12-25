@@ -1,4 +1,4 @@
-// Names the stable identity of one cooked asset.
+// The stable identity by which one asset references another.
 
 #pragma once
 

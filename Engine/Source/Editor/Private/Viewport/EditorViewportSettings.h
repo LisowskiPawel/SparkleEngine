@@ -1,3 +1,5 @@
+// The user's saved preferences for the editor viewport's camera and exposure.
+
 #pragma once
 
 #include "Assets/Public/Scene/Camera/CameraDesc.h"

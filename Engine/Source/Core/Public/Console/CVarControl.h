@@ -1,4 +1,4 @@
-// Declares the console-variable control request and result that carry list, query and set operations across threads.
+// The control path for console variables: one request lists, queries or assigns them as an all-or-nothing batch.
 
 #pragma once
 

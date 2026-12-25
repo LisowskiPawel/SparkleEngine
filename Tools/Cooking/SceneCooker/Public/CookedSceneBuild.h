@@ -1,4 +1,4 @@
-// Holds one scene ready to be written: its description and the assets the description references.
+// One scene ready to be written: its description and the assets the description references.
 
 #pragma once
 

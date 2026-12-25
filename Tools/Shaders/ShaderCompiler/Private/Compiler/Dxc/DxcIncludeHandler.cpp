@@ -1,3 +1,5 @@
+// Resolves a compile's includes from the cook's consistent sources and tracks which files the shader depends on.
+
 #include "Compiler/Dxc/DxcIncludeHandler.h"
 
 #include "Core/Public/Diagnostics/Error.h"

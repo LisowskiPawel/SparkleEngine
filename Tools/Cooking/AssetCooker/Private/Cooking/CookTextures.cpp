@@ -1,4 +1,4 @@
-// Cooks the textures whose source, request or tool changed and commits them together.
+// Cooks the textures of one cook run, reusing every texture whose inputs are unchanged.
 
 #include "Cooking/AssetCookStages.h"
 

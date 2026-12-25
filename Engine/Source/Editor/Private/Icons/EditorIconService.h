@@ -1,4 +1,4 @@
-// Owns one 32x32 RGBA8 icon in the ImGui font atlas and draws it as a button.
+// Shows a full-colour icon, such as an external tool's logo, as an editor button.
 
 #pragma once
 

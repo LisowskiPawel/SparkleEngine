@@ -1,4 +1,4 @@
-// Bakes one imported animation channel into an Ozz joint track sampled for preview playback.
+// Bakes an imported animation channel into the keys preview playback evaluates.
 
 #pragma once
 

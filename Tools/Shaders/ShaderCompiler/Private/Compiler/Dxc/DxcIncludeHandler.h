@@ -1,3 +1,5 @@
+// Resolves a compile's includes from the cook's consistent sources and tracks which files the shader depends on.
+
 #pragma once
 
 #include "Compiler/ShaderSourceSnapshot.h"
@@ -11,7 +13,6 @@
 #include <set>
 #include <string>
 
-// Serves virtual shader paths from the cook's snapshot and records which files one compile reached.
 class DxcIncludeHandler final : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IDxcIncludeHandler>
 {
 public:

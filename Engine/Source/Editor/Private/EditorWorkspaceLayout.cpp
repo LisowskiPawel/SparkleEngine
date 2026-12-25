@@ -1,4 +1,4 @@
-// Begins a side panel docked to its screen edge and keeps the panel's width within the display.
+// How the editor's side panels share the screen with the viewport.
 
 #include "EditorWorkspaceLayout.h"
 

@@ -1,4 +1,4 @@
-# Embeds the 32x32 RGBA8 capture-tool icons into the generated EditorIconAssets.h.
+# Makes the external capture tools' icons available to the editor's code at build time.
 
 set(icon_directory "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Icons/ExternalTools")
 set(catalog "#pragma once\n#include <array>\n#include <cstdint>\nnamespace EditorIconAssets {\n")

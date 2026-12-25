@@ -1,3 +1,5 @@
+// The user's saved preferences for the editor viewport's camera and exposure.
+
 #include "Viewport/EditorViewportSettings.h"
 
 #include "Assets/Public/Workspace/UserStatePaths.h"
@@ -42,7 +44,7 @@ template <typename TValue> static void ParseSetting(std::string_view text, TValu
 	using Scalar = std::conditional_t<std::is_same_v<TValue, float>, float, int>;
 	Scalar parsed{};
 	const char* end = text.data() + text.size();
-	const auto result = std::from_chars(text.data(), end, parsed);
+	const std::from_chars_result result = std::from_chars(text.data(), end, parsed);
 	if (result.ec != std::errc{} || result.ptr != end)
 	{
 		return;
@@ -60,7 +62,7 @@ static void ReadViewportSettings(std::istream& input, EditorViewportSettingsStat
 	bool bInSettingsSection = false;
 	for (std::string line; std::getline(input, line);)
 	{
-		const auto parsed = Strings::ReadSectionedTextLine(line);
+		const Strings::SectionedTextLine parsed = Strings::ReadSectionedTextLine(line);
 		if (parsed.Kind == Strings::SectionedTextLineKind::Section)
 		{
 			bInSettingsSection = parsed.Key == "[EditorViewport]";

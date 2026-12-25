@@ -1,4 +1,4 @@
-// Reads and writes the cooked mesh file: a header, then vertices, indices and skin influences.
+// Owns the stored form of a mesh asset.
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 

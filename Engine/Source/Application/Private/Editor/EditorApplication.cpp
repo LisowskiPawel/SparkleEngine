@@ -1,4 +1,4 @@
-// Runs the editor frame loop and connects the editor UI to the world, the renderer and the editor's background jobs.
+// The editor product: the editor UI running over the engine loop, with the background jobs that UI starts.
 
 #include "Editor/EditorApplication.h"
 

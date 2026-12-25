@@ -1,4 +1,4 @@
-// Registers console variables by name for the process lifetime and finds them again.
+// The process-wide registry of console variables: each is registered once and found again by name.
 
 #include "PCH.h"
 

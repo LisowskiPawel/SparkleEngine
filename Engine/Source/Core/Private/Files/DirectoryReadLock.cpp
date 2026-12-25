@@ -1,4 +1,4 @@
-// Holds a shared lock on one output directory and maps the files inside it.
+// Gives a reader a consistent view of a directory that another process may replace.
 
 #include "Core/Public/Files/DirectoryReadLock.h"
 

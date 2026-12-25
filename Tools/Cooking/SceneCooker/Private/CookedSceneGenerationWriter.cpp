@@ -1,4 +1,4 @@
-// Stages every cooked file of one built scene into a staged file set.
+// Stages every file of one cooked scene for an all-or-nothing commit.
 
 #include "SceneCooker/Public/CookedSceneGenerationWriter.h"
 

@@ -1,4 +1,4 @@
-// Builds one editor frame: input routing, shortcuts, the panel layout and the resulting UI render packet.
+// One frame of the editor workspace: who receives input and where each panel appears.
 
 #include "Workspace/EditorUiImplementation.h"
 

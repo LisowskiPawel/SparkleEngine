@@ -1,4 +1,4 @@
-// Reads and writes the cooked files of scenes and their meshes, materials, skeletons and animations.
+// Loads and stores scene assets and the meshes, materials, skeletons and animations they reference.
 
 #pragma once
 

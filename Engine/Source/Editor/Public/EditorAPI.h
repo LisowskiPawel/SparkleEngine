@@ -1,4 +1,4 @@
-// Declares the SparkleEditor DLL export macro.
+// Marks what the editor module exports to the products that host it.
 
 #pragma once
 

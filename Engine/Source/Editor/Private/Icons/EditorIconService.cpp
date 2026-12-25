@@ -1,4 +1,4 @@
-// Registers the icon's pixels in the ImGui font atlas on first use and draws the image button.
+// Shows a full-colour icon, such as an external tool's logo, as an editor button.
 
 #include "Icons/EditorIconService.h"
 

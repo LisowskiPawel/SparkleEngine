@@ -1,4 +1,4 @@
-// The host's external GPU capture operations as the editor viewport toolbar calls them.
+// What the editor asks of its host to observe and start GPU captures in an external tool.
 
 #pragma once
 

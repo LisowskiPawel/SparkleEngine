@@ -1,7 +1,11 @@
+// The undo and redo history of the user's edits to the world.
+
 #include "Scene/Transactions/EditorTransactionHistory.h"
 
 #include <utility>
 #include <type_traits>
+
+static constexpr std::size_t MaximumTransactions = 256;
 
 static bool AffectsSameTarget(const WorldEditPayload& left, const WorldEditPayload& right)
 {
@@ -23,8 +27,6 @@ static bool AffectsSameTarget(const WorldEditPayload& left, const WorldEditPaylo
 		left);
 }
 
-static constexpr std::size_t MaximumTransactions = 256;
-
 EditorTransactionHistory::EditorTransactionHistory(SubmitFunction submit) :
 	m_submit(std::move(submit))
 {
@@ -32,7 +34,7 @@ EditorTransactionHistory::EditorTransactionHistory(SubmitFunction submit) :
 
 bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 {
-	auto result = m_submit(payload, m_worldGeneration);
+	WorldEditResult result = m_submit(payload, m_worldGeneration);
 	m_editFailure = result.IsAccepted() ? std::nullopt : std::optional(std::move(result.Message));
 	return !m_editFailure;
 }

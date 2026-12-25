@@ -1,4 +1,4 @@
-// The console command line: the host actions a command may invoke and the execution of one input line.
+// The editor console's command language: which commands exist and what each asks of the host.
 
 #pragma once
 

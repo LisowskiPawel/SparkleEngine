@@ -1,3 +1,5 @@
+// The compiler backend: turns one compile job into verified code and reflection, plus debug evidence when asked.
+
 #include "Compiler/Dxc/DxcCompiler.h"
 
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
@@ -50,10 +52,11 @@ namespace DxcCompilation
 	static Microsoft::WRL::ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompileJob& job, IDxcIncludeHandler& includes)
 	{
 		std::vector<std::wstring> arguments;
-		const auto dxcArguments = BuildDxcArguments(job);
+		const std::vector<std::string> dxcArguments = BuildDxcArguments(job);
 		std::ranges::transform(dxcArguments, std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
+		const std::wstring sourceName = Strings::ToWide(job.Shader.Registration.ShaderName);
 		// Virtual paths start at the root, so the root is their include directory.
-		arguments.insert(arguments.end(), {L"-I", L"/", Strings::ToWide(job.Shader.Registration.ShaderName)});
+		arguments.insert(arguments.end(), {L"-I", L"/", sourceName});
 		std::vector<LPCWSTR> pointers;
 		std::ranges::transform(arguments, std::back_inserter(pointers), &std::wstring::c_str);
 
@@ -64,9 +67,19 @@ namespace DxcCompilation
 		return result;
 	}
 
-	static void ReadDebugArtifacts(IDxcCompiler3& compiler, IDxcResult& output, bool bDxil, ShaderCompileResult& result)
+	static ShaderReflection ReadReflection(IDxcResult& output, const ShaderCompileJob& job, std::vector<std::uint8_t>& bytecode)
 	{
-		if (!bDxil)
+		if (!IsDxilTarget(job.Target))
+		{
+			return NormalizeAndReflectSpirV(bytecode, job.DescriptorBindings);
+		}
+		const std::vector<std::uint8_t> payload = ReadBytes(output, DXC_OUT_REFLECTION);
+		return ExtractDxilReflection(payload, job.Shader.Registration);
+	}
+
+	static void ReadDebugArtifacts(IDxcCompiler3& compiler, IDxcResult& output, ShaderTarget target, ShaderCompileResult& result)
+	{
+		if (!IsDxilTarget(target))
 		{
 			result.Disassembly = DisassembleSpirV(result.Bytecode);
 			return;
@@ -88,7 +101,7 @@ ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnaps
 	Microsoft::WRL::ComPtr<IDxcUtils> utils;
 	RequireSuccess(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)), "create its utilities");
 	const auto includes = Microsoft::WRL::Make<DxcIncludeHandler>(*utils.Get(), sources);
-	const auto output = RunCompiler(*compiler.Get(), job, *includes.Get());
+	const Microsoft::WRL::ComPtr<IDxcResult> output = RunCompiler(*compiler.Get(), job, *includes.Get());
 	HRESULT status = E_FAIL;
 	RequireSuccess(output->GetStatus(&status), "report the compile status");
 	ShaderCompileResult result{.Dependencies = includes->GetDependencies(), .CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
@@ -97,25 +110,12 @@ ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnaps
 		throw Diagnostics::Error(std::format("DXC compile failed for {}.\n{}", DescribeShaderCompileJob(job), result.CompilerOutput));
 	}
 
-	const bool bDxil = IsDxilTarget(job.Target);
 	result.Bytecode = ReadBytes(*output.Get(), DXC_OUT_OBJECT);
-	result.Reflection = bDxil ? ExtractDxilReflection(ReadBytes(*output.Get(), DXC_OUT_REFLECTION), job.Shader.Registration) : NormalizeAndReflectSpirV(result.Bytecode, job.DescriptorBindings);
+	result.Reflection = ReadReflection(*output.Get(), job, result.Bytecode);
 	VerifyCookedShaderParameters(job, result.Reflection);
 	if (job.Settings.bEnableDebugInfo)
 	{
-		ReadDebugArtifacts(*compiler.Get(), *output.Get(), bDxil, result);
+		ReadDebugArtifacts(*compiler.Get(), *output.Get(), IsDxilTarget(job.Target), result);
 	}
 	return result;
-}
-
-std::string DescribeShaderCompileJob(const ShaderCompileJob& job)
-{
-	const auto& shader = job.Shader.Registration;
-	return std::format(
-		"shader '{}' source '{}' entry '{}' stage '{}' target '{}'",
-		shader.ShaderName,
-		shader.SourcePath,
-		shader.EntryPoint,
-		GetShaderStagePrefix(shader.Stage),
-		GetShaderTargetName(job.Target));
 }
