@@ -1,3 +1,5 @@
+// Export macros of the two application libraries.
+
 #pragma once
 
 #ifdef SPARKLE_APPLICATION_EXPORTS

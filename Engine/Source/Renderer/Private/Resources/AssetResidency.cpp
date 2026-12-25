@@ -1,3 +1,5 @@
+// The residency state transitions and the byte accounting each one performs.
+
 #include "PCH.h"
 
 #include "Resources/AssetResidency.h"

@@ -1,3 +1,5 @@
+// Supervises a child process until it reports readiness, then releases it from the owning job.
+
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Process/ProcessReadinessEnvironment.h"
 

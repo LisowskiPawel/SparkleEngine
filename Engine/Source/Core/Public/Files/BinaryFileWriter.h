@@ -1,3 +1,5 @@
+// Declares the binary output file writer and its write modes.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

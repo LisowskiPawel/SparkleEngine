@@ -1,9 +1,12 @@
+// Imports, cooks and commits the scenes of one cook run, skipping scenes whose inputs are unchanged.
+
 #include "Cooking/AssetCookStages.h"
 
 #include "CookTaskRange/Public/CookTaskRange.h"
 #include "SceneCooker/Public/CookedSceneBuild.h"
 #include "SceneCooker/Public/CookedSceneGenerationWriter.h"
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Planning/CookDependencies.h"
@@ -56,8 +59,8 @@ static std::vector<const AssetCookerSceneEntry*> FindCurrentScenes(const Showcas
 	std::vector<const AssetCookerSceneEntry*> current;
 	try
 	{
-		const Files::FileSetReadScope dependencies(cache);
-		const Files::FileSetReadScope assets(Filesystem::GetCookedAssetRootPath());
+		const Files::DirectoryReadLock dependencies(cache);
+		const Files::DirectoryReadLock assets(Filesystem::GetCookedAssetRootPath());
 		for (const auto& entry : plan.sceneEntries)
 		{
 			if (SceneCurrent(entry, tools, cache))
@@ -89,7 +92,7 @@ static void PrepareScene(SceneCookItem& item, std::int64_t observedBefore)
 	item.build = SceneCooker::Build(std::move(imported), entry.sourceId);
 }
 
-static void PublishScenes(
+static void CommitScenes(
 	const ShowcaseCookPlan& plan,
 	std::deque<SceneCookItem>& stale,
 	std::span<const AssetCookerSceneEntry* const> retained,
@@ -97,7 +100,7 @@ static void PublishScenes(
 	const std::filesystem::path& cache)
 {
 	const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath(), cache};
-	Files::FileSetPublisher publisher(roots);
+	Files::StagedFileSet files(roots);
 	const auto catalog = CookDependencyPath(plan.projectRoot / kProjectLevelCatalogFile);
 	auto inputs = plan.inputs;
 	for (auto& item : stale)
@@ -105,11 +108,11 @@ static void PublishScenes(
 		const auto level = CookDependencyPath(item.entry.levelPath);
 		CookDependencies dependencies{.tools = tools, .inputs = {{catalog, plan.inputs.at(catalog)}, {level, plan.inputs.at(level)}}};
 		dependencies.inputs.merge(item.inputs);
-		const auto firstProduct = publisher.GetStagedFileCount();
-		StageCookedScene(item.build, item.entry.sceneAsset, publisher);
-		RecordCookOutputs(dependencies, publisher, firstProduct, publisher.GetStagedFileCount());
+		const auto firstProduct = files.GetFileCount();
+		StageCookedScene(item.build, item.entry.sceneAsset, files);
+		RecordCookOutputs(dependencies, files, firstProduct, files.GetFileCount());
 		const auto dependencyPath = SceneDependencyPath(item.entry, cache);
-		const auto output = publisher.StageFile(dependencyPath);
+		const auto output = files.StageFile(dependencyPath);
 		WriteCookDependencies(output.StagedPath, dependencies);
 		inputs.merge(dependencies.inputs);
 	}
@@ -118,14 +121,14 @@ static void PublishScenes(
 	{
 		if (!SceneCurrent(*entry, tools, cache))
 		{
-			throw Diagnostics::Error("A retained scene changed before publication.");
+			throw Diagnostics::Error("A retained scene changed before commit.");
 		}
 	}
 	if (!CookInputsCurrent(inputs) || ObserveCookTools({}, plan.observedBefore) != tools)
 	{
-		throw Diagnostics::Error("Scene cook dependencies changed before publication.");
+		throw Diagnostics::Error("Scene cook dependencies changed before commit.");
 	}
-	publisher.Publish();
+	files.Commit();
 }
 
 void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch)
@@ -143,11 +146,11 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 	}
 	if (stale.empty())
 	{
-		// An Empty-only workspace still needs a publication lock for the runtime reader.
+		// An Empty-only workspace still needs the directory lock the runtime reader takes.
 		if (plan.sceneEntries.empty())
 		{
 			const std::filesystem::path roots[]{Filesystem::GetCookedAssetRootPath()};
-			const Files::FileSetPublisher empty(roots);
+			const Files::StagedFileSet empty(roots);
 		}
 		ToolConsole::Progress(std::format("Scene assets up to date ({} selected).", retained.size()));
 		return;
@@ -160,5 +163,5 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		[&](std::size_t index) -> const std::filesystem::path& { return stale[index].entry.sourcePath; });
 
 	ToolConsole::Progress("Finalizing scene assets...");
-	PublishScenes(plan, stale, retained, tools, cache);
+	CommitScenes(plan, stale, retained, tools, cache);
 }

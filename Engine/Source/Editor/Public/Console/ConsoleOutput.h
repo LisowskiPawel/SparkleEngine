@@ -1,3 +1,5 @@
+// One record of console output and whether it reports an error.
+
 #pragma once
 
 #include <string>

@@ -1,3 +1,5 @@
+// Runs one child process under supervision and settles its process tree.
+
 #include "Process/Windows/ChildProcessWindows.h"
 
 #include <exception>
@@ -16,6 +18,7 @@ namespace Process
 		const Windows::Handle cancel(CreateEventW(nullptr, TRUE, FALSE, nullptr));
 		Windows::Require(cancel != nullptr, "Failed to create the child cancellation event");
 		const std::stop_callback wake(request.Cancellation, [event = cancel.get()]() noexcept { SetEvent(event); });
+
 		if (request.ReadinessValue)
 		{
 			RunWindowsChildProcessUntilReady(request, cancel.get(), child, result);
@@ -54,6 +57,7 @@ namespace Process
 		{
 			result.FailureReason = error.what();
 		}
+
 		SettleChildProcess(child, result);
 		return result;
 	}

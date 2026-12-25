@@ -1,3 +1,5 @@
+// Reads and writes whole files and publishes a temporary file over its final path.
+
 #include "Core/Public/Files/FileUtils.h"
 
 #include "Core/Public/Files/MappedFile.h"
@@ -12,7 +14,7 @@ namespace Files
 	std::string ReadFileText(const std::filesystem::path& path, std::size_t maximumBytes)
 	{
 		const MappedFile file(path, maximumBytes);
-		const auto bytes = file.GetBytes();
+		const std::span<const std::uint8_t> bytes = file.GetBytes();
 		return std::string(bytes.begin(), bytes.end());
 	}
 
@@ -26,8 +28,10 @@ namespace Files
 	void WriteFileTextAtomic(const std::filesystem::path& path, std::string_view text)
 	{
 		static std::atomic_uint64_t nextWrite{};
-		const auto serial = nextWrite.fetch_add(1, std::memory_order_relaxed);
-		const auto temporaryPath = BuildTemporaryPath(path, std::format(".{}.{}.{}.tmp", GetCurrentProcessId(), GetTickCount64(), serial));
+		const std::uint64_t serial = nextWrite.fetch_add(1, std::memory_order_relaxed);
+		const std::string suffix = std::format(".{}.{}.{}.tmp", GetCurrentProcessId(), GetTickCount64(), serial);
+		const std::filesystem::path temporaryPath = BuildTemporaryPath(path, suffix);
+
 		try
 		{
 			WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)));
@@ -42,7 +46,7 @@ namespace Files
 
 	std::filesystem::path BuildTemporaryPath(const std::filesystem::path& path, std::string_view suffix)
 	{
-		auto temporaryPath = path;
+		std::filesystem::path temporaryPath = path;
 		temporaryPath += suffix;
 		return temporaryPath;
 	}

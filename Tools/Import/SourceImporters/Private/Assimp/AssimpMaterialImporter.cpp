@@ -1,3 +1,5 @@
+// Imports material properties and texture sources from an Assimp scene.
+
 #include "Assimp/AssimpMaterialImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -97,7 +99,7 @@ namespace AssimpMaterialImporter
 		material.Get(AI_MATKEY_ROUGHNESS_FACTOR, properties.roughness);
 		int twoSided = 0;
 		material.Get(AI_MATKEY_TWOSIDED, twoSided);
-		properties.doubleSided = twoSided != 0 ? 1u : 0u;
+		properties.bDoubleSided = twoSided != 0;
 	}
 
 	static void ValidateTextureTypes(const aiMaterial& material)

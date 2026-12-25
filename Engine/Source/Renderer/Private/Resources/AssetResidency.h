@@ -1,3 +1,5 @@
+// Budgets asset requests through reading, decoding, upload and retirement so residency stays within fixed byte limits.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiQueue.h"

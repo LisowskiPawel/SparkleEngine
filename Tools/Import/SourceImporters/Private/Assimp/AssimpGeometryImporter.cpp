@@ -1,3 +1,5 @@
+// Imports mesh geometry and mesh instances from an Assimp scene.
+
 #include "Assimp/AssimpGeometryImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -81,7 +83,7 @@ namespace AssimpGeometryImporter
 			importedScene.meshInstances.push_back(
 				{
 					.meshAssetIndex = primitiveIndex,
-					.materialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : Assets::kInvalidCookedMaterialAssetIndex,
+					.materialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : kInvalidSceneMaterialIndex,
 					.sourceNodeIndex = sourceNodeIndex,
 					.worldTransform = nodes[sourceNodeIndex].WorldTransform
 				});

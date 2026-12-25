@@ -1,3 +1,5 @@
+// Supervises a child process to its exit while draining its output pipe to the caller and the log.
+
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
 

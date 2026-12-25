@@ -1,10 +1,10 @@
-// Prepares the process, applies saved and command-line settings, and reports a failed run to the user.
+// Prepares the process, applies the saved settings and the command line, and reports a failed run to the user.
 
 #include "Host/ApplicationLaunch.h"
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include "Host/ApplicationGraphicsLaunch.h"
+#include "Host/ApplicationCommandLine.h"
 #include "Host/UserConsoleVariables.h"
 
 #include <Windows.h>
@@ -28,9 +28,9 @@ int LaunchApplication(const wchar_t* threadRole, const char* failureTitle, const
 			SuppressCrashDialogs();
 		}
 
-		// Command-line overrides are parsed after the saved settings, so they win.
+		// The command line is applied after the saved settings, so its overrides win.
 		LoadUserConsoleVariables();
-		const RendererGraphicsLaunch graphics = ResolveApplicationGraphicsLaunch();
+		const RendererGraphicsLaunch graphics = ApplyApplicationCommandLine();
 
 		run(graphics);
 		return 0;

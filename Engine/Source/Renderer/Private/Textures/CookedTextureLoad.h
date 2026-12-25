@@ -1,3 +1,5 @@
+// One texture file load: a read task and a decode task whose result the texture cache takes when both settle.
+
 #pragma once
 
 #include "Textures/CookedTextureLoader.h"

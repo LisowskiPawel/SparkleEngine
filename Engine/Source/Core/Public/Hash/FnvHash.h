@@ -1,3 +1,5 @@
+// Declares 64-bit FNV-1a hashing over bytes, text and trivially copyable values.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

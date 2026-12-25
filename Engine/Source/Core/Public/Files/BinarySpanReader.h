@@ -1,3 +1,5 @@
+// Declares a bounds-checked reader of trivially copyable values over a byte span.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"
@@ -20,7 +22,7 @@ namespace Files
 		{
 			static_assert(std::is_trivially_copyable_v<T>);
 			T value;
-			const auto bytes = ReadBytes(sizeof(T));
+			const std::span<const std::uint8_t> bytes = ReadBytes(sizeof(T));
 			std::memcpy(&value, bytes.data(), bytes.size());
 			return value;
 		}
@@ -28,7 +30,7 @@ namespace Files
 		template <typename T> std::vector<T> ReadArray(std::size_t count)
 		{
 			static_assert(std::is_trivially_copyable_v<T>);
-			const auto bytes = ReadArrayBytes(count, sizeof(T));
+			const std::span<const std::uint8_t> bytes = ReadArrayBytes(count, sizeof(T));
 			std::vector<T> values(count);
 			if (!bytes.empty())
 			{

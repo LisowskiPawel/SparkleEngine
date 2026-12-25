@@ -1,3 +1,5 @@
+// Declares the job-owned Windows child process and the steps that launch, supervise and terminate it.
+
 #pragma once
 
 #include "Core/Public/Process/ChildProcess.h"

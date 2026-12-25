@@ -1,3 +1,5 @@
+// Reads bounds-checked bytes, arrays and strings from a byte span.
+
 #include "Core/Public/Files/BinarySpanReader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -15,8 +17,9 @@ namespace Files
 		{
 			throw Diagnostics::Error("Unexpected end of binary data.");
 		}
-		const auto byteCount = count * elementSize;
-		const auto bytes = m_bytes.first(byteCount);
+
+		const std::size_t byteCount = count * elementSize;
+		const std::span<const std::uint8_t> bytes = m_bytes.first(byteCount);
 		m_bytes = m_bytes.subspan(byteCount);
 		return bytes;
 	}
@@ -28,7 +31,7 @@ namespace Files
 
 	std::string BinarySpanReader::ReadString(std::size_t byteCount)
 	{
-		const auto bytes = ReadBytes(byteCount);
+		const std::span<const std::uint8_t> bytes = ReadBytes(byteCount);
 		return bytes.empty() ? std::string{} : std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 	}
 }

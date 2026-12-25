@@ -1,3 +1,5 @@
+// Declares whole-file reads and writes and the steps that publish a temporary file over its final path.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,3 +1,5 @@
+// The host's external GPU capture operations as the editor viewport toolbar calls them.
+
 #pragma once
 
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"

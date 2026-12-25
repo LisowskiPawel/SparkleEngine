@@ -1,3 +1,5 @@
+// Reads and decodes a cooked texture file into an upload description.
+
 #pragma once
 
 #include "RHI/Public/Resources/RhiTextureUpload.h"

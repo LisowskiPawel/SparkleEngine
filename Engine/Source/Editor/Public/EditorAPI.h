@@ -1,3 +1,5 @@
+// Declares the SparkleEditor DLL export macro.
+
 #pragma once
 
 #ifdef SPARKLE_EDITOR_EXPORTS

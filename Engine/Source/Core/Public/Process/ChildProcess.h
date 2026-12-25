@@ -1,3 +1,5 @@
+// Declares the request and result of running a supervised child process.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,3 +1,5 @@
+// Writes a binary output file and reports every failed step with the file's path.
+
 #include "Core/Public/Files/BinaryFileWriter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -13,7 +15,7 @@ namespace Files
 {
 	[[noreturn]] static void ThrowOutputError(const std::filesystem::path& path, std::string_view operation, const std::error_code& error = {errno, std::generic_category()})
 	{
-		const auto name = Strings::ToNarrow(path.native());
+		const std::string name = Strings::ToNarrow(path.native());
 		throw Diagnostics::Error(std::format("Could not {} '{}': {}", operation, name, error.message()));
 	}
 
@@ -22,7 +24,7 @@ namespace Files
 		m_mode(mode)
 	{
 		const bool bReplace = mode == FileWriteMode::Replace;
-		const auto directory = path.parent_path();
+		const std::filesystem::path directory = path.parent_path();
 		if (bReplace && !directory.empty())
 		{
 			std::error_code error;
@@ -32,6 +34,7 @@ namespace Files
 				ThrowOutputError(directory, "create output directory", error);
 			}
 		}
+
 		m_output.reset(_wfsopen(path.c_str(), bReplace ? L"wbN" : L"wbxN", _SH_DENYWR));
 		if (!m_output)
 		{
@@ -47,6 +50,7 @@ namespace Files
 		{
 			throw Diagnostics::Error("Binary output is closed.");
 		}
+
 		if (byteCount != 0 && std::fwrite(bytes, 1, byteCount, m_output.get()) != byteCount)
 		{
 			ThrowOutputError(m_path, "write output");
@@ -59,6 +63,7 @@ namespace Files
 		{
 			return;
 		}
+
 		if (m_mode == FileWriteMode::CreateDurable)
 		{
 			const bool bFlushed = std::fflush(m_output.get()) == 0;
@@ -68,6 +73,7 @@ namespace Files
 				ThrowOutputError(m_path, "commit output");
 			}
 		}
+
 		if (std::fclose(m_output.release()) != 0)
 		{
 			ThrowOutputError(m_path, "close output");
