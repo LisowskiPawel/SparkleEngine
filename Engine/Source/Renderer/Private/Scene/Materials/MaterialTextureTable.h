@@ -7,7 +7,7 @@
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 
-class RenderBindingSet;
+class RhiBindingSet;
 class RenderHardwareInterface;
 
 class MaterialTextureTable final
@@ -28,5 +28,5 @@ public:
 
 private:
 	std::vector<RhiResourceViewHandle> m_textureViews;
-	std::unique_ptr<RenderBindingSet> m_bindingSet;
+	std::unique_ptr<RhiBindingSet> m_bindingSet;
 };

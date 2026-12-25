@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Pipeline/PassPipelineRuntime.h"
-#include "Pipeline/RayTracingPipelineRuntime.h"
+#include "FrameGraph/Pipeline/PassPipelineRuntime.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineRuntime.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
 #include <memory>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RayTracing/RayTracingHitData.h"
+#include "ShaderData/RayTracingHitData.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 #include <cstdint>

@@ -1,11 +1,11 @@
 #include "PCH.h"
 
-#include "Scene/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Meshes/GpuMeshCache.h"
-#include "RayTracing/Acceleration/RayTracingBlasCache.h"
-#include "RayTracing/Acceleration/RayTracingTlasBuilder.h"
+#include "Scene/RayTracing/RayTracingBlasCache.h"
+#include "Scene/RayTracing/RayTracingTlasBuilder.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
@@ -54,7 +54,7 @@ RhiOwnedResourceHandle RenderRayTracingScene::Prepare(const PreparedRenderScene&
 	return m_tlasBuilder->GetResource();
 }
 
-void RenderRayTracingScene::Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
+void RenderRayTracingScene::Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
 {
 	if (m_blasCache == nullptr || m_tlasBuilder == nullptr)
 	{

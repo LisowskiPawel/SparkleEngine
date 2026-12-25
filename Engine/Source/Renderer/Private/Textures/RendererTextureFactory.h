@@ -4,7 +4,7 @@
 
 #include <filesystem>
 
-class RenderCommandList;
+class RhiCommandList;
 class RhiDescriptorService;
 class RhiResourceService;
 class RhiUploadService;
@@ -15,7 +15,7 @@ class RendererTextureFactory final
 public:
 	RendererTextureFactory(RhiResourceService& resourceService, RhiDescriptorService& descriptorService, RhiUploadService& uploadService) noexcept;
 
-	RendererTexture Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RenderCommandList& commandList) const;
+	RendererTexture Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RhiCommandList& commandList) const;
 	void Release(RendererTexture& texture) const noexcept;
 
 private:

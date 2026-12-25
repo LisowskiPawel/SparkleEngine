@@ -25,7 +25,8 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRende
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
 	if (preparedScene.geometryRevision != m_geometryRevision || topologyHash != m_workTopologyHash || !m_topology.Vertices)
 	{
-		UpdateTopology(BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes));
+		const RenderGpuRayTracingPayloads payloads = BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes);
+		UpdateTopology(payloads);
 		m_geometryRevision = preparedScene.geometryRevision;
 		m_workTopologyHash = topologyHash;
 	}

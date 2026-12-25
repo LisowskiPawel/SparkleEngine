@@ -1,11 +1,11 @@
 #pragma once
 
-#include "RayTracing/RayTracingExecutionFrontend.h"
+#include "Scene/RayTracing/RayTracingExecutionFrontend.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <memory>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderHardwareInterface;
 class GpuMeshCache;
 class PassExecutionDiagnostics;
@@ -25,7 +25,7 @@ public:
 	RenderRayTracingScene& operator=(RenderRayTracingScene&&) = delete;
 
 	RhiOwnedResourceHandle Prepare(const PreparedRenderScene& preparedScene) noexcept;
-	void Build(RenderCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
+	void Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics = nullptr) noexcept;
 	void Clear() noexcept;
 
 	RayTracingExecutionFrontend GetExecutionFrontend() const noexcept { return m_executionFrontend; }

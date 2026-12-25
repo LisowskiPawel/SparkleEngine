@@ -8,7 +8,7 @@
 
 class RhiCaptureService;
 class RhiDescriptorService;
-class RenderDiagnostics;
+class RhiDiagnostics;
 class RhiInteropService;
 class RhiImGuiRenderer;
 class RhiPipelineService;
@@ -42,8 +42,8 @@ public:
 	RhiInteropService& GetInteropService() noexcept { return *m_interopService; }
 	const RhiInteropService& GetInteropService() const noexcept { return *m_interopService; }
 	RhiCaptureService& GetCaptureService() noexcept { return *m_captureService; }
-	RenderDiagnostics& GetDiagnostics() noexcept { return *m_diagnostics; }
-	const RenderDiagnostics& GetDiagnostics() const noexcept { return *m_diagnostics; }
+	RhiDiagnostics& GetDiagnostics() noexcept { return *m_diagnostics; }
+	const RhiDiagnostics& GetDiagnostics() const noexcept { return *m_diagnostics; }
 	RhiPresentationService& GetPresentationService() noexcept { return *m_presentationService; }
 	const RhiPresentationService& GetPresentationService() const noexcept { return *m_presentationService; }
 	RhiImGuiRenderer& GetImGuiRenderer() noexcept { return *m_imguiBackend; }
@@ -61,6 +61,6 @@ protected:
 	std::unique_ptr<RhiInteropService> m_interopService;
 	std::unique_ptr<RhiPresentationService> m_presentationService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
-	std::unique_ptr<RenderDiagnostics> m_diagnostics;
+	std::unique_ptr<RhiDiagnostics> m_diagnostics;
 	std::unique_ptr<RhiImGuiRenderer> m_imguiBackend;
 };

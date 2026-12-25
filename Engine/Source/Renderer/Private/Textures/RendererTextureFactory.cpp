@@ -2,7 +2,7 @@
 #include "Textures/RendererTextureFactory.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 #include "RHI/Public/Resources/RhiUploadService.h"
@@ -20,7 +20,7 @@ RendererTextureFactory::RendererTextureFactory(RhiResourceService& resourceServi
 {
 }
 
-RendererTexture RendererTextureFactory::Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RenderCommandList& commandList) const
+RendererTexture RendererTextureFactory::Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RhiCommandList& commandList) const
 {
 	const std::wstring debugName = texturePath.filename().wstring();
 

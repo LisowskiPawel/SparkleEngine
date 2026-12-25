@@ -11,7 +11,7 @@
 #include <vector>
 
 class MaterialCache;
-class RenderBindingSet;
+class RhiBindingSet;
 
 class RenderMaterialGeneration final
 {
@@ -40,7 +40,7 @@ private:
 	RenderMaterialGeneration(std::uint64_t generation, std::uint64_t sourceRevision, std::uint64_t textureRevision) noexcept;
 
 	std::vector<MaterialData> m_materials;
-	std::vector<std::unique_ptr<RenderBindingSet>> m_rasterTextureTables;
+	std::vector<std::unique_ptr<RhiBindingSet>> m_rasterTextureTables;
 	OwnedStructuredBuffer m_materialBuffer;
 	MaterialTextureTable m_textureTable;
 	std::uint64_t m_sourceRevision = 0u;

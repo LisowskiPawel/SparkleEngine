@@ -6,7 +6,6 @@
 #include "Scene/GpuScene/RenderGpuRayTracing.h"
 #include "Scene/Materials/RenderMaterialGeneration.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "View/RenderView.h"
 
 #include <array>
 
@@ -19,11 +18,11 @@ struct RenderGpuScene::Impl final
 	{
 	}
 
-	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
+	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 	{
 		RenderSceneGpuBindings& bindings = Frames[frameIndex % Frames.size()];
 		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
-		bindings.Geometry = GeometryBuffers.Update(preparedScene, view.meshBatches.RasterInstanceSlots, frameIndex);
+		bindings.Geometry = GeometryBuffers.Update(preparedScene, rasterInstanceSlots, frameIndex);
 		bindings.Materials = preparedScene.materialGeneration->GetMaterialBufferBinding();
 		bindings.RayTracing = RayTracing.Update(preparedScene);
 		return bindings;
@@ -51,9 +50,9 @@ RenderGpuScene::RenderGpuScene(RhiResourceService& resourceService, const GpuMes
 
 RenderGpuScene::~RenderGpuScene() noexcept = default;
 
-const RenderSceneGpuBindings& RenderGpuScene::Update(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex)
+const RenderSceneGpuBindings& RenderGpuScene::Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	return m_impl->Update(preparedScene, view, frameIndex);
+	return m_impl->Update(preparedScene, rasterInstanceSlots, frameIndex);
 }
 
 void RenderGpuScene::Reset() noexcept

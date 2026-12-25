@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Frame/RenderFrameGraphTargets.h"
-#include "Resources/FrameHistory.h"
+#include "Passes/RenderFrameGraphTargets.h"
+#include "Passes/FrameHistory.h"
 #include "Scene/GpuScene/RenderSceneFrameGraphResources.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
 

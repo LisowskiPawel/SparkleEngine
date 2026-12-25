@@ -4,6 +4,7 @@
 #include "Streamline/StreamlineDlssProvider.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "RHI/Public/Commands/RhiQueue.h"
+#include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
 #include <cstdint>
 #include <memory>
@@ -29,6 +30,7 @@ public:
 	void PollRetiredGenerations() noexcept;
 	void SetupFrame(const RenderView& view, std::uint64_t frameId);
 	RenderViewportExtent ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept;
+	bool HasTemporalResolve(RenderViewMode viewMode) const noexcept;
 
 	ImageProviderGraphKey GetFrameGraphKey() const noexcept;
 

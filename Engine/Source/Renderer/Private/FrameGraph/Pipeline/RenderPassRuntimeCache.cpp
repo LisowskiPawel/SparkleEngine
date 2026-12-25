@@ -2,13 +2,13 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
-#include "Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Pipeline/PipelineMaterialization.h"
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "FrameGraph/Pipeline/PipelineMaterialization.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "Assets/Public/Publication/FileSetPublication.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
@@ -29,25 +29,25 @@ namespace RenderPassRuntimeStorage
 	struct ComputeRuntime final
 	{
 		PassParameterLayout ParameterLayout;
-		std::unique_ptr<RenderBindingLayout> BindingLayout;
-		std::unique_ptr<RenderPipeline> Pipeline;
+		std::unique_ptr<RhiBindingLayout> BindingLayout;
+		std::unique_ptr<RhiPipeline> Pipeline;
 	};
 
 	struct RasterVariant final
 	{
 		// Fixed-function state and attachment formats; shaders and layout belong to the runtime.
 		GraphicsPipelineDesc State;
-		std::unique_ptr<RenderPipeline> Pipeline;
+		std::unique_ptr<RhiPipeline> Pipeline;
 	};
 
 	struct RasterRuntime final
 	{
 		PassParameterLayout ParameterLayout;
 		std::array<ResolvedShader, 2> Shaders;
-		std::unique_ptr<RenderBindingLayout> BindingLayout;
+		std::unique_ptr<RhiBindingLayout> BindingLayout;
 		std::vector<RasterVariant> Variants;
 
-		const RenderPipeline& AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state);
+		const RhiPipeline& AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state);
 	};
 
 	struct RayRuntime final
@@ -73,7 +73,7 @@ namespace RenderPassRuntimeStorage
 		const RayTracingPipelineRuntime& AddRayTracing(RenderHardwareInterface& hardware, const RayTracingPipelineComposition& composition);
 	};
 
-	const RenderPipeline& RasterRuntime::AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state)
+	const RhiPipeline& RasterRuntime::AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state)
 	{
 		const auto& shader = Shaders.front();
 		std::wstring debugName = Strings::ToWide(shader.Map->ResolveString(shader.Entry->ShaderName));
@@ -220,7 +220,8 @@ std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> RenderPassRuntimeCac
 	auto replacement = OpenGeneration(generation);
 	for (const auto& [type, runtime] : m_activeGeneration->Compute)
 	{
-		replacement->Compute.emplace(type, replacement->CreateCompute(m_renderHardwareInterface, GlobalShaderRegistry::RequireById(type)));
+		const ShaderRegistrationDesc& registration = GlobalShaderRegistry::RequireById(type);
+		replacement->Compute.emplace(type, replacement->CreateCompute(m_renderHardwareInterface, registration));
 	}
 	for (const auto& [types, runtime] : m_activeGeneration->Raster)
 	{
@@ -276,7 +277,8 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 			throw Diagnostics::Error(std::format("Shader '{}' is missing from the active-target global shader map.", registration.ShaderName));
 		}
 
-		const auto expectedSignature = BuildShaderParameterSignature(BuildShaderParameterLayout(registration));
+		const auto expectedLayout = BuildShaderParameterLayout(registration);
+		const auto expectedSignature = BuildShaderParameterSignature(expectedLayout);
 		const bool bIdentityMatches = generation.Map.ResolveString(entry->ShaderName) == registration.ShaderName && generation.Map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
 		const bool bMetadataMatches = entry->Stage == registration.Stage && entry->Features == registration.Features && entry->GetRayTracingMetadata() == registration.RayTracing;
 		if (!bIdentityMatches || !bMetadataMatches || entry->ParameterSignature != expectedSignature)

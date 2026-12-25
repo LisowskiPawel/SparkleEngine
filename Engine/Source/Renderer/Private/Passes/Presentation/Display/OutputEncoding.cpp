@@ -14,7 +14,8 @@ FrameGraphTextureHandle AddOutputEncodingPass(FrameGraph& graph, RenderViewportE
 	parameters->DisplayLinearColor = displayLinearColor;
 	parameters->EncodedColor = encodedColor;
 
-	graph.Dispatch<OutputEncodingCS>(parameters, ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u);
+	graph.Dispatch<OutputEncodingCS>(parameters, groupCount);
 
 	return encodedColor;
 }

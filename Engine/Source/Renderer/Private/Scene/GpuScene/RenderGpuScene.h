@@ -2,11 +2,11 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 class GpuMeshCache;
 class RhiResourceService;
 struct PreparedRenderScene;
-struct RenderView;
 struct RenderSceneGpuBindings;
 
 class RenderGpuScene final
@@ -18,7 +18,7 @@ public:
 	RenderGpuScene(const RenderGpuScene&) = delete;
 	RenderGpuScene& operator=(const RenderGpuScene&) = delete;
 
-	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, const RenderView& view, std::uint32_t frameIndex);
+	const RenderSceneGpuBindings& Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 	void Reset() noexcept;
 
 private:

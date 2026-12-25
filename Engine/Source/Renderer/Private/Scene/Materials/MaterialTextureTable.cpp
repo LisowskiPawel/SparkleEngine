@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
-#include "RHI/Public/Bindings/RenderBindingSet.h"
+#include "RHI/Public/Bindings/RhiBindingSet.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 
 #include <utility>
