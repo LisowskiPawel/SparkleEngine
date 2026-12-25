@@ -30,7 +30,7 @@ template <typename TShader> static auto& BuildRayTracingGBufferParameters(FrameG
 	return parameters;
 }
 
-void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, const RenderFrameGraphResources& resources)
+void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, const RenderFrameGraphResources& resources)
 {
 	AddRayTracingMaterialPass<RayTracingGBufferInlineCS, RayTracingGBufferRGS>(
 		graph,

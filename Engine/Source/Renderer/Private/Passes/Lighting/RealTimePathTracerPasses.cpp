@@ -4,7 +4,7 @@
 #include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/GBuffer/GBufferPasses.h"
-#include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
+#include "Passes/Lighting/Restir/Direct/RestirDirectLightingPasses.h"
 #include "Passes/Lighting/LightingComposite.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingPasses.h"
 #include "Passes/Lighting/Sky/Sky.h"
@@ -15,7 +15,7 @@ void AddRealTimePathTracerPasses(
 	FrameGraph& graph,
 	const RenderFrame& frame,
 	const RenderFrameGraphSettings& settings,
-	RenderRayTracingScene& rayTracingScene,
+	RayTracingScene& rayTracingScene,
 	GpuMeshCache& gpuMeshCache,
 	RenderFrameGraphResources& resources)
 {

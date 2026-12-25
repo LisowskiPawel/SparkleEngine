@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class RayTracingExecutionFrontend : std::uint8_t
+enum class RayTracingTraceMode : std::uint8_t
 {
 	None,
 	Inline,

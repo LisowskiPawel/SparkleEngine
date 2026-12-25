@@ -1,17 +1,17 @@
 #include "PCH.h"
 
-#include "Scene/RayTracing/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Scene/RayTracing/RayTracingBlasCache.h"
 #include "Scene/RayTracing/RayTracingTlasBuilder.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderRayTracingSceneLogger, "Renderer.RenderRayTracingScene");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderRayTracingSceneLogger, "Renderer.RayTracingScene");
 
-static RayTracingExecutionFrontend SelectExecutionFrontend(const RhiCapabilities& capabilities) noexcept
+static RayTracingTraceMode SelectExecutionFrontend(const RhiCapabilities& capabilities) noexcept
 {
 	const RhiRayTracingCapabilities& rayTracing = capabilities.RayTracing;
 	const auto& descriptorIndexing = capabilities.DescriptorIndexing;
@@ -19,31 +19,31 @@ static RayTracingExecutionFrontend SelectExecutionFrontend(const RhiCapabilities
 	const bool bSharedRequirements = rayTracing.bSupportsAccelerationStructure && bDescriptorIndexing;
 	if (bSharedRequirements && rayTracing.bSupportsRayTracingPipeline)
 	{
-		return RayTracingExecutionFrontend::Pipeline;
+		return RayTracingTraceMode::Pipeline;
 	}
 	if (bSharedRequirements && rayTracing.bSupportsInlineRayQuery)
 	{
-		return RayTracingExecutionFrontend::Inline;
+		return RayTracingTraceMode::Inline;
 	}
-	return RayTracingExecutionFrontend::None;
+	return RayTracingTraceMode::None;
 }
 
-RenderRayTracingScene::RenderRayTracingScene(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes) noexcept
+RayTracingScene::RayTracingScene(DynamicRhi& rhi, const GpuMeshCache& meshes) noexcept
 {
-	const RhiCapabilities& capabilities = renderHardwareInterface.GetCapabilities();
+	const RhiCapabilities& capabilities = rhi.GetCapabilities();
 	m_executionFrontend = SelectExecutionFrontend(capabilities);
 	if (!capabilities.RayTracing.bSupportsAccelerationStructure)
 	{
 		return;
 	}
 
-	m_blasCache = std::make_unique<RayTracingBlasCache>(renderHardwareInterface, meshes);
-	m_tlasBuilder = std::make_unique<RayTracingTlasBuilder>(renderHardwareInterface);
+	m_blasCache = std::make_unique<RayTracingBlasCache>(rhi, meshes);
+	m_tlasBuilder = std::make_unique<RayTracingTlasBuilder>(rhi);
 }
 
-RenderRayTracingScene::~RenderRayTracingScene() noexcept = default;
+RayTracingScene::~RayTracingScene() noexcept = default;
 
-RhiOwnedResourceHandle RenderRayTracingScene::Prepare(const PreparedRenderScene& preparedScene) noexcept
+RhiOwnedResourceHandle RayTracingScene::Prepare(const PreparedRenderScene& preparedScene) noexcept
 {
 	if (m_tlasBuilder == nullptr)
 	{
@@ -54,7 +54,7 @@ RhiOwnedResourceHandle RenderRayTracingScene::Prepare(const PreparedRenderScene&
 	return m_tlasBuilder->GetResource();
 }
 
-void RenderRayTracingScene::Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
+void RayTracingScene::Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
 {
 	if (m_blasCache == nullptr || m_tlasBuilder == nullptr)
 	{
@@ -68,7 +68,7 @@ void RenderRayTracingScene::Build(RhiCommandList& commandList, const PreparedRen
 	m_blasCache->EndFrame();
 }
 
-void RenderRayTracingScene::Clear() noexcept
+void RayTracingScene::Clear() noexcept
 {
 	if (m_tlasBuilder != nullptr)
 	{

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-struct RenderGpuRayTracingPayloads final
+struct RayTracingHitGeometry final
 {
 	std::vector<VertexData> Vertices;
 	std::vector<VertexSkinInfluenceData> SkinInfluences;

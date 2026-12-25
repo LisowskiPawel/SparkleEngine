@@ -1,19 +1,18 @@
-#include "FrameGraph/Pipeline/RayTracingPipelineRuntime.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineState.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "FrameGraph/Pipeline/PipelineMaterialization.h"
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/Pipeline/RhiPipelineService.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
 
 #include <algorithm>
 
 // Each shader is exported once, however many hit groups use it.
-static std::vector<const ShaderRegistrationDesc*> CollectShaders(const RayTracingPipelineComposition& composition)
+static std::vector<const ShaderRegistrationDesc*> CollectShaders(const RayTracingPipelineInitializer& composition)
 {
 	std::vector<const ShaderRegistrationDesc*> shaders;
 	const auto select = [&shaders](ShaderTypeId type)
@@ -26,7 +25,7 @@ static std::vector<const ShaderRegistrationDesc*> CollectShaders(const RayTracin
 	};
 	select(composition.GetRayGeneration());
 	std::ranges::for_each(composition.GetMissShaders(), select);
-	for (const RayTracingHitGroupComposition& group : composition.GetHitGroups())
+	for (const RayTracingHitGroupInitializer& group : composition.GetHitGroups())
 	{
 		select(group.ClosestHit);
 		if (group.AnyHit != 0)
@@ -37,29 +36,29 @@ static std::vector<const ShaderRegistrationDesc*> CollectShaders(const RayTracin
 	return shaders;
 }
 
-RayTracingPipelineRuntime::RayTracingPipelineRuntime(
-	RenderHardwareInterface& renderHardwareInterface,
+RayTracingPipelineState::RayTracingPipelineState(
+	DynamicRhi& rhi,
 	const GlobalShaderMap& map,
 	const CookedShaderLibrary& library,
 	ShaderTarget target,
 	std::uint64_t generation,
-	const RayTracingPipelineComposition& composition)
+	const RayTracingPipelineInitializer& composition)
 {
-	if (!renderHardwareInterface.GetCapabilities().RayTracing.bSupportsRayTracingPipeline)
+	if (!rhi.GetCapabilities().RayTracing.bSupportsRayTracingPipeline)
 	{
 		throw Diagnostics::Error("The active backend does not support ray-tracing pipelines.");
 	}
-	CreatePipeline(renderHardwareInterface, map, library, target, generation, composition);
-	CreateShaderTable(renderHardwareInterface, generation, composition);
+	CreatePipeline(rhi, map, library, target, generation, composition);
+	CreateShaderTable(rhi, generation, composition);
 }
 
-void RayTracingPipelineRuntime::CreatePipeline(
-	RenderHardwareInterface& renderHardwareInterface,
+void RayTracingPipelineState::CreatePipeline(
+	DynamicRhi& rhi,
 	const GlobalShaderMap& map,
 	const CookedShaderLibrary& library,
 	ShaderTarget target,
 	std::uint64_t generation,
-	const RayTracingPipelineComposition& composition)
+	const RayTracingPipelineInitializer& composition)
 {
 	const std::vector<const ShaderRegistrationDesc*> registrations = CollectShaders(composition);
 	// Export descriptors borrow these shader addresses through native pipeline creation.
@@ -68,12 +67,12 @@ void RayTracingPipelineRuntime::CreatePipeline(
 	std::vector<RhiRayTracingShaderExportDesc> exports;
 	for (const ShaderRegistrationDesc* registration : registrations)
 	{
-		shaders.push_back(PipelineMaterialization::ResolveShader(renderHardwareInterface, map, library, *registration, target));
+		shaders.push_back(PipelineMaterialization::ResolveShader(rhi, map, library, *registration, target));
 		exports.push_back({.Shader = &shaders.back(), .ExportName = registration->EntryPoint});
 	}
 
 	std::vector<RhiRayTracingHitGroupDesc> hitGroups;
-	for (const RayTracingHitGroupComposition& group : composition.GetHitGroups())
+	for (const RayTracingHitGroupInitializer& group : composition.GetHitGroups())
 	{
 		hitGroups.push_back(
 			{
@@ -86,9 +85,9 @@ void RayTracingPipelineRuntime::CreatePipeline(
 	const ShaderRegistrationDesc& rayGeneration = *registrations.front();
 	const std::wstring debugName = Strings::ToWide(rayGeneration.ShaderName);
 	m_parameterLayout = BuildShaderParameterLayout(rayGeneration);
-	m_bindingLayout = PipelineMaterialization::CreateBindingLayout(renderHardwareInterface, m_parameterLayout, shaders, false, debugName.c_str());
-	m_pipeline = renderHardwareInterface.GetPipelineService().CreateRayTracingPipeline(
-		RayTracingPipelineDesc{
+	m_bindingLayout = PipelineMaterialization::CreateBindingLayout(rhi, m_parameterLayout, shaders, false, debugName.c_str());
+	m_pipeline = rhi.CreateRayTracingPipeline(
+		RhiRayTracingPipelineDesc{
 			.GlobalBindingLayout = m_bindingLayout.get(),
 			.ShaderExports = exports,
 			.HitGroups = hitGroups,
@@ -100,7 +99,7 @@ void RayTracingPipelineRuntime::CreatePipeline(
 		});
 }
 
-void RayTracingPipelineRuntime::CreateShaderTable(RenderHardwareInterface& renderHardwareInterface, std::uint64_t generation, const RayTracingPipelineComposition& composition)
+void RayTracingPipelineState::CreateShaderTable(DynamicRhi& rhi, std::uint64_t generation, const RayTracingPipelineInitializer& composition)
 {
 	const ShaderRegistrationDesc& rayGeneration = GlobalShaderRegistry::RequireById(composition.GetRayGeneration());
 	const std::string_view rayGenerationExports[]{rayGeneration.EntryPoint};
@@ -110,14 +109,14 @@ void RayTracingPipelineRuntime::CreateShaderTable(RenderHardwareInterface& rende
 		missExports.push_back(GlobalShaderRegistry::RequireById(miss).EntryPoint);
 	}
 	std::vector<std::string_view> hitGroupExports;
-	for (const RayTracingHitGroupComposition& group : composition.GetHitGroups())
+	for (const RayTracingHitGroupInitializer& group : composition.GetHitGroups())
 	{
 		hitGroupExports.push_back(group.ExportName);
 	}
 
 	const std::wstring debugName = Strings::ToWide(rayGeneration.ShaderName);
-	m_shaderTable = renderHardwareInterface.GetRayTracingService().CreateRayTracingShaderTable(
-		RayTracingShaderTableDesc{
+	m_shaderTable = rhi.GetRayTracingService().CreateRayTracingShaderTable(
+		RhiRayTracingShaderTableDesc{
 			.Pipeline = m_pipeline.get(),
 			.RayGenerationExports = rayGenerationExports,
 			.MissExports = missExports,

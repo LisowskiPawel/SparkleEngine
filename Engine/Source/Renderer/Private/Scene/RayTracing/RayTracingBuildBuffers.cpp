@@ -2,7 +2,7 @@
 #include "Scene/RayTracing/RayTracingBuildBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
@@ -13,11 +13,11 @@ static std::uint64_t AlignBufferSize(std::uint64_t size, std::uint64_t alignment
 	return alignment ? MathUtils::AlignUp(size, alignment) : size;
 }
 
-bool RayTracingBuildBuffers::Prepare(RenderHardwareInterface& hardware, ERhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
+bool RayTracingBuildBuffers::Prepare(DynamicRhi& hardware, RhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
 {
 	const bool bReplaceScratch = !Scratch || m_scratchCapacity < scratchBytes;
 	const bool bReplaceStructure = !Structure || m_structureCapacity < structureBytes;
-	const bool bBottomLevel = type == ERhiRayTracingAccelerationStructureType::BottomLevel;
+	const bool bBottomLevel = type == RhiRayTracingAccelerationStructureType::BottomLevel;
 	auto& resources = hardware.GetResourceService();
 	auto& rayTracing = hardware.GetRayTracingService();
 	const auto& capabilities = hardware.GetCapabilities().RayTracing;
@@ -47,7 +47,7 @@ bool RayTracingBuildBuffers::Prepare(RenderHardwareInterface& hardware, ERhiRayT
 	return bReplaceStructure;
 }
 
-void RayTracingBuildBuffers::Release(RenderHardwareInterface& hardware) noexcept
+void RayTracingBuildBuffers::Release(DynamicRhi& hardware) noexcept
 {
 	auto& resources = hardware.GetResourceService();
 	resources.ReleaseOwnedResource(Scratch);

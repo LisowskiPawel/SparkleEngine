@@ -5,7 +5,7 @@ struct RenderFrame;
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
-class RenderRayTracingScene;
+class RayTracingScene;
 struct RenderFrameGraphResources;
 
-void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, const RenderFrameGraphResources& resources);
+void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, const RenderFrameGraphResources& resources);

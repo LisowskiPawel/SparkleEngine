@@ -2,14 +2,14 @@
 
 #include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
+#include "Passes/Lighting/Restir/Indirect/IndirectLightingCVars.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuidesShader.h"
 #include "Providers/RayReconstructionSettings.h"
 #include "Passes/SceneShaderParameters.h"
 
 void AddRayReconstructionSurfaceGuidesPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
 {
-	if (!ShouldUseRayReconstruction(frame.View.viewMode) || IsIndirectLightingAdmitted())
+	if (!ShouldUseRayReconstruction(frame.View.viewMode) || IsIndirectLightingEnabled())
 	{
 		return;
 	}

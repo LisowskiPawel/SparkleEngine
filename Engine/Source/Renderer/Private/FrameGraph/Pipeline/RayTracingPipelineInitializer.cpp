@@ -1,4 +1,4 @@
-#include "FrameGraph/Pipeline/RayTracingPipelineComposition.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineInitializer.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -19,7 +19,7 @@ static const ShaderRegistrationDesc& RequireShader(ShaderTypeId type, ShaderStag
 	return registration;
 }
 
-RayTracingPipelineComposition::RayTracingPipelineComposition(ShaderTypeId rayGeneration, std::vector<ShaderTypeId> missShaders, std::vector<RayTracingHitGroupComposition> hitGroups) :
+RayTracingPipelineInitializer::RayTracingPipelineInitializer(ShaderTypeId rayGeneration, std::vector<ShaderTypeId> missShaders, std::vector<RayTracingHitGroupInitializer> hitGroups) :
 	m_rayGeneration(rayGeneration),
 	m_missShaders(std::move(missShaders)),
 	m_hitGroups(std::move(hitGroups))
@@ -34,7 +34,7 @@ RayTracingPipelineComposition::RayTracingPipelineComposition(ShaderTypeId rayGen
 	{
 		RequireShader(miss, ShaderStage::Miss, exports);
 	}
-	for (const RayTracingHitGroupComposition& group : m_hitGroups)
+	for (const RayTracingHitGroupInitializer& group : m_hitGroups)
 	{
 		RequireShader(group.ClosestHit, ShaderStage::ClosestHit, exports);
 		if (group.AnyHit != 0)
@@ -42,7 +42,7 @@ RayTracingPipelineComposition::RayTracingPipelineComposition(ShaderTypeId rayGen
 			RequireShader(group.AnyHit, ShaderStage::AnyHit, exports);
 		}
 	}
-	for (const RayTracingHitGroupComposition& group : m_hitGroups)
+	for (const RayTracingHitGroupInitializer& group : m_hitGroups)
 	{
 		if (group.ExportName.empty() || !exports.emplace(group.ExportName, 0).second)
 		{

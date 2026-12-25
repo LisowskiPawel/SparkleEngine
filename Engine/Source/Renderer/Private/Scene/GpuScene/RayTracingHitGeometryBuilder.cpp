@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Scene/GpuScene/RenderGpuRayTracingPayloadBuilder.h"
+#include "Scene/GpuScene/RayTracingHitGeometryBuilder.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMesh.h"
@@ -10,11 +10,11 @@
 #include <limits>
 #include <unordered_map>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuRayTracingPayloadBuilderLogger, "Renderer.RenderGpuRayTracingPayloadBuilder");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuRayTracingPayloadBuilderLogger, "Renderer.RayTracingHitGeometryBuilder");
 
 using MeshHitDataOffsets = std::unordered_map<const GpuMesh*, RayTracingHitInstance>;
 
-static RayTracingHitInstance ResolveMeshOffsets(MeshHitDataOffsets& meshOffsets, const GpuMesh& mesh, RenderGpuRayTracingPayloads& payloads)
+static RayTracingHitInstance ResolveMeshOffsets(MeshHitDataOffsets& meshOffsets, const GpuMesh& mesh, RayTracingHitGeometry& payloads)
 {
 	if (const auto existing = meshOffsets.find(&mesh); existing != meshOffsets.end())
 	{
@@ -57,7 +57,7 @@ static RayTracingHitInstance ResolveMeshOffsets(MeshHitDataOffsets& meshOffsets,
 static void AppendInstance(
 	const PreparedRenderPrimitive& primitive,
 	const GpuMeshCache& meshes,
-	RenderGpuRayTracingPayloads& payloads,
+	RayTracingHitGeometry& payloads,
 	MeshHitDataOffsets& meshOffsets)
 {
 	const MeshDraw& draw = primitive.Draw;
@@ -74,9 +74,9 @@ static void AppendInstance(
 	payloads.Instances[primitive.Object.GetValue()] = ResolveMeshOffsets(meshOffsets, *gpuMesh, payloads);
 }
 
-RenderGpuRayTracingPayloads BuildRenderGpuRayTracingPayloads(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes)
+RayTracingHitGeometry BuildRayTracingHitGeometry(const PreparedRenderScene& preparedScene, const GpuMeshCache& meshes)
 {
-	RenderGpuRayTracingPayloads payloads;
+	RayTracingHitGeometry payloads;
 	const auto& primitives = preparedScene.primitives;
 	if (primitives.empty())
 	{

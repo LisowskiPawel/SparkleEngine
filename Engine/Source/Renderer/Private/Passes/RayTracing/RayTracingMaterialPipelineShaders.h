@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 #include "Passes/RayTracing/RayTracingShaderFeatureFlags.h"
 
 class RayTracingMaterialMiss final : public GlobalShader<RayTracingMaterialMiss>

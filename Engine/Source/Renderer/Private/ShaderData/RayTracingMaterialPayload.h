@@ -1,6 +1,8 @@
+// What a material hit reports back along a ray, and the pipeline limits that follow from it.
+
 #pragma once
 
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 
 #include <cstdint>
 

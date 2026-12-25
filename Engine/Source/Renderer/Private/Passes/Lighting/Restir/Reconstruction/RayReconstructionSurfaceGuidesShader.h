@@ -4,7 +4,7 @@
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 class RayReconstructionSurfaceGuidesCS final : public GlobalShader<RayReconstructionSurfaceGuidesCS>
 {

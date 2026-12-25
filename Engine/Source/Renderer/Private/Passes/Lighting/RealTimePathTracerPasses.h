@@ -4,7 +4,7 @@ struct RenderFrame;
 
 class FrameGraph;
 class GpuMeshCache;
-class RenderRayTracingScene;
+class RayTracingScene;
 struct RenderFrameGraphResources;
 struct RenderFrameGraphSettings;
 
@@ -12,6 +12,6 @@ void AddRealTimePathTracerPasses(
 	FrameGraph& graph,
 	const RenderFrame& frame,
 	const RenderFrameGraphSettings& settings,
-	RenderRayTracingScene& rayTracingScene,
+	RayTracingScene& rayTracingScene,
 	GpuMeshCache& gpuMeshCache,
 	RenderFrameGraphResources& resources);

@@ -1,17 +1,17 @@
 #include "PCH.h"
-#include "Passes/Scene/RayTracingScenePass.h"
+#include "Passes/RayTracing/RayTracingScenePass.h"
 
 #include "Passes/RenderFrame.h"
 #include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 
 static constexpr std::string_view RayTracingSceneBuildPassName = "RayTracingSceneBuild";
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingSceneFrameGraphLogger, "Renderer.RayTracingSceneFrameGraph");
 
-void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
 	const bool bMissingMaterials = !frame.PreparedScene.primitives.empty() && frame.PreparedScene.materials.empty();
 	if (bMissingMaterials)
@@ -24,7 +24,7 @@ void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RenderR
 
 	graph.AddPass(
 		RayTracingSceneBuildPassName,
-		EFrameGraphPassKind::Compute,
+		FrameGraphPassKind::Compute,
 		[sceneTlas](PassResourceBuilder& resourceBuilder) { resourceBuilder.DeclareUsage(sceneTlas, ResourceUsage::AccelerationStructureBuild, "SceneTlas"); },
 		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRhiCommandList(), frame.PreparedScene, &context.Diagnostics); });
 }

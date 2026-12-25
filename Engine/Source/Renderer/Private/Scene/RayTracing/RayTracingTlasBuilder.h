@@ -7,7 +7,7 @@
 #include <optional>
 
 class RhiCommandList;
-class RenderHardwareInterface;
+class DynamicRhi;
 class PassExecutionDiagnostics;
 class RayTracingBlasCache;
 struct MeshDraw;
@@ -16,7 +16,7 @@ struct PreparedRenderScene;
 class RayTracingTlasBuilder final
 {
 public:
-	explicit RayTracingTlasBuilder(RenderHardwareInterface& renderHardwareInterface) noexcept;
+	explicit RayTracingTlasBuilder(DynamicRhi& rhi) noexcept;
 	~RayTracingTlasBuilder() noexcept;
 
 	RayTracingTlasBuilder(const RayTracingTlasBuilder&) = delete;
@@ -34,8 +34,8 @@ public:
 private:
 	struct BuildState;
 
-	static ERhiTlasBuildFlags ResolveTlasBuildFlags(RenderHardwareInterface& renderHardwareInterface) noexcept;
-	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, ERhiTlasBuildFlags buildFlags) noexcept;
+	static RhiTlasBuildFlags ResolveTlasBuildFlags(DynamicRhi& rhi) noexcept;
+	static std::uint64_t ResolveScratchSize(const RhiRayTracingAccelerationStructurePrebuildInfo& prebuildInfo, RhiTlasBuildFlags buildFlags) noexcept;
 	static RhiRayTracingInstanceFlags ResolveInstanceFlags(const PreparedRenderScene& preparedScene, const MeshDraw& draw) noexcept;
 	static void CollectInstances(
 		RhiCommandList& commandList,
@@ -45,9 +45,9 @@ private:
 		BuildState& state) noexcept;
 	void PrepareBuild(BuildState& state) noexcept;
 	void RecordBuild(RhiCommandList& commandList, const BuildState& state, PassExecutionDiagnostics* diagnostics) const noexcept;
-	RhiRayTracingAccelerationStructurePrebuildInfo EnsureResources(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) noexcept;
+	RhiRayTracingAccelerationStructurePrebuildInfo EnsureResources(std::uint32_t instanceCount, RhiTlasBuildFlags buildFlags) noexcept;
 
-	RenderHardwareInterface& m_renderHardwareInterface;
+	DynamicRhi& m_rhi;
 	RhiOwnedResourceHandle m_instanceBuffer = {};
 	RayTracingBuildBuffers m_buffers;
 	bool m_bResourcesAllowUpdate = false;

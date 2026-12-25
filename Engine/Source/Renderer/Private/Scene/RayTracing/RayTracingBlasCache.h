@@ -15,7 +15,7 @@ class GpuMesh;
 class GpuMeshCache;
 class PassExecutionDiagnostics;
 class RhiCommandList;
-class RenderHardwareInterface;
+class DynamicRhi;
 struct MeshDraw;
 struct PreparedRenderScene;
 
@@ -31,7 +31,7 @@ public:
 		bool IsValid() const noexcept;
 	};
 
-	RayTracingBlasCache(RenderHardwareInterface& renderHardwareInterface, const GpuMeshCache& meshes) noexcept;
+	RayTracingBlasCache(DynamicRhi& rhi, const GpuMeshCache& meshes) noexcept;
 	~RayTracingBlasCache() noexcept;
 
 	RayTracingBlasCache(const RayTracingBlasCache&) = delete;
@@ -72,7 +72,7 @@ private:
 	void ReplaceDynamicVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept;
 	BlasHandle BuildHandle(const Entry& entry) const noexcept;
 
-	RenderHardwareInterface& m_renderHardwareInterface;
+	DynamicRhi& m_rhi;
 	const GpuMeshCache& m_meshes;
 	std::map<EntryKey, Entry> m_entries;
 	std::vector<DirectX::XMFLOAT3> m_skinnedPositionScratch;

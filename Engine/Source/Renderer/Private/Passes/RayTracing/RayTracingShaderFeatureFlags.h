@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 
 #include <cstdint>
 

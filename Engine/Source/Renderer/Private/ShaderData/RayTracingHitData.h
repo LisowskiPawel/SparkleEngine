@@ -1,3 +1,5 @@
+// What a ray-tracing hit shader needs to find the geometry it struck.
+
 #pragma once
 
 #include "Assets/Public/Scene/Meshes/MeshData.h"
