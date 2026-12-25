@@ -1,4 +1,5 @@
-#include "Assets/Public/Cooked/CookedSceneManifest.h"
+// Builds Ozz skeletons and joint tables from the imported skeletons of one scene.
+
 
 #include "Skeletons/CookedSceneSkeletonBuilder.h"
 
@@ -64,13 +65,13 @@ namespace CookedSceneSkeletonBuilder
 		std::uint32_t jointCount = 0;
 		for (std::uint32_t joint = 0; joint < importedSkeleton.joints.size(); ++joint)
 		{
-			if (importedSkeleton.joints[joint].parentJointIndex == Assets::kInvalidCookedSkeletonJointIndex)
+			if (importedSkeleton.joints[joint].parentJointIndex == Assets::kInvalidSkeletonJointIndex)
 			{
 				AppendEvaluationBranch(importedSkeleton, joint, raw.roots, jointCount, asset);
 			}
 		}
 		// With in-range parents, any joint unreachable from a root belongs to a cyclic branch.
-		const bool bCyclicHierarchy = std::ranges::any_of(asset.joints, [](const auto& joint) { return joint.evaluationJointIndex == Assets::kInvalidCookedSkeletonJointIndex; });
+		const bool bCyclicHierarchy = std::ranges::any_of(asset.joints, [](const auto& joint) { return joint.evaluationJointIndex == Assets::kInvalidSkeletonJointIndex; });
 		if (bCyclicHierarchy)
 		{
 			throw Diagnostics::Error(std::format("Imported skin {} has a cyclic joint hierarchy.", importedSkeleton.sourceSkinIndex));
@@ -96,7 +97,7 @@ namespace CookedSceneSkeletonBuilder
 				skeletonAsset.joints.push_back({.sourceNodeIndex = joint.sourceNodeIndex, .inverseBindMatrix = joint.inverseBindMatrix});
 			}
 			PrepareEvaluationSkeleton(importedSkeleton, skeletonAsset);
-			outBuild.manifest.skeletonRefs.push_back(skeletonAsset.assetId);
+			outBuild.scene.skeletonRefs.push_back(skeletonAsset.assetId);
 		}
 	}
 }

@@ -1,3 +1,5 @@
+// Records the inputs and products of a cook so the next run can tell what is stale.
+
 #include "Planning/CookDependencies.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -122,17 +124,17 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 	}
 }
 
-void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPublisher& publisher, std::size_t first, std::size_t end)
+void RecordCookOutputs(CookDependencies& dependencies, const Files::StagedFileSet& files, std::size_t first, std::size_t end)
 {
 	for (auto index = first; index < end; ++index)
 	{
-		const auto& file = publisher.GetStagedFile(index);
+		const auto& file = files.GetFile(index);
 		const auto state = ObserveCookFile(file.StagedPath);
 		if (!state.written)
 		{
 			throw Diagnostics::Error("Cook did not stage an expected output.");
 		}
-		dependencies.products.insert_or_assign(Paths::Normalize(file.PublishedPath), state);
+		dependencies.products.insert_or_assign(Paths::Normalize(file.FinalPath), state);
 	}
 }
 

@@ -1,3 +1,5 @@
+// Entry point of the editor product, with the project's shader compile action.
+
 #pragma once
 
 #include "Application/Public/ApplicationAPI.h"

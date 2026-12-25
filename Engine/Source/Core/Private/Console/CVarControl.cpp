@@ -1,3 +1,5 @@
+// Executes one console-variable control request: a list, a query or an all-or-nothing batch of assignments.
+
 #include "Core/Public/Console/CVarControl.h"
 #include "Core/Public/Console/CVar.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -22,6 +24,7 @@ static CVarControlResult ListCVars(std::string_view filter)
 			result.Values.push_back(ReadCVar(*variable));
 		}
 	}
+
 	return result;
 }
 
@@ -36,9 +39,9 @@ CVarControlResult ExecuteCVarControl(const CVarControlRequest& request)
 	const bool bSet = request.Operation == CVarControlOperation::Set;
 	std::vector<ConsoleVariableBase*> variables;
 	variables.reserve(request.Entries.size());
-	for (const auto& entry : request.Entries)
+	for (const CVarControlEntry& entry : request.Entries)
 	{
-		auto* variable = ConsoleVariableBase::Find(entry.Name);
+		ConsoleVariableBase* variable = ConsoleVariableBase::Find(entry.Name);
 		if (variable == nullptr)
 		{
 			return {.Error = "unknown CVar: " + entry.Name};
@@ -47,6 +50,7 @@ CVarControlResult ExecuteCVarControl(const CVarControlRequest& request)
 		{
 			return {.Error = "failed to set " + entry.Name + ": " + error};
 		}
+
 		variables.push_back(variable);
 	}
 
@@ -58,7 +62,9 @@ CVarControlResult ExecuteCVarControl(const CVarControlRequest& request)
 		{
 			variables[index]->AssignValue(request.Entries[index].Value);
 		}
+
 		result.Values.push_back(ReadCVar(*variables[index]));
 	}
+
 	return result;
 }

@@ -1,3 +1,5 @@
+// Declares the exception type for failures reported to the caller with a readable message.
+
 #pragma once
 
 #include <stdexcept>

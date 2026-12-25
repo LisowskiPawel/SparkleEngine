@@ -1,3 +1,5 @@
+// Declares the console-variable control request and result that carry list, query and set operations across threads.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

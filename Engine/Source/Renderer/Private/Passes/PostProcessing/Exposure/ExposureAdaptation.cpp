@@ -3,13 +3,13 @@
 #include "Passes/RenderFrame.h"
 #include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/PostProcessing/Exposure/ExposureShader.h"
+#include "Passes/PostProcessing/Exposure/ExposureAdaptationShader.h"
 #include "ShaderData/FrameUniformData.h"
 #include "View/RenderView.h"
 
 void AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
 {
-	auto& parameters = graph.AllocParameters<ExposureCS>();
+	auto& parameters = graph.AllocParameters<ExposureAdaptationCS>();
 	parameters->LuminanceMoments = luminanceMoments;
 	parameters->PreviousExposureTexture = resources.History.Exposure.Previous;
 	parameters->ExposureHistoryTexture = resources.History.Exposure.Current;
@@ -28,5 +28,5 @@ void AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, Fram
 
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 
-	graph.Dispatch<ExposureCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, ERhiQueueType::Compute);
+	graph.Dispatch<ExposureAdaptationCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, RhiQueueType::Compute);
 }

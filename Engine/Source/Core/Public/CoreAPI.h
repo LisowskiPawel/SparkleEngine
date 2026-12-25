@@ -1,3 +1,5 @@
+// Defines the SparkleCore DLL export and import macro.
+
 #pragma once
 
 #ifdef SPARKLE_CORE_EXPORTS

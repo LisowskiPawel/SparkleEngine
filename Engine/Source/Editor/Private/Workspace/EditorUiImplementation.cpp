@@ -1,18 +1,20 @@
+// Constructs the editor panels from the host services and forwards the public EditorUi calls to them.
+
 #include "Workspace/EditorUiImplementation.h"
 
 #include <utility>
 
 EditorUi::EditorUi(EditorHostServices hostServices) :
-	m_implementation(std::make_unique<Implementation>(std::move(hostServices)))
+	m_implementation(std::make_unique<EditorUiImplementation>(std::move(hostServices)))
 {
 }
 
 EditorUi::~EditorUi() noexcept = default;
 
-RenderViewCameraData EditorUi::UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds)
+RenderViewCameraData EditorUi::UpdateViewportCamera(float deltaSeconds)
 {
 	m_implementation->m_scene.Refresh();
-	return m_implementation->m_viewportPanel.UpdateCamera(m_implementation->m_scene.GetWorld(), intent, deltaSeconds);
+	return m_implementation->m_viewportPanel.UpdateCamera(m_implementation->m_scene.GetWorld(), deltaSeconds);
 }
 
 void EditorUi::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
@@ -34,7 +36,7 @@ EditorFrame EditorUi::BuildFrame(const ViewportPresentationSnapshot& presentatio
 	return m_implementation->BuildFrame(presentation);
 }
 
-EditorUi::Implementation::Implementation(EditorHostServices hostServices) :
+EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) :
 	m_imguiContext(hostServices.HostWindow),
 	m_consoleVariables(std::move(hostServices.ConsoleVariables)),
 	m_consolePanel(
@@ -49,9 +51,9 @@ EditorUi::Implementation::Implementation(EditorHostServices hostServices) :
 			}
 		}),
 	m_scene(std::move(hostServices.AcquireWorldReadView), std::move(hostServices.SubmitWorldEdit)),
-	m_settingsPanel(std::move(hostServices.SubmitRenderingSettings), std::move(hostServices.CaptureRenderingSettings), std::move(hostServices.RequestRestart)),
+	m_settingsPanel(m_consoleVariables, std::move(hostServices.RequestRestart)),
 	m_sceneOutlinerPanel(m_scene),
-	m_viewportPanel(m_settingsPanel.GetState(), m_consoleVariables, std::move(hostServices.ExternalCapture)),
+	m_viewportPanel(hostServices.Input, m_consoleVariables, std::move(hostServices.ExternalCapture)),
 	m_levelSession(hostServices.Levels),
 	m_window(hostServices.HostWindow),
 	m_inputSystem(hostServices.Input)

@@ -1,6 +1,8 @@
+// Records the inputs and products of a cook so the next run can tell what is stale.
+
 #pragma once
 
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/StagedFileSet.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -37,5 +39,5 @@ CookFiles ObserveCookTools(const std::filesystem::path& worker, std::int64_t obs
 bool CookInputsCurrent(const CookFiles& inputs);
 bool CookProductCurrent(const std::filesystem::path& path, const CookDependencies& dependencies);
 std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path& path);
-void RecordCookOutputs(CookDependencies& dependencies, const Files::FileSetPublisher& publisher, std::size_t first, std::size_t end);
+void RecordCookOutputs(CookDependencies& dependencies, const Files::StagedFileSet& files, std::size_t first, std::size_t end);
 void WriteCookDependencies(const std::filesystem::path& path, const CookDependencies& dependencies);

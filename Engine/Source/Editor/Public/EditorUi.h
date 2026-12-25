@@ -1,3 +1,5 @@
+// The editor UI as its host sees it: built each frame from host services into a UI render packet and a viewport request.
+
 #pragma once
 
 #include "Core/Public/Console/CVarControl.h"
@@ -5,12 +7,10 @@
 
 #include "Editor/Public/EditorAPI.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 #include "Editor/Public/ExternalCapture/EditorExternalCaptureCommands.h"
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/World/WorldEditCommand.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 
@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 
+class EditorUiImplementation;
 class InputSystem;
 class LevelSession;
 class Window;
@@ -27,8 +28,6 @@ struct EditorHostServices final
 	LevelSession& Levels;
 	std::function<WorldReadView()> AcquireWorldReadView;
 	std::function<WorldEditResult(WorldEditPayload, std::uint64_t)> SubmitWorldEdit;
-	std::function<void(EngineRenderingSettingsState)> SubmitRenderingSettings;
-	std::function<EngineRenderingSettingsState()> CaptureRenderingSettings;
 	CVarControlExecutor ConsoleVariables;
 	std::function<ConsoleOutputRecord(bool)> CompileShaders;
 	std::function<void()> RequestRestart;
@@ -56,12 +55,11 @@ public:
 	EditorUi(EditorUi&&) = delete;
 	EditorUi& operator=(EditorUi&&) = delete;
 
-	RenderViewCameraData UpdateViewportCamera(const CameraInputIntent& intent, float deltaSeconds);
+	RenderViewCameraData UpdateViewportCamera(float deltaSeconds);
 	void AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole = false);
 	bool ConsumeShaderReloadRequest() noexcept;
 	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 
 private:
-	class Implementation;
-	std::unique_ptr<Implementation> m_implementation;
+	std::unique_ptr<EditorUiImplementation> m_implementation;
 };

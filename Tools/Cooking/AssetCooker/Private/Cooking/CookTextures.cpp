@@ -1,7 +1,10 @@
+// Cooks the textures whose source, request or tool changed and commits them together.
+
 #include "Cooking/AssetCookStages.h"
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
+#include "Core/Public/Files/StagedFileSet.h"
 #include "Cooking/BuildTextureCookRequests.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -29,7 +32,7 @@ static std::optional<AcceptedTextures> ReadAcceptedTextures(const std::filesyste
 {
 	try
 	{
-		const Files::FileSetReadScope accepted(cache);
+		const Files::DirectoryReadLock accepted(cache);
 		auto dependencies = ReadCookDependencies(cache / kDependenciesFile);
 		const auto requestPath = cache / kRequestsFile;
 		const bool bSameTools = dependencies && dependencies->tools == tools;
@@ -63,7 +66,7 @@ static bool CanReuseProduct(const AcceptedTextures& accepted, const TextureCookR
 	}
 	try
 	{
-		const Files::FileSetReadScope published(output.parent_path());
+		const Files::DirectoryReadLock committed(output.parent_path());
 		return CookProductCurrent(output, accepted.dependencies);
 	}
 	catch (const Diagnostics::Error&)
@@ -131,7 +134,7 @@ static void RequireCurrent(const CookDependencies& dependencies, const std::opti
 	const bool bInputsCurrent = CookInputsCurrent(dependencies.inputs) && CookInputsCurrent(dependencies.textureSources);
 	if (!bInputsCurrent || ObserveCookTools(worker, observedBefore) != dependencies.tools)
 	{
-		throw Diagnostics::Error("Texture cook dependencies changed before publication.");
+		throw Diagnostics::Error("Texture cook dependencies changed before commit.");
 	}
 	for (const auto& product : dependencies.products)
 	{
@@ -142,7 +145,7 @@ static void RequireCurrent(const CookDependencies& dependencies, const std::opti
 	}
 }
 
-static void CookAndPublish(
+static void CookAndCommit(
 	const ShowcaseCookPlan& plan,
 	const std::filesystem::path& cache,
 	const std::filesystem::path& worker,
@@ -160,15 +163,15 @@ static void CookAndPublish(
 		roots.push_back(request.outputPath.parent_path());
 		inputs.push_back(request.sourcePath);
 	}
-	Files::FileSetPublisher publisher(roots, inputs);
+	Files::StagedFileSet files(roots, inputs);
 	for (std::size_t index = 0; index < stale.size(); ++index)
 	{
 		auto& output = stale[index].outputPath;
-		output = publisher.ReservePreparedFile({scratch.GetPath() / std::format("{}.stex", index), output}).StagedPath;
+		output = files.AddStagedFile({scratch.GetPath() / std::format("{}.stex", index), output}).StagedPath;
 	}
-	const auto requestsFile = publisher.StageFile(cache / kRequestsFile);
-	const auto productCount = publisher.GetStagedFileCount();
-	const auto dependenciesFile = publisher.StageFile(cache / kDependenciesFile);
+	const auto requestsFile = files.StageFile(cache / kRequestsFile);
+	const auto productCount = files.GetFileCount();
+	const auto dependenciesFile = files.StageFile(cache / kDependenciesFile);
 	if (!stale.empty())
 	{
 		WriteTextureCookRequestList(workerRequests, stale);
@@ -178,9 +181,9 @@ static void CookAndPublish(
 	ToolConsole::Progress("Finalizing textures...");
 	RequireCurrent(dependencies, accepted, worker, plan.observedBefore);
 	WriteTextureCookRequestList(requestsFile.StagedPath, requests);
-	RecordCookOutputs(dependencies, publisher, 0, productCount);
+	RecordCookOutputs(dependencies, files, 0, productCount);
 	WriteCookDependencies(dependenciesFile.StagedPath, dependencies);
-	publisher.Publish();
+	files.Commit();
 }
 
 void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scratch, const std::filesystem::path& worker)
@@ -195,6 +198,6 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& scr
 	ToolConsole::Progress(std::format("Textures to cook: {} of {} requested.", stale.size(), requests.size()));
 	if (!bReuseRequests || !stale.empty())
 	{
-		CookAndPublish(plan, cache, worker, accepted, requests, std::move(stale), dependencies);
+		CookAndCommit(plan, cache, worker, accepted, requests, std::move(stale), dependencies);
 	}
 }

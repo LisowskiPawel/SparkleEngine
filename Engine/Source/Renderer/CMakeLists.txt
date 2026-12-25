@@ -1,3 +1,5 @@
+# Builds the renderer module with its shader registrations and Streamline providers.
+
 sparkle_collect_module_sources(sources)
 include(CMake/ShaderRegistrations.cmake)
 include(CMake/NvidiaStreamlineProviders.cmake)

@@ -2,7 +2,7 @@
 
 [Goals](Goals.md) | [Developer guide](Engineering.md)
 
-These conventions apply to project C++ and shaders. [.clang-format](../.clang-format), [.clang-tidy](../.clang-tidy) and
+These conventions apply to every project file: C++, shaders, CMake and scripts. The rules on responsibility, orchestration, state, naming, comments and footprint are language-independent; the syntax rules are stated for C++ and apply to shaders where the construct exists. [.clang-format](../.clang-format), [.clang-tidy](../.clang-tidy) and
 module CMake define the mechanical settings. [CodeStyle.ps1](../Tools/Support/CodeStyle/CodeStyle.ps1) runs the
 formatter; naming, decision complexity, braces and logical paragraphs are reviewed with the code.
 
@@ -48,7 +48,7 @@ const auto captureRequest = BuildCaptureRequest(
 	outputDirectory);
 ```
 
-Shorten or name an expression if its head alone exceeds 200 columns. Prepare meaningful inputs/results before consuming calls. Simple member access, inexpensive `data()/size()`, casts and `std::move` may remain inline when clear.
+Shorten or name an expression if its head alone exceeds 200 columns. Prepare meaningful inputs/results before consuming calls; a `return` names a value or a short expression, not a multi-line computation. Simple member access, inexpensive `data()/size()`, casts and `std::move` may remain inline when clear.
 
 Prefer one meaningfully named `const bool` per independent check in a compound condition. Compose those booleans in the final `if`, such as `if (bHasPendingSave && bCanWrite)`. Name an intermediate decision when the composition needs more than two terms. A simple single predicate, handle check or scalar comparison can stay in the `if`.
 
@@ -62,7 +62,7 @@ Use typed settings as supplied. State their units and supported ranges at the co
 
 ## C++ structure
 
-Use `nullptr`, scoped enums, explicit constructors, domain values and designated initialization where clear. Use `final` for concrete classes and `noexcept` only for a real no-throw contract. Prefer direct typed code over unnecessary macros, reflection, type erasure or metaprogramming. Use a domain enum/value instead of boolean mode combinations. Classes/structs have at most one direct base.
+Use `nullptr`, scoped enums, explicit constructors, domain values and designated initialization where clear. Use `final` for concrete classes and `noexcept` only for a real no-throw contract. Prefer direct typed code over unnecessary macros, reflection, type erasure or metaprogramming. Use a domain enum/value instead of boolean mode combinations. A flag is a `bool`; an integer flag exists only in a byte layout shared with a shader or a file and is converted at that boundary. Classes/structs have at most one direct base.
 
 Use `auto` when the type is stated or evident on the same line (a cast, `std::make_unique`, an iterator, a lambda, a structured binding) or cannot be spelled. Spell the type when the reader would otherwise have to open another file to learn what a call returns.
 
@@ -120,7 +120,7 @@ A macro serves a build, export or preprocessor requirement, or declares a shader
 
 ### System boundaries and state
 
-A system lives in one folder with a thin `Public` surface and its implementation in `Private`; removing the system means deleting that folder and the calls into it. A system does one job. A class that collects unrelated services because several callers need them is split by owner, and its name states the one thing it owns.
+A system lives in one folder with a thin `Public` surface and its implementation in `Private`; removing the system means deleting that folder and the calls into it. Adding one more asset kind, pass, setting or client declares it in its own folder and edits no shared list, so the structure holds as the engine grows. A system does one job. A class that collects unrelated services because several callers need them is split by owner, and its name states the one thing it owns.
 
 Shared services expose only what is common. A general getter returns a high-level root, such as the per-user state root; each system names its own files, folders and settings beneath it in its own code. A record that lists every client's path, option or dependency couples those clients and is not used.
 
@@ -128,13 +128,19 @@ Every piece of state has one owner. Do not add a struct or members that copy val
 
 Each third-party library has one owning system that creates and configures its objects. Clients receive that owner instead of constructing or validating the library object themselves.
 
+A feature keeps what it declares in its own files: console variables in `<Feature>Settings`, persistent GPU resources in `<Feature>Resources`, a shader's registration in that shader's source file. No file collects the variables, resources or registrations of unrelated features; one orchestration file calls each feature in order.
+
+Describe sibling kinds of object the same way: one `Desc` per kind that carries its own name and identity, not a description for one kind and a wrapping entry for another. One type represents a piece of data through loading and use; a second representation needs a different invariant, layout or lifetime.
+
+A structural pattern (entry sequence, loop, registry, dispatcher, command queue) is adopted from a repository in [References](References.md) and keeps that repository's shape and vocabulary.
+
 ### Comments
 
 Express routine intent with names, domain types, function boundaries and control flow. Omit comments that restate the
 code, label obvious steps or compensate for unclear orchestration. Improve the code when an ordinary operation needs a
 prose explanation.
 
-Start each source and header with one sentence that names the file's responsibility. It is the only routine comment a file needs.
+Start each source, header, shader, CMake file and script with one sentence that names the file's responsibility. It is the only routine comment a file needs; a file whose responsibility does not fit one sentence is split.
 
 Reserve comments for critical constraints the code cannot fully express, such as a queue or thread lifetime, a required
 API ordering, a host/shader ABI assumption, or units and numerical assumptions that affect correctness. Explain the
@@ -178,7 +184,7 @@ Types, functions, methods and enum values use `UpperCamelCase`; parameters/local
 
 Use the surrounding context without repeating an operation's entire name. Acronyms use `Rhi/Gpu/Io`; macros serve build/export/preprocessor requirements. Preserve standard technical acronyms in prose; apply the project casing convention in code.
 
-Avoid vague `Manager/Helper/Util/Data/Info`, unsupported `ThreadSafe/LockFree/Async` claims and replacement `New/*2/Legacy` names.
+Avoid vague `Manager/Helper/Util/Data/Info`, unsupported `ThreadSafe/LockFree/Async` claims and replacement `New/*2/Legacy` names. A name is understood without opening the implementation. A pipeline-stage word such as `Cooked` names only that stage's own files and formats; the object a system loads and uses carries its domain name.
 
 | Term | Meaning |
 | --- | --- |
@@ -227,7 +233,7 @@ Preserve the established per-shader/pass files: declarations, registrations and 
 
 Validate domains at construction, publication or dispatch. Avoid repeated `IsValid/IsSupported/Try*`, range/finite checks, sentinels and validity plumbing inside BSDF, lighting, sampling, traversal and accumulation. Keep mathematical support, sidedness, visibility, random outcomes and required terminal branches, plus checks for values that can actually change after input validation. Fix missing guarantees at the input boundary.
 
-Document shader differences required by syntax, ABI, waves, resources or measured GPU behavior. Shader-style changes need representative DXIL/SPIR-V compilation, reflection/layout and affected cooked-package checks. Scripts/build files follow their own language tools and local conventions.
+Document shader differences required by syntax, ABI, waves, resources or measured GPU behavior. Shader-style changes need representative DXIL/SPIR-V compilation, reflection/layout and affected cooked-package checks. Scripts and build files use their own language tools for formatting.
 
 ## Includes and enforcement
 

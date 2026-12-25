@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <utility>
 
-EditorFrame EditorUi::Implementation::BuildFrame(const ViewportPresentationSnapshot& presentation)
+EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapshot& presentation)
 {
 	m_imguiContext.BeginFrame(m_inputSystem.IsMouseCaptured());
 	EditorTransactionHistory& history = m_scene.GetHistory();
@@ -37,7 +37,7 @@ EditorFrame EditorUi::Implementation::BuildFrame(const ViewportPresentationSnaps
 	};
 }
 
-void EditorUi::Implementation::DrawWorkspace(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
+void EditorUiImplementation::DrawWorkspace(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
 {
 	const float menuHeight = DrawMenuBar();
 	m_sceneOutlinerPanel.BuildUI(menuHeight, m_layout.OutlinerWidth, bDisableInteraction);
@@ -47,7 +47,7 @@ void EditorUi::Implementation::DrawWorkspace(const ViewportPresentationSnapshot&
 	DrawLevelStatus(bDisableInteraction);
 }
 
-void EditorUi::Implementation::HandleShortcuts(bool bDisableInteraction)
+void EditorUiImplementation::HandleShortcuts(bool bDisableInteraction)
 {
 	if (ImGui::GetIO().WantTextInput)
 	{
@@ -73,7 +73,7 @@ void EditorUi::Implementation::HandleShortcuts(bool bDisableInteraction)
 	}
 }
 
-void EditorUi::Implementation::BeginInputRouting(bool bDisableInteraction)
+void EditorUiImplementation::BeginInputRouting(bool bDisableInteraction)
 {
 	const ImGuiIO& io = ImGui::GetIO();
 	const bool bPopupOpen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
@@ -84,7 +84,7 @@ void EditorUi::Implementation::BeginInputRouting(bool bDisableInteraction)
 	m_inputSystem.BeginInputRoutingFrame(bInteractionBlocked, bTextInputActive);
 }
 
-void EditorUi::Implementation::BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction)
+void EditorUiImplementation::BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction)
 {
 	const ImGuiIO& io = ImGui::GetIO();
 	const float availableCenterHeight = (std::max)(0.0f, io.DisplaySize.y - mainMenuBarHeight);

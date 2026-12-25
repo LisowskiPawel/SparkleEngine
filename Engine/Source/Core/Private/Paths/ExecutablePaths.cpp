@@ -1,3 +1,5 @@
+// Resolves the running executable's path and directory.
+
 #include "PCH.h"
 
 #include "Core/Public/Paths/ExecutablePaths.h"

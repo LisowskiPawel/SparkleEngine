@@ -7,16 +7,16 @@
 #include <vector>
 #include <wrl/client.h>
 
-class D3D12Rhi;
-class PassParameterLayout;
+class D3D12Device;
+class ShaderParameterLayout;
 
 class D3D12BindingLayout final : public RhiBindingLayout
 {
 public:
 	D3D12BindingLayout(
-		const PassParameterLayout& parameterLayout,
+		const ShaderParameterLayout& parameterLayout,
 		Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
-		std::vector<CompiledBinding> bindings) noexcept;
+		std::vector<RhiBindingLayoutItem> bindings) noexcept;
 
 	D3D12BindingLayout(const D3D12BindingLayout&) = delete;
 	D3D12BindingLayout& operator=(const D3D12BindingLayout&) = delete;
@@ -29,4 +29,4 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
 };
 
-std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RhiBindingLayoutCompileDesc& desc);
+std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Device& device, const RhiBindingLayoutDesc& desc);

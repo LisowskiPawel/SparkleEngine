@@ -1,3 +1,5 @@
+# Builds SparklePlatform, the native window, input and task-scheduler module.
+
 sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparklePlatform SPARKLE_PLATFORM_EXPORTS ${sources})
 target_precompile_headers(SparklePlatform PRIVATE <Windows.h> <functional> <memory> <string>)

@@ -1,3 +1,5 @@
+# Builds SparkleCore, the product-independent foundation module that every other module links.
+
 sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparkleCore SPARKLE_CORE_EXPORTS ${sources})
 
@@ -6,10 +8,10 @@ target_compile_features(SparkleCore PUBLIC cxx_std_20)
 target_precompile_headers(SparkleCore PRIVATE Private/PCH.h)
 
 target_link_libraries(SparkleCore
-        PUBLIC spdlog::spdlog
-        PRIVATE bcrypt)
+    PUBLIC spdlog::spdlog
+    PRIVATE bcrypt)
 
 target_compile_definitions(SparkleCore PUBLIC
     $<$<CONFIG:DebugEditor,DebugGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_TRACE>
     $<$<CONFIG:DevelopmentEditor,DevelopmentGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_INFO>
-        $<$<CONFIG:ShippingEditor,ShippingGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_WARN>)
+    $<$<CONFIG:ShippingEditor,ShippingGame>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_WARN>)

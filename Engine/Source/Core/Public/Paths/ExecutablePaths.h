@@ -1,3 +1,5 @@
+// Declares the running executable's path and directory.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

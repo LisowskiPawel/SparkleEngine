@@ -1,3 +1,5 @@
+// Declares a fixed-capacity event that broadcasts to its listeners and hands out scoped subscriptions.
+
 #pragma once
 
 #include "Core/Public/Events/ScopedEventHandle.h"
@@ -27,16 +29,16 @@ public:
 
 	[[nodiscard]] ScopedEventHandle Subscribe(CallbackType callback)
 	{
-		auto* slot = Register(std::move(callback));
+		Slot* slot = Register(std::move(callback));
 		return ScopedEventHandle(slot, EventSlotRelease{Disconnect});
 	}
 
 	void Broadcast(Args... args) const noexcept
 	{
-		for (const auto& slot : m_slots)
+		for (const Slot& slot : m_slots)
 		{
 			// A listener can disconnect during its own callback.
-			if (const auto callback = slot)
+			if (const Slot callback = slot)
 			{
 				(*callback)(args...);
 			}
@@ -52,12 +54,14 @@ private:
 		{
 			return nullptr;
 		}
+
 		const auto slot = std::ranges::find(m_slots, Slot{});
 		if (slot == m_slots.end())
 		{
 			assert(false && "Event capacity exceeded. Increase template Capacity parameter.");
 			return nullptr;
 		}
+
 		*slot = std::make_shared<CallbackType>(std::move(callback));
 		return &*slot;
 	}

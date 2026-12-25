@@ -1,10 +1,10 @@
 #include "PCH.h"
 
-#include "D3D12/Capture/D3D12TextureReadback.h"
+#include "D3D12/Capture/D3D12CaptureService.h"
 
 #include "Capture/RhiCaptureFormat.h"
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Resources/D3D12ResourceService.h"
 
@@ -12,14 +12,14 @@
 #include <cstring>
 #include <utility>
 
-D3D12TextureReadback::D3D12TextureReadback(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService) noexcept :
-	m_rhi(rhi),
+D3D12CaptureService::D3D12CaptureService(D3D12Device& device, D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resourceService) noexcept :
+	m_device(device),
 	m_memoryAllocator(memoryAllocator),
 	m_resourceService(resourceService)
 {
 }
 
-D3D12TextureReadback::PendingReadback::~PendingReadback() noexcept
+D3D12CaptureService::PendingReadback::~PendingReadback() noexcept
 {
 	if (Submission.IsValid())
 	{
@@ -31,7 +31,7 @@ D3D12TextureReadback::PendingReadback::~PendingReadback() noexcept
 	}
 }
 
-static void RecordTransition(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource, ResourceState before, ResourceState after) noexcept
+static void RecordTransition(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource, RhiResourceState before, RhiResourceState after) noexcept
 {
 	if (before == after)
 	{
@@ -44,11 +44,11 @@ static void RecordTransition(ID3D12GraphicsCommandList* commandList, ID3D12Resou
 	commandList->ResourceBarrier(1, &barrier);
 }
 
-std::unique_ptr<RhiTextureReadback> D3D12TextureReadback::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
+std::unique_ptr<RhiTextureReadback> D3D12CaptureService::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
 {
-	ID3D12Device* const device = m_rhi.GetDevice().Get();
+	ID3D12Device* const nativeDevice = m_device.GetNativeDevice().Get();
 	ID3D12Resource* const sourceResource = static_cast<ID3D12Resource*>(request.Resource.Value);
-	if (device == nullptr || sourceResource == nullptr)
+	if (nativeDevice == nullptr || sourceResource == nullptr)
 	{
 		return {};
 	}
@@ -62,10 +62,10 @@ std::unique_ptr<RhiTextureReadback> D3D12TextureReadback::BeginTextureReadback(c
 	}
 
 	auto pending = std::make_unique<PendingReadback>();
-	pending->DeviceOwner = &m_rhi;
+	pending->DeviceOwner = &m_device;
 	pending->ResourceService = &m_resourceService;
 	UINT64 rowSizeInBytes = 0;
-	device->GetCopyableFootprints(&sourceDesc, 0, 1, 0, &pending->Footprint, nullptr, &rowSizeInBytes, &pending->TotalBytes);
+	nativeDevice->GetCopyableFootprints(&sourceDesc, 0, 1, 0, &pending->Footprint, nullptr, &rowSizeInBytes, &pending->TotalBytes);
 	if (pending->TotalBytes == 0 || !std::in_range<UINT>(rowSizeInBytes))
 	{
 		return {};
@@ -87,24 +87,24 @@ std::unique_ptr<RhiTextureReadback> D3D12TextureReadback::BeginTextureReadback(c
 	return pending;
 }
 
-bool D3D12TextureReadback::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
+bool D3D12CaptureService::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
 {
-	ID3D12Device* const device = m_rhi.GetDevice().Get();
+	ID3D12Device* const nativeDevice = m_device.GetNativeDevice().Get();
 
-	const HRESULT allocatorResult = device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&pending.CommandAllocator));
+	const HRESULT allocatorResult = nativeDevice->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&pending.CommandAllocator));
 	if (FAILED(allocatorResult))
 	{
 		return false;
 	}
 
-	const HRESULT commandListResult = device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, pending.CommandAllocator.Get(), nullptr, IID_PPV_ARGS(&pending.CommandList));
+	const HRESULT commandListResult = nativeDevice->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, pending.CommandAllocator.Get(), nullptr, IID_PPV_ARGS(&pending.CommandList));
 	if (FAILED(commandListResult))
 	{
 		return false;
 	}
 
 	ID3D12Resource* const sourceResource = static_cast<ID3D12Resource*>(request.Resource.Value);
-	RecordTransition(pending.CommandList.Get(), sourceResource, request.SourceState, ResourceState::CopySource);
+	RecordTransition(pending.CommandList.Get(), sourceResource, request.SourceState, RhiResourceState::CopySource);
 	D3D12_TEXTURE_COPY_LOCATION sourceLocation{};
 	sourceLocation.pResource = sourceResource;
 	sourceLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
@@ -113,17 +113,17 @@ bool D3D12TextureReadback::RecordReadbackCopy(PendingReadback& pending, const Rh
 	destinationLocation.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 	destinationLocation.PlacedFootprint = pending.Footprint;
 	pending.CommandList->CopyTextureRegion(&destinationLocation, 0, 0, 0, &sourceLocation, nullptr);
-	RecordTransition(pending.CommandList.Get(), sourceResource, ResourceState::CopySource, request.SourceState);
+	RecordTransition(pending.CommandList.Get(), sourceResource, RhiResourceState::CopySource, request.SourceState);
 	return SUCCEEDED(pending.CommandList->Close());
 }
 
-bool D3D12TextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
+bool D3D12CaptureService::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
 	constexpr bool bCoordinatorRecording = true;
 	auto* const sourceLifetime = m_memoryAllocator.RetainRecordingResource(source, bCoordinatorRecording);
 
 	ID3D12CommandList* const commandLists[] = {pending.CommandList.Get()};
-	pending.Submission = m_rhi.SubmitCommandLists(ERhiQueueType::Graphics, commandLists);
+	pending.Submission = m_device.SubmitCommandLists(RhiQueueType::Graphics, commandLists);
 	if (sourceLifetime != nullptr)
 	{
 		sourceLifetime->Release(pending.Submission);
@@ -131,7 +131,7 @@ bool D3D12TextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceH
 	return pending.Submission.IsValid();
 }
 
-RhiCaptureReadback D3D12TextureReadback::PendingReadback::ReadPixels() noexcept
+RhiCaptureReadback D3D12CaptureService::PendingReadback::ReadPixels() noexcept
 {
 	auto& readback = Output;
 	void* mappedData = nullptr;
@@ -154,7 +154,7 @@ RhiCaptureReadback D3D12TextureReadback::PendingReadback::ReadPixels() noexcept
 	return std::move(readback);
 }
 
-bool D3D12TextureReadback::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
+bool D3D12CaptureService::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
 {
 	if (!Submission.IsValid() || !DeviceOwner->IsSubmissionComplete(Submission))
 	{

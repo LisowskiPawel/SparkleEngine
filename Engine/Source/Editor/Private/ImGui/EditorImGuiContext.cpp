@@ -1,6 +1,6 @@
 #include "ImGui/EditorImGuiContext.h"
 
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/UserStatePaths.h"
 #include "Icons/EditorGlyphs.h"
 #include "Platform/Public/Window/Window.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"
@@ -19,8 +19,7 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-	const Filesystem::ProductUserStatePaths& userState = Filesystem::GetProductUserStatePaths();
-	m_iniPath = (userState.SettingsRoot / "EditorLayout.ini").string();
+	m_iniPath = (Filesystem::GetUserStateRootPath() / "Settings" / "EditorLayout.ini").string();
 	io.IniFilename = m_iniPath.c_str();
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
 	io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;

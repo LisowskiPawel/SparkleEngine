@@ -1,3 +1,5 @@
+// Declares the identity of an event subscription that is removed by handle.
+
 #pragma once
 
 #include <cstdint>

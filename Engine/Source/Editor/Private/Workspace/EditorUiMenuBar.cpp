@@ -38,7 +38,7 @@ static void DrawLevelActions(LevelSession& levels)
 	}
 }
 
-void EditorUi::Implementation::DrawShaderMenu()
+void EditorUiImplementation::DrawShaderMenu()
 {
 	if (!ImGui::BeginMenu(EditorGlyphs::Label(EditorGlyphs::Shader, "Shaders").c_str()))
 	{
@@ -56,7 +56,7 @@ void EditorUi::Implementation::DrawShaderMenu()
 	ImGui::EndMenu();
 }
 
-float EditorUi::Implementation::DrawMenuBar()
+float EditorUiImplementation::DrawMenuBar()
 {
 	if (!ImGui::BeginMainMenuBar())
 	{

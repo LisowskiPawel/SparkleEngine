@@ -1,3 +1,5 @@
+// Declares the reads of process environment variables as text and as on/off flags.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

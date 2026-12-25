@@ -1,9 +1,11 @@
+// Validates a cooked texture file's headers and builds its upload description.
+
 #include "Textures/CookedTextureLoader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
 #include "Core/Public/Files/MappedFile.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
 #include "RHI/Public/Textures/CookedTextureAsset.h"
 
 #include <format>
@@ -59,7 +61,7 @@ std::uint64_t GetCookedTextureDecodeReservation(const std::filesystem::path& tex
 
 std::vector<std::uint8_t> ReadCookedTexturePayload(const std::filesystem::path& resolvedPath, std::uint64_t maximumDecodedBytes)
 {
-	const Files::FileSetReadScope publication(resolvedPath.parent_path());
+	const Files::DirectoryReadLock publication(resolvedPath.parent_path());
 	const auto maximumFileBytes = CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes);
 	const Files::MappedFile file(resolvedPath, maximumFileBytes);
 	const auto bytes = file.GetBytes();

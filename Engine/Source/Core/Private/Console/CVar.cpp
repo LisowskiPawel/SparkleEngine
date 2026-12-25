@@ -1,3 +1,5 @@
+// Registers console variables by name for the process lifetime and finds them again.
+
 #include "PCH.h"
 
 #include "Core/Public/Console/CVar.h"
@@ -19,7 +21,7 @@ ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view
 	{
 		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, "Duplicate console variable registration for '" + std::string(name) + "'");
 	}
-	
+
 	RegisteredVariables().push_back(this);
 }
 
@@ -30,7 +32,7 @@ std::span<ConsoleVariableBase* const> ConsoleVariableBase::GetRegistered() noexc
 
 ConsoleVariableBase* ConsoleVariableBase::Find(std::string_view name) noexcept
 {
-	const auto variables = GetRegistered();
+	const std::span<ConsoleVariableBase* const> variables = GetRegistered();
 	const auto variable = std::ranges::find(variables, name, &ConsoleVariableBase::GetName);
 	return variable != variables.end() ? *variable : nullptr;
 }

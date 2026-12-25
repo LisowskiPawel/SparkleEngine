@@ -1,6 +1,6 @@
 #include "Viewport/EditorViewportSettings.h"
 
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Assets/Public/Workspace/UserStatePaths.h"
 
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -95,7 +95,7 @@ static void WriteViewportSettings(std::ostream& output, const EditorViewportSett
 }
 
 EditorViewportSettings::EditorViewportSettings() :
-	m_path(Filesystem::GetProductUserStatePaths().SettingsRoot / "EditorViewport.ini")
+	m_path(Filesystem::GetUserStateRootPath() / "Settings" / "EditorViewport.ini")
 {
 	std::ifstream input(m_path);
 	ReadViewportSettings(input, m_state);

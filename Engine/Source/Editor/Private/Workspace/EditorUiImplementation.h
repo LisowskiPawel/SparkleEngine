@@ -1,3 +1,5 @@
+// The editor UI's panels and the state they share.
+
 #pragma once
 
 #include "Editor/Public/EditorUi.h"
@@ -9,10 +11,10 @@
 #include "Viewport/ViewportPanel.h"
 #include "EditorWorkspaceLayout.h"
 
-class EditorUi::Implementation final
+class EditorUiImplementation final
 {
 public:
-	explicit Implementation(EditorHostServices hostServices);
+	explicit EditorUiImplementation(EditorHostServices hostServices);
 
 	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 

@@ -1,3 +1,5 @@
+// Reads process environment variables as text and as on/off flags.
+
 #include "PCH.h"
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
@@ -7,7 +9,7 @@ namespace Environment
 	bool TryGetVariable(const char* name, std::string& outValue) noexcept
 	{
 		char* raw = nullptr;
-		const auto status = _dupenv_s(&raw, nullptr, name);
+		const errno_t status = _dupenv_s(&raw, nullptr, name);
 		const std::unique_ptr<char, decltype(&std::free)> value(raw, &std::free);
 		outValue = status == 0 && value ? value.get() : "";
 		return !outValue.empty();

@@ -1,9 +1,11 @@
+// Holds one scene ready to be written: its description and the assets the description references.
+
 #pragma once
 
-#include "MaterialCooker/Public/CookedMaterialAssetBuild.h"
+#include "Assets/Public/Scene/Animation/SkeletonJoint.h"
+#include "Assets/Public/Scene/Materials/MaterialDesc.h"
+#include "Assets/Public/Scene/SceneDesc.h"
 #include "SourceImporters/Public/Types/ImportedGeometry.h"
-#include "Assets/Public/Cooked/CookedSceneManifest.h"
-#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
 
 #include <ozz/animation/runtime/animation.h>
 #include <ozz/animation/runtime/skeleton.h>
@@ -13,25 +15,26 @@
 
 struct CookedSkeletonAssetBuild final
 {
-	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	std::vector<Assets::CookedSkeletonJointRecord> joints;
+	Assets::AssetId assetId = Assets::InvalidAssetId;
+	std::vector<Assets::SkeletonJoint> joints;
 	ozz::animation::Skeleton evaluation;
 };
 
 struct CookedAnimationAssetBuild final
 {
-	Assets::CookedAssetId assetId = Assets::InvalidCookedAssetId;
-	Assets::CookedAssetId targetSkeletonAssetId = Assets::InvalidCookedAssetId;
+	Assets::AssetId assetId = Assets::InvalidAssetId;
+	Assets::AssetId targetSkeletonAssetId = Assets::InvalidAssetId;
 	float durationSeconds = 0.0f;
 	ozz::animation::Animation animation;
 };
 
+// Mesh primitives and materials are in the order of the scene's mesh and material references.
 struct CookedSceneBuild final
 {
 	std::uint64_t sourceInstanceId = 0;
-	Assets::CookedSceneManifest manifest;
+	SceneDesc scene;
 	std::vector<ImportedMeshPrimitive> meshPrimitives;
-	std::vector<CookedMaterialAssetBuild> materialAssets;
+	std::vector<MaterialDesc> materials;
 	std::vector<CookedSkeletonAssetBuild> skeletonAssets;
 	std::vector<CookedAnimationAssetBuild> animationAssets;
 };

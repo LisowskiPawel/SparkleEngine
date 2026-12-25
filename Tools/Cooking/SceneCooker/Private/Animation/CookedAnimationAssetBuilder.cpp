@@ -1,7 +1,8 @@
+// Builds Ozz animations from the imported animation clips of one scene.
+
 #include "Animation/CookedAnimationAssetBuilder.h"
 #include "Animation/AnimationPreviewBaker.h"
 
-#include "Assets/Public/Cooked/CookedAnimationAsset.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/FnvHash.h"
 
@@ -47,7 +48,7 @@ namespace CookedAnimationAssetBuilder
 			const auto& joint = skeleton.joints[channel.targetJointIndex];
 			auto& track = raw.tracks[joint.evaluationJointIndex];
 			keyCount += AnimationPreviewBaker::BakeTrack(channel, clip.durationSeconds, track);
-			if (keyCount > Assets::kMaxCookedAnimationKeys)
+			if (keyCount > Assets::kMaxAnimationKeys)
 			{
 				throw Diagnostics::Error("Animation preview exceeds the supported key capacity.");
 			}
@@ -84,7 +85,7 @@ namespace CookedAnimationAssetBuilder
 		if (importedScene.animation)
 		{
 			const auto& asset = outBuild.animationAssets.emplace_back(BuildAsset(sceneAssetId, *importedScene.animation, outBuild));
-			outBuild.manifest.animationReferences.push_back({.animationAssetId = asset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
+			outBuild.scene.animationReferences.push_back({.animationAssetId = asset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
 		}
 	}
 }

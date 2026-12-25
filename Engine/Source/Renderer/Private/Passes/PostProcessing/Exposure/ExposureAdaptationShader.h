@@ -2,12 +2,12 @@
 
 #include "ShaderData/FrameUniformData.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
-class ExposureCS final : public GlobalShader<ExposureCS>
+class ExposureAdaptationCS final : public GlobalShader<ExposureAdaptationCS>
 {
 public:
-	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, ExposureCS)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, ExposureAdaptationCS)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ExposureTexture)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ExposureHistoryTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousExposureTexture)

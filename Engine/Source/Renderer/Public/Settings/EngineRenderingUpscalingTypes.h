@@ -1,19 +1,21 @@
+// The upscaler provider and quality choices the console variables accept.
+
 #pragma once
 
 #include <cstdint>
 
-enum class EUpscalerProviderKind : std::uint8_t
+enum class UpscalerProviderKind : std::uint8_t
 {
 	Linear = 0,
 	NvidiaDlss = 1
 };
 
-constexpr bool IsValidConsoleVariableValue(EUpscalerProviderKind value) noexcept
+constexpr bool IsValidConsoleVariableValue(UpscalerProviderKind value) noexcept
 {
-	return value == EUpscalerProviderKind::Linear || value == EUpscalerProviderKind::NvidiaDlss;
+	return value == UpscalerProviderKind::Linear || value == UpscalerProviderKind::NvidiaDlss;
 }
 
-enum class EUpscalerQualityMode : std::uint8_t
+enum class UpscalerQualityMode : std::uint8_t
 {
 	NativeAA = 0,
 	Quality = 1,

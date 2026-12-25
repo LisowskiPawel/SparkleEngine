@@ -1,3 +1,5 @@
+# The shared application library and its editor-only companion.
+
 sparkle_collect_module_sources(sources)
 sparkle_take_module_sources(sources editor_sources "/(Private/Editor/|Public/Editor)")
 
