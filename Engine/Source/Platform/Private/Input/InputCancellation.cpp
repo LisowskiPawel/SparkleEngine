@@ -1,7 +1,9 @@
-﻿#include "Input/InputSystemState.h"
+﻿// Releases held keys and buttons when input is canceled or a layer loses focus.
+
+#include "Input/InputSystemState.h"
 #include "Platform/Public/Window/Window.h"
 
-void InputSystem::State::Cancel(InputCancellation scope)
+void InputSystemState::Cancel(InputCancellation scope)
 {
 	++PointerEpoch;
 	const auto canceled = Layers;
@@ -30,7 +32,7 @@ void InputSystem::State::Cancel(InputCancellation scope)
 	}
 }
 
-void InputSystem::State::Release(const InputState& state, InputLayer layer, InputCancellation scope)
+void InputSystemState::Release(const InputState& state, InputLayer layer, InputCancellation scope)
 {
 	if (scope == InputCancellation::All)
 	{

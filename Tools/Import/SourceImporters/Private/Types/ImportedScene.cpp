@@ -1,19 +1,21 @@
+// Holds one source scene after import, before it is cooked.
+
 #include "SourceImporters/Public/Types/ImportedScene.h"
-#include "Types/ImportedSceneName.h"
+#include "Assets/Public/Scene/Transform.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <algorithm>
 #include <format>
 #include <utility>
 
-void WriteImportedSceneName(std::span<char> destination, std::string_view name, std::string_view kind, std::size_t index)
+void ImportedScene::AppendCamera(CameraDesc camera, DirectX::FXMMATRIX worldTransform)
 {
-	if (name.size() >= destination.size())
-	{
-		throw Diagnostics::Error(std::format("Imported {} {} name exceeds the cooked limit of {} bytes.", kind, index, destination.size() - 1));
-	}
-	std::ranges::copy(name, destination.begin());
-	destination[name.size()] = '\0';
+	const Transform pose(worldTransform);
+	const DirectX::XMFLOAT3 rotationEuler = pose.GetRotationEuler();
+	camera.position = pose.GetTranslation();
+	camera.yawRadians = rotationEuler.y;
+	camera.pitchRadians = rotationEuler.x;
+	cameras.push_back(std::move(camera));
 }
 
 // The cooked mesh writer and manifest reject streams and record counts beyond their 32-bit index range.

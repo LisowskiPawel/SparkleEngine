@@ -5,7 +5,7 @@
 
 extern ConsoleVariable<bool> CVarIndirectDiffuse;
 extern ConsoleVariable<bool> CVarIndirectSpecular;
-bool IsIndirectLightingAdmitted() noexcept;
+bool IsIndirectLightingEnabled() noexcept;
 extern ConsoleVariable<bool> CVarIndirectShadows;
 bool IsIndirectShadowsActive() noexcept;
 bool IsIndirectDiffuseActive(FrameGraphTextureHandle input, FrameGraphTextureHandle output) noexcept;

@@ -1,4 +1,6 @@
-﻿#include "Input/InputSystemState.h"
+﻿// Delivers input events to subscribers, either at once or at the frame's deferred point.
+
+#include "Input/InputSystemState.h"
 #include <algorithm>
 #include <utility>
 
@@ -16,7 +18,7 @@ EventHandle InputSystem::Subscribe(InputCallback callback, InputLayer layer, Dis
 		return {};
 	}
 	const EventHandle handle{++m_state->NextSubscriptionId};
-	m_state->Subscriptions.push_back(std::make_shared<State::Subscription>(std::move(callback), handle, layer, mode));
+	m_state->Subscriptions.push_back(std::make_shared<InputSubscription>(std::move(callback), handle, layer, mode));
 	return handle;
 }
 
@@ -25,7 +27,7 @@ void InputSystem::Unsubscribe(EventHandle handle)
 	std::erase_if(m_state->Subscriptions, [handle](const auto& entry) { return entry->Handle == handle; });
 }
 
-bool InputSystem::State::Subscription::Matches(InputLayer layer, DispatchMode mode) const noexcept
+bool InputSubscription::Matches(InputLayer layer, DispatchMode mode) const noexcept
 {
 	const bool bLayerMatches = Layer == InputLayer::System || Layer == layer;
 	return bLayerMatches && Mode == mode;
@@ -48,7 +50,7 @@ void InputSystem::ProcessDeferredEvents()
 	}
 }
 
-void InputSystem::State::Dispatch(const InputEvent& event, InputLayer layer, std::optional<DispatchMode> mode)
+void InputSystemState::Dispatch(const InputEvent& event, InputLayer layer, std::optional<DispatchMode> mode)
 {
 	// Hold callback identity even if a callback changes the registration list.
 	const auto subscriptions = Subscriptions;

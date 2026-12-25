@@ -1,4 +1,6 @@
-﻿#include "Input/InputSystemState.h"
+﻿// Decides which input layer receives pointer and keyboard events.
+
+#include "Input/InputSystemState.h"
 #include "Platform/Public/Window/Window.h"
 #include <utility>
 
@@ -19,7 +21,7 @@ void InputSystem::SetViewportInputRegion(float left, float top, float right, flo
 	m_state->Viewport = {left, top, right - left, bottom - top};
 }
 
-InputLayer InputSystem::State::ResolvePointLayer(MousePosition position) const noexcept
+InputLayer InputSystemState::ResolvePointLayer(MousePosition position) const noexcept
 {
 	if (!bEditorRouting)
 	{
@@ -31,7 +33,7 @@ InputLayer InputSystem::State::ResolvePointLayer(MousePosition position) const n
 	return bInViewport && !bInteractionDisabled ? InputLayer::Gameplay : InputLayer::UI;
 }
 
-void InputSystem::State::Focus(InputLayer layer)
+void InputSystemState::Focus(InputLayer layer)
 {
 	const auto previous = std::exchange(FocusedLayer, layer);
 	if (previous == layer)

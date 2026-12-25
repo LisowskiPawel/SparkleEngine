@@ -1,3 +1,5 @@
+// What an image provider (upscaling or reconstruction) needs to know about the frame it resolves.
+
 #pragma once
 
 #include "ShaderData/ViewCameraUniformData.h"
@@ -6,9 +8,6 @@
 
 #include <cstdint>
 
-// Provider-neutral temporal data shared by image reconstruction features.
-// Frame-graph resources stay in their declaring passes and are resolved only
-// at evaluation time.
 struct ImageProviderFrameInput final
 {
 	RenderViewportExtent RenderExtent = {};

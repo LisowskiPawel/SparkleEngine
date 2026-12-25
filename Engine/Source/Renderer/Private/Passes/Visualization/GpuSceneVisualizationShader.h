@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 
 class GpuSceneVisualizationCS final : public GlobalShader<GpuSceneVisualizationCS>

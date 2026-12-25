@@ -1,17 +1,17 @@
 #pragma once
 
 #include "Resources/OwnedStructuredBuffer.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
-#include "Scene/GpuScene/RenderGpuRayTracingPayloadBuilder.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
+#include "Scene/GpuScene/RayTracingHitGeometryBuilder.h"
 
 #include <limits>
 
 class RhiResourceService;
 
-class RenderGpuRayTracing final
+class GpuSceneRayTracingHitBuffers final
 {
 public:
-	RenderGpuRayTracing(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
+	GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
 	RenderSceneGpuRayTracingBindings Update(const PreparedRenderScene& preparedScene);
 	void Reset() noexcept;
 
@@ -24,7 +24,7 @@ private:
 		OwnedStructuredBuffer Instances;
 	};
 
-	void UpdateTopology(const RenderGpuRayTracingPayloads& payloads);
+	void UpdateTopology(const RayTracingHitGeometry& payloads);
 	TopologyStorage m_topology;
 	RhiResourceService& m_resourceService;
 	const GpuMeshCache& m_meshes;

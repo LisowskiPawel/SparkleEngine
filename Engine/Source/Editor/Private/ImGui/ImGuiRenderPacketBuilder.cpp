@@ -1,3 +1,5 @@
+// Hands a finished editor UI frame to the renderer in the form the renderer draws.
+
 #include "ImGui/ImGuiRenderPacketBuilder.h"
 
 #include <imgui.h>
@@ -7,7 +9,7 @@
 static void AppendTextureUpload(UiRenderPacket& packet, const ImTextureData& texture, UiTextureHandle handle)
 {
 	IM_ASSERT(texture.Format == ImTextureFormat_RGBA32);
-	const auto pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(texture.GetSizeInBytes())));
+	const std::span<const std::byte> pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(texture.GetSizeInBytes())));
 	packet.TextureUploads.push_back(
 		{
 			.Texture = handle,
@@ -23,7 +25,7 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextur
 {
 	for (ImTextureData* texture : textures)
 	{
-		const auto handle = UiTextureHandle::ImGuiTexture(static_cast<std::uint32_t>(texture->UniqueID));
+		const UiTextureHandle handle = UiTextureHandle::ImGuiTexture(static_cast<std::uint32_t>(texture->UniqueID));
 		if (texture->Status == ImTextureStatus_WantDestroy)
 		{
 			packet.TextureReleases.push_back(handle);

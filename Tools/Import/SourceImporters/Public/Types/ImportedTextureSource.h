@@ -1,7 +1,9 @@
+// Names one source texture file a material samples and how it is used.
+
 #pragma once
 
-#include "Assets/Public/Cooked/TextureGroup.h"
-#include "Assets/Public/Cooked/TextureProperties.h"
+#include "Assets/Public/Scene/Textures/TextureGroup.h"
+#include "Assets/Public/Scene/Textures/TextureProperties.h"
 
 #include <filesystem>
 

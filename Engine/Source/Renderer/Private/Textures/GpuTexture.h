@@ -1,3 +1,5 @@
+// A texture as the GPU holds it.
+
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
@@ -7,14 +9,14 @@
 
 #include <cstdint>
 
-struct RendererTexture final
+struct GpuTexture final
 {
 	RhiOwnedResourceHandle Resource = {};
 	RhiResourceViewHandle ShaderResourceView = {};
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
 	std::uint32_t ArraySize = 0;
-	TextureResourceDimension Dimension = TextureResourceDimension::Texture2D;
+	RhiTextureDimension Dimension = RhiTextureDimension::Texture2D;
 	PixelFormat Format = PixelFormat::Unknown;
 	std::uint16_t MipCount = 0;
 	std::uint64_t EstimatedByteSize = 0;

@@ -1,3 +1,5 @@
+// The fixed-width hexadecimal text form of 64-bit identifiers, written and read back exactly.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

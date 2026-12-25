@@ -1,8 +1,8 @@
 #pragma once
 
-#include "RHI/Public/Frame/RhiFrameConstants.h"
+#include "RHI/Public/Device/RhiFrameConstants.h"
 #include "Scene/GpuScene/PersistentStructuredBuffer.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 #include <array>
@@ -12,10 +12,10 @@
 class RhiResourceService;
 struct PreparedRenderScene;
 
-class RenderGpuGeometryBuffers final
+class GpuSceneInstanceBuffers final
 {
 public:
-	explicit RenderGpuGeometryBuffers(RhiResourceService& resources) noexcept;
+	explicit GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept;
 	RenderSceneGpuGeometryBindings Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 	void Reset() noexcept;
 

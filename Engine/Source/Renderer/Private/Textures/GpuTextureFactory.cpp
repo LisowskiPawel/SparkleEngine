@@ -1,5 +1,7 @@
+// Creates and releases the GPU form of a decoded texture.
+
 #include "PCH.h"
-#include "Textures/RendererTextureFactory.h"
+#include "Textures/GpuTextureFactory.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
@@ -11,19 +13,18 @@
 #include <format>
 #include <string>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererTextureFactoryLogger, "Renderer.RendererTextureFactory");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rendererTextureFactoryLogger, "Renderer.GpuTextureFactory");
 
-RendererTextureFactory::RendererTextureFactory(RhiResourceService& resourceService, RhiDescriptorService& descriptorService, RhiUploadService& uploadService) noexcept :
+GpuTextureFactory::GpuTextureFactory(RhiResourceService& resourceService, RhiDescriptorService& descriptorService, RhiUploadService& uploadService) noexcept :
 	m_resourceService(resourceService),
 	m_descriptorService(descriptorService),
 	m_uploadService(uploadService)
 {
 }
 
-RendererTexture RendererTextureFactory::Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RhiCommandList& commandList) const
+GpuTexture GpuTextureFactory::Create(const std::filesystem::path& texturePath, const RhiTextureUploadDesc& textureUpload, RhiCommandList& commandList) const
 {
 	const std::wstring debugName = texturePath.filename().wstring();
-
 	const RhiTextureResourceDesc resourceDesc{
 		.Width = textureUpload.Width,
 		.Height = textureUpload.Height,
@@ -32,40 +33,33 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 		.ArraySize = textureUpload.ArraySize,
 		.Dimension = textureUpload.Dimension
 	};
-
-	const ResourceState initialState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : ResourceState::CopyDest;
+	const RhiResourceState initialState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : RhiResourceState::CopyDest;
 	RhiOwnedResourceHandle resource = m_resourceService.CreateTextureResource(resourceDesc, initialState, RhiMemoryResidencyClass::DeviceLocal, debugName);
 	if (!resource)
 	{
 		const std::string message = std::format("Texture resource creation failed for '{}'.", texturePath.string());
-
 		Diagnostics::Fatal(g_rendererTextureFactoryLogger, __FILE__, __LINE__, message);
 	}
 
-	if (!m_uploadService.UploadTexture(commandList, resource, textureUpload, ResourceState::ShaderResource, debugName))
+	if (!m_uploadService.UploadTexture(commandList, resource, textureUpload, RhiResourceState::ShaderResource, debugName))
 	{
 		m_resourceService.ReleaseOwnedResource(resource);
 		const std::string message = std::format("Texture upload failed for '{}'.", texturePath.string());
-
 		Diagnostics::Fatal(g_rendererTextureFactoryLogger, __FILE__, __LINE__, message);
 	}
 
 	const RhiResourceHandle nativeResource = m_resourceService.GetResourceHandle(resource);
-
 	const RhiTextureViewRange viewRange{.MostDetailedMip = 0, .MipCount = textureUpload.MipCount, .FirstArraySlice = 0, .ArraySize = textureUpload.ArraySize};
-
 	const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::TextureShaderResource(nativeResource, textureUpload.Format, viewRange, textureUpload.Dimension);
 	RhiResourceViewHandle shaderResourceView = m_descriptorService.CreateResourceView(viewDesc);
-
 	if (!shaderResourceView)
 	{
 		m_resourceService.ReleaseOwnedResource(resource);
 		const std::string message = std::format("Texture shader-resource view creation failed for '{}'.", texturePath.string());
-
 		Diagnostics::Fatal(g_rendererTextureFactoryLogger, __FILE__, __LINE__, message);
 	}
 
-	return RendererTexture{
+	return GpuTexture{
 		.Resource = resource,
 		.ShaderResourceView = shaderResourceView,
 		.Width = textureUpload.Width,
@@ -78,7 +72,7 @@ RendererTexture RendererTextureFactory::Create(const std::filesystem::path& text
 	};
 }
 
-void RendererTextureFactory::Release(RendererTexture& texture) const noexcept
+void GpuTextureFactory::Release(GpuTexture& texture) const noexcept
 {
 	if (texture.ShaderResourceView)
 	{

@@ -1,3 +1,5 @@
+// Identifies the image-provider selection the frame's render graph was built for.
+
 #pragma once
 
 #include <cstdint>

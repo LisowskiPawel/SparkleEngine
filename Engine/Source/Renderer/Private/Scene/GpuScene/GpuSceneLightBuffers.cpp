@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Scene/GpuScene/RenderGpuLighting.h"
+#include "Scene/GpuScene/GpuSceneLightBuffers.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuLightingLogger, "Renderer.RenderGpuLighting");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuLightingLogger, "Renderer.GpuSceneLightBuffers");
 
 static void ValidateLightCount(std::string_view lightKind, std::size_t count, std::size_t limit)
 {
@@ -20,12 +20,12 @@ static void ValidateLightCount(std::string_view lightKind, std::size_t count, st
 	}
 }
 
-RenderGpuLighting::RenderGpuLighting(RhiResourceService& resources) noexcept :
+GpuSceneLightBuffers::GpuSceneLightBuffers(RhiResourceService& resources) noexcept :
 	m_resourceService(resources)
 {
 }
 
-RenderSceneGpuLightingBindings RenderGpuLighting::Update(const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
+RenderSceneGpuLightingBindings GpuSceneLightBuffers::Update(const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
 {
 	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
 	const auto directional = preparedScene.directionalLights.GetShaderRows();
@@ -57,7 +57,7 @@ RenderSceneGpuLightingBindings RenderGpuLighting::Update(const PreparedRenderSce
 	};
 }
 
-void RenderGpuLighting::Reset() noexcept
+void GpuSceneLightBuffers::Reset() noexcept
 {
 	for (FrameStorage& storage : m_frames)
 	{

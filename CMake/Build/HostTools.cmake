@@ -1,3 +1,4 @@
+# Build rules for host tools, the programs that only editor workflows need.
 function(sparkle_configure_host_tool_target target)
     sparkle_configure_native_target(${target})
     set_property(TARGET ${target} PROPERTY EXCLUDE_FROM_ALL "$<CONFIG:DevelopmentGame,DebugGame,ShippingGame>")

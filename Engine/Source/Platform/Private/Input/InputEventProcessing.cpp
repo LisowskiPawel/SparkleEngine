@@ -1,39 +1,37 @@
-﻿#include "Input/InputSystemState.h"
+﻿// Turns native window events into the engine's input events.
+
+#include "Input/InputSystemState.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"
 #include "Platform/Public/Window/Window.h"
 #include <SDL3/SDL_events.h>
 #include <algorithm>
-#include <type_traits>
 
-void InputSystem::State::TrackEvent(const InputEvent& event, InputState& routedState) noexcept
+void InputSystemState::TrackEvent(const InputEvent& event, InputState& state) noexcept
 {
-	std::visit(
-		[this, &routedState](const auto& value)
-		{
-			using EventType = std::decay_t<decltype(value)>;
-			for (auto* state : {&Layers.front(), &routedState})
-			{
-				if constexpr (std::is_same_v<EventType, KeyboardEvent>)
-				{
-					state->m_keys[static_cast<std::size_t>(value.KeyCode)] = value.bPressed;
-				}
-				else
-				{
-					state->m_position = value.Position;
-				}
-				if constexpr (std::is_same_v<EventType, MouseButtonEvent>)
-				{
-					state->m_buttons[static_cast<std::size_t>(value.Button)] = value.bPressed;
-				}
-			}
-		},
-		event);
+	if (const auto* key = std::get_if<KeyboardEvent>(&event))
+	{
+		state.m_keys[static_cast<std::size_t>(key->KeyCode)] = key->bPressed;
+	}
+	else if (const auto* button = std::get_if<MouseButtonEvent>(&event))
+	{
+		state.m_buttons[static_cast<std::size_t>(button->Button)] = button->bPressed;
+		state.m_position = button->Position;
+	}
+	else if (const auto* move = std::get_if<MouseMoveEvent>(&event))
+	{
+		state.m_position = move->Position;
+	}
+	else
+	{
+		state.m_position = std::get<MouseWheelEvent>(event).Position;
+	}
 }
 
-void InputSystem::State::Publish(const InputEvent& event, InputLayer layer)
+void InputSystemState::Publish(const InputEvent& event, InputLayer layer)
 {
 	const auto target = bCaptured ? FocusedLayer : layer;
 	const auto index = static_cast<std::size_t>(target);
+	TrackEvent(event, Layers.front());
 	TrackEvent(event, Layers[index]);
 
 	const bool bHasDeferred = std::ranges::any_of(Subscriptions, [target](const auto& entry) { return entry->Matches(target, DispatchMode::Deferred); });
@@ -44,7 +42,7 @@ void InputSystem::State::Publish(const InputEvent& event, InputLayer layer)
 	Dispatch(event, target, DispatchMode::Immediate);
 }
 
-void InputSystem::State::RouteKeyboardEvent(const SDL_KeyboardEvent& event)
+void InputSystemState::RouteKeyboardEvent(const SDL_KeyboardEvent& event)
 {
 	const auto code = static_cast<unsigned>(event.scancode);
 	const auto keyCode = code < static_cast<unsigned>(Key::Count) ? static_cast<Key>(code) : Key::Unknown;
@@ -56,7 +54,7 @@ void InputSystem::State::RouteKeyboardEvent(const SDL_KeyboardEvent& event)
 	}
 }
 
-void InputSystem::State::RouteMouseButtonEvent(const SDL_MouseButtonEvent& event)
+void InputSystemState::RouteMouseButtonEvent(const SDL_MouseButtonEvent& event)
 {
 	static constexpr MouseButton buttons[] = {MouseButton::Left, MouseButton::Middle, MouseButton::Right};
 	const bool bSupportedButton = event.button >= SDL_BUTTON_LEFT && event.button <= SDL_BUTTON_RIGHT;
@@ -84,14 +82,14 @@ void InputSystem::State::RouteMouseButtonEvent(const SDL_MouseButtonEvent& event
 	Publish(MouseButtonEvent{button, position, event.down}, FocusedLayer);
 }
 
-void InputSystem::State::RouteMouseMotionEvent(const SDL_MouseMotionEvent& event)
+void InputSystemState::RouteMouseMotionEvent(const SDL_MouseMotionEvent& event)
 {
 	const MousePosition position{event.x, event.y};
 	const auto layer = FocusedLayer == InputLayer::UI ? InputLayer::UI : ResolvePointLayer(position);
 	Publish(MouseMoveEvent{position, {event.xrel, event.yrel}}, layer);
 }
 
-void InputSystem::State::RouteMouseWheelEvent(const SdlWindowEvent& message)
+void InputSystemState::RouteMouseWheelEvent(const SdlWindowEvent& message)
 {
 	const auto& event = message.Value.wheel;
 	const MousePosition position{event.mouse_x, event.mouse_y};
@@ -109,7 +107,7 @@ void InputSystem::State::RouteMouseWheelEvent(const SdlWindowEvent& message)
 	}
 }
 
-void InputSystem::State::HandleWindowEvent(const SdlWindowEvent& message)
+void InputSystemState::HandleWindowEvent(const SdlWindowEvent& message)
 {
 	const bool bWindowClosing = BoundWindow->ShouldClose();
 	if (bWindowClosing || message.IsCanceled())

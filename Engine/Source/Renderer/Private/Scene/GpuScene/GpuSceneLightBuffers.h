@@ -1,18 +1,18 @@
 #pragma once
 
-#include "RHI/Public/Frame/RhiFrameConstants.h"
+#include "RHI/Public/Device/RhiFrameConstants.h"
 #include "Scene/GpuScene/PersistentStructuredBuffer.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 
 #include <array>
 
 class RhiResourceService;
 struct PreparedRenderScene;
 
-class RenderGpuLighting final
+class GpuSceneLightBuffers final
 {
 public:
-	explicit RenderGpuLighting(RhiResourceService& resources) noexcept;
+	explicit GpuSceneLightBuffers(RhiResourceService& resources) noexcept;
 	RenderSceneGpuLightingBindings Update(const PreparedRenderScene& preparedScene, std::uint32_t frameIndex);
 	void Reset() noexcept;
 

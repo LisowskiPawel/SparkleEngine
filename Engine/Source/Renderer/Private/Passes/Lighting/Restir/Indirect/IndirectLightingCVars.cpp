@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
+#include "Passes/Lighting/Restir/Indirect/IndirectLightingCVars.h"
 #include "Core/Public/Console/CVar.h"
 #include "Core/Public/Hash/FnvHash.h"
 #include <format>
@@ -11,10 +11,10 @@ ConsoleVariable<bool> CVarIndirectShadows("r.Lighting.Shadows.Indirect", true, "
 
 bool IsIndirectShadowsActive() noexcept
 {
-	return CVarIndirectShadows.Get() && IsIndirectLightingAdmitted();
+	return CVarIndirectShadows.Get() && IsIndirectLightingEnabled();
 }
 
-bool IsIndirectLightingAdmitted() noexcept
+bool IsIndirectLightingEnabled() noexcept
 {
 	return CVarIndirectDiffuse.Get() || CVarIndirectSpecular.Get();
 }

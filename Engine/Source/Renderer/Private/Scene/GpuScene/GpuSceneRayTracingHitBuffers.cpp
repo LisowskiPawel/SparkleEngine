@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Scene/GpuScene/RenderGpuRayTracing.h"
+#include "Scene/GpuScene/GpuSceneRayTracingHitBuffers.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Hash/FnvHash.h"
@@ -9,13 +9,13 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingTopologyLogger, "Renderer.RayTracingTopology");
 
-RenderGpuRayTracing::RenderGpuRayTracing(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
+GpuSceneRayTracingHitBuffers::GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
 	m_resourceService(resources),
 	m_meshes(meshes)
 {
 }
 
-RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRenderScene& preparedScene)
+RenderSceneGpuRayTracingBindings GpuSceneRayTracingHitBuffers::Update(const PreparedRenderScene& preparedScene)
 {
 	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.primitives.size());
 	for (const auto& primitive : preparedScene.primitives)
@@ -25,21 +25,21 @@ RenderSceneGpuRayTracingBindings RenderGpuRayTracing::Update(const PreparedRende
 	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
 	if (preparedScene.geometryRevision != m_geometryRevision || topologyHash != m_workTopologyHash || !m_topology.Vertices)
 	{
-		const RenderGpuRayTracingPayloads payloads = BuildRenderGpuRayTracingPayloads(preparedScene, m_meshes);
+		const RayTracingHitGeometry payloads = BuildRayTracingHitGeometry(preparedScene, m_meshes);
 		UpdateTopology(payloads);
 		m_geometryRevision = preparedScene.geometryRevision;
 		m_workTopologyHash = topologyHash;
 	}
 
 	return RenderSceneGpuRayTracingBindings{
-		.Vertices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Vertices),
-		.SkinInfluences = RenderSceneGpuBufferBinding::FromBuffer(m_topology.SkinInfluences),
-		.Indices = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Indices),
-		.Instances = RenderSceneGpuBufferBinding::FromBuffer(m_topology.Instances)
+		.Vertices = GpuSceneBufferView::FromBuffer(m_topology.Vertices),
+		.SkinInfluences = GpuSceneBufferView::FromBuffer(m_topology.SkinInfluences),
+		.Indices = GpuSceneBufferView::FromBuffer(m_topology.Indices),
+		.Instances = GpuSceneBufferView::FromBuffer(m_topology.Instances)
 	};
 }
 
-void RenderGpuRayTracing::UpdateTopology(const RenderGpuRayTracingPayloads& payloads)
+void GpuSceneRayTracingHitBuffers::UpdateTopology(const RayTracingHitGeometry& payloads)
 {
 	TopologyStorage next{
 		.Vertices = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Vertices), L"RayTracingHitVertices"),
@@ -55,7 +55,7 @@ void RenderGpuRayTracing::UpdateTopology(const RenderGpuRayTracingPayloads& payl
 	m_topology = std::move(next);
 }
 
-void RenderGpuRayTracing::Reset() noexcept
+void GpuSceneRayTracingHitBuffers::Reset() noexcept
 {
 	m_topology = {};
 	m_geometryRevision = (std::numeric_limits<std::uint64_t>::max)();
