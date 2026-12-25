@@ -42,7 +42,7 @@ ERhiQueueType RhiCommandRecordingLease::GetQueueType() const noexcept
 	return m_slot->GetQueueType();
 }
 
-RenderCommandList& RhiCommandRecordingLease::GetCommandList() noexcept
+RhiCommandList& RhiCommandRecordingLease::GetCommandList() noexcept
 {
 	assert(m_slot != nullptr);
 	return m_slot->BeginRecording();

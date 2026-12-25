@@ -8,7 +8,7 @@
 #include <array>
 #include <cstdint>
 
-class RenderBindingLayout;
+class RhiBindingLayout;
 struct ResolvedShader;
 
 enum class ERhiCullMode : std::uint8_t
@@ -166,7 +166,7 @@ struct RhiVertexInputDeclaration
 
 struct GraphicsPipelineDesc
 {
-	const RenderBindingLayout* BindingLayout = nullptr;
+	const RhiBindingLayout* BindingLayout = nullptr;
 	const ResolvedShader* VertexShader = nullptr;
 	const ResolvedShader* PixelShader = nullptr;
 	RhiBlendState Blend = {};
@@ -188,21 +188,21 @@ struct GraphicsPipelineDesc
 
 struct ComputePipelineDesc
 {
-	const RenderBindingLayout* BindingLayout = nullptr;
+	const RhiBindingLayout* BindingLayout = nullptr;
 	const ResolvedShader* ComputeShader = nullptr;
 	const wchar_t* DebugName = L"RHI_ComputePipeline";
 };
 
-class SPARKLE_RHI_API RenderPipeline
+class SPARKLE_RHI_API RhiPipeline
 {
 public:
-	virtual ~RenderPipeline() noexcept;
+	virtual ~RhiPipeline() noexcept;
 
-	RenderPipeline(const RenderPipeline&) = delete;
-	RenderPipeline& operator=(const RenderPipeline&) = delete;
-	RenderPipeline(RenderPipeline&&) = delete;
-	RenderPipeline& operator=(RenderPipeline&&) = delete;
+	RhiPipeline(const RhiPipeline&) = delete;
+	RhiPipeline& operator=(const RhiPipeline&) = delete;
+	RhiPipeline(RhiPipeline&&) = delete;
+	RhiPipeline& operator=(RhiPipeline&&) = delete;
 
 protected:
-	RenderPipeline() noexcept;
+	RhiPipeline() noexcept;
 };

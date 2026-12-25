@@ -5,18 +5,18 @@
 
 class RhiDescriptorService;
 
-class SPARKLE_RHI_API RenderBindingSet final
+class SPARKLE_RHI_API RhiBindingSet final
 {
 public:
-	~RenderBindingSet() noexcept;
-	RenderBindingSet(const RenderBindingSet&) = delete;
-	RenderBindingSet& operator=(const RenderBindingSet&) = delete;
+	~RhiBindingSet() noexcept;
+	RhiBindingSet(const RhiBindingSet&) = delete;
+	RhiBindingSet& operator=(const RhiBindingSet&) = delete;
 
 	RhiDescriptorTableHandle GetTableBinding() const noexcept { return m_table; }
 
 private:
 	friend class RhiDescriptorService;
-	RenderBindingSet(RhiDescriptorService& descriptors, RhiDescriptorTableHandle table) noexcept;
+	RhiBindingSet(RhiDescriptorService& descriptors, RhiDescriptorTableHandle table) noexcept;
 
 	RhiDescriptorService& m_descriptors;
 	RhiDescriptorTableHandle m_table;

@@ -30,12 +30,6 @@ namespace CommonSampling
 		return normalize(mul(localDirection, BuildOrthonormalBasis(axis)));
 	}
 
-	float3 SampleSphereDirection(float3 axis, float2 sample)
-	{
-		const float3 localDirection = SphericalDirection(1.0f - 2.0f * sample.x, TWO_PI * sample.y);
-		return normalize(mul(localDirection, BuildOrthonormalBasis(axis)));
-	}
-
 	float3 SampleDiskPoint(float3 center, float3 normal, float radius, float2 sample)
 	{
 		const float phi = TWO_PI * sample.y;

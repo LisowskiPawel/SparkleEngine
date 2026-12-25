@@ -43,7 +43,7 @@ struct CompiledBinding
 	RhiSamplerDesc Sampler;
 };
 
-struct RenderBindingLayoutCompileDesc
+struct RhiBindingLayoutCompileDesc
 {
 	const PassParameterLayout* ParameterLayout = nullptr;
 	std::span<const ResolvedShader> Shaders;
@@ -52,21 +52,21 @@ struct RenderBindingLayoutCompileDesc
 	bool bInlineUniformDataAsPushConstants = false;
 };
 
-class SPARKLE_RHI_API RenderBindingLayout
+class SPARKLE_RHI_API RhiBindingLayout
 {
 public:
-	virtual ~RenderBindingLayout() noexcept;
-	RenderBindingLayout(const RenderBindingLayout&) = delete;
-	RenderBindingLayout& operator=(const RenderBindingLayout&) = delete;
-	RenderBindingLayout(RenderBindingLayout&&) = delete;
-	RenderBindingLayout& operator=(RenderBindingLayout&&) = delete;
+	virtual ~RhiBindingLayout() noexcept;
+	RhiBindingLayout(const RhiBindingLayout&) = delete;
+	RhiBindingLayout& operator=(const RhiBindingLayout&) = delete;
+	RhiBindingLayout(RhiBindingLayout&&) = delete;
+	RhiBindingLayout& operator=(RhiBindingLayout&&) = delete;
 
 	const PassParameterLayout& GetParameterLayout() const noexcept;
 
 	std::span<const CompiledBinding> GetBindings() const noexcept { return m_bindings; }
 
 protected:
-	RenderBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept;
+	RhiBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept;
 
 private:
 	const PassParameterLayout* m_parameterLayout = nullptr;

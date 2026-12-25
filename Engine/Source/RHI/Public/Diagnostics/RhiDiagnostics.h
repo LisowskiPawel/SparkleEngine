@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-class RenderCommandList;
+class RhiCommandList;
 
 struct RhiDiagnosticLabelColor
 {
@@ -50,26 +50,26 @@ struct RhiDiagnosticMessage
 	std::string Text = {};
 };
 
-class SPARKLE_RHI_API RenderDiagnostics
+class SPARKLE_RHI_API RhiDiagnostics
 {
 public:
-	virtual ~RenderDiagnostics() noexcept;
+	virtual ~RhiDiagnostics() noexcept;
 
-	RenderDiagnostics(const RenderDiagnostics&) = delete;
-	RenderDiagnostics& operator=(const RenderDiagnostics&) = delete;
-	RenderDiagnostics(RenderDiagnostics&&) = delete;
-	RenderDiagnostics& operator=(RenderDiagnostics&&) = delete;
+	RhiDiagnostics(const RhiDiagnostics&) = delete;
+	RhiDiagnostics& operator=(const RhiDiagnostics&) = delete;
+	RhiDiagnostics(RhiDiagnostics&&) = delete;
+	RhiDiagnostics& operator=(RhiDiagnostics&&) = delete;
 
 	// Device-loss reports need scopes even when no marker consumer is active.
 	bool RequiresBaselineScopes() const noexcept;
 	virtual bool SupportsTimestampQueries() const noexcept = 0;
 	virtual RhiTimestampQueryHandle AllocateTimestampQuery(ERhiQueueType queueType) = 0;
 	virtual void ReleaseTimestampQuery(RhiTimestampQueryHandle query) noexcept = 0;
-	virtual void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept = 0;
+	virtual void WriteTimestamp(RhiCommandList& commandList, RhiTimestampQueryHandle query) noexcept = 0;
 	virtual bool TryResolveTimestamp(RhiTimestampQueryHandle query, std::uint64_t& outTicks) const noexcept = 0;
 	virtual double GetTimestampPeriodNanoseconds(RhiTimestampQueryHandle query) const noexcept = 0;
 	virtual std::uint32_t GetTimestampValidBits(RhiTimestampQueryHandle query) const noexcept = 0;
 
 protected:
-	RenderDiagnostics() noexcept = default;
+	RhiDiagnostics() noexcept = default;
 };

@@ -20,8 +20,8 @@
 #include <vector>
 
 class RhiRecordingResourceLifetime;
-class RenderBindingLayout;
-class RenderPipeline;
+class RhiBindingLayout;
+class RhiPipeline;
 class RayTracingPipeline;
 struct TraceRaysDesc;
 
@@ -46,14 +46,14 @@ struct RhiRasterDepthStencilAttachment final
 	std::optional<float> ClearDepth;
 };
 
-class SPARKLE_RHI_API RenderCommandList
+class SPARKLE_RHI_API RhiCommandList
 {
 public:
-	virtual ~RenderCommandList() noexcept;
-	RenderCommandList(const RenderCommandList&) = delete;
-	RenderCommandList& operator=(const RenderCommandList&) = delete;
-	RenderCommandList(RenderCommandList&&) = delete;
-	RenderCommandList& operator=(RenderCommandList&&) = delete;
+	virtual ~RhiCommandList() noexcept;
+	RhiCommandList(const RhiCommandList&) = delete;
+	RhiCommandList& operator=(const RhiCommandList&) = delete;
+	RhiCommandList(RhiCommandList&&) = delete;
+	RhiCommandList& operator=(RhiCommandList&&) = delete;
 
 	virtual ERhiBackendApi GetBackendApi() const noexcept = 0;
 
@@ -72,8 +72,8 @@ public:
 	virtual void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
 	virtual void EndDiagnosticScope() noexcept = 0;
 	virtual void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
-	virtual void SetPipeline(const RenderPipeline& pipeline) noexcept = 0;
-	virtual void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept = 0;
+	virtual void SetPipeline(const RhiPipeline& pipeline) noexcept = 0;
+	virtual void SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept = 0;
 	virtual void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept = 0;
 	virtual void ResetBoundState() noexcept = 0;
 	virtual bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) = 0;
@@ -113,7 +113,7 @@ public:
 	virtual void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept = 0;
 
 protected:
-	explicit RenderCommandList(ERhiQueueType queueType) noexcept;
+	explicit RhiCommandList(ERhiQueueType queueType) noexcept;
 
 	virtual RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept = 0;
 

@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-class RenderBindingLayout;
+class RhiBindingLayout;
 struct ResolvedShader;
 
 struct RhiRayTracingShaderExportDesc final
@@ -28,7 +28,7 @@ struct RhiRayTracingHitGroupDesc final
 
 struct RayTracingPipelineDesc final
 {
-	const RenderBindingLayout* GlobalBindingLayout = nullptr;
+	const RhiBindingLayout* GlobalBindingLayout = nullptr;
 	std::span<const RhiRayTracingShaderExportDesc> ShaderExports;
 	std::span<const RhiRayTracingHitGroupDesc> HitGroups;
 	std::uint32_t MaxPayloadSizeInBytes = 0;

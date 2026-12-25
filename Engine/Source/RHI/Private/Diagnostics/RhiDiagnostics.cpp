@@ -4,9 +4,9 @@
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #endif
 
-RenderDiagnostics::~RenderDiagnostics() noexcept = default;
+RhiDiagnostics::~RhiDiagnostics() noexcept = default;
 
-bool RenderDiagnostics::RequiresBaselineScopes() const noexcept
+bool RhiDiagnostics::RequiresBaselineScopes() const noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	return GpuCrashSession::Current() != nullptr;

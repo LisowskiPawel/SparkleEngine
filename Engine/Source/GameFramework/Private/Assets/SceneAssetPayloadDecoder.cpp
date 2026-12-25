@@ -1,5 +1,5 @@
 #include "Assets/SceneAssetPayloadDecoder.h"
-#include "Level/Loading/SceneLoadPackage.h"
+#include "Assets/SceneLoadPackage.h"
 
 #include "Assets/Public/Cooked/CookedSceneManifest.h"
 #include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
@@ -18,7 +18,8 @@ namespace Assets
 		using enum Paths::CookedResourceKind;
 		const auto mapResource = [&files](Paths::CookedResourceKind kind, CookedAssetId id)
 		{
-			return files.Map(Paths::CookedResource(kind, id));
+			const auto path = Paths::CookedResource(kind, id);
+			return files.Map(path);
 		};
 
 		budget.ReserveArray<MaterialDesc>(manifest.materialAssetReferences.size());

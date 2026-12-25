@@ -9,7 +9,7 @@
 #include <span>
 #include <string_view>
 
-class RenderCommandList;
+class RhiCommandList;
 
 class SPARKLE_RHI_API RhiUploadService
 {
@@ -20,10 +20,10 @@ public:
 	RhiUploadService(RhiUploadService&&) = delete;
 	RhiUploadService& operator=(RhiUploadService&&) = delete;
 
-	virtual bool UploadBuffer(RenderCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName) = 0;
+	virtual bool UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName) = 0;
 
 	virtual bool UploadTexture(
-		RenderCommandList& commandList,
+		RhiCommandList& commandList,
 		RhiOwnedResourceHandle destination,
 		const RhiTextureUploadDesc& textureUpload,
 		ResourceState finalState,

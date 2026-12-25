@@ -1,5 +1,5 @@
 #pragma once
 
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 
-std::vector<CompiledBinding> CompileReflectedBindings(const RenderBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter);
+std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter);

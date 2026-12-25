@@ -9,7 +9,7 @@ RhiDescriptorService::RhiDescriptorService(const RhiCapabilities& capabilities) 
 
 RhiDescriptorService::~RhiDescriptorService() noexcept = default;
 
-std::unique_ptr<RenderBindingSet> RhiDescriptorService::CreateBindingSet(std::span<const RhiResourceViewHandle> views)
+std::unique_ptr<RhiBindingSet> RhiDescriptorService::CreateBindingSet(std::span<const RhiResourceViewHandle> views)
 {
 	const auto limit = m_capabilities.MaxDescriptorTableEntries;
 	const bool bExceedsLimit = limit != 0 && views.size() > limit;
@@ -18,5 +18,5 @@ std::unique_ptr<RenderBindingSet> RhiDescriptorService::CreateBindingSet(std::sp
 		return {};
 	}
 	const auto table = CreateDescriptorTable(views);
-	return table ? std::unique_ptr<RenderBindingSet>(new RenderBindingSet(*this, table)) : nullptr;
+	return table ? std::unique_ptr<RhiBindingSet>(new RhiBindingSet(*this, table)) : nullptr;
 }

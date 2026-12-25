@@ -1,12 +1,12 @@
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_presentationLogger, "RHI.Presentation");
 
-void RhiPresentationService::BeginPresentRenderPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept
+void RhiPresentationService::BeginPresentRenderPass(RhiCommandList& commandList, RhiClearColorView clearColor) noexcept
 {
 	if (m_recordingList != nullptr)
 	{

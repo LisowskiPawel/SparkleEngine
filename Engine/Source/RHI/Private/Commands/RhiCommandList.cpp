@@ -1,16 +1,16 @@
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Memory/RhiRecordingResourceLifetime.h"
 
 #include <algorithm>
 
-RenderCommandList::RenderCommandList(ERhiQueueType queueType) noexcept :
+RhiCommandList::RhiCommandList(ERhiQueueType queueType) noexcept :
 	m_queueType(queueType)
 {
 }
 
-RenderCommandList::~RenderCommandList() noexcept = default;
+RhiCommandList::~RhiCommandList() noexcept = default;
 
-void RenderCommandList::TrackResource(RhiResourceHandle resource)
+void RhiCommandList::TrackResource(RhiResourceHandle resource)
 {
 	if (!resource || TracksResource(resource))
 	{
@@ -21,12 +21,12 @@ void RenderCommandList::TrackResource(RhiResourceHandle resource)
 	use.Lifetime = RetainResource(resource);
 }
 
-bool RenderCommandList::TracksResource(RhiResourceHandle resource) const noexcept
+bool RhiCommandList::TracksResource(RhiResourceHandle resource) const noexcept
 {
 	return std::ranges::any_of(m_trackedResources, [resource](const ResourceUse& use) { return use.Resource.Value == resource.Value; });
 }
 
-void RenderCommandList::ResolveTrackedResources(RhiSubmissionToken submissionToken) noexcept
+void RhiCommandList::ResolveTrackedResources(RhiSubmissionToken submissionToken) noexcept
 {
 	for (const auto& use : m_trackedResources)
 	{
@@ -38,7 +38,7 @@ void RenderCommandList::ResolveTrackedResources(RhiSubmissionToken submissionTok
 	m_trackedResources.clear();
 }
 
-void RenderCommandList::ResetTrackedResources() noexcept
+void RhiCommandList::ResetTrackedResources() noexcept
 {
 	ResolveTrackedResources({});
 }

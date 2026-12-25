@@ -6,7 +6,7 @@
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/RHIAPI.h"
 
-class RenderCommandList;
+class RhiCommandList;
 
 class SPARKLE_RHI_API RhiPresentationService
 {
@@ -22,7 +22,7 @@ public:
 	virtual RhiRect GetBackBufferScissorRect() const noexcept = 0;
 	virtual RhiCpuDescriptorHandle GetBackBufferRenderTargetView() const noexcept = 0;
 	virtual RhiResourceHandle GetBackBufferResource() const noexcept = 0;
-	void BeginPresentRenderPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept;
+	void BeginPresentRenderPass(RhiCommandList& commandList, RhiClearColorView clearColor) noexcept;
 	void EndPresentRenderPass() noexcept;
 
 protected:
@@ -31,9 +31,9 @@ protected:
 	}
 
 private:
-	virtual void RecordBeginPresentPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept = 0;
-	virtual void RecordEndPresentPass(RenderCommandList& commandList) noexcept = 0;
+	virtual void RecordBeginPresentPass(RhiCommandList& commandList, RhiClearColorView clearColor) noexcept = 0;
+	virtual void RecordEndPresentPass(RhiCommandList& commandList) noexcept = 0;
 
 	ERhiBackendApi m_api;
-	RenderCommandList* m_recordingList = nullptr;
+	RhiCommandList* m_recordingList = nullptr;
 };

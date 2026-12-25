@@ -4,6 +4,7 @@
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <cstdint>
+#include <span>
 
 struct RhiAdapterIdentity;
 
@@ -12,10 +13,32 @@ enum class ERhiInterposerInterfaceKind : std::uint8_t
 	GraphicsDevice = 0,
 	GraphicsQueue,
 	PresentationFactory,
-	PresentationSurface
+	PresentationSurface,
+	// Vulkan: the vkQueuePresentKHR entry point.
+	QueuePresentFunction
+};
+
+// Vulkan has no single interface that identifies its instance, adapter and queues, so DeviceCreated receives the
+// address of this record through the device handle.
+struct RhiVulkanNativeDevice final
+{
+	void* Instance = nullptr;
+	void* PhysicalDevice = nullptr;
+	void* Device = nullptr;
+	std::uint32_t GraphicsQueueFamily = 0;
+	std::uint32_t ComputeQueueFamily = 0;
+};
+
+struct RhiVulkanExtensionRequirements final
+{
+	std::span<const char* const> Instance;
+	std::span<const char* const> Device;
 };
 
 using RhiDeviceCreatedCallback = bool (*)(NativeGraphicsDeviceHandle nativeDevice, const RhiAdapterIdentity& adapter, void* userData) noexcept;
+
+// The names stay valid until RuntimeShutdown.
+using RhiVulkanExtensionRequirementsCallback = RhiVulkanExtensionRequirements (*)(void* userData) noexcept;
 
 // On replacement, UpgradeInterface transfers one native-interface ownership
 // reference to the caller. ResolveNativeInterface does the same.
@@ -33,10 +56,6 @@ struct RhiInterposerHooks final
 	RhiPresentationReadyCallback PresentationReady = nullptr;
 	RhiFrameMarkerCallback FrameMarker = nullptr;
 	RhiRuntimeShutdownCallback RuntimeShutdown = nullptr;
+	RhiVulkanExtensionRequirementsCallback VulkanExtensionRequirements = nullptr;
 	void* UserData = nullptr;
-
-	constexpr explicit operator bool() const noexcept
-	{
-		return DeviceCreated != nullptr || UpgradeInterface != nullptr || ResolveNativeInterface != nullptr || PresentationReady != nullptr || FrameMarker != nullptr || RuntimeShutdown != nullptr;
-	}
 };

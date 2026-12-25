@@ -12,11 +12,11 @@ public:
 	{
 	}
 
-	std::unique_ptr<RenderBindingLayout> CreateBindingLayout(const RenderBindingLayoutCompileDesc& desc) override { return CompileBindingLayout(m_rhi, desc); }
+	std::unique_ptr<RhiBindingLayout> CreateBindingLayout(const RhiBindingLayoutCompileDesc& desc) override { return CompileBindingLayout(m_rhi, desc); }
 
-	std::unique_ptr<RenderPipeline> CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) override { return std::make_unique<BackendPipeline>(m_rhi, desc); }
+	std::unique_ptr<RhiPipeline> CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) override { return std::make_unique<BackendPipeline>(m_rhi, desc); }
 
-	std::unique_ptr<RenderPipeline> CreateComputePipeline(const ComputePipelineDesc& desc) override { return std::make_unique<BackendPipeline>(m_rhi, desc); }
+	std::unique_ptr<RhiPipeline> CreateComputePipeline(const ComputePipelineDesc& desc) override { return std::make_unique<BackendPipeline>(m_rhi, desc); }
 
 	std::unique_ptr<RayTracingPipeline> CreateRayTracingPipeline(const RayTracingPipelineDesc& desc) override { return std::make_unique<BackendRayTracingPipeline>(m_rhi, desc); }
 

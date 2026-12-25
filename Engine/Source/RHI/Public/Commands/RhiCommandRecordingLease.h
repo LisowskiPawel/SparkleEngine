@@ -6,7 +6,7 @@
 #include <cstdint>
 
 class CommandRecordingSlot;
-class RenderCommandList;
+class RhiCommandList;
 
 enum class RhiCommandRecordingOwner : std::uint8_t
 {
@@ -29,7 +29,7 @@ public:
 
 	bool IsValid() const noexcept { return m_slot != nullptr; }
 
-	RenderCommandList& GetCommandList() noexcept;
+	RhiCommandList& GetCommandList() noexcept;
 	void Close() noexcept;
 
 private:

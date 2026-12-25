@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Bindings/RenderBindingSet.h"
+#include "RHI/Public/Bindings/RhiBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 #include "RHI/Public/RHIAPI.h"
@@ -9,7 +9,7 @@
 #include <memory>
 #include <span>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderDeviceServices;
 class RhiInteropService;
 enum class ResourceState : std::uint8_t;
@@ -25,8 +25,8 @@ public:
 	RhiDescriptorService(RhiDescriptorService&&) = delete;
 	RhiDescriptorService& operator=(RhiDescriptorService&&) = delete;
 
-	std::unique_ptr<RenderBindingSet> CreateBindingSet(std::span<const RhiResourceViewHandle> views);
-	virtual void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept = 0;
+	std::unique_ptr<RhiBindingSet> CreateBindingSet(std::span<const RhiResourceViewHandle> views);
+	virtual void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept = 0;
 	virtual RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) = 0;
 	virtual void ReleaseResourceView(RhiResourceViewHandle view) noexcept = 0;
 	virtual RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept = 0;
@@ -37,7 +37,7 @@ protected:
 
 private:
 	friend class RenderDeviceServices;
-	friend class RenderBindingSet;
+	friend class RhiBindingSet;
 	virtual RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) = 0;
 	virtual void ReleaseDescriptorTable(RhiDescriptorTableHandle table) noexcept = 0;
 	friend class RhiInteropService;

@@ -1,0 +1,13 @@
+#include "RHI/Public/Bindings/RhiBindingSet.h"
+#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+
+RhiBindingSet::RhiBindingSet(RhiDescriptorService& descriptors, RhiDescriptorTableHandle table) noexcept :
+	m_descriptors(descriptors),
+	m_table(table)
+{
+}
+
+RhiBindingSet::~RhiBindingSet() noexcept
+{
+	m_descriptors.ReleaseDescriptorTable(m_table);
+}

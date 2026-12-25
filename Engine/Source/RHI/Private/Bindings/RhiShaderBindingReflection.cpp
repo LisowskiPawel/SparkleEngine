@@ -97,7 +97,7 @@ static std::optional<CompiledBindingType> ResolveCompiledBindingType(ShaderParam
 	}
 }
 
-std::vector<CompiledBinding> CompileReflectedBindings(const RenderBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter)
+std::vector<CompiledBinding> CompileReflectedBindings(const RhiBindingLayoutCompileDesc& desc, std::size_t maximumLocationsPerParameter)
 {
 	assert(desc.ParameterLayout != nullptr && !desc.Shaders.empty());
 	const auto& parameters = desc.ParameterLayout->GetParameters();

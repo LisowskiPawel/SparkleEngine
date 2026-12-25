@@ -69,6 +69,6 @@ bool GraphicsPipelineDesc::IsValidSampleCount(std::uint8_t sampleCount) noexcept
 	return bSmallCount || bLargeCount;
 }
 
-RenderPipeline::RenderPipeline() noexcept = default;
+RhiPipeline::RhiPipeline() noexcept = default;
 
-RenderPipeline::~RenderPipeline() noexcept = default;
+RhiPipeline::~RhiPipeline() noexcept = default;
