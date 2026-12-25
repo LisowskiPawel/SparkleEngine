@@ -1,4 +1,4 @@
-// Loads one cooked animation clip after admitting every size and key link of its Ozz archive.
+// Loads an animation asset into its playable form, rejecting data the animation runtime could not safely accept.
 
 #include "PCH.h"
 #include "Animation/AnimationAssetLoader.h"

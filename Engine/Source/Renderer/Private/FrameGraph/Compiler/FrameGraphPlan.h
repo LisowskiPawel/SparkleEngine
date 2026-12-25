@@ -3,9 +3,9 @@
 #include "FrameGraph/FrameGraphPassKind.h"
 #include "FrameGraph/Compiler/FrameGraphRecordingPlan.h"
 #include "FrameGraph/PassResourceDeclaration.h"
-#include "FrameGraph/FrameGraphResourceAccess.h"
+#include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 
@@ -40,8 +40,8 @@ struct FrameGraphBarrier
 
 	FrameGraphResourceHandle handle = {};
 	Type type = Type::Transition;
-	ResourceState before = ResourceState::Common;
-	ResourceState after = ResourceState::Common;
+	RhiResourceState before = RhiResourceState::Common;
+	RhiResourceState after = RhiResourceState::Common;
 	std::string label;
 };
 
@@ -59,9 +59,9 @@ struct FrameGraphPassNode
 
 	FrameGraphPassIndex index = INVALID_FRAME_GRAPH_PASS_INDEX;
 	std::string passName;
-	EFrameGraphPassKind kind = EFrameGraphPassKind::None;
+	FrameGraphPassKind kind = FrameGraphPassKind::None;
 	// Requested by the pass; the compiler falls back to graphics when the queue cannot run independently.
-	ERhiQueueType queue = ERhiQueueType::Graphics;
+	RhiQueueType queue = RhiQueueType::Graphics;
 	std::string eventScopeLabel;
 	std::vector<PassResourceDeclaration> declarations;
 	std::vector<FrameGraphPassIndex> dependsOn;
@@ -82,7 +82,7 @@ static constexpr FrameGraphSubmissionBatchIndex INVALID_FRAME_GRAPH_SUBMISSION_B
 struct FrameGraphSubmissionBatch final
 {
 	FrameGraphSubmissionBatchIndex index = INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX;
-	ERhiQueueType queue = ERhiQueueType::Graphics;
+	RhiQueueType queue = RhiQueueType::Graphics;
 	std::vector<FrameGraphPassIndex> passes;
 	std::array<std::optional<FrameGraphSubmissionBatchIndex>, RhiQueueTypeCount> waitForBatches{};
 	RecordingChunkIndex recordingChunkOffset = InvalidRecordingChunkIndex;
@@ -91,7 +91,7 @@ struct FrameGraphSubmissionBatch final
 
 struct FrameGraphResourcePlanningState final
 {
-	ResourceState currentState = ResourceState::Common;
+	RhiResourceState currentState = RhiResourceState::Common;
 	bool bPendingAccelerationStructureBarrier = false;
 	FrameGraphPassIndex lastWriterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
 	FrameGraphPassIndex lastAccessPass = INVALID_FRAME_GRAPH_PASS_INDEX;
@@ -108,7 +108,7 @@ struct FrameGraphTransientAllocation
 	RhiTextureResourceDesc textureResourceDesc{};
 	RhiBufferResourceDesc bufferResourceDesc{};
 	RhiOptimizedClearValue optimizedClearValue{};
-	ResourceState initialState = ResourceState::Common;
+	RhiResourceState initialState = RhiResourceState::Common;
 	FrameGraphResourceViewRequirements views;
 
 	bool operator==(const FrameGraphTransientAllocation&) const noexcept = default;

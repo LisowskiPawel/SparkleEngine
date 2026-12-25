@@ -1,4 +1,4 @@
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 

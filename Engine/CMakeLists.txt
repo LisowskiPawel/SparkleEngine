@@ -1,4 +1,4 @@
-# Module composition follows dependency direction. Source acquisition belongs to the workspace.
+# The engine's modules, composed in dependency order.
 add_subdirectory(Source/Core)
 add_subdirectory(Source/Assets)
 add_subdirectory(Source/Platform)

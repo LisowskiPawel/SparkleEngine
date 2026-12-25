@@ -8,15 +8,15 @@
 
 void FrameGraph::AddPass(
 	std::string_view name,
-	EFrameGraphPassKind kind,
+	FrameGraphPassKind kind,
 	SetupCallback setup,
 	ExecuteCallback execute,
-	ERhiQueueType queue,
+	RhiQueueType queue,
 	FrameGraphPassExecutionModel executionModel,
 	std::function<void()> prepare)
 {
-	assert(queue != ERhiQueueType::Compute || kind == EFrameGraphPassKind::Compute);
-	assert(queue != ERhiQueueType::Copy || kind == EFrameGraphPassKind::Transfer);
+	assert(queue != RhiQueueType::Compute || kind == FrameGraphPassKind::Compute);
+	assert(queue != RhiQueueType::Copy || kind == FrameGraphPassKind::Transfer);
 
 	std::vector<PassResourceDeclaration> declarations;
 	PassResourceBuilder builder(declarations);
@@ -39,7 +39,7 @@ void FrameGraph::AddPass(
 
 void FrameGraph::ClearColorAttachments(std::string_view name, RenderViewportExtent extent, std::span<const FrameGraphTextureHandle> targets)
 {
-	FrameGraphRasterPass pass;
+	FrameGraphRenderTargetBindings pass;
 	if (targets.empty() || targets.size() > pass.Colors.size())
 	{
 		throw Diagnostics::Error("Raster clear requires a supported number of color attachments.");
@@ -52,7 +52,7 @@ void FrameGraph::ClearColorAttachments(std::string_view name, RenderViewportExte
 
 	AddPass(
 		name,
-		EFrameGraphPassKind::Raster,
+		FrameGraphPassKind::Raster,
 		[&pass](PassResourceBuilder& resources) { resources.DeclareRasterAttachments(pass); },
 		[pass, extent](PassCommandContext& context)
 		{
@@ -63,18 +63,18 @@ void FrameGraph::ClearColorAttachments(std::string_view name, RenderViewportExte
 		});
 }
 
-void FrameGraph::AddComputePass(const ShaderRegistrationDesc& shader, const PassParameterSet& bindings, const ComputeDispatchDesc& groupCount, ERhiQueueType queue)
+void FrameGraph::AddComputePass(const ShaderRegistrationDesc& shader, const PassParameterSet& bindings, const ComputeDispatchDesc& groupCount, RhiQueueType queue)
 {
 	AddPass(
 		shader.ShaderName,
-		EFrameGraphPassKind::Compute,
+		FrameGraphPassKind::Compute,
 		[&bindings](PassResourceBuilder& builder) { builder.DeclareParameterUsages(bindings); },
-		[runtime = m_renderPassRuntimeCache.MaterializeComputeShaderRuntime(shader), groupCount, &bindings](PassCommandContext& context)
+		[runtime = m_pipelineStateCache.GetOrCreateComputePipeline(shader), groupCount, &bindings](PassCommandContext& context)
 		{
 			RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 			context.Resources.BindGlobalDescriptorState(commandList);
 			commandList.SetPipeline(runtime.Pipeline);
-			BindPassParameters(commandList, context.Resources, runtime.BindingLayout, bindings, ERhiBindPoint::Compute);
+			BindPassParameters(commandList, context.Resources, runtime.BindingLayout, bindings, RhiBindPoint::Compute);
 			context.Commands.Dispatch(groupCount.GroupCountX, groupCount.GroupCountY, groupCount.GroupCountZ);
 		},
 		queue,
@@ -83,18 +83,18 @@ void FrameGraph::AddComputePass(const ShaderRegistrationDesc& shader, const Pass
 
 void FrameGraph::AddRayTracingPass(
 	const ShaderRegistrationDesc& rayGeneration,
-	const RayTracingPipelineComposition& composition,
+	const RayTracingPipelineInitializer& composition,
 	const PassParameterSet& bindings,
 	const RayTracingDispatchDimensions& dimensions)
 {
-	const auto& runtime = m_renderPassRuntimeCache.MaterializeRayTracingRuntime(composition);
+	const auto& runtime = m_pipelineStateCache.GetOrCreateRayTracingPipeline(composition);
 	const auto& shaderTable = runtime.GetShaderTable();
 	const FrameGraphBufferDesc tableDesc = FrameGraphBufferDesc::Create(std::format("{}.ShaderTable", rayGeneration.ShaderName), shaderTable.GetSizeInBytes());
-	const FrameGraphBufferHandle tableBuffer = ImportBuffer(tableDesc, shaderTable.GetResource(), ResourceState::RayTracingShaderTable);
+	const FrameGraphBufferHandle tableBuffer = ImportBuffer(tableDesc, shaderTable.GetResource(), RhiResourceState::RhiRayTracingShaderTable);
 
 	AddPass(
 		rayGeneration.ShaderName,
-		EFrameGraphPassKind::RayTracing,
+		FrameGraphPassKind::RayTracing,
 		[&bindings, tableBuffer](PassResourceBuilder& builder)
 		{
 			builder.DeclareParameterUsages(bindings);
@@ -105,9 +105,9 @@ void FrameGraph::AddRayTracingPass(
 			RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 			context.Resources.BindGlobalDescriptorState(commandList);
 			commandList.SetRayTracingPipeline(runtime.GetPipeline());
-			BindPassParameters(commandList, context.Resources, runtime.GetBindingLayout(), bindings, ERhiBindPoint::RayTracing);
+			BindPassParameters(commandList, context.Resources, runtime.GetBindingLayout(), bindings, RhiBindPoint::RayTracing);
 			context.Commands.TraceRays({.ShaderTable = &runtime.GetShaderTable(), .Width = dimensions.Width, .Height = dimensions.Height, .Depth = dimensions.Depth});
 		},
-		ERhiQueueType::Graphics,
+		RhiQueueType::Graphics,
 		FrameGraphPassExecutionModel::TypedShader);
 }

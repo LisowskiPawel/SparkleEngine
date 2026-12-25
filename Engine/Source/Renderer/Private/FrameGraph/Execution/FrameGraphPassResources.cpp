@@ -1,22 +1,22 @@
-#include "FrameGraph/Execution/FrameGraphResourceCommands.h"
+#include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 
 #include "RHI/Public/Config/DepthConvention.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/Interop/RhiInteropService.h"
+#include "RHI/Public/Device/DynamicRhi.h"
+#include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <array>
 #include <cassert>
 
-FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGraph) noexcept :
+FrameGraphPassResources::FrameGraphPassResources(const FrameGraph& frameGraph) noexcept :
 	m_frameGraph(frameGraph)
 {
 }
 
-void FrameGraphResourceCommands::BeginRasterPass(RhiCommandList& commandList, const FrameGraphRasterPass& rasterPass) const noexcept
+void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& rasterPass) const noexcept
 {
 	assert(rasterPass.ColorCount > 0 && rasterPass.ColorCount <= rasterPass.Colors.size());
 	std::array<RhiRasterColorAttachment, 8> colors{};
@@ -46,7 +46,7 @@ void FrameGraphResourceCommands::BeginRasterPass(RhiCommandList& commandList, co
 	commandList.BeginRasterPass(std::span(colors).first(rasterPass.ColorCount), depthStencil);
 }
 
-NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(FrameGraphTextureHandle handle, ResourceState state, const RhiNativeInteropRequest& request) const noexcept
+NativeTextureViewInfo FrameGraphPassResources::ResolveNativeTextureView(FrameGraphTextureHandle handle, RhiResourceState state) const noexcept
 {
 	const FrameGraphResourceHandle resourceHandle = handle;
 	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(resourceHandle);
@@ -55,22 +55,22 @@ NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(Frame
 	RhiResourceViewHandle view = {};
 	switch (state)
 	{
-		case ResourceState::DepthRead:
-		case ResourceState::DepthWrite:
+		case RhiResourceState::DepthRead:
+		case RhiResourceState::DepthWrite:
 			view = access.depthStencilView;
 			break;
 
-		case ResourceState::UnorderedAccess:
+		case RhiResourceState::UnorderedAccess:
 			view = access.unorderedAccessView;
 			break;
 
-		case ResourceState::RenderTarget:
+		case RhiResourceState::RenderTarget:
 			view = access.renderTargetView;
 			break;
 
-		case ResourceState::ShaderResource:
-		case ResourceState::CopySource:
-		case ResourceState::Common:
+		case RhiResourceState::ShaderResource:
+		case RhiResourceState::CopySource:
+		case RhiResourceState::Common:
 		default:
 			view = access.shaderResourceView;
 			break;
@@ -90,7 +90,7 @@ NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(Frame
 	}
 
 	const RhiResourceHandle resource = m_frameGraph.ResolveResource(resourceHandle);
-	NativeTextureViewInfo nativeView = m_frameGraph.m_renderHardwareInterface.GetInteropService().GetNativeTextureViewInfo(view, resource, state, request);
+	NativeTextureViewInfo nativeView = m_frameGraph.m_rhi.GetNativeTextureViewInfo(view, resource, state);
 	if (nativeView.Width == 0u || nativeView.Height == 0u)
 	{
 		nativeView.Width = metadata.textureDesc.width;
@@ -99,58 +99,58 @@ NativeTextureViewInfo FrameGraphResourceCommands::ResolveNativeTextureView(Frame
 	return nativeView;
 }
 
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
+RhiGpuDescriptorHandle FrameGraphPassResources::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
 {
 	return m_frameGraph.ResolveShaderResourceView(handle);
 }
 
-RhiResourceHandle FrameGraphResourceCommands::ResolveAccelerationStructure(FrameGraphResourceHandle handle) const noexcept
+RhiResourceHandle FrameGraphPassResources::ResolveAccelerationStructure(FrameGraphResourceHandle handle) const noexcept
 {
 	assert(m_frameGraph.m_resourceRegistry.GetResource(handle).metadata.kind == FrameGraphResourceKind::AccelerationStructure);
 	return m_frameGraph.ResolveResource(handle);
 }
 
-void FrameGraphResourceCommands::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
+void FrameGraphPassResources::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
 {
-	GetRenderHardwareInterface().GetDescriptorService().BindGlobalDescriptorState(commandList);
+	GetDynamicRhi().GetDescriptorService().BindGlobalDescriptorState(commandList);
 }
 
-RenderHardwareInterface& FrameGraphResourceCommands::GetRenderHardwareInterface() const noexcept
+DynamicRhi& FrameGraphPassResources::GetDynamicRhi() const noexcept
 {
-	return m_frameGraph.m_renderHardwareInterface;
+	return m_frameGraph.m_rhi;
 }
 
-RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept
+RhiCpuDescriptorHandle FrameGraphPassResources::ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept
 {
 	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
 	assert(entry.metadata.kind == FrameGraphResourceKind::BackBuffer || entry.metadata.kind == FrameGraphResourceKind::ColorRenderTarget);
 	if (entry.metadata.kind == FrameGraphResourceKind::BackBuffer)
 	{
-		return m_frameGraph.m_renderHardwareInterface.GetPresentationService().GetBackBufferRenderTargetView();
+		return m_frameGraph.m_rhi.GetPresentationService().GetBackBufferRenderTargetView();
 	}
 
 	assert(entry.access.renderTargetView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(entry.access.renderTargetView);
+	return m_frameGraph.m_rhi.GetDescriptorService().GetResourceViewCpuHandle(entry.access.renderTargetView);
 }
 
-RhiCpuDescriptorHandle FrameGraphResourceCommands::ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept
+RhiCpuDescriptorHandle FrameGraphPassResources::ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept
 {
 	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
 	assert(entry.metadata.kind == FrameGraphResourceKind::DepthStencil);
 	assert(entry.access.depthStencilView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewCpuHandle(entry.access.depthStencilView);
+	return m_frameGraph.m_rhi.GetDescriptorService().GetResourceViewCpuHandle(entry.access.depthStencilView);
 }
 
-RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept
+RhiGpuDescriptorHandle FrameGraphPassResources::ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept
 {
 	const auto& entry = m_frameGraph.m_resourceRegistry.GetResource(handle);
 	assert(entry.metadata.kind != FrameGraphResourceKind::BackBuffer);
 	assert(entry.metadata.kind != FrameGraphResourceKind::DepthStencil);
 	assert(entry.access.unorderedAccessView);
-	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(entry.access.unorderedAccessView);
+	return m_frameGraph.m_rhi.GetDescriptorService().GetResourceViewGpuHandle(entry.access.unorderedAccessView);
 }
 
-void FrameGraphResourceCommands::CopyTexture(RhiCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
+void FrameGraphPassResources::CopyTexture(RhiCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
 {
 	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle).kind));
 	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle).kind));

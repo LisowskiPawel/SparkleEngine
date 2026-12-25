@@ -45,7 +45,7 @@ bool AssetResidency::PublishReadyForUpload(AssetResidencyRequest& request, std::
 	{
 		return false;
 	}
-	const auto unreservedBytes = m_budget.MaximumDecodedBytes - (m_decodedBytes - request.DecodedBytes);
+	const std::uint64_t unreservedBytes = m_budget.MaximumDecodedBytes - (m_decodedBytes - request.DecodedBytes);
 	if (decodedBytes > unreservedBytes || uploadBytes > m_budget.MaximumPendingUploadBytes)
 	{
 		return false;

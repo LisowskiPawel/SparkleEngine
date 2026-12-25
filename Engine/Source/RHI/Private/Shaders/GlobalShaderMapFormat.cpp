@@ -1,7 +1,7 @@
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 
 #include "Core/Public/Hash/FnvHash.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 {
@@ -11,10 +11,10 @@ ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderParameterSignature BuildShaderParameterSignature(const PassParameterLayout& layout) noexcept
+ShaderParameterSignature BuildShaderParameterSignature(const ShaderParameterLayout& layout) noexcept
 {
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
-	for (const PassParameterDesc& parameter : layout.GetParameters())
+	for (const ShaderParameterDesc& parameter : layout.GetParameters())
 	{
 		hash = Hash::ContinueFnv1a64(hash, parameter.Name.data(), parameter.Name.size());
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.Kind);

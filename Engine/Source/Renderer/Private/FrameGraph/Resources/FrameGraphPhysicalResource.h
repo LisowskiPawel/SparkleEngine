@@ -15,7 +15,7 @@ struct FrameGraphResourceViewRequirements
 	bool operator==(const FrameGraphResourceViewRequirements&) const noexcept = default;
 };
 
-struct FrameGraphResourceAccess
+struct FrameGraphPhysicalResource
 {
 	RhiResourceHandle resource = {};
 	RhiResourceViewHandle renderTargetView = {};

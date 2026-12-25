@@ -1,16 +1,16 @@
 #include "FrameGraph/FrameGraph.h"
 
 #include "FrameGraph/Compiler/FrameGraphCompiler.h"
-#include "FrameGraph/Execution/FrameGraphSubmissionExecutor.h"
+#include "FrameGraph/Execution/FrameGraphExecutor.h"
 #include "FrameGraph/Resources/FrameGraphTransientAllocator.h"
-#include "RHI/Public/Commands/RhiCommandSubmissionService.h"
+#include "RHI/Public/Commands/RhiCommandListExecutor.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 
-FrameGraph::FrameGraph(RenderHardwareInterface& renderHardwareInterface, const RenderPassRuntimeCache& renderPassRuntimeCache) :
-	m_renderHardwareInterface(renderHardwareInterface),
-	m_renderPassRuntimeCache(renderPassRuntimeCache),
-	m_transientAllocator(std::make_unique<FrameGraphTransientAllocator>(renderHardwareInterface))
+FrameGraph::FrameGraph(DynamicRhi& rhi, const PipelineStateCache& pipelineStateCache) :
+	m_rhi(rhi),
+	m_pipelineStateCache(pipelineStateCache),
+	m_transientAllocator(std::make_unique<FrameGraphTransientAllocator>(rhi))
 {
 }
 
@@ -26,7 +26,7 @@ FrameGraph::~FrameGraph()
 	}
 	for (TextureHistoryRecord& history : m_textureHistories)
 	{
-		history.ReleaseSlots(m_renderHardwareInterface.GetResourceService());
+		history.ReleaseSlots(m_rhi.GetResourceService());
 	}
 }
 
@@ -40,7 +40,7 @@ void FrameGraph::BeginFrame()
 void FrameGraph::Compile()
 {
 	PrepareGraphResources();
-	FrameGraphCompiler compiler(m_compiledPlan, m_resourceRegistry, m_renderHardwareInterface.GetCapabilities().Queues);
+	FrameGraphCompiler compiler(m_compiledPlan, m_resourceRegistry, m_rhi.GetCapabilities().Queues);
 	compiler.CompileResourcePlan();
 	if (m_transientAllocator->Prepare(m_compiledPlan.transients))
 	{
@@ -61,7 +61,7 @@ void FrameGraph::Compile()
 	}
 }
 
-void FrameGraph::Execute(RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler)
+void FrameGraph::Execute(RhiCommandListExecutor& submissionService, enki::TaskScheduler* frameScheduler)
 {
 	for (std::size_t index = 0; index < m_compiledPlan.transients.size(); ++index)
 	{
@@ -74,7 +74,7 @@ void FrameGraph::Execute(RhiCommandSubmissionService& submissionService, enki::T
 	EmitTransientAliasingBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialTransientAliasingBarriers);
 	EmitCompiledBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialBarriers);
 
-	FrameGraphSubmissionExecutor submissionExecutor(*this, m_compiledPlan, submissionService, frameScheduler);
+	FrameGraphExecutor submissionExecutor(*this, m_compiledPlan, submissionService, frameScheduler);
 	RhiCommandList& finalCommandList = submissionExecutor.Execute(initialGraphicsCommandList);
 	EmitCompiledBarriers(finalCommandList, "FrameEnd", m_compiledPlan.finalBarriers);
 	CommitTextureHistories();
@@ -90,12 +90,12 @@ PixelFormat FrameGraph::GetTextureFormat(FrameGraphTextureHandle handle) const n
 	return m_resourceRegistry.GetMetadata(handle).textureDesc.format;
 }
 
-ResourceState FrameGraph::GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept
+RhiResourceState FrameGraph::GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept
 {
 	return m_resourceRegistry.GetResource(handle).runtimeState;
 }
 
-void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, ResourceState currentState) noexcept
+void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, RhiResourceState currentState) noexcept
 {
 	m_resourceRegistry.GetResource(handle).runtimeState = currentState;
 }

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class EFrameGraphPassKind : std::uint8_t
+enum class FrameGraphPassKind : std::uint8_t
 {
 	None,
 	Raster,
@@ -12,19 +12,19 @@ enum class EFrameGraphPassKind : std::uint8_t
 	ExternalProvider,
 };
 
-constexpr const char* FrameGraphPassKindToString(EFrameGraphPassKind kind) noexcept
+constexpr const char* FrameGraphPassKindToString(FrameGraphPassKind kind) noexcept
 {
 	switch (kind)
 	{
-		case EFrameGraphPassKind::Raster:
+		case FrameGraphPassKind::Raster:
 			return "Raster";
-		case EFrameGraphPassKind::Compute:
+		case FrameGraphPassKind::Compute:
 			return "Compute";
-		case EFrameGraphPassKind::RayTracing:
+		case FrameGraphPassKind::RayTracing:
 			return "RayTracing";
-		case EFrameGraphPassKind::Transfer:
+		case FrameGraphPassKind::Transfer:
 			return "Transfer";
-		case EFrameGraphPassKind::ExternalProvider:
+		case FrameGraphPassKind::ExternalProvider:
 			return "ExternalProvider";
 		default:
 			return "None";

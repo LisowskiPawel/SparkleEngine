@@ -33,39 +33,39 @@ void FrameGraphCompiler::CompileExecutionPlan() noexcept
 	}
 }
 
-ResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept
+RhiResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept
 {
 	switch (declaration.usage)
 	{
 		case ResourceUsage::RenderTarget:
 			assert(kind == FrameGraphResourceKind::BackBuffer || kind == FrameGraphResourceKind::ColorRenderTarget);
-			return ResourceState::RenderTarget;
+			return RhiResourceState::RenderTarget;
 		case ResourceUsage::DepthRead:
 			assert(kind == FrameGraphResourceKind::DepthStencil);
-			return ResourceState::DepthRead;
+			return RhiResourceState::DepthRead;
 		case ResourceUsage::DepthWrite:
 			assert(kind == FrameGraphResourceKind::DepthStencil);
-			return ResourceState::DepthWrite;
+			return RhiResourceState::DepthWrite;
 		case ResourceUsage::ShaderRead:
 			assert(kind != FrameGraphResourceKind::BackBuffer);
-			return ResourceState::ShaderResource;
+			return RhiResourceState::ShaderResource;
 		case ResourceUsage::UnorderedAccess:
 			assert(kind != FrameGraphResourceKind::BackBuffer && kind != FrameGraphResourceKind::DepthStencil);
-			return ResourceState::UnorderedAccess;
+			return RhiResourceState::UnorderedAccess;
 		case ResourceUsage::AccelerationStructureRead:
 		case ResourceUsage::AccelerationStructureBuild:
 			assert(kind == FrameGraphResourceKind::AccelerationStructure);
-			return ResourceState::RayTracingAccelerationStructure;
+			return RhiResourceState::RayTracingAccelerationStructure;
 		case ResourceUsage::RayTracingShaderTableRead:
 			assert(kind == FrameGraphResourceKind::Buffer);
-			return ResourceState::RayTracingShaderTable;
+			return RhiResourceState::RhiRayTracingShaderTable;
 		case ResourceUsage::CopySource:
-			return ResourceState::CopySource;
+			return RhiResourceState::CopySource;
 		case ResourceUsage::CopyDest:
-			return ResourceState::CopyDest;
+			return RhiResourceState::CopyDest;
 	}
 	assert(false);
-	return ResourceState::Common;
+	return RhiResourceState::Common;
 }
 
 FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept

@@ -1,3 +1,4 @@
+# The host tools that prepare content for the engine and launch its products.
 add_subdirectory(Support/ToolSupport)
 add_subdirectory(Launcher/SparkleLauncher)
 

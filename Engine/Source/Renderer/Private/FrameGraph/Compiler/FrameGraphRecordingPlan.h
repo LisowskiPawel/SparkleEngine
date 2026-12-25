@@ -26,7 +26,7 @@ struct RecordingChunk final
 {
 	RecordingChunkIndex Index = InvalidRecordingChunkIndex;
 	std::uint32_t PassCount = 0;
-	ERhiQueueType Queue = ERhiQueueType::Graphics;
+	RhiQueueType Queue = RhiQueueType::Graphics;
 	RecordingContextRequirement ContextRequirement = RecordingContextRequirement::Coordinator;
 	std::uint32_t EstimatedRecordingCost = 0;
 	SubmissionOrderKey SubmissionOrder;

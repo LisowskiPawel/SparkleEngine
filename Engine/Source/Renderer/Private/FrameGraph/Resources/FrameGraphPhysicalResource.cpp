@@ -1,10 +1,10 @@
-#include "FrameGraph/FrameGraphResourceAccess.h"
+#include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 
 #include <utility>
 
-void FrameGraphResourceAccess::EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
+void FrameGraphPhysicalResource::EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
 {
 	const bool bDepthStencil = metadata.kind == FrameGraphResourceKind::DepthStencil;
 	const bool bBuffer = metadata.kind == FrameGraphResourceKind::Buffer;
@@ -36,7 +36,7 @@ void FrameGraphResourceAccess::EnsureViews(const FrameGraphResourceMetadata& met
 	}
 }
 
-void FrameGraphResourceAccess::ReleaseViews(RhiDescriptorService& descriptors) noexcept
+void FrameGraphPhysicalResource::ReleaseViews(RhiDescriptorService& descriptors) noexcept
 {
 	descriptors.ReleaseResourceView(std::exchange(renderTargetView, {}));
 	descriptors.ReleaseResourceView(std::exchange(depthStencilView, {}));

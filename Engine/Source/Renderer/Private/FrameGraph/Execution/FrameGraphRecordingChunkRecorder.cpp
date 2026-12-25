@@ -1,12 +1,12 @@
 #include "FrameGraph/Execution/FrameGraphRecordingChunkRecorder.h"
 
 #include "FrameGraph/Execution/RenderCommandContext.h"
-#include "CVars/RendererCVars.h"
+#include "FrameGraph/Execution/FrameGraphExecutionSettings.h"
 #include "FrameGraph/Execution/PassExecutionDiagnostics.h"
-#include "Diagnostics/ScopedGpuScope.h"
-#include "FrameGraph/Execution/FrameGraphResourceCommands.h"
+#include "FrameGraph/Execution/ScopedGpuEvent.h"
+#include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Diagnostics/RhiGpuCrash.h"
 
 #include <format>
 #include <span>
@@ -24,7 +24,7 @@ void FrameGraphRecordingChunkRecorder::Record(const RecordingChunk& chunk, RhiCo
 	{
 		chunkLabel = std::format("GPU Frame/{}/Batch {}/RecordingChunk {}", RhiQueueTypeToString(chunk.Queue), chunk.SubmissionOrder.Batch, chunk.Index);
 	}
-	const ScopedGpuScope chunkScope(commandList, chunkLabel, {.Red = 180, .Green = 200, .Blue = 220, .Alpha = 255});
+	const ScopedGpuEvent chunkScope(commandList, chunkLabel, {.Red = 180, .Green = 200, .Blue = 220, .Alpha = 255});
 
 	RenderCommandContext commands(commandList);
 	const auto& batch = m_plan.submissionBatches[chunk.SubmissionOrder.Batch];
@@ -45,12 +45,12 @@ void FrameGraphRecordingChunkRecorder::RecordPass(const FrameGraphPassNode& pass
 
 	PassExecutionDiagnostics diagnostics(commandList, pass.eventScopeLabel, pass.kind);
 	const bool bPassMarkers = CVarRendererDiagnosticMarkerVerbosity.Get() != RendererDiagnosticMarkerVerbosity::Off;
-	const bool bPassScope = bPassMarkers || m_frameGraph.m_renderHardwareInterface.GetDiagnostics().RequiresBaselineScopes();
-	const ScopedGpuScope passScope = bPassScope ? diagnostics.BeginPassGpuScope() : ScopedGpuScope{};
+	const bool bPassScope = bPassMarkers || RhiRequiresBaselineDiagnosticScopes();
+	const ScopedGpuEvent passScope = bPassScope ? diagnostics.BeginPassGpuScope() : ScopedGpuEvent{};
 
-	PassCommandContext passContext{commands, diagnostics, FrameGraphResourceCommands{m_frameGraph}};
+	PassCommandContext passContext{commands, diagnostics, FrameGraphPassResources{m_frameGraph}};
 	pass.execute(passContext);
-	if (pass.kind == EFrameGraphPassKind::ExternalProvider)
+	if (pass.kind == FrameGraphPassKind::ExternalProvider)
 	{
 		commandList.ResetBoundState();
 	}

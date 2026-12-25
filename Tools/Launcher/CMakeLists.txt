@@ -1,3 +1,5 @@
+# The standalone Launcher product build: composes only the engine modules the Launcher needs, without the full suite.
+
 cmake_minimum_required(VERSION 3.30)
 
 get_filename_component(SPARKLE_REPOSITORY_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)

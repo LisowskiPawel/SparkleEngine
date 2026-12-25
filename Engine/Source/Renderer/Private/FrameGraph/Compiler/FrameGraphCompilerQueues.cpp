@@ -11,7 +11,7 @@ void FrameGraphCompiler::AssignPassQueues() noexcept
 	{
 		if (passRecord.bWritesBackBuffer || !m_queueCapabilities.SupportsIndependent(passRecord.queue))
 		{
-			passRecord.queue = ERhiQueueType::Graphics;
+			passRecord.queue = RhiQueueType::Graphics;
 		}
 	}
 }
@@ -42,7 +42,7 @@ void FrameGraphCompiler::BuildSubmissionBatches() noexcept
 			assert(dependencyPass < passToBatch.size());
 			const FrameGraphSubmissionBatchIndex dependencyBatch = passToBatch[dependencyPass];
 			assert(dependencyBatch != INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX);
-			const ERhiQueueType producerQueue = m_plan.submissionBatches[dependencyBatch].queue;
+			const RhiQueueType producerQueue = m_plan.submissionBatches[dependencyBatch].queue;
 			if (producerQueue != passRecord.queue)
 			{
 				// Completion on a queue covers all of its earlier submissions.

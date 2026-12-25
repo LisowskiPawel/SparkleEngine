@@ -28,13 +28,13 @@ private:
 	void BuildTransientResourceLifetimes() noexcept;
 	void PlanTransientAliasing() noexcept;
 	void BuildResourceBarriers() noexcept;
-	void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, ResourceState after, std::string_view label) noexcept;
+	void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState after, std::string_view label) noexcept;
 	void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, std::string_view label) noexcept;
 	void BuildQueueOwnershipBarriers(FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle) noexcept;
 	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration) noexcept;
 	void BuildFinalResourceBarriers() noexcept;
 	void BuildRecordingChunks(FrameGraphSubmissionBatch& batch);
-	static ResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
+	static RhiResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
 	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
 	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;
 

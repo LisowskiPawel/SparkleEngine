@@ -9,17 +9,17 @@
 #include <span>
 
 class FrameGraph;
-class RhiCommandSubmissionService;
+class RhiCommandListExecutor;
 
 namespace enki
 {
 	class TaskScheduler;
 }
 
-class FrameGraphRecordingExecutor final
+class FrameGraphPassRecorder final
 {
 public:
-	FrameGraphRecordingExecutor(const FrameGraph& frameGraph, const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler) noexcept;
+	FrameGraphPassRecorder(const FrameGraph& frameGraph, const FrameGraphPlan& plan, RhiCommandListExecutor& submissionService, enki::TaskScheduler* frameScheduler) noexcept;
 
 	std::span<RhiCommandRecordingLease> RecordBatch(const FrameGraphSubmissionBatch& batch, RhiCommandRecordingLease initializationLease);
 
@@ -33,7 +33,7 @@ private:
 	void RecordParallelRange(std::span<const RecordingChunk> chunks, std::span<RhiCommandRecordingLease> leases);
 
 	const FrameGraphPlan& m_plan;
-	RhiCommandSubmissionService& m_submissionService;
+	RhiCommandListExecutor& m_submissionService;
 	enki::TaskScheduler* m_frameScheduler = nullptr;
 	FrameGraphRecordingChunkRecorder m_chunkRecorder;
 	std::array<RhiCommandRecordingLease, RecordingPlan::MaximumChunksPerSubmissionBatch> m_leases;

@@ -13,10 +13,10 @@ using ShaderTypeId = std::uint64_t;
 using ShaderCodeHash = std::uint64_t;
 using ShaderParameterSignature = std::uint64_t;
 
-class PassParameterLayout;
+class ShaderParameterLayout;
 
 SPARKLE_RHI_API ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept;
-SPARKLE_RHI_API ShaderParameterSignature BuildShaderParameterSignature(const PassParameterLayout& layout) noexcept;
+SPARKLE_RHI_API ShaderParameterSignature BuildShaderParameterSignature(const ShaderParameterLayout& layout) noexcept;
 
 inline constexpr std::uint32_t kGlobalShaderMapMagic = 0x34414D53u; // SMA4 requires the packed ray hit and mesh instance layouts.
 inline constexpr std::uint32_t kCookedShaderLibraryMagic = 0x32494C53u;

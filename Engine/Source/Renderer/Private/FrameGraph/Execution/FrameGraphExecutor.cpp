@@ -1,14 +1,14 @@
-#include "FrameGraph/Execution/FrameGraphSubmissionExecutor.h"
+#include "FrameGraph/Execution/FrameGraphExecutor.h"
 
-#include "RHI/Public/Commands/RhiCommandSubmissionService.h"
+#include "RHI/Public/Commands/RhiCommandListExecutor.h"
 
 #include <algorithm>
 #include <utility>
 
-FrameGraphSubmissionExecutor::FrameGraphSubmissionExecutor(
+FrameGraphExecutor::FrameGraphExecutor(
 	const FrameGraph& frameGraph,
 	const FrameGraphPlan& plan,
-	RhiCommandSubmissionService& submissionService,
+	RhiCommandListExecutor& submissionService,
 	enki::TaskScheduler* frameScheduler) :
 	m_plan(plan),
 	m_submissionService(submissionService),
@@ -17,10 +17,10 @@ FrameGraphSubmissionExecutor::FrameGraphSubmissionExecutor(
 {
 }
 
-RhiCommandList& FrameGraphSubmissionExecutor::Execute(RhiCommandList& initialGraphicsCommandList)
+RhiCommandList& FrameGraphExecutor::Execute(RhiCommandList& initialGraphicsCommandList)
 {
 	// Other queues wait for the frame-begin barriers, so those must be submitted first.
-	if (std::ranges::any_of(m_plan.submissionBatches, [](const FrameGraphSubmissionBatch& batch) { return batch.queue != ERhiQueueType::Graphics; }))
+	if (std::ranges::any_of(m_plan.submissionBatches, [](const FrameGraphSubmissionBatch& batch) { return batch.queue != RhiQueueType::Graphics; }))
 	{
 		m_initializationToken = m_submissionService.SubmitCurrentGraphicsCommandList();
 		m_bInitialGraphicsListAvailable = false;
@@ -39,7 +39,7 @@ RhiCommandList& FrameGraphSubmissionExecutor::Execute(RhiCommandList& initialGra
 	return m_submissionService.BeginCurrentGraphicsCommandList();
 }
 
-RhiSubmissionState FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
+RhiSubmissionState FrameGraphExecutor::ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept
 {
 	RhiSubmissionState waits;
 	for (const auto dependencyBatch : batch.waitForBatches)
@@ -50,7 +50,7 @@ RhiSubmissionState FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGr
 		}
 	}
 
-	if (batch.queue != ERhiQueueType::Graphics)
+	if (batch.queue != RhiQueueType::Graphics)
 	{
 		waits.MarkUsed(m_initializationToken);
 	}
@@ -58,10 +58,10 @@ RhiSubmissionState FrameGraphSubmissionExecutor::ResolveBatchWaits(const FrameGr
 	return waits;
 }
 
-void FrameGraphSubmissionExecutor::ExecuteBatch(const FrameGraphSubmissionBatch& batch)
+void FrameGraphExecutor::ExecuteBatch(const FrameGraphSubmissionBatch& batch)
 {
 	const auto waits = ResolveBatchWaits(batch);
-	const bool bUsesCurrentGraphics = batch.queue == ERhiQueueType::Graphics && m_bInitialGraphicsListAvailable;
+	const bool bUsesCurrentGraphics = batch.queue == RhiQueueType::Graphics && m_bInitialGraphicsListAvailable;
 	RhiCommandRecordingLease initializationLease;
 	if (bUsesCurrentGraphics)
 	{

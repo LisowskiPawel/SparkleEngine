@@ -1,3 +1,5 @@
+# Defines how the Launcher is built and which resources and runtime files ship with it.
+
 include("${CMAKE_CURRENT_SOURCE_DIR}/CMake/QtDiscovery.cmake")
 find_package(Qt6 6.11.1 EXACT REQUIRED COMPONENTS Widgets)
 

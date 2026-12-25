@@ -1,3 +1,5 @@
+// One animation clip ready for playback.
+
 #pragma once
 
 #include <ozz/animation/runtime/animation.h>
