@@ -1,3 +1,5 @@
+// Describes one light placed in a scene.
+
 #pragma once
 
 #include "Assets/Public/AssetsAPI.h"
@@ -26,23 +28,19 @@ struct SceneDirectionalLightDesc
 	float angularSizeRadians = 0.009308f;
 };
 
-struct PunctualLightFalloff
-{
-	float luminousIntensity = 1.0f;
-	float range = 0.0f;
-	float radius = 0.05f;
-	DirectX::XMFLOAT3 distanceAttenuationCoefficients = {0.0f, 0.0f, 1.0f};
-};
-
 struct PointLightDesc
 {
-	PunctualLightFalloff falloff;
+	float luminousIntensity = 1.0f;
+	float attenuationRange = 0.0f;
+	float sourceRadius = 0.05f;
 };
 
 struct SpotLightDesc
 {
 	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
-	PunctualLightFalloff falloff;
+	float luminousIntensity = 1.0f;
+	float attenuationRange = 0.0f;
+	float sourceRadius = 0.05f;
 	float innerAngleRadians = 0.0f;
 	float outerAngleRadians = DirectX::XM_PIDIV4;
 };

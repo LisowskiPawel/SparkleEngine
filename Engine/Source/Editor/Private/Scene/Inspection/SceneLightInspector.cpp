@@ -1,7 +1,10 @@
+// The inspector's controls for a light, in the photometric units each light kind is authored in.
+
 #include "Scene/Inspection/SceneLightInspector.h"
 
 #include "Scene/Transactions/EditorTransactionHistory.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -39,11 +42,11 @@ static bool EditRotation(DirectX::XMFLOAT3& direction)
 	return true;
 }
 
-static bool EditFalloff(PunctualLightFalloff& falloff)
+static bool EditEmission(float& luminousIntensity, float& attenuationRange, float& sourceRadius)
 {
-	bool bChanged = ImGui::DragFloat("Luminous Intensity (cd)", &falloff.luminousIntensity, 10.0f, 0.0f, 0.0f, "%.3f");
-	bChanged |= ImGui::DragFloat("Range (m)", &falloff.range, 0.05f, 0.0f, 500.0f, "%.3f");
-	bChanged |= ImGui::DragFloat("Radius (m)", &falloff.radius, 0.01f, 0.0f, 25.0f, "%.3f");
+	bool bChanged = ImGui::DragFloat("Luminous Intensity (cd)", &luminousIntensity, 10.0f, 0.0f, 0.0f, "%.3f");
+	bChanged |= ImGui::DragFloat("Range (m)", &attenuationRange, 0.05f, 0.0f, 500.0f, "%.3f");
+	bChanged |= ImGui::DragFloat("Radius (m)", &sourceRadius, 0.01f, 0.0f, 25.0f, "%.3f");
 	return bChanged;
 }
 
@@ -58,7 +61,7 @@ static bool EditDirectional(SceneDirectionalLightDesc& light, bool& bCastShadow)
 
 static bool EditSpot(SpotLightDesc& light)
 {
-	bool bChanged = EditFalloff(light.falloff);
+	bool bChanged = EditEmission(light.luminousIntensity, light.attenuationRange, light.sourceRadius);
 	bChanged |= EditDirection("Direction", light.direction);
 	bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, "%.2f");
 	bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, "%.2f");
@@ -78,15 +81,15 @@ static bool EditRect(RectLightDesc& light, bool& bCastShadow)
 
 static bool EditPayload(SceneLightDesc& light)
 {
-	if (auto* directional = light.GetDirectional())
+	if (SceneDirectionalLightDesc* directional = light.GetDirectional())
 	{
 		return EditDirectional(*directional, light.common.bCastShadow);
 	}
-	if (auto* point = light.GetPoint())
+	if (PointLightDesc* point = light.GetPoint())
 	{
-		return EditFalloff(point->falloff);
+		return EditEmission(point->luminousIntensity, point->attenuationRange, point->sourceRadius);
 	}
-	if (auto* spot = light.GetSpot())
+	if (SpotLightDesc* spot = light.GetSpot())
 	{
 		return EditSpot(*spot);
 	}
@@ -96,12 +99,12 @@ static bool EditPayload(SceneLightDesc& light)
 void DrawLightProperties(const SceneLightDesc& current, EntityId entity, const char* kindLabel, EditorTransactionHistory& history)
 {
 	SceneLightDesc draft = current;
-	auto* directional = draft.GetDirectional();
 	bool bChanged = false;
 	if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		bChanged = ImGui::ColorEdit3("Color", &draft.common.color.x, ImGuiColorEditFlags_Float);
 	}
+	SceneDirectionalLightDesc* directional = draft.GetDirectional();
 	if (directional && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
 	{
 		bChanged |= EditRotation(directional->direction);

@@ -1,3 +1,4 @@
+# Staging of the runtime files a product needs beside its executable.
 function(sparkle_stage_runtime_files product owner)
     cmake_parse_arguments(ARG "" "DESTINATION_DIRECTORY" "FILES;DEPENDS" ${ARGN})
     set(target "${product}${owner}Runtime")

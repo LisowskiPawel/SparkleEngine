@@ -1,3 +1,5 @@
+// The scene-wide lighting values the shaders read.
+
 #pragma once
 
 #include <cstddef>

@@ -1,3 +1,5 @@
+// Builds the cooked form of one imported scene.
+
 #include "SceneCooker/Public/SceneCooker.h"
 #include "SceneCooker/Public/CookedSceneBuild.h"
 #include "Animation/CookedAnimationAssetBuilder.h"
@@ -10,16 +12,26 @@
 #include <format>
 #include <utility>
 
-static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitives, std::string_view sourceId, Assets::CookedSceneManifest& manifest)
+static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitives, std::string_view sourceId, SceneDesc& scene)
 {
 	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
+		const auto id = Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index));
 		const auto kind = primitives[index].geometry.HasSkinInfluences() ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
-		manifest.meshAssetReferences.push_back({Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index)), kind});
+		scene.meshAssetReferences.push_back({id, kind});
 	}
 }
 
-CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_view sourceId)
+static void AppendMaterialReferences(std::size_t materialCount, std::string_view sourceId, SceneDesc& scene)
+{
+	for (std::size_t index = 0; index < materialCount; ++index)
+	{
+		const auto id = Hash::Fnv1a64(std::format("{}#material#{}", sourceId, index));
+		scene.materialAssetReferences.push_back(id);
+	}
+}
+
+CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId)
 {
 	CookedSceneBuild build;
 	build.sourceInstanceId = Hash::Fnv1a64(sourceId);
@@ -27,22 +39,20 @@ CookedSceneBuild SceneCooker::Build(ImportedScene&& importedScene, std::string_v
 	{
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
-	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.manifest);
-	build.materialAssets = MaterialCooker::BuildMaterialAssets(importedScene.materials, sourceId);
-	for (const CookedMaterialAssetBuild& materialAsset : build.materialAssets)
-	{
-		build.manifest.materialAssetReferences.push_back(materialAsset.assetId);
-	}
 
-	CookedSceneSkeletonBuilder::BuildSkeletons(importedScene, sourceId, build);
-	CookedAnimationAssetBuilder::Build(importedScene, sourceId, build);
+	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.scene);
+	build.materials = MaterialCooker::BuildMaterials(importedScene.materials);
+	AppendMaterialReferences(build.materials.size(), sourceId, build.scene);
+
+	BuildCookedSkeletons(importedScene, sourceId, build);
+	BuildCookedAnimations(importedScene, sourceId, build);
 	for (auto& instance : importedScene.meshInstances)
 	{
 		instance.sourceInstanceId = build.sourceInstanceId;
 	}
-	build.manifest.instances = std::move(importedScene.meshInstances);
+	build.scene.instances = std::move(importedScene.meshInstances);
+	build.scene.cameras = std::move(importedScene.cameras);
+	build.scene.lights = std::move(importedScene.lights);
 	build.meshPrimitives = std::move(importedScene.meshPrimitives);
-	build.manifest.cameras = std::move(importedScene.cameras);
-	build.manifest.lights = std::move(importedScene.lights);
 	return build;
 }

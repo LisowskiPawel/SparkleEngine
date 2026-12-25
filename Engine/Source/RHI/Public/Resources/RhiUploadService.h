@@ -20,13 +20,13 @@ public:
 	RhiUploadService(RhiUploadService&&) = delete;
 	RhiUploadService& operator=(RhiUploadService&&) = delete;
 
-	virtual bool UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName) = 0;
+	virtual bool UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName) = 0;
 
 	virtual bool UploadTexture(
 		RhiCommandList& commandList,
 		RhiOwnedResourceHandle destination,
 		const RhiTextureUploadDesc& textureUpload,
-		ResourceState finalState,
+		RhiResourceState finalState,
 		std::wstring_view debugName) = 0;
 
 protected:

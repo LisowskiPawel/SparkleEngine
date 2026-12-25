@@ -1,3 +1,5 @@
+// The inspector's controls for a light, in the photometric units each light kind is authored in.
+
 #pragma once
 
 #include "GameFramework/Public/World/EntityId.h"

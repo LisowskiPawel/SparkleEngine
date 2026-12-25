@@ -5,13 +5,13 @@
 #include <array>
 #include <cstdint>
 
-enum class ERhiTlasBuildFlags : std::uint8_t
+enum class RhiTlasBuildFlags : std::uint8_t
 {
 	None = 0,
 	AllowUpdate = 1 << 0,
 };
 
-enum class ERhiTlasBuildMode : std::uint8_t
+enum class RhiTlasBuildMode : std::uint8_t
 {
 	Build,
 	BuildAllowUpdate,
@@ -27,12 +27,12 @@ enum class RhiRayTracingInstanceFlags : std::uint8_t
 	ForceNonOpaque = 1 << 3,
 };
 
-constexpr ERhiTlasBuildFlags operator|(ERhiTlasBuildFlags lhs, ERhiTlasBuildFlags rhs) noexcept
+constexpr RhiTlasBuildFlags operator|(RhiTlasBuildFlags lhs, RhiTlasBuildFlags rhs) noexcept
 {
-	return static_cast<ERhiTlasBuildFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+	return static_cast<RhiTlasBuildFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
 }
 
-constexpr bool HasFlag(ERhiTlasBuildFlags flags, ERhiTlasBuildFlags flag) noexcept
+constexpr bool HasFlag(RhiTlasBuildFlags flags, RhiTlasBuildFlags flag) noexcept
 {
 	return (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
 }

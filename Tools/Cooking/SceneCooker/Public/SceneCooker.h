@@ -1,3 +1,5 @@
+// Builds the cooked form of one imported scene.
+
 #pragma once
 
 #include <string_view>
@@ -5,7 +7,4 @@
 struct CookedSceneBuild;
 struct ImportedScene;
 
-namespace SceneCooker
-{
-	CookedSceneBuild Build(ImportedScene&& importedScene, std::string_view sourceId);
-}
+CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId);

@@ -1,11 +1,11 @@
 #include "PCH.h"
 
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
-bool RhiContract::IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept
+bool RhiValidation::IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept
 {
 	if (desc.Width == 0 || desc.Height == 0 || desc.MipLevels == 0 || desc.ArraySize == 0 || desc.Format == PixelFormat::Unknown
-		|| (desc.Dimension == TextureResourceDimension::TextureCube && desc.ArraySize != 6))
+		|| (desc.Dimension == RhiTextureDimension::TextureCube && desc.ArraySize != 6))
 	{
 		return false;
 	}
@@ -16,17 +16,17 @@ bool RhiContract::IsTextureResourceDescUsable(const RhiCapabilities& capabilitie
 		&& (!desc.bAllowDepthStencil || formatSupport->bSupportsDepthStencil) && (!desc.bAllowUnorderedAccess || formatSupport->bSupportsUnorderedAccess);
 }
 
-bool RhiContract::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept
+bool RhiValidation::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept
 {
 	switch (desc.Kind)
 	{
-		case ERhiResourceViewKind::TextureShaderResource:
-		case ERhiResourceViewKind::TextureUnorderedAccess:
-		case ERhiResourceViewKind::RenderTarget:
-		case ERhiResourceViewKind::DepthStencil:
+		case RhiResourceViewKind::TextureShaderResource:
+		case RhiResourceViewKind::TextureUnorderedAccess:
+		case RhiResourceViewKind::RenderTarget:
+		case RhiResourceViewKind::DepthStencil:
 			return desc.Resource && desc.Format != PixelFormat::Unknown && desc.Texture.MipCount != 0 && desc.Texture.ArraySize != 0;
-		case ERhiResourceViewKind::BufferShaderResource:
-		case ERhiResourceViewKind::BufferUnorderedAccess:
+		case RhiResourceViewKind::BufferShaderResource:
+		case RhiResourceViewKind::BufferUnorderedAccess:
 			if (!desc.Resource || desc.Buffer.SizeInBytes == 0)
 			{
 				return false;
@@ -41,18 +41,18 @@ bool RhiContract::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noex
 	return false;
 }
 
-bool RhiContract::IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept
+bool RhiValidation::IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept
 {
 	return geometry.VertexBuffer.Resource && geometry.IndexBuffer.Resource && geometry.VertexStrideInBytes >= sizeof(float) * 3u && geometry.VertexCount != 0 && geometry.IndexCount != 0
 		&& geometry.IndexCount % 3u == 0;
 }
 
-bool RhiContract::IsRayTracingInstanceListUsable(std::span<const RhiRayTracingInstanceDesc> instances) noexcept
+bool RhiValidation::IsRayTracingInstanceListUsable(std::span<const RhiRayTracingInstanceDesc> instances) noexcept
 {
 	return std::ranges::all_of(instances, [](const RhiRayTracingInstanceDesc& instance) { return instance.AccelerationStructure != 0 && instance.InstanceMask != 0; });
 }
 
-bool RhiContract::IsRayTracingBufferSizeUsable(std::uint64_t sizeInBytes, std::uint64_t alignmentInBytes) noexcept
+bool RhiValidation::IsRayTracingBufferSizeUsable(std::uint64_t sizeInBytes, std::uint64_t alignmentInBytes) noexcept
 {
 	return sizeInBytes != 0 && (alignmentInBytes == 0 || sizeInBytes % alignmentInBytes == 0);
 }

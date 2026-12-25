@@ -10,16 +10,16 @@
 #include <cstdint>
 #include <span>
 
-namespace RhiContract
+namespace RhiValidation
 {
 	bool IsTextureResourceDescUsable(const RhiCapabilities& capabilities, const RhiTextureResourceDesc& desc) noexcept;
 	bool IsResourceViewDescUsable(const RhiResourceViewDesc& desc) noexcept;
 	bool IsRayTracingGeometryDescUsable(const RhiRayTracingGeometryDesc& geometry) noexcept;
 	bool IsRayTracingInstanceListUsable(std::span<const RhiRayTracingInstanceDesc> instances) noexcept;
 	bool IsRayTracingBufferSizeUsable(std::uint64_t sizeInBytes, std::uint64_t alignmentInBytes) noexcept;
-	void ValidateGraphicsPipelineDesc(const GraphicsPipelineDesc& desc);
-	void ValidateComputePipelineDesc(const ComputePipelineDesc& desc);
-	void ValidateRayTracingPipelineDesc(const RayTracingPipelineDesc& desc);
-	void ValidateRayTracingShaderTableDesc(const RayTracingShaderTableDesc& desc);
-	void ValidateTraceRaysDesc(const TraceRaysDesc& desc, ERhiQueueType queueType, const RayTracingPipeline* boundPipeline) noexcept;
+	void ValidateGraphicsPipelineDesc(const RhiGraphicsPipelineDesc& desc);
+	void ValidateComputePipelineDesc(const RhiComputePipelineDesc& desc);
+	void ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDesc& desc);
+	void ValidateRayTracingShaderTableDesc(const RhiRayTracingShaderTableDesc& desc);
+	void ValidateTraceRaysDesc(const RhiTraceRaysDesc& desc, RhiQueueType queueType, const RhiRayTracingPipeline* boundPipeline) noexcept;
 }

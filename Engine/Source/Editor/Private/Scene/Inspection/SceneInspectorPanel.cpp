@@ -1,8 +1,10 @@
+// The inspector: lets the user view and edit the properties of the selected scene object.
+
 #include "Scene/Inspection/SceneInspectorPanel.h"
 
 #include "Icons/EditorGlyphs.h"
 #include "Scene/Inspection/SceneLightInspector.h"
-#include "Scene/Inspection/SceneObjectProperties.h"
+#include "Scene/Inspection/SceneTransformProperties.h"
 #include "Scene/EditorSceneSession.h"
 #include "Scene/SceneObjectPresentation.h"
 #include "EditorWorkspaceLayout.h"
@@ -57,7 +59,7 @@ static bool EditSkyRendering(SceneSkyDesc& sky)
 	return bChanged;
 }
 
-static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, EditorTransactionHistory& transactionHistory)
+static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, EditorTransactionHistory& history)
 {
 	if (!ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen))
 	{
@@ -67,8 +69,8 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 	bool bOverride = current.has_value();
 	if (ImGui::Checkbox("Override Default", &bOverride))
 	{
-		const auto edited = bOverride ? std::optional(SceneSkyDesc{}) : std::nullopt;
-		transactionHistory.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
+		const std::optional<SceneSkyDesc> edited = bOverride ? std::optional(SceneSkyDesc{}) : std::nullopt;
+		history.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
 		return;
 	}
 	if (!current)
@@ -79,7 +81,7 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 	SceneSkyDesc after = *current;
 	if (EditSkyRendering(after))
 	{
-		transactionHistory.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);
+		history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);
 	}
 }
 
@@ -93,26 +95,31 @@ static void DrawSelection(EditorSceneSession& scene)
 		case SceneObjectType::Camera:
 			if (const WorldCameraReadData* camera = scene.FindCamera(selection.Entity))
 			{
-				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*camera, camera - world.GetCameras().data()));
+				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*camera, camera - world.GetCameras().data());
+				DrawSelectionHeader(entry);
 				DrawCameraProperties(*camera, history);
 			}
 			break;
 		case SceneObjectType::Light:
 			if (const WorldLightReadData* light = scene.FindLight(selection.Entity))
 			{
-				const auto entry = SceneObjectPresentation::BuildEntry(*light, light - world.GetLights().data());
+				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*light, light - world.GetLights().data());
 				DrawSelectionHeader(entry);
 				DrawLightProperties(light->Description, light->Entity, entry.TypeLabel, history);
 			}
 			break;
 		case SceneObjectType::Sky:
-			DrawSelectionHeader(SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment(), 0));
+		{
+			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment());
+			DrawSelectionHeader(entry);
 			DrawSkyProperties(world.GetSkyEnvironment(), history);
 			break;
+		}
 		case SceneObjectType::Mesh:
 			if (const WorldMeshReadData* mesh = scene.FindMesh(selection.Entity))
 			{
-				DrawSelectionHeader(SceneObjectPresentation::BuildEntry(*mesh, mesh - world.GetMeshes().data()));
+				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*mesh, mesh - world.GetMeshes().data());
+				DrawSelectionHeader(entry);
 				DrawMeshProperties(*mesh, history);
 			}
 			break;
@@ -125,7 +132,7 @@ static void DrawSelection(EditorSceneSession& scene)
 
 static void DrawEditFailure(EditorTransactionHistory& history)
 {
-	const auto& failure = history.GetEditFailure();
+	const std::optional<std::string>& failure = history.GetEditFailure();
 	if (!failure)
 	{
 		return;
@@ -140,8 +147,7 @@ static void DrawEditFailure(EditorTransactionHistory& history)
 
 void DrawSceneInspector(EditorSceneSession& scene, float topInsetPixels, float& widthPixels, bool bDisableInteraction)
 {
-	EditorWorkspaceLayout::BeginScenePanel("Inspector", EditorWorkspaceLayout::ScenePanelSide::Right, topInsetPixels, widthPixels);
-
+	EditorWorkspaceLayout::BeginScenePanel("Inspector", ScenePanelSide::Right, topInsetPixels, widthPixels);
 	if (!scene.GetWorld().IsValid())
 	{
 		ImGui::TextDisabled("Scene inspector unavailable");
@@ -154,7 +160,6 @@ void DrawSceneInspector(EditorSceneSession& scene, float topInsetPixels, float& 
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
 	DrawSelection(scene);
 	ImGui::PopItemWidth();
-
 	ImGui::EndDisabled();
 
 	ImGui::End();
