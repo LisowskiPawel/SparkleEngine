@@ -1,15 +1,15 @@
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include <algorithm>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRecordingDescriptorPoolLogger, "RHI.Vulkan.DescriptorPool");
 
-VulkanRecordingDescriptorPool::VulkanRecordingDescriptorPool(VulkanRhi& rhi) noexcept :
-	m_rhi(&rhi)
+VulkanRecordingDescriptorPool::VulkanRecordingDescriptorPool(VulkanDevice& device) noexcept :
+	m_device(&device)
 {
 	CreatePool({});
 }
@@ -18,7 +18,7 @@ VulkanRecordingDescriptorPool::~VulkanRecordingDescriptorPool() noexcept
 {
 	for (const PoolPage& page : m_pages)
 	{
-		vkDestroyDescriptorPool(m_rhi->GetDevice(), page.Pool, nullptr);
+		vkDestroyDescriptorPool(m_device->GetNativeDevice(), page.Pool, nullptr);
 	}
 }
 
@@ -27,7 +27,7 @@ void VulkanRecordingDescriptorPool::Reset() noexcept
 	// The recording context waits for its submission token before resetting any page.
 	for (PoolPage& page : m_pages)
 	{
-		const VkResult result = vkResetDescriptorPool(m_rhi->GetDevice(), page.Pool, 0);
+		const VkResult result = vkResetDescriptorPool(m_device->GetNativeDevice(), page.Pool, 0);
 		VulkanResult::RequireSuccess(result, "vkResetDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 		page.Remaining = page.Capacity;
 		page.AllocatedSets = 0;
@@ -67,7 +67,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(VkDescriptorSetLayout
 	const auto unusedPage = std::ranges::find(m_pages, 0u, &PoolPage::AllocatedSets);
 	if (unusedPage != m_pages.end())
 	{
-		vkDestroyDescriptorPool(m_rhi->GetDevice(), unusedPage->Pool, nullptr);
+		vkDestroyDescriptorPool(m_device->GetNativeDevice(), unusedPage->Pool, nullptr);
 		m_pages.erase(unusedPage);
 	}
 	CreatePool(requirements);
@@ -85,7 +85,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(PoolPage& page, VkDes
 	};
 
 	VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
-	const VkResult result = vkAllocateDescriptorSets(m_rhi->GetDevice(), &allocateInfo, &descriptorSet);
+	const VkResult result = vkAllocateDescriptorSets(m_device->GetNativeDevice(), &allocateInfo, &descriptorSet);
 	VulkanResult::RequireSuccess(result, "vkAllocateDescriptorSets", g_vulkanRecordingDescriptorPoolLogger);
 	for (const VkDescriptorPoolSize& requirement : requirements)
 	{
@@ -108,7 +108,7 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 256}
 	};
 
-	if (m_rhi->GetRayTracingCapabilities().bSupportsAccelerationStructure)
+	if (m_device->GetRayTracingCapabilities().bSupportsAccelerationStructure)
 	{
 		page.Capacity.push_back({.type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, .descriptorCount = 128});
 	}
@@ -135,7 +135,7 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		.pPoolSizes = page.Capacity.data()
 	};
 
-	const VkResult result = vkCreateDescriptorPool(m_rhi->GetDevice(), &createInfo, nullptr, &page.Pool);
+	const VkResult result = vkCreateDescriptorPool(m_device->GetNativeDevice(), &createInfo, nullptr, &page.Pool);
 	VulkanResult::RequireSuccess(result, "vkCreateDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 	m_pages.push_back(std::move(page));
 }

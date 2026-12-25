@@ -1,4 +1,6 @@
-﻿#pragma once
+// The platform state behind the application window, hidden from its public interface.
+
+#pragma once
 
 #include "Platform/Public/Window/Window.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"

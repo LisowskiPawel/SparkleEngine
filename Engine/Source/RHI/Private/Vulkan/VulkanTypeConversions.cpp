@@ -3,7 +3,7 @@
 #include "Vulkan/VulkanTypeConversions.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/ShaderParameters/ShaderParameterSemantics.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterSemantics.h"
 
 #include <iterator>
 
@@ -80,25 +80,25 @@ VkIndexType VulkanTypeConversions::ToVkIndexType(RhiIndexFormat format) noexcept
 	}
 }
 
-VkCompareOp VulkanTypeConversions::ToVkCompareOp(CompareOp op) noexcept
+VkCompareOp VulkanTypeConversions::ToVkCompareOp(RhiCompareOp op) noexcept
 {
 	switch (op)
 	{
-		case CompareOp::Never:
+		case RhiCompareOp::Never:
 			return VK_COMPARE_OP_NEVER;
-		case CompareOp::Less:
+		case RhiCompareOp::Less:
 			return VK_COMPARE_OP_LESS;
-		case CompareOp::Equal:
+		case RhiCompareOp::Equal:
 			return VK_COMPARE_OP_EQUAL;
-		case CompareOp::LessOrEqual:
+		case RhiCompareOp::LessOrEqual:
 			return VK_COMPARE_OP_LESS_OR_EQUAL;
-		case CompareOp::Greater:
+		case RhiCompareOp::Greater:
 			return VK_COMPARE_OP_GREATER;
-		case CompareOp::NotEqual:
+		case RhiCompareOp::NotEqual:
 			return VK_COMPARE_OP_NOT_EQUAL;
-		case CompareOp::GreaterOrEqual:
+		case RhiCompareOp::GreaterOrEqual:
 			return VK_COMPARE_OP_GREATER_OR_EQUAL;
-		case CompareOp::Always:
+		case RhiCompareOp::Always:
 			return VK_COMPARE_OP_ALWAYS;
 		default:
 			Diagnostics::Fatal(g_vulkanTypeConversionsLogger, __FILE__, __LINE__, "Unsupported Vulkan comparison operation.");
@@ -130,15 +130,15 @@ VkStencilOp VulkanTypeConversions::ToVkStencilOp(RhiStencilOp op) noexcept
 	}
 }
 
-VkCullModeFlags VulkanTypeConversions::ToVkCullModeFlags(ERhiCullMode cullMode) noexcept
+VkCullModeFlags VulkanTypeConversions::ToVkCullModeFlags(RhiCullMode cullMode) noexcept
 {
 	switch (cullMode)
 	{
-		case ERhiCullMode::None:
+		case RhiCullMode::None:
 			return VK_CULL_MODE_NONE;
-		case ERhiCullMode::Front:
+		case RhiCullMode::Front:
 			return VK_CULL_MODE_FRONT_BIT;
-		case ERhiCullMode::Back:
+		case RhiCullMode::Back:
 			return VK_CULL_MODE_BACK_BIT;
 		default:
 			Diagnostics::Fatal(g_vulkanTypeConversionsLogger, __FILE__, __LINE__, "Unsupported Vulkan cull mode.");
@@ -160,7 +160,7 @@ namespace VulkanResourceStates
 {
 	struct Rule final
 	{
-		ResourceState State;
+		RhiResourceState State;
 		VulkanResourceStateMapping Mapping;
 		VkPipelineStageFlags2 ComputeStages = VK_PIPELINE_STAGE_2_NONE;
 	};
@@ -170,10 +170,10 @@ namespace VulkanResourceStates
 	constexpr VkPipelineStageFlags2 ComputeAccelerationStages = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
 
 	constexpr Rule Rules[] = {
-		{ResourceState::Undefined, {VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, VK_IMAGE_LAYOUT_UNDEFINED, VulkanTransitionTargets::ImageOnly}},
-		{ResourceState::Common, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer}},
+		{RhiResourceState::Undefined, {VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_ACCESS_2_NONE, VK_IMAGE_LAYOUT_UNDEFINED, VulkanTransitionTargets::ImageOnly}},
+		{RhiResourceState::Common, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer}},
 		{
-			ResourceState::RenderTarget,
+			RhiResourceState::RenderTarget,
 			{
 				VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
 				VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
@@ -182,7 +182,7 @@ namespace VulkanResourceStates
 			}
 		},
 		{
-			ResourceState::DepthWrite,
+			RhiResourceState::DepthWrite,
 			{
 				DepthStages,
 				VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
@@ -191,7 +191,7 @@ namespace VulkanResourceStates
 			}
 		},
 		{
-			ResourceState::DepthRead,
+			RhiResourceState::DepthRead,
 			{
 				DepthStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
 				VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
@@ -200,17 +200,17 @@ namespace VulkanResourceStates
 			}
 		},
 		{
-			ResourceState::ShaderResource,
+			RhiResourceState::ShaderResource,
 			{ShaderStages, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer},
 			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
 		},
 		{
-			ResourceState::UnorderedAccess,
+			RhiResourceState::UnorderedAccess,
 			{ShaderStages, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::ImageAndBuffer},
 			VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT
 		},
 		{
-			ResourceState::RayTracingAccelerationStructure,
+			RhiResourceState::RayTracingAccelerationStructure,
 			{
 				ComputeAccelerationStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
 				VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
@@ -220,30 +220,30 @@ namespace VulkanResourceStates
 			ComputeAccelerationStages
 		},
 		{
-			ResourceState::RayTracingShaderTable,
+			RhiResourceState::RhiRayTracingShaderTable,
 			{VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, VK_ACCESS_2_SHADER_BINDING_TABLE_READ_BIT_KHR, VK_IMAGE_LAYOUT_GENERAL, VulkanTransitionTargets::BufferOnly}
 		},
-		{ResourceState::CopySource, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
-		{ResourceState::CopyDest, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
-		{ResourceState::Present, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VulkanTransitionTargets::ImageOnly}}
+		{RhiResourceState::CopySource, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
+		{RhiResourceState::CopyDest, {VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VulkanTransitionTargets::ImageAndBuffer}},
+		{RhiResourceState::Present, {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VulkanTransitionTargets::ImageOnly}}
 	};
 
 	consteval bool CoversResourceStates() noexcept
 	{
 		for (std::size_t index = 0; index < std::size(Rules); ++index)
 		{
-			if (Rules[index].State != static_cast<ResourceState>(index))
+			if (Rules[index].State != static_cast<RhiResourceState>(index))
 			{
 				return false;
 			}
 		}
-		return std::size(Rules) == static_cast<std::size_t>(ResourceState::Count);
+		return std::size(Rules) == static_cast<std::size_t>(RhiResourceState::Count);
 	}
 
 	static_assert(CoversResourceStates());
 }
 
-VulkanResourceStateMapping VulkanTypeConversions::ToResourceStateMapping(ResourceState state, ERhiQueueType queue) noexcept
+VulkanResourceStateMapping VulkanTypeConversions::ToResourceStateMapping(RhiResourceState state, RhiQueueType queue) noexcept
 {
 	const auto index = static_cast<std::size_t>(state);
 	if (index >= std::size(VulkanResourceStates::Rules))
@@ -253,7 +253,7 @@ VulkanResourceStateMapping VulkanTypeConversions::ToResourceStateMapping(Resourc
 
 	const auto& rule = VulkanResourceStates::Rules[index];
 	auto mapping = rule.Mapping;
-	if (queue == ERhiQueueType::Compute && rule.ComputeStages != VK_PIPELINE_STAGE_2_NONE)
+	if (queue == RhiQueueType::Compute && rule.ComputeStages != VK_PIPELINE_STAGE_2_NONE)
 	{
 		mapping.StageMask = rule.ComputeStages;
 	}
@@ -294,16 +294,16 @@ VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildInstanceGeometry(
 VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelerationStructureInfo(
 	const VkAccelerationStructureGeometryKHR& geometry,
 	VkAccelerationStructureTypeKHR type,
-	ERhiTlasBuildMode mode,
+	RhiTlasBuildMode mode,
 	VkAccelerationStructureKHR destination,
 	VkDeviceAddress scratch) noexcept
 {
 	VkBuildAccelerationStructureFlagsKHR flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
-	if (mode != ERhiTlasBuildMode::Build)
+	if (mode != RhiTlasBuildMode::Build)
 	{
 		flags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
 	}
-	const bool bUpdate = mode == ERhiTlasBuildMode::Update;
+	const bool bUpdate = mode == RhiTlasBuildMode::Update;
 	return {
 		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
 		.type = type,
@@ -382,7 +382,7 @@ VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTexture
 	return VkImageCreateInfo{
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
 		.pNext = nullptr,
-		.flags = desc.Dimension == TextureResourceDimension::TextureCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u,
+		.flags = desc.Dimension == RhiTextureDimension::TextureCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u,
 		.imageType = VK_IMAGE_TYPE_2D,
 		.format = ToVkFormat(desc.Format),
 		.extent = VkExtent3D{.width = desc.Width, .height = desc.Height, .depth = 1},

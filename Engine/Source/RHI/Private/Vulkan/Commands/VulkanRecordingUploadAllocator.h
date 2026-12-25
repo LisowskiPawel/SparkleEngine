@@ -8,19 +8,19 @@
 #include <vector>
 
 class VulkanGpuMemoryAllocator;
-class VulkanRhi;
+class VulkanDevice;
 struct VulkanGpuAllocationRecord;
 
-class VulkanRecordingUploadPage final
+class VulkanRecordingUploadAllocator final
 {
 public:
-	VulkanRecordingUploadPage(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes) noexcept;
-	~VulkanRecordingUploadPage() noexcept;
+	VulkanRecordingUploadAllocator(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes) noexcept;
+	~VulkanRecordingUploadAllocator() noexcept;
 
-	VulkanRecordingUploadPage(const VulkanRecordingUploadPage&) = delete;
-	VulkanRecordingUploadPage& operator=(const VulkanRecordingUploadPage&) = delete;
-	VulkanRecordingUploadPage(VulkanRecordingUploadPage&&) = delete;
-	VulkanRecordingUploadPage& operator=(VulkanRecordingUploadPage&&) = delete;
+	VulkanRecordingUploadAllocator(const VulkanRecordingUploadAllocator&) = delete;
+	VulkanRecordingUploadAllocator& operator=(const VulkanRecordingUploadAllocator&) = delete;
+	VulkanRecordingUploadAllocator(VulkanRecordingUploadAllocator&&) = delete;
+	VulkanRecordingUploadAllocator& operator=(VulkanRecordingUploadAllocator&&) = delete;
 
 	void Reset() noexcept { m_cursor = {}; }
 	VkDescriptorBufferInfo AllocateAndCopy(const void* data, std::uint32_t sizeInBytes) noexcept;

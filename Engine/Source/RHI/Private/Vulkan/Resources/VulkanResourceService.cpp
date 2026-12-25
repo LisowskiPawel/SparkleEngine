@@ -1,23 +1,23 @@
 #include "Vulkan/Resources/VulkanResourceService.h"
 
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
-VulkanResourceService::VulkanResourceService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-	m_rhi(rhi),
+VulkanResourceService::VulkanResourceService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
+	m_device(device),
 	m_memoryAllocator(memoryAllocator),
 	m_capabilities(capabilities)
 {
 }
 
-RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
+RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	(void) initialState;
-	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
+	if (!RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc))
 	{
 		return {};
 	}
@@ -26,7 +26,7 @@ RhiOwnedResourceHandle VulkanResourceService::CreateTextureResource(const RhiTex
 	return {m_memoryAllocator.CreateImage(imageCreateInfo, {.ResidencyClass = residencyClass}, debugName).release()};
 }
 
-RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
+RhiOwnedResourceHandle VulkanResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	(void) initialState;
 	if (desc.SizeInBytes == 0)
@@ -61,7 +61,7 @@ void VulkanResourceService::DrainCompletedResourceReleases() noexcept
 	std::array<std::uint64_t, RhiQueueTypeCount> completedValues{};
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		completedValues[queueIndex] = m_rhi.GetCommandQueue(static_cast<ERhiQueueType>(queueIndex)).GetCompletedSubmissionValue();
+		completedValues[queueIndex] = m_device.GetCommandQueue(static_cast<RhiQueueType>(queueIndex)).GetCompletedSubmissionValue();
 	}
 	m_memoryAllocator.DrainCompletedReleases(completedValues);
 }
@@ -132,7 +132,7 @@ RhiOwnedResourceHandle VulkanResourceService::CreateAliasingTextureResource(
 	std::wstring_view debugName)
 {
 	VulkanGpuMemoryBlockRecord* const memoryBlockRecord = GetVulkanGpuMemoryBlockRecord(memoryBlock);
-	const bool bUsableTexture = RhiContract::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
+	const bool bUsableTexture = RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
 	if (memoryBlockRecord == nullptr || !bUsableTexture)
 	{
 		return {};

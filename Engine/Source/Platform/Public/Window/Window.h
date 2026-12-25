@@ -1,3 +1,5 @@
+// The application's native window: its size, display state and the events it raises for its host.
+
 #pragma once
 
 #include "Platform/Public/PlatformAPI.h"

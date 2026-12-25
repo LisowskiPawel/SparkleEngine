@@ -1,22 +1,22 @@
-#include "Vulkan/Resources/VulkanRecordingUploadPage.h"
+#include "Vulkan/Commands/VulkanRecordingUploadAllocator.h"
 
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 
 #include <algorithm>
 #include <utility>
 
-VulkanRecordingUploadPage::VulkanRecordingUploadPage(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes) noexcept :
+VulkanRecordingUploadAllocator::VulkanRecordingUploadAllocator(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes) noexcept :
 	m_memoryAllocator(&memoryAllocator),
 	m_capacityInBytes(capacityInBytes)
 {
 	VkPhysicalDeviceProperties properties{};
-	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
+	vkGetPhysicalDeviceProperties(device.GetPhysicalDevice(), &properties);
 	m_alignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 1);
 }
 
-bool VulkanRecordingUploadPage::AddPage(VkDeviceSize capacityInBytes)
+bool VulkanRecordingUploadAllocator::AddPage(VkDeviceSize capacityInBytes)
 {
 	const VkBufferCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = capacityInBytes, .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
 	const VulkanMemoryRequest request{.ResidencyClass = RhiMemoryResidencyClass::HostUpload, .bRecordingSlotOwned = true};
@@ -29,7 +29,7 @@ bool VulkanRecordingUploadPage::AddPage(VkDeviceSize capacityInBytes)
 	return true;
 }
 
-VulkanRecordingUploadPage::~VulkanRecordingUploadPage() noexcept
+VulkanRecordingUploadAllocator::~VulkanRecordingUploadAllocator() noexcept
 {
 	for (auto& page : m_pages)
 	{
@@ -37,7 +37,7 @@ VulkanRecordingUploadPage::~VulkanRecordingUploadPage() noexcept
 	}
 }
 
-VkDescriptorBufferInfo VulkanRecordingUploadPage::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes) noexcept
+VkDescriptorBufferInfo VulkanRecordingUploadAllocator::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes) noexcept
 {
 	if (data == nullptr || sizeInBytes == 0)
 	{

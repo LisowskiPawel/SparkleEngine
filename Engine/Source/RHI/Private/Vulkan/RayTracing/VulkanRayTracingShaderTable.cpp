@@ -5,14 +5,14 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "RayTracing/RhiRayTracingShaderTablePacking.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
 
 #include <limits>
 #include <vector>
 
-static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const VulkanRayTracingPipeline& pipeline, const RhiRayTracingCapabilities& capabilities)
+static std::vector<std::byte> QueryShaderGroupHandles(VulkanDevice& device, const VulkanRayTracingPipeline& pipeline, const RhiRayTracingCapabilities& capabilities)
 {
 	const std::uint64_t handleBytes = static_cast<std::uint64_t>(pipeline.GetShaderGroupCount()) * capabilities.ShaderGroupHandleSizeInBytes;
 	if (handleBytes == 0 || handleBytes > std::numeric_limits<std::size_t>::max())
@@ -20,7 +20,7 @@ static std::vector<std::byte> QueryShaderGroupHandles(VulkanRhi& rhi, const Vulk
 		throw Diagnostics::Error("Vulkan shader-group handle size is invalid.");
 	}
 	std::vector<std::byte> groupHandles(static_cast<std::size_t>(handleBytes));
-	const VkResult handleResult = rhi.GetRayTracingFunctions().GetRayTracingShaderGroupHandles(rhi.GetDevice(),
+	const VkResult handleResult = device.GetRayTracingFunctions().GetRayTracingShaderGroupHandles(device.GetNativeDevice(),
 	                                                                                           pipeline.GetPipeline(),
 	                                                                                           0,
 	                                                                                           pipeline.GetShaderGroupCount(),
@@ -56,17 +56,17 @@ static std::unique_ptr<VulkanGpuAllocationRecord> UploadShaderTable(
 	return allocation;
 }
 
-VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RayTracingShaderTableDesc& desc) :
-	RayTracingShaderTable(desc),
+VulkanRayTracingShaderTable::VulkanRayTracingShaderTable(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiRayTracingShaderTableDesc& desc) :
+	RhiRayTracingShaderTable(desc),
 	m_memoryAllocator(&memoryAllocator)
 {
 	const auto* pipeline = dynamic_cast<const VulkanRayTracingPipeline*>(desc.Pipeline);
-	const RhiRayTracingCapabilities capabilities = rhi.GetRayTracingCapabilities();
+	const RhiRayTracingCapabilities capabilities = device.GetRayTracingCapabilities();
 	if (pipeline == nullptr || !capabilities.bSupportsRayTracingPipeline)
 	{
 		throw Diagnostics::Error("Vulkan shader-table creation requires a ready Vulkan pipeline.");
 	}
-	const std::vector<std::byte> groupHandles = QueryShaderGroupHandles(rhi, *pipeline, capabilities);
+	const std::vector<std::byte> groupHandles = QueryShaderGroupHandles(device, *pipeline, capabilities);
 
 	const RhiRayTracingShaderTablePackingRules packingRules{
 		.IdentifierSizeInBytes = capabilities.ShaderGroupHandleSizeInBytes,

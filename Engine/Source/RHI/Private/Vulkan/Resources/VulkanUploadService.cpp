@@ -1,7 +1,7 @@
 #include "Vulkan/Resources/VulkanUploadService.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "Vulkan/Commands/VulkanRhiCommandList.h"
+#include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -31,13 +31,13 @@ static VkDeviceSize BuildTextureCopyRegions(const RhiTextureUploadDesc& upload, 
 	return stagingBytes;
 }
 
-static VulkanRhiCommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
+static VulkanCommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
 {
-	if (commandList.GetBackendApi() != ERhiBackendApi::Vulkan)
+	if (commandList.GetBackendApi() != RhiBackendApi::Vulkan)
 	{
 		return nullptr;
 	}
-	auto& native = static_cast<VulkanRhiCommandList&>(commandList);
+	auto& native = static_cast<VulkanCommandList&>(commandList);
 	return native.IsCoordinatorRecording() ? &native : nullptr;
 }
 
@@ -48,7 +48,7 @@ VulkanUploadService::VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocat
 
 VulkanUploadService::~VulkanUploadService() noexcept = default;
 
-bool VulkanUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
+bool VulkanUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName)
 {
 	auto* native = GetUploadCommandList(commandList);
 	const auto* record = GetVulkanGpuAllocationRecord(destination);
@@ -77,7 +77,7 @@ bool VulkanUploadService::UploadTexture(
 	RhiCommandList& commandList,
 	RhiOwnedResourceHandle destination,
 	const RhiTextureUploadDesc& textureUpload,
-	ResourceState finalState,
+	RhiResourceState finalState,
 	std::wstring_view debugName)
 {
 	auto* native = GetUploadCommandList(commandList);
@@ -117,7 +117,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanUploadService::CreateStagingBuf
 	return m_memoryAllocator.CreateBuffer(desc, {.ResidencyClass = RhiMemoryResidencyClass::HostUpload}, debugName);
 }
 
-void VulkanUploadService::RetireStaging(VulkanRhiCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
+void VulkanUploadService::RetireStaging(VulkanCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept
 {
 	commandList.TrackResource(GetVulkanResourceHandle(destination));
 	commandList.TrackResource(GetVulkanResourceHandle(*staging));
@@ -125,28 +125,28 @@ void VulkanUploadService::RetireStaging(VulkanRhiCommandList& commandList, const
 }
 
 void VulkanUploadService::RecordBufferUpload(
-	VulkanRhiCommandList& commandList,
+	VulkanCommandList& commandList,
 	const VulkanGpuAllocationRecord& destination,
 	const VulkanGpuAllocationRecord& stagingResource,
 	std::uint64_t sizeInBytes,
-	ResourceState finalState) noexcept
+	RhiResourceState finalState) noexcept
 {
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 	const VkBufferCopy region{.srcOffset = 0, .dstOffset = 0, .size = sizeInBytes};
 	vkCmdCopyBuffer(commandBuffer, stagingResource.Native.Buffer, destination.Native.Buffer, 1, &region);
 
-	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
+	const RhiResourceState submittedFinalState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
 	const VulkanResourceStateMapping written{.StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT};
 	RecordVulkanBufferTransition(commandBuffer, destination.Native.Buffer, sizeInBytes, written, VulkanTypeConversions::ToResourceStateMapping(submittedFinalState));
 }
 
 void VulkanUploadService::RecordTextureUpload(
-	VulkanRhiCommandList& commandList,
+	VulkanCommandList& commandList,
 	const VulkanGpuAllocationRecord& destination,
 	const VulkanGpuAllocationRecord& stagingResource,
 	const RhiTextureUploadDesc& textureUpload,
 	std::span<const VkBufferImageCopy> copyRegions,
-	ResourceState finalState) noexcept
+	RhiResourceState finalState) noexcept
 {
 	const VkCommandBuffer commandBuffer = commandList.GetVulkanCommandBuffer();
 
@@ -172,7 +172,7 @@ void VulkanUploadService::RecordTextureUpload(
 		static_cast<std::uint32_t>(copyRegions.size()),
 		copyRegions.data());
 
-	const ResourceState submittedFinalState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
+	const RhiResourceState submittedFinalState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
 	const VulkanResourceStateMapping finalStateMapping = VulkanTypeConversions::ToResourceStateMapping(submittedFinalState);
 
 	RecordVulkanImageTransition(commandBuffer, destination.Native.Image, subresourceRange, transferDestination, finalStateMapping);

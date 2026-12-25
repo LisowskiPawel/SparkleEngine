@@ -8,13 +8,13 @@
 #include <cstdint>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 class Window;
 
 class VulkanSwapChain final
 {
 public:
-	VulkanSwapChain(VulkanRhi& rhi, Window& window, const RhiPresentationConfiguration& presentationConfiguration);
+	VulkanSwapChain(VulkanDevice& device, Window& window, const RhiPresentationConfiguration& presentationConfiguration);
 	~VulkanSwapChain() noexcept;
 
 	VulkanSwapChain(const VulkanSwapChain&) = delete;
@@ -45,8 +45,6 @@ public:
 	RhiViewport GetDefaultViewport() const noexcept;
 	RhiRect GetDefaultScissorRect() const noexcept;
 
-	Window& GetHostWindow() noexcept { return *m_window; }
-
 private:
 	struct BackBufferRecord final
 	{
@@ -72,7 +70,7 @@ private:
 	std::uint32_t SelectImageCount(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;
 	VkImageView CreateImageView(VkImage image, VkFormat format) const;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	Window* m_window = nullptr;
 	VkSurfaceKHR m_surface = VK_NULL_HANDLE;
 	VkSwapchainKHR m_swapChain = VK_NULL_HANDLE;

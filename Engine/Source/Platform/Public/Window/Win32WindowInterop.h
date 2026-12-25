@@ -1,3 +1,5 @@
+// Lets graphics and capture code reach the window's native Win32 handle.
+
 #pragma once
 
 #include "Platform/Public/PlatformAPI.h"

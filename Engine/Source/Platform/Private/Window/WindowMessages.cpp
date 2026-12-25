@@ -1,3 +1,5 @@
+// The window's event pump: reacts to system events and withdraws input that is no longer valid.
+
 #include "Window/WindowNativeState.h"
 #include <CommCtrl.h>
 #include <utility>
@@ -37,6 +39,7 @@ void Window::NativeState::ToggleFullscreen() noexcept
 	{
 		ReportSdlFailure("SDL fullscreen transition");
 	}
+
 	Owner.RefreshNativeState();
 }
 
@@ -65,7 +68,7 @@ void Window::NativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
 void Window::NativeState::PublishWindowEvent(const SDL_Event& event)
 {
 	const bool bPointer = event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL;
-	const auto& epoch = bPointer ? PointerEpoch : OtherEventEpoch;
+	const std::uint64_t& epoch = bPointer ? PointerEpoch : OtherEventEpoch;
 	Events.Broadcast(SdlWindowEvent{event, epoch});
 }
 
@@ -73,6 +76,7 @@ void Window::PollEvents() noexcept
 {
 	m_native->Thread.AssertAccess();
 	ApplyPendingShowCommand();
+
 	SDL_Event event;
 	bool bRefresh = true;
 	while (SDL_PollEvent(&event))
@@ -92,6 +96,7 @@ void Window::PollEvents() noexcept
 		{
 			RefreshNativeState();
 		}
+
 		m_native->ApplyWindowEvent(event);
 		m_native->PublishWindowEvent(event);
 	}
@@ -109,12 +114,13 @@ void Window::WaitForEvent() noexcept
 
 bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 {
-	auto& native = *window.m_native;
+	Window::NativeState& native = *window.m_native;
 	SDL_Window* handle = GetSdlWindow(window);
 	if (bEnabled && SDL_GetKeyboardFocus() != handle)
 	{
 		return false;
 	}
+
 	const bool bPrevious = std::exchange(native.bChangingRelativeMode, true);
 	const bool bSucceeded = SDL_SetWindowRelativeMouseMode(handle, bEnabled);
 	native.bChangingRelativeMode = bPrevious;
@@ -126,6 +132,7 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 			window.RequestClose();
 		}
 	}
+
 	return bSucceeded;
 }
 
@@ -147,5 +154,6 @@ LRESULT CALLBACK Window::NativeState::ObserveCancellation(HWND window, UINT mess
 		native.bObservingCancellation = false;
 		RemoveWindowSubclass(window, ObserveCancellation, subclassId);
 	}
+
 	return DefSubclassProc(window, message, wParam, lParam);
 }

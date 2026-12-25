@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-class VulkanRhi;
+class VulkanDevice;
 struct ResolvedShader;
 
 class VulkanShaderModule final
@@ -14,7 +14,7 @@ class VulkanShaderModule final
 public:
 	VulkanShaderModule() = default;
 
-	VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* resolvedShader, std::string_view pipelineName);
+	VulkanShaderModule(VulkanDevice& device, const ResolvedShader* resolvedShader, std::string_view pipelineName);
 	~VulkanShaderModule() noexcept;
 
 	VulkanShaderModule(const VulkanShaderModule&) = delete;

@@ -1,16 +1,16 @@
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
-RhiRayTracingCapabilities VulkanRhi::GetRayTracingCapabilities() const noexcept
+RhiRayTracingCapabilities VulkanDevice::GetRayTracingCapabilities() const noexcept
 {
 	return m_rayTracingCapabilities;
 }
 
-const VulkanRayTracingFunctions& VulkanRhi::GetRayTracingFunctions() const noexcept
+const VulkanRayTracingFunctions& VulkanDevice::GetRayTracingFunctions() const noexcept
 {
 	return m_rayTracingFunctions;
 }
 
-void VulkanRhi::LoadRayTracingFunctions() noexcept
+void VulkanDevice::LoadRayTracingFunctions() noexcept
 {
 	if (m_device == VK_NULL_HANDLE || !m_featureStatus.RayTracing.bEnabledAccelerationStructure)
 	{
@@ -48,7 +48,7 @@ void VulkanRhi::LoadRayTracingFunctions() noexcept
 	}
 }
 
-void VulkanRhi::BuildRayTracingCapabilities() noexcept
+void VulkanDevice::BuildRayTracingCapabilities() noexcept
 {
 	m_rayTracingCapabilities = {};
 	if (m_physicalDevice == VK_NULL_HANDLE || !m_featureStatus.RayTracing.bEnabledAccelerationStructure)

@@ -1,3 +1,5 @@
+// The native window's lifetime, from creation to destruction, and access to its native handles.
+
 #include "Window/WindowNativeState.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #define SDL_MAIN_HANDLED
@@ -32,6 +34,7 @@ void Window::NativeState::Initialize(std::string_view title)
 	{
 		throw std::runtime_error(std::string("SDL window runtime revision mismatch: ") + SDL_GetRevision());
 	}
+
 	SDL_SetMainReady();
 	RequireSdlOperation(SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0"), "SDL disable automatic pointer capture");
 	RequireSdlOperation(SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1"), "SDL system-scaled relative motion");
@@ -44,12 +47,14 @@ void Window::NativeState::Initialize(std::string_view title)
 	Handle = SDL_CreateWindow(ownedTitle.c_str(), 1280, 800, flags);
 	RequireSdlOperation(Handle != nullptr, "SDL native window creation");
 	RequireSdlOperation(SDL_GetWindowDisplayScale(Handle) > 0.0f, "SDL initial display scale");
+
 	const SDL_PropertiesID properties = SDL_GetWindowProperties(Handle);
 	NativeHandle = static_cast<HWND>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 	if (NativeHandle == nullptr)
 	{
 		throw std::runtime_error("SDL window has no Win32 presentation handle");
 	}
+
 	RequireSdlOperation(SDL_SetWindowHitTest(Handle, HitTest, this), "SDL borderless hit testing");
 	bObservingCancellation = SetWindowSubclass(NativeHandle, ObserveCancellation, 1, reinterpret_cast<DWORD_PTR>(this)) != FALSE;
 	if (!bObservingCancellation)

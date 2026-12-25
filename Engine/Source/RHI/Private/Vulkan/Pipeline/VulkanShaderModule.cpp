@@ -6,14 +6,14 @@
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanShaderModuleLogger, "RHI.Vulkan.ShaderModule");
 
-VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* resolvedShader, std::string_view pipelineName) :
-	m_device(rhi.GetDevice())
+VulkanShaderModule::VulkanShaderModule(VulkanDevice& device, const ResolvedShader* resolvedShader, std::string_view pipelineName) :
+	m_device(device.GetNativeDevice())
 {
 	if (resolvedShader == nullptr || !resolvedShader->IsValid())
 	{
@@ -54,7 +54,7 @@ VulkanShaderModule::VulkanShaderModule(VulkanRhi& rhi, const ResolvedShader* res
 	m_stage = shader.Entry->Stage;
 	const std::string moduleName = std::format("{}:{}", pipelineName, GetShaderStagePrefix(m_stage));
 
-	rhi.SetObjectName(VK_OBJECT_TYPE_SHADER_MODULE, m_module, moduleName);
+	device.SetObjectName(VK_OBJECT_TYPE_SHADER_MODULE, m_module, moduleName);
 }
 
 VulkanShaderModule::~VulkanShaderModule() noexcept

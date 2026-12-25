@@ -7,15 +7,15 @@
 #include <string_view>
 
 class VulkanGpuMemoryAllocator;
-class VulkanRhi;
+class VulkanDevice;
 
 class VulkanResourceService final : public RhiResourceService
 {
 public:
-	VulkanResourceService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
+	VulkanResourceService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
 
-	RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
-	RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
+	RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
+	RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
 	bool WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept override;
 	void ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept override;
 	RhiResourceHandle GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept override;
@@ -38,7 +38,7 @@ public:
 	void DrainCompletedResourceReleases() noexcept override;
 
 private:
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
 	const RhiCapabilities& m_capabilities;
 };

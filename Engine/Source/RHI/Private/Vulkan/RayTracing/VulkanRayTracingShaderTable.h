@@ -6,12 +6,12 @@
 #include <memory>
 
 class VulkanGpuMemoryAllocator;
-class VulkanRhi;
+class VulkanDevice;
 
-class VulkanRayTracingShaderTable final : public RayTracingShaderTable
+class VulkanRayTracingShaderTable final : public RhiRayTracingShaderTable
 {
 public:
-	VulkanRayTracingShaderTable(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RayTracingShaderTableDesc& desc);
+	VulkanRayTracingShaderTable(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiRayTracingShaderTableDesc& desc);
 	~VulkanRayTracingShaderTable() noexcept override;
 
 	RhiResourceHandle GetResource() const noexcept override { return GetVulkanResourceHandle(*m_allocation); }
