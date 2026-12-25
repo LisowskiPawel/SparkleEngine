@@ -1,3 +1,5 @@
+// Names an image the UI can draw, whether the UI made it or the renderer produced it.
+
 #include "Renderer/Public/UI/UiTextureHandle.h"
 
 UiTextureHandle::operator bool() const noexcept

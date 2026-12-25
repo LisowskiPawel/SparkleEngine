@@ -9,7 +9,7 @@ enum class TextureFormatIntent : std::uint8_t
 	DataLinear
 };
 
-enum class TextureResourceDimension : std::uint8_t
+enum class RhiTextureDimension : std::uint8_t
 {
 	Texture2D = 0,
 	TextureCube = 1,

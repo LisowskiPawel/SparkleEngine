@@ -1,3 +1,5 @@
+// Which textures the scene wants, and the loading started on their behalf.
+
 #include "PCH.h"
 #include "Textures/TextureCache.h"
 
@@ -23,10 +25,10 @@ void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
 	for (std::size_t index = 0; index < m_semanticDefaults.size(); ++index)
 	{
 		const std::filesystem::path texturePath = DefaultTexturePaths[index];
-		const auto source = ResolveTexturePath(texturePath);
+		const std::optional<ResolvedTexturePath> source = ResolveTexturePath(texturePath);
 		if (!source)
 		{
-			const auto message = std::format("Default texture '{}' could not be resolved.", texturePath.string());
+			const std::string message = std::format("Default texture '{}' could not be resolved.", texturePath.string());
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 
@@ -35,15 +37,15 @@ void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
 		{
 			try
 			{
-				const auto limit = m_residency.GetBudget().MaximumDecodedBytes;
-				auto payload = ReadCookedTexturePayload(source->Path, limit);
-				const auto decoded = DecodeCookedTexture(source->Path, std::move(payload), limit);
-				auto texture = m_textureFactory.Create(source->Path, decoded, commandList);
+				const std::uint64_t limit = m_residency.GetBudget().MaximumDecodedBytes;
+				std::vector<std::uint8_t> payload = ReadCookedTexturePayload(source->Path, limit);
+				const RhiTextureUploadDesc decoded = DecodeCookedTexture(source->Path, std::move(payload), limit);
+				const GpuTexture texture = m_textureFactory.Create(source->Path, decoded, commandList);
 				existing = m_defaultTextures.emplace(source->CacheKey, texture).first;
 			}
 			catch (const Diagnostics::Error& error)
 			{
-				const auto message = std::format("Default texture '{}' failed to load: {}", source->Path.string(), error.what());
+				const std::string message = std::format("Default texture '{}' failed to load: {}", source->Path.string(), error.what());
 				Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 			}
 		}
@@ -68,13 +70,12 @@ void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source, std::uin
 		return;
 	}
 
-	const auto& budget = m_residency.GetBudget();
-	const auto maximumDecodedBytes = std::min(budget.MaximumDecodedBytes, budget.MaximumPendingUploadBytes);
-	const auto decodeReservationBytes = GetCookedTextureDecodeReservation(source.Path, maximumDecodedBytes);
+	const AssetResidencyBudget& budget = m_residency.GetBudget();
+	const std::uint64_t maximumDecodedBytes = std::min(budget.MaximumDecodedBytes, budget.MaximumPendingUploadBytes);
 	TextureRequest request;
 	request.Source = source;
 	request.SceneGeneration = generation;
-	request.DecodeReservationBytes = decodeReservationBytes;
+	request.DecodeReservationBytes = GetCookedTextureDecodeReservation(source.Path, maximumDecodedBytes);
 	m_requests.push_back(std::move(request));
 }
 
@@ -103,10 +104,10 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 		}
 
 		const std::filesystem::path path(reference);
-		auto source = ResolveTexturePath(path);
+		std::optional<ResolvedTexturePath> source = ResolveTexturePath(path);
 		if (!source)
 		{
-			const auto message = std::format("Cooked scene texture '{}' could not be resolved.", path.string());
+			const std::string message = std::format("Cooked scene texture '{}' could not be resolved.", path.string());
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 		if (wantedKeys.insert(source->CacheKey).second)
@@ -136,7 +137,7 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 			continue;
 		}
 
-		QueueTextureRetirement(texture->second, nextBindingRevision);
+		m_retiredTextures.push_back({.BindingRevision = nextBindingRevision, .Texture = texture->second.Texture});
 		texture = m_pathTextures.erase(texture);
 		bRetiredTexture = true;
 	}
@@ -258,10 +259,10 @@ void TextureCache::ValidateSceneTextureCapacity() const noexcept
 			wantedBytes += request.Residency.UploadBytes;
 		}
 	}
-	const auto capacity = m_residency.GetBudget().MaximumResidentBytes;
+	const std::uint64_t capacity = m_residency.GetBudget().MaximumResidentBytes;
 	if (wantedBytes > capacity)
 	{
-		const auto message = std::format(
+		const std::string message = std::format(
 			"Scene texture generation {} requires at least {} bytes, exceeding its {}-byte residency budget. Reduce texture storage or resolution.",
 			m_sceneTextureGeneration,
 			wantedBytes,

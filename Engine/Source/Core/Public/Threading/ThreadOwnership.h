@@ -1,3 +1,5 @@
+// Thread identity: names threads for tools and keeps thread-affine objects on the thread that owns them.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"
@@ -23,7 +25,6 @@ namespace Threading
 
 	private:
 		std::thread::id m_thread = std::this_thread::get_id();
-
 		std::string m_ownerDescription;
 	};
 }

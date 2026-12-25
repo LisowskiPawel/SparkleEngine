@@ -1,3 +1,5 @@
+// Names an image the UI can draw, whether the UI made it or the renderer produced it.
+
 #pragma once
 
 #include "Renderer/Public/RendererAPI.h"

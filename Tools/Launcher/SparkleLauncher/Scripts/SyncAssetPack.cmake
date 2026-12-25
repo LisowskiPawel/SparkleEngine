@@ -1,3 +1,5 @@
+# Acquires one asset pack for the Launcher: a verified download that replaces the extracted content as a whole.
+
 cmake_minimum_required(VERSION 3.30)
 
 # Launcher passes one catalog pack whose paths are absolute and already admitted below the project.
@@ -15,7 +17,7 @@ if (NOT lock STREQUAL "0")
     message(FATAL_ERROR "Cannot lock asset pack ${SPARKLE_PACK_ID}: ${lock}")
 endif ()
 
-# An interrupted publication leaves the previous content in the backup.
+# An interrupted replacement leaves the previous content in the backup.
 if (EXISTS "${backup}" AND NOT EXISTS "${SPARKLE_PACK_EXTRACT_ROOT}")
     file(RENAME "${backup}" "${SPARKLE_PACK_EXTRACT_ROOT}" NO_REPLACE)
 endif ()

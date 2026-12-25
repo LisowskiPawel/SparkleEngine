@@ -1,8 +1,10 @@
+// The process-wide Streamline runtime: its lifetime and the frame events it must be told about.
+
 #include "PCH.h"
 #include "Streamline/StreamlineRuntimeSupport.h"
 
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Interop/RhiInteropService.h"
+#include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "Streamline/StreamlineFeatureSupport.h"
 
 #include <Windows.h>
@@ -22,9 +24,9 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRuntimeLogger, "Renderer.Streamli
 class StreamlineRuntime final
 {
 public:
-	static bool Initialize(ERhiBackendApi backendApi)
+	static bool Initialize(RhiBackendApi backendApi)
 	{
-		if (backendApi != ERhiBackendApi::D3D12 && backendApi != ERhiBackendApi::Vulkan)
+		if (backendApi != RhiBackendApi::D3D12 && backendApi != RhiBackendApi::Vulkan)
 		{
 			return false;
 		}
@@ -44,7 +46,7 @@ public:
 
 		const sl::Preferences preferences = BuildPreferences(backendApi);
 		const bool bInitialized = slInit(preferences, sl::kSDKVersion) == sl::Result::eOk;
-		if (bInitialized && backendApi == ERhiBackendApi::Vulkan)
+		if (bInitialized && backendApi == RhiBackendApi::Vulkan)
 		{
 			AppendVulkanExtensions(sl::kFeatureDLSS);
 			AppendVulkanExtensions(sl::kFeatureDLSS_RR);
@@ -87,9 +89,9 @@ public:
 			s_idle.wait(lock, [] { return s_activeCalls == 0 && !s_bInitializing; });
 			bInitialized = s_stage != RuntimeStage::Inactive;
 		}
-		if (bInitialized)
+		if (bInitialized && slShutdown() != sl::Result::eOk)
 		{
-			(void) slShutdown();
+			SPDLOG_LOGGER_WARN(g_streamlineRuntimeLogger, "Streamline shutdown reported a failure.");
 		}
 		{
 			std::lock_guard lock(s_mutex);
@@ -118,7 +120,7 @@ public:
 		return QueryFeature(feature, capabilities.Adapter);
 	}
 
-	static void SetApplicationFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept { SetFrameMarker(marker, frameId, nullptr); }
+	static void SetApplicationFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept { SetFrameMarker(marker, frameId, nullptr); }
 
 private:
 	enum class RuntimeStage : std::uint8_t
@@ -186,7 +188,7 @@ private:
 
 	static sl::Result BindNativeDevice(NativeGraphicsDeviceHandle nativeDevice) noexcept
 	{
-		if (s_backendApi != ERhiBackendApi::Vulkan)
+		if (s_backendApi != RhiBackendApi::Vulkan)
 		{
 			return slSetD3DDevice(nativeDevice.Value);
 		}
@@ -230,14 +232,14 @@ private:
 		return bDeviceBound;
 	}
 
-	static bool UpgradeInterface(ERhiInterposerInterfaceKind kind, void** nativeInterface, void*) noexcept
+	static bool UpgradeInterface(RhiInterposerInterfaceKind kind, void** nativeInterface, void*) noexcept
 	{
 		CallLease call(RuntimeStage::DeviceBound);
 		if (!call || nativeInterface == nullptr)
 		{
 			return false;
 		}
-		if (kind != ERhiInterposerInterfaceKind::QueuePresentFunction)
+		if (kind != RhiInterposerInterfaceKind::QueuePresentFunction)
 		{
 			return slUpgradeInterface(nativeInterface) == sl::Result::eOk;
 		}
@@ -253,7 +255,7 @@ private:
 		return true;
 	}
 
-	static bool ResolveNativeInterface(ERhiInterposerInterfaceKind, void* externalInterface, void** nativeInterface, void*) noexcept
+	static bool ResolveNativeInterface(RhiInterposerInterfaceKind, void* externalInterface, void** nativeInterface, void*) noexcept
 	{
 		CallLease call(RuntimeStage::Initialized);
 		return call && externalInterface != nullptr && nativeInterface != nullptr && slGetNativeInterface(externalInterface, nativeInterface) == sl::Result::eOk;
@@ -269,27 +271,27 @@ private:
 		}
 	}
 
-	static sl::PCLMarker ToPclMarker(ERhiFrameLatencyMarker marker) noexcept
+	static sl::PCLMarker ToPclMarker(RhiFrameLatencyMarker marker) noexcept
 	{
 		switch (marker)
 		{
-			case ERhiFrameLatencyMarker::SimulationStart:
+			case RhiFrameLatencyMarker::SimulationStart:
 				return sl::PCLMarker::eSimulationStart;
-			case ERhiFrameLatencyMarker::SimulationEnd:
+			case RhiFrameLatencyMarker::SimulationEnd:
 				return sl::PCLMarker::eSimulationEnd;
-			case ERhiFrameLatencyMarker::RenderSubmitStart:
+			case RhiFrameLatencyMarker::RenderSubmitStart:
 				return sl::PCLMarker::eRenderSubmitStart;
-			case ERhiFrameLatencyMarker::RenderSubmitEnd:
+			case RhiFrameLatencyMarker::RenderSubmitEnd:
 				return sl::PCLMarker::eRenderSubmitEnd;
-			case ERhiFrameLatencyMarker::PresentStart:
+			case RhiFrameLatencyMarker::PresentStart:
 				return sl::PCLMarker::ePresentStart;
-			case ERhiFrameLatencyMarker::PresentEnd:
+			case RhiFrameLatencyMarker::PresentEnd:
 				return sl::PCLMarker::ePresentEnd;
 		}
 		Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Unknown external frame marker.");
 	}
 
-	static void SetFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId, void*) noexcept
+	static void SetFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId, void*) noexcept
 	{
 		CallLease call(RuntimeStage::PresentationReady);
 		if (!call || !s_bPclSupported)
@@ -303,7 +305,7 @@ private:
 		{
 			Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline could not resolve the logical frame token.");
 		}
-		if (marker == ERhiFrameLatencyMarker::SimulationStart && s_bReflexSupported && slReflexSleep(*frameToken) != sl::Result::eOk)
+		if (marker == RhiFrameLatencyMarker::SimulationStart && s_bReflexSupported && slReflexSleep(*frameToken) != sl::Result::eOk)
 		{
 			Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline Reflex sleep failed for the active frame.");
 		}
@@ -315,11 +317,11 @@ private:
 
 	static void ShutdownFromInterposer(void*) noexcept { Shutdown(); }
 
-	static sl::Preferences BuildPreferences(ERhiBackendApi backendApi)
+	static sl::Preferences BuildPreferences(RhiBackendApi backendApi)
 	{
 		// Reflex and PCL on Vulkan depend on Streamline's swap-chain proxies, so that backend loads the image features only.
 		static constexpr sl::Feature features[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeaturePCL, sl::kFeatureReflex};
-		const bool bVulkan = backendApi == ERhiBackendApi::Vulkan;
+		const bool bVulkan = backendApi == RhiBackendApi::Vulkan;
 		sl::Preferences preferences{};
 		preferences.featuresToLoad = features;
 		preferences.numFeaturesToLoad = bVulkan ? 2u : static_cast<std::uint32_t>(std::size(features));
@@ -344,7 +346,7 @@ private:
 	inline static std::mutex s_mutex;
 	inline static std::condition_variable s_idle;
 	inline static RuntimeStage s_stage = RuntimeStage::Inactive;
-	inline static ERhiBackendApi s_backendApi = ERhiBackendApi::Unknown;
+	inline static RhiBackendApi s_backendApi = RhiBackendApi::Unknown;
 	inline static std::vector<const char*> s_vulkanInstanceExtensions;
 	inline static std::vector<const char*> s_vulkanDeviceExtensions;
 	inline static bool s_bPclSupported = false;
@@ -354,7 +356,7 @@ private:
 	inline static std::uint32_t s_activeCalls = 0;
 };
 
-RhiInterposerHooks InitializeSharedStreamlineRuntime(ERhiBackendApi backendApi)
+RhiInterposerHooks InitializeSharedStreamlineRuntime(RhiBackendApi backendApi)
 {
 	if (!StreamlineRuntime::Initialize(backendApi))
 	{
@@ -368,7 +370,7 @@ void ShutdownSharedStreamlineRuntime() noexcept
 	StreamlineRuntime::Shutdown();
 }
 
-void SetSharedStreamlineFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
+void SetSharedStreamlineFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
 {
 	StreamlineRuntime::SetApplicationFrameMarker(marker, frameId);
 }

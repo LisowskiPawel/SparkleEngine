@@ -1,20 +1,10 @@
+// Translates the renderer's view and temporal conventions into Streamline's.
+
 #pragma once
 
-#include "ShaderData/ViewCameraUniformData.h"
-#include "ShaderData/ViewTemporalUniformData.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Providers/ImageProviderFrameInput.h"
 
 #include <sl.h>
 
-struct StreamlineViewConstantsInput final
-{
-	ViewCameraUniformData Camera = {};
-	ViewTemporalUniformData Temporal = {};
-	RenderViewportExtent RenderExtent = {};
-	bool bMotionVectorsCurrentMinusPrevious = true;
-	bool bReversedDeviceDepth = true;
-	bool bResetRequested = false;
-};
-
-void FillStreamlineViewConstants(sl::Constants& constants, const StreamlineViewConstantsInput& input);
+void FillStreamlineViewConstants(sl::Constants& constants, const ImageProviderFrameInput& input);
 sl::float4x4 ToStreamlineMatrix(const DirectX::XMFLOAT4X4& source);

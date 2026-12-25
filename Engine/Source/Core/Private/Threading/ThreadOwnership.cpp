@@ -1,3 +1,5 @@
+// Thread identity: names threads for tools and keeps thread-affine objects on the thread that owns them.
+
 #include "PCH.h"
 
 #include "Core/Public/Threading/ThreadOwnership.h"

@@ -1,7 +1,9 @@
+// Describes the texture cook requests the asset cooker hands to the texture cooker.
+
 #pragma once
 
-#include "Assets/Public/Cooked/TextureGroup.h"
-#include "Assets/Public/Cooked/TextureProperties.h"
+#include "Assets/Public/Scene/Textures/TextureGroup.h"
+#include "Assets/Public/Scene/Textures/TextureProperties.h"
 
 #include <filesystem>
 #include <map>

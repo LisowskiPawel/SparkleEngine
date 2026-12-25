@@ -1,17 +1,19 @@
-﻿#include "Streamline/StreamlineResourceInterop.h"
+// Hands the renderer's images to Streamline in the form it requires.
+
+#include "Streamline/StreamlineResourceInterop.h"
 
 #include "FrameGraph/Execution/RenderCommandContext.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
-#include "RHI/Public/Interop/RhiInteropService.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineInteropLogger, "Renderer.Streamline.ResourceInterop");
 
-static void SetStreamlineResource(sl::Resource& resource, sl::SubresourceRange& range, ERhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
+static void SetStreamlineResource(sl::Resource& resource, sl::SubresourceRange& range, RhiBackendApi backendApi, const NativeTextureViewInfo& view) noexcept
 {
 	resource = sl::Resource{sl::ResourceType::eTex2d, view.Resource.Value, view.NativeState};
-	if (backendApi == ERhiBackendApi::Vulkan)
+	if (backendApi == RhiBackendApi::Vulkan)
 	{
 		resource.view = view.View.Value;
 		resource.width = view.Width;
@@ -49,9 +51,8 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 	}
 
 	RhiCommandList& commandList = context.Commands.GetRhiCommandList();
-	const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = reason};
-	const ERhiBackendApi backendApi = commandList.GetBackendApi();
-	m_commandList = commandList.GetNativeHandle(request);
+	const RhiBackendApi backendApi = commandList.GetBackendApi();
+	m_commandList = commandList.GetNativeHandle();
 	if (!m_commandList)
 	{
 		SPDLOG_LOGGER_ERROR(g_streamlineInteropLogger, "{} could not obtain a native command list.", reason);
@@ -61,9 +62,9 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 	for (std::size_t index = 0; index < textures.size(); ++index)
 	{
 		const StreamlineTextureBinding& texture = textures[index];
-		const ResourceState state = texture.IsOutput() ? ResourceState::UnorderedAccess : ResourceState::ShaderResource;
-		const NativeTextureViewInfo view = context.Resources.ResolveNativeTextureView(texture.Texture, state, request);
-		const bool bValidView = backendApi == ERhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
+		const RhiResourceState state = texture.IsOutput() ? RhiResourceState::UnorderedAccess : RhiResourceState::ShaderResource;
+		const NativeTextureViewInfo view = context.Resources.ResolveNativeTextureView(texture.Texture, state);
+		const bool bValidView = backendApi == RhiBackendApi::Vulkan ? static_cast<bool>(view) : static_cast<bool>(view.Resource);
 		if (!bValidView)
 		{
 			SPDLOG_LOGGER_ERROR(g_streamlineInteropLogger, "{} could not resolve the native texture for {}.", reason, texture.Name);

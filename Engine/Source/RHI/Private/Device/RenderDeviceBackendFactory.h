@@ -1,3 +1,4 @@
+// Declares the per-backend factories that build the device resources for one window.
 #pragma once
 
 #include "RHI/Public/Interop/RhiInterposerHooks.h"
@@ -5,11 +6,8 @@
 
 #include <memory>
 
-class RenderDeviceServices;
+class RhiDeviceResources;
 class Window;
-struct RhiDeviceLaunch;
 
-std::unique_ptr<RenderDeviceServices> CreateRenderDeviceBackend(Window& window, const RhiDeviceLaunch& launch) noexcept;
-
-std::unique_ptr<RenderDeviceServices> CreateD3D12RenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
-std::unique_ptr<RenderDeviceServices> CreateVulkanRenderDeviceServices(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
+std::unique_ptr<RhiDeviceResources> CreateD3D12DeviceResources(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;
+std::unique_ptr<RhiDeviceResources> CreateVulkanDeviceResources(Window& window, const RhiPresentationConfiguration& presentationConfiguration, RhiInterposerHooks interposerHooks) noexcept;

@@ -1,14 +1,13 @@
+// Text operations shared across modules: ASCII trimming, splitting, comparison and name=value line fields.
+
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <spdlog/fmt/ranges.h>
 
 namespace Strings
 {
@@ -19,11 +18,6 @@ namespace Strings
 		return AsciiWhitespace.find(character) != std::string_view::npos;
 	}
 
-	bool IsNullTerminated(std::span<const char> buffer) noexcept
-	{
-		return std::ranges::any_of(buffer, [](const char character) { return character == '\0'; });
-	}
-
 	std::string_view TrimAsciiWhitespace(std::string_view str) noexcept
 	{
 		const std::size_t start = str.find_first_not_of(AsciiWhitespace);
@@ -31,6 +25,7 @@ namespace Strings
 		{
 			return {};
 		}
+
 		const std::size_t end = str.find_last_not_of(AsciiWhitespace);
 		return str.substr(start, end - start + 1);
 	}
@@ -43,17 +38,19 @@ namespace Strings
 		{
 			str = str.substr(1, str.size() - 2);
 		}
+
 		return std::string(str);
 	}
 
 	std::vector<std::string_view> Split(std::string_view str, char separator)
 	{
 		std::vector<std::string_view> fields;
-		for (auto end = str.find(separator); end != std::string_view::npos; end = str.find(separator))
+		for (std::size_t end = str.find(separator); end != std::string_view::npos; end = str.find(separator))
 		{
 			fields.push_back(str.substr(0, end));
 			str.remove_prefix(end + 1);
 		}
+
 		fields.push_back(str);
 		return fields;
 	}
@@ -85,7 +82,7 @@ namespace Strings
 	{
 		constexpr std::array<std::string_view, 4> enabled{"true", "1", "yes", "on"};
 		constexpr std::array<std::string_view, 4> disabled{"false", "0", "no", "off"};
-		const auto token = TrimAsciiWhitespace(str);
+		const std::string_view token = TrimAsciiWhitespace(str);
 		const auto matches = [token](std::string_view choice)
 		{
 			return EqualsIgnoreCase(token, choice);
@@ -96,6 +93,7 @@ namespace Strings
 			bOutValue = bEnabled;
 			return true;
 		}
+
 		return false;
 	}
 
@@ -130,11 +128,7 @@ namespace Strings
 		{
 			line.Kind = SectionedTextLineKind::Malformed;
 		}
-		return line;
-	}
 
-	std::string Join(std::span<const std::string_view> values, std::string_view separator)
-	{
-		return fmt::format("{}", fmt::join(values, separator));
+		return line;
 	}
 }

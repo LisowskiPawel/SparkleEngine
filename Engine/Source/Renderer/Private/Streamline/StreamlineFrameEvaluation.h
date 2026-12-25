@@ -1,3 +1,5 @@
+// Runs a Streamline feature for one frame of one viewport.
+
 #pragma once
 
 #include <cstdint>

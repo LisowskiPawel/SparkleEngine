@@ -1,13 +1,14 @@
-#include "PCH.h"
+// Keeps the textures the scene uses resident on the GPU, within budget and without stalling the frame.
 
+#include "PCH.h"
 #include "Textures/TextureCache.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
-#include "RHI/Public/Commands/RhiCommandSubmissionService.h"
-#include "RHI/Public/Device/RenderDeviceServices.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Commands/RhiCommandListExecutor.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 
 #include <algorithm>
 #include <utility>
@@ -18,7 +19,7 @@ TextureCache::TextureCache(
 	RhiResourceService& resourceService,
 	RhiDescriptorService& descriptorService,
 	RhiUploadService& uploadService,
-	RhiCommandSubmissionService& submissions,
+	RhiCommandListExecutor& submissions,
 	enki::TaskScheduler* io,
 	enki::TaskScheduler* cpu) :
 	m_resourceService(resourceService),
@@ -32,14 +33,14 @@ TextureCache::TextureCache(
 
 TextureCache::~TextureCache() noexcept
 {
-	for (auto& request : m_requests)
+	for (TextureRequest& request : m_requests)
 	{
 		if (request.Load)
 		{
 			request.Load->Cancel();
 		}
 	}
-	for (auto& request : m_requests)
+	for (TextureRequest& request : m_requests)
 	{
 		if (request.Load)
 		{
@@ -60,18 +61,18 @@ TextureCache::~TextureCache() noexcept
 	}
 	for (RetiredTexture& texture : m_retiredTextures)
 	{
-		m_textureFactory.Release(texture.Active.Texture);
+		m_textureFactory.Release(texture.Texture);
 	}
 }
 
-void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
+void TextureCache::UpdateSceneTextures(RhiDeviceResources& deviceResources)
 {
-	RhiCommandList& graphicsCommandList = deviceServices.GetCurrentGraphicsCommandList();
+	RhiCommandList& graphicsCommandList = deviceResources.GetCurrentGraphicsCommandList();
 	LoadDefaultTextures(graphicsCommandList);
 	ConsumeCompletedRequests();
 	LaunchPendingRequests();
 
-	const bool bIndependentCopy = deviceServices.GetRenderHardwareInterface().GetCapabilities().Queues.SupportsIndependent(ERhiQueueType::Copy);
+	const bool bIndependentCopy = deviceResources.GetDynamicRhi().GetCapabilities().Queues.SupportsIndependent(RhiQueueType::Copy);
 	std::vector<RhiResourceHandle> uploadedResources;
 	if (!bIndependentCopy || !HasPendingSceneTextureUploads())
 	{
@@ -79,19 +80,19 @@ void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
 		return;
 	}
 
-	auto uploadLease = deviceServices.AcquireCommandRecordingLease(ERhiQueueType::Copy);
+	RhiCommandRecordingLease uploadLease = deviceResources.AcquireCommandRecordingLease(RhiQueueType::Copy);
 	UploadReadyTextures(uploadLease.GetCommandList(), uploadedResources);
 	if (uploadedResources.empty())
 	{
 		return;
 	}
 
-	const RhiSubmissionToken uploadToken = deviceServices.SubmitCommandRecordingBatch(std::span(&uploadLease, 1));
+	const RhiSubmissionToken uploadToken = deviceResources.SubmitCommandRecordingBatch(std::span(&uploadLease, 1));
 	RecordUploadSubmission(uploadToken);
-	deviceServices.QueueWait(ERhiQueueType::Graphics, uploadToken);
+	deviceResources.QueueWait(RhiQueueType::Graphics, uploadToken);
 	for (const RhiResourceHandle resource : uploadedResources)
 	{
-		graphicsCommandList.TransitionResource(resource, ResourceState::Common, ResourceState::ShaderResource);
+		graphicsCommandList.TransitionResource(resource, RhiResourceState::Common, RhiResourceState::ShaderResource);
 	}
 }
 
@@ -135,8 +136,8 @@ void TextureCache::CommitBindingRevision(std::uint64_t bindingRevision) noexcept
 			{
 				return false;
 			}
-			m_residency.Retire(texture.Active.Texture.EstimatedByteSize, lastUse);
-			m_textureFactory.Release(texture.Active.Texture);
+			m_residency.Retire(texture.Texture.EstimatedByteSize, lastUse);
+			m_textureFactory.Release(texture.Texture);
 			return true;
 		});
 }
@@ -152,7 +153,7 @@ void TextureCache::UnloadSceneTextures() noexcept
 		++m_bindingRevision;
 		for (const auto& entry : m_pathTextures)
 		{
-			QueueTextureRetirement(entry.second, m_bindingRevision);
+			m_retiredTextures.push_back({.BindingRevision = m_bindingRevision, .Texture = entry.second.Texture});
 		}
 		m_pathTextures.clear();
 	}
@@ -160,7 +161,7 @@ void TextureCache::UnloadSceneTextures() noexcept
 	m_sceneTextureKeys.clear();
 }
 
-const RendererTexture* TextureCache::ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const
+const GpuTexture* TextureCache::ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const
 {
 	if (!texturePath.empty())
 	{
@@ -169,12 +170,11 @@ const RendererTexture* TextureCache::ResolveTextureOrDefault(const std::string& 
 		{
 			return nullptr;
 		}
-		if (const RendererTexture* texture = FindPathTexture(key->second))
+		if (const GpuTexture* texture = FindPathTexture(key->second))
 		{
 			return texture;
 		}
-		const auto* request = FindRequest(key->second, m_sceneTextureGeneration);
-		if (!request)
+		if (!FindRequest(key->second, m_sceneTextureGeneration))
 		{
 			return nullptr;
 		}

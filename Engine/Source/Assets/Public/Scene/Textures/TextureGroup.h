@@ -1,3 +1,5 @@
+// Names what a texture stores, which decides how it is cooked and bound.
+
 #pragma once
 
 #include <cstdint>

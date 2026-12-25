@@ -1,3 +1,5 @@
+// The UI's drawing for one frame, in a form that can cross from the thread that builds it to the thread that renders it.
+
 #include "Renderer/Public/UI/UiRenderPacket.h"
 
 bool UiRenderPacket::HasDrawData() const noexcept

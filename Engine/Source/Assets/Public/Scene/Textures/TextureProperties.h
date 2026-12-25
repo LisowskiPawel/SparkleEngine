@@ -1,3 +1,5 @@
+// Describes how a texture is encoded, addressed and mapped onto a surface.
+
 #pragma once
 
 #include <DirectXMath.h>

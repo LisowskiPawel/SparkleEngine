@@ -1,6 +1,8 @@
+// Turns UI drawing recorded on another thread back into something the UI backend can render.
+
 #include "UI/UiRenderPacketPlayer.h"
 
-#include "RHI/Public/UI/RhiImGuiRenderer.h"
+#include "RHI/Public/Device/RhiImGuiRenderer.h"
 
 #include <imgui.h>
 
@@ -111,11 +113,9 @@ void UiRenderPacketPlayer::ApplyTextureChanges(const UiRenderPacket& packet)
 void UiRenderPacketPlayer::ApplyTextureUpload(const UiRenderPacket& packet, const UiTextureUpload& upload)
 {
 	const std::size_t expectedPixelCount = static_cast<std::size_t>(upload.Width) * static_cast<std::size_t>(upload.Height) * 4;
-	const bool bInvalidTextureUploadPixelCount = !upload.Texture.IsImGuiTexture() || expectedPixelCount != upload.PixelCount;
-	const bool bInvalidTextureUploadTexturePixels = bInvalidTextureUploadPixelCount || (upload.PixelOffset > packet.TexturePixels.size());
-	const bool bInvalidUiTextureUpload = bInvalidTextureUploadTexturePixels || (upload.PixelCount > packet.TexturePixels.size() - upload.PixelOffset);
-
-	if (bInvalidUiTextureUpload)
+	const bool bPixelCountMatches = upload.Texture.IsImGuiTexture() && expectedPixelCount == upload.PixelCount;
+	const bool bPixelsInPacket = upload.PixelOffset <= packet.TexturePixels.size() && upload.PixelCount <= packet.TexturePixels.size() - upload.PixelOffset;
+	if (!bPixelCountMatches || !bPixelsInPacket)
 	{
 		return;
 	}

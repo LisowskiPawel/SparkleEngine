@@ -1,3 +1,5 @@
+// The images an upscaling pass consumes and produces.
+
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"

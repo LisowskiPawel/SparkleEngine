@@ -1,3 +1,5 @@
+// The process-wide Streamline runtime: its lifetime and the frame events it must be told about.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiBackendApi.h"
@@ -5,6 +7,6 @@
 
 #include <cstdint>
 
-RhiInterposerHooks InitializeSharedStreamlineRuntime(ERhiBackendApi backendApi);
+RhiInterposerHooks InitializeSharedStreamlineRuntime(RhiBackendApi backendApi);
 void ShutdownSharedStreamlineRuntime() noexcept;
-void SetSharedStreamlineFrameMarker(ERhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
+void SetSharedStreamlineFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;

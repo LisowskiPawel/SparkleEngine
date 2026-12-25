@@ -1,3 +1,5 @@
+// Turns UI drawing recorded on another thread back into something the UI backend can render.
+
 #pragma once
 
 #include "Renderer/Public/UI/UiTextureHandle.h"

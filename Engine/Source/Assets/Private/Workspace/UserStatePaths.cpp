@@ -1,6 +1,9 @@
-#include "Core/Public/Strings/StringUtils.h"
+// Resolves where a product keeps its per-user state; each system names its own files and folders beneath that root.
+
+#include "Assets/Public/Workspace/UserStatePaths.h"
+
 #include "Core/Public/Hash/FnvHash.h"
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -48,14 +51,16 @@ namespace Filesystem
 		return ResolveSparkleUserStateRoot() / "LauncherState" / MakeWorkspaceStateKey(workspaceRoot);
 	}
 
-	const ProductUserStatePaths& GetProductUserStatePaths()
+	static std::filesystem::path ResolveUserStateRoot()
 	{
-		static const ProductUserStatePaths paths = []
-		{
-			const auto directory = ResolveSparkleUserStateRoot() / "Development" / MakeWorkspaceStateKey(GetWorkspaceRootPath());
-			const auto root = Paths::Normalize(directory / GetProjectPath().filename());
-			return ProductUserStatePaths{.SettingsRoot = root / "Settings", .LogsRoot = root / "Logs", .CapturesRoot = root / "Captures", .CrashesRoot = root / "Crashes"};
-		}();
-		return paths;
+		const std::string workspaceKey = MakeWorkspaceStateKey(GetWorkspaceRootPath());
+		const std::filesystem::path workspaceState = ResolveSparkleUserStateRoot() / "Development" / workspaceKey;
+		return Paths::Normalize(workspaceState / GetProjectPath().filename());
+	}
+
+	const std::filesystem::path& GetUserStateRootPath()
+	{
+		static const std::filesystem::path root = ResolveUserStateRoot();
+		return root;
 	}
 }

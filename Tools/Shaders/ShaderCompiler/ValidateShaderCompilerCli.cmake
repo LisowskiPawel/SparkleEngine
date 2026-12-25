@@ -1,3 +1,5 @@
+# Checks the shader cook tool's command-line contract end to end: selection, determinism, failure codes and debug export.
+
 cmake_minimum_required(VERSION 3.25)
 set(REPRESENTATIVE_SHADER SceneDepthCS)
 set(REPRESENTATIVE_VIRTUAL_SOURCE /Engine/Passes/GBuffer/SceneDepth.hlsl)
@@ -31,7 +33,7 @@ endfunction()
 
 function(read_shader_export expected_scope)
     if (NOT shader_compiler_output MATCHES "SPARKLE_SHADER_EXPORT ([^\r\n]+)")
-        message(FATAL_ERROR "ShaderCompiler did not report a published shader export.\n${shader_compiler_output}")
+        message(FATAL_ERROR "ShaderCompiler did not report a shader export.\n${shader_compiler_output}")
     endif()
     string(JSON manifest_path GET "[${CMAKE_MATCH_1}]" 0)
     if(manifest_path IN_LIST export_paths)
@@ -127,4 +129,4 @@ run_shader_compiler(0 --debug-info --shader-id "${REPRESENTATIVE_SHADER}" ${targ
 read_shader_export(compiled-selection)
 run_shader_compiler(0 --debug-info ${targets})
 read_shader_export(registered-catalog)
-message(STATUS "ShaderCompiler cooked publication and debug export checks passed.")
+message(STATUS "ShaderCompiler cooked output and debug export checks passed.")

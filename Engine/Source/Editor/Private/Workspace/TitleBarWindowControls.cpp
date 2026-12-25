@@ -1,3 +1,5 @@
+// Lets the user drag, minimize, maximize and close the editor window from its menu bar.
+
 #include "Workspace/TitleBarWindowControls.h"
 
 #include "Icons/EditorGlyphs.h"

@@ -1,3 +1,5 @@
+// The progress of a requested texture from decoded pixels to a resident GPU texture.
+
 #include "PCH.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Textures/TextureCache.h"
@@ -23,7 +25,6 @@ void TextureCache::UploadReadyTextures(RhiCommandList& commandList, std::vector<
 		}
 
 		request.Uploaded = m_textureFactory.Create(request.Source.Path, *request.Decoded, commandList);
-
 		request.Decoded.reset();
 		const RhiResourceHandle resource = m_resourceService.GetResourceHandle(request.Uploaded->Resource);
 		uploadedResources.push_back(resource);
@@ -64,18 +65,13 @@ void TextureCache::ActivateResidentRequests() noexcept
 		m_requests,
 		[](const TextureRequest& request) noexcept
 		{
-			const auto state = request.Residency.State;
+			const AssetResidencyState state = request.Residency.State;
 			const bool bTerminal = state == AssetResidencyState::Resident || state == AssetResidencyState::Retired;
 			return bTerminal && !request.Load && !request.Decoded && !request.Uploaded;
 		});
 }
 
-void TextureCache::QueueTextureRetirement(ActiveTexture texture, std::uint64_t bindingRevision)
-{
-	m_retiredTextures.push_back(RetiredTexture{.BindingRevision = bindingRevision, .Active = texture});
-}
-
-const RendererTexture* TextureCache::FindPathTexture(const TextureKey& key) const noexcept
+const GpuTexture* TextureCache::FindPathTexture(const TextureKey& key) const noexcept
 {
 	const auto defaultTexture = m_defaultTextures.find(key);
 	if (defaultTexture != m_defaultTextures.end())
@@ -99,7 +95,7 @@ const TextureCache::TextureRequest* TextureCache::FindRequest(const TextureKey& 
 
 std::optional<TextureCache::ResolvedTexturePath> TextureCache::ResolveTexturePath(const std::filesystem::path& texturePath) const noexcept
 {
-	const auto resolvedPath = Filesystem::ResolveCookedTexturePath(texturePath);
+	const std::optional<std::filesystem::path> resolvedPath = Filesystem::ResolveCookedTexturePath(texturePath);
 	if (!resolvedPath)
 	{
 		return std::nullopt;

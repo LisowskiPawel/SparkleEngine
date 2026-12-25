@@ -1,4 +1,6 @@
-﻿#pragma once
+// Hands the renderer's images to Streamline in the form it requires.
+
+#pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"

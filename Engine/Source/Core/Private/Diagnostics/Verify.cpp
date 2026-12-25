@@ -1,3 +1,5 @@
+// Fatal failure reporting: records why the process cannot continue and ends it.
+
 #include "PCH.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
@@ -25,6 +27,7 @@ namespace Diagnostics
 		catch (...)
 		{
 		}
+
 		if (!bReported)
 		{
 			std::fprintf(stderr, "%s:%u: ", file != nullptr ? file : "", static_cast<unsigned>(line));
@@ -32,12 +35,14 @@ namespace Diagnostics
 			std::fputc('\n', stderr);
 			std::fflush(stderr);
 		}
+
 		#if !defined(NDEBUG)
 		if (::IsDebuggerPresent())
 		{
 			::DebugBreak();
 		}
 		#endif
+
 		std::abort();
 	}
 }
