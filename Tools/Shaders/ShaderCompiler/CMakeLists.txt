@@ -1,4 +1,4 @@
-# Builds ShaderCompiler, its command-line object library and the command-line validation target.
+# Defines how the shader cook tool is built and how its command-line contract is checked.
 
 sparkle_collect_module_sources(sources)
 sparkle_take_module_sources(sources cli_sources "/Private/Cli/.*[.]cpp$")

@@ -1,4 +1,4 @@
-// Prepares the process, applies the saved settings and the command line, and reports a failed run to the user.
+// The launch sequence every product shares, from process setup to the product's run function, including failure reporting.
 
 #include "Host/ApplicationLaunch.h"
 

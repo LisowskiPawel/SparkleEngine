@@ -1,4 +1,4 @@
-// Budgets asset requests through reading, decoding, upload and retirement so residency stays within fixed byte limits.
+// Budgets how much asset data may be loading, uploading and resident on the GPU at once.
 
 #pragma once
 

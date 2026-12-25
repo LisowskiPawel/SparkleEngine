@@ -1,4 +1,4 @@
-// Writes a binary output file and reports every failed step with the file's path.
+// Writes binary output files and reports every failure with the path it concerns.
 
 #include "Core/Public/Files/BinaryFileWriter.h"
 

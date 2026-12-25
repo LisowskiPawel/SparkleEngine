@@ -1,4 +1,4 @@
-// Reads the gameplay input layer for held movement keys and accumulates look and wheel events between frames.
+// Turns player input into the camera's movement and look intent for one frame.
 
 #include "GameFramework/Public/Scene/Camera/CameraInput.h"
 

@@ -1,4 +1,4 @@
-// Reads the product command line: startup console variable overrides and the graphics selection.
+// The product command line: startup console variable overrides and the graphics selection.
 
 #pragma once
 

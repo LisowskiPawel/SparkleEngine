@@ -1,4 +1,4 @@
-// Declares the job-owned Windows child process and the steps that launch, supervise and terminate it.
+// The stages of a supervised child process run on Windows and the ownership they share.
 
 #pragma once
 

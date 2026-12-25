@@ -1,4 +1,4 @@
-// Runs one child process under supervision and settles its process tree.
+// Runs one child process under supervision, from launch until its process tree is settled.
 
 #include "Process/Windows/ChildProcessWindows.h"
 

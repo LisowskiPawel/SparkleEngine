@@ -1,4 +1,4 @@
-// Declares a bounds-checked reader of trivially copyable values over a byte span.
+// Reads binary values out of loaded bytes and rejects any read past their end.
 
 #pragma once
 

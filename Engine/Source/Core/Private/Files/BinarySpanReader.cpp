@@ -1,4 +1,4 @@
-// Reads bounds-checked bytes, arrays and strings from a byte span.
+// Reads binary values out of loaded bytes and rejects any read past their end.
 
 #include "Core/Public/Files/BinarySpanReader.h"
 

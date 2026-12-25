@@ -1,4 +1,4 @@
-// Export macros of the two application libraries.
+// Symbol visibility of the application libraries.
 
 #pragma once
 

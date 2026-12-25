@@ -1,4 +1,4 @@
-// Declares the binary output file writer and its write modes.
+// Writes binary output files and reports every failure with the path it concerns.
 
 #pragma once
 

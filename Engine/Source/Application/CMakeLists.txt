@@ -1,4 +1,4 @@
-# The shared application library and its editor-only companion.
+# Builds the application libraries that host the game and editor products.
 
 sparkle_collect_module_sources(sources)
 sparkle_take_module_sources(sources editor_sources "/(Private/Editor/|Public/Editor)")

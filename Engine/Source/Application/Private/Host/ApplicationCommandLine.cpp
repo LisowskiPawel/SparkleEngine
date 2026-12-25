@@ -1,4 +1,4 @@
-// Declares the command-line options with CLI11 and turns them into console variable overrides and a graphics selection.
+// The product command line: startup console variable overrides and the graphics selection.
 
 #include "Host/ApplicationCommandLine.h"
 

@@ -1,4 +1,4 @@
-// The entry sequence every Sparkle product shares: process setup, saved user settings, graphics selection, then the product's run function.
+// The launch sequence every product shares, from process setup to the product's run function, including failure reporting.
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// Launches a child process inside its owning Windows job with an explicit command line, environment and handle list.
+// Starts a child process whose whole process tree stays owned by the parent.
 
 #include "Process/Windows/ChildProcessWindows.h"
 #include "Core/Public/Strings/StringUtils.h"

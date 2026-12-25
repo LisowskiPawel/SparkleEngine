@@ -1,4 +1,4 @@
-// Defines the console commands and dispatches an input line to the matching one.
+// The editor console's command language: which commands exist and what each asks of the host.
 
 #include "Console/ConsoleCommands.h"
 #include "Core/Public/Strings/StringUtils.h"

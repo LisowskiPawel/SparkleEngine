@@ -1,4 +1,4 @@
-# The editor UI module: ImGui panels over GameFramework and Renderer, with the embedded capture-tool icons.
+# Builds the module that provides the editor's user interface over the world and the renderer.
 
 sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparkleEditor SPARKLE_EDITOR_EXPORTS ${sources})

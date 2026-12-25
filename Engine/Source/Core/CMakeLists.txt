@@ -1,4 +1,4 @@
-# Builds SparkleCore, the product-independent foundation module that every other module links.
+# Defines the Core module: the product-independent foundation every other module builds on.
 
 sparkle_collect_module_sources(sources)
 sparkle_add_engine_module(SparkleCore SPARKLE_CORE_EXPORTS ${sources})

@@ -1,4 +1,4 @@
-// Turns keyboard and mouse input into one frame of camera intent: WASD/QE movement, right-button look and wheel speed steps.
+// Turns player input into the camera's movement and look intent for one frame.
 
 #pragma once
 

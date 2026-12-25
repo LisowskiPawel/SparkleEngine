@@ -1,4 +1,4 @@
-// The residency state transitions and the byte accounting each one performs.
+// Budgets how much asset data may be loading, uploading and resident on the GPU at once.
 
 #include "PCH.h"
 

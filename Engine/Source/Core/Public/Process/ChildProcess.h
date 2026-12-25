@@ -1,4 +1,4 @@
-// Declares the request and result of running a supervised child process.
+// Runs another program as a supervised child process: the request and its outcome.
 
 #pragma once
 
