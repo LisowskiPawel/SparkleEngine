@@ -1,18 +1,20 @@
+// Keeps the meshes the scene uses resident on the GPU, within budget and without stalling the frame.
+
 #include "PCH.h"
 #include "Meshes/GpuMeshCache.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
-#include "RHI/Public/Commands/RhiCommandSubmissionService.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Commands/RhiCommandListExecutor.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include <TaskScheduler.h>
 
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshCacheLogger, "Renderer.GpuMeshCache");
 
-GpuMeshCache::GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enki::TaskScheduler* cpu) :
-	m_renderHardwareInterface(renderHardwareInterface),
+GpuMeshCache::GpuMeshCache(DynamicRhi& rhi, RhiCommandListExecutor& submissions, enki::TaskScheduler* cpu) :
+	m_rhi(rhi),
 	m_submissions(submissions),
 	m_cpu(cpu)
 {
@@ -118,7 +120,7 @@ void GpuMeshCache::UploadReadyMeshes(RhiCommandList& commandList)
 			continue;
 		}
 
-		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle, m_renderHardwareInterface, commandList, std::move(*request.Prepared));
+		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle, m_rhi, commandList, std::move(*request.Prepared));
 
 		request.Prepared.reset();
 		request.Uploaded = std::move(gpuMesh);

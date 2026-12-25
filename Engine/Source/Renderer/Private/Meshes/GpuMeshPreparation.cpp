@@ -1,3 +1,5 @@
+// Checks a mesh asset and derives what the GPU needs from it before upload.
+
 #include "Meshes/GpuMeshPreparation.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -8,28 +10,21 @@
 #include <limits>
 #include <span>
 
-static void BuildLocalBounds(GpuMeshPreparedData& output);
-static void BuildSkinInfluences(GpuMeshPreparedData& output);
-
 std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& source)
 {
 	if (!source.IsValid())
 	{
 		throw Diagnostics::Error("GPU mesh preparation received an invalid source handle.");
 	}
-	const MeshData& mesh = source.GetResource()->Geometry;
-	const auto vertexCount = mesh.vertices.size();
+	const Mesh& mesh = *source.GetResource();
+	const std::size_t vertexCount = mesh.Geometry.vertices.size();
 	if (vertexCount > (std::numeric_limits<std::uint64_t>::max)() / sizeof(VertexSkinInfluenceData))
 	{
 		throw Diagnostics::Error("GPU mesh preparation exceeds the host byte range.");
 	}
-
-	if (source.GetResource()->Kind == SceneMeshKind::Skeletal)
+	if (mesh.Kind == SceneMeshKind::Skeletal && mesh.SkinInfluences.size() != vertexCount)
 	{
-		if (source.GetResource()->SkinInfluences.size() != mesh.vertices.size())
-		{
-			throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
-		}
+		throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 	}
 	return vertexCount * sizeof(VertexSkinInfluenceData);
 }
@@ -45,24 +40,14 @@ std::uint64_t GpuMeshPreparedData::GetResidentByteSize() const noexcept
 	return GetDecodedByteSize() + meshData.GetVertexBufferSize() + meshData.GetIndexBufferSize();
 }
 
-GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
+VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept
 {
-	if (!source.IsValid())
-	{
-		throw Diagnostics::Error("GPU mesh preparation received an invalid source handle.");
-	}
-
-	GpuMeshPreparedData output;
-	output.Source = source;
-	const MeshData& meshData = source.GetResource()->Geometry;
-	if (!meshData.IsValid() || meshData.indices.size() < 3)
-	{
-		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
-	}
-
-	BuildLocalBounds(output);
-	BuildSkinInfluences(output);
-	return output;
+	return VertexSkinInfluenceData{
+		.JointIndices0 = {influence.jointIndices[0], influence.jointIndices[1], influence.jointIndices[2], influence.jointIndices[3]},
+		.JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
+		.JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
+		.JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}
+	};
 }
 
 static void BuildLocalBounds(GpuMeshPreparedData& output)
@@ -83,10 +68,9 @@ static void BuildLocalBounds(GpuMeshPreparedData& output)
 
 static void BuildSkinInfluences(GpuMeshPreparedData& output)
 {
-	const auto& mesh = *output.Source.GetResource();
+	const Mesh& mesh = *output.Source.GetResource();
 	const std::size_t vertexCount = mesh.Geometry.vertices.size();
 	output.GpuSkinInfluences.resize(vertexCount);
-
 	if (mesh.Kind != SceneMeshKind::Skeletal)
 	{
 		return;
@@ -104,12 +88,22 @@ static void BuildSkinInfluences(GpuMeshPreparedData& output)
 	}
 }
 
-VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept
+GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source)
 {
-	return VertexSkinInfluenceData{
-		.JointIndices0 = {influence.jointIndices[0], influence.jointIndices[1], influence.jointIndices[2], influence.jointIndices[3]},
-		.JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
-		.JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
-		.JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}
-	};
+	if (!source.IsValid())
+	{
+		throw Diagnostics::Error("GPU mesh preparation received an invalid source handle.");
+	}
+
+	GpuMeshPreparedData output;
+	output.Source = source;
+	const MeshData& meshData = source.GetResource()->Geometry;
+	if (!meshData.IsValid() || meshData.indices.size() < 3)
+	{
+		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
+	}
+
+	BuildLocalBounds(output);
+	BuildSkinInfluences(output);
+	return output;
 }

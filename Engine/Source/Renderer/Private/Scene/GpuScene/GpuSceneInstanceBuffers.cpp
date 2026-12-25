@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Scene/GpuScene/RenderGpuGeometryBuffers.h"
+#include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstring>
 
-RenderGpuGeometryBuffers::RenderGpuGeometryBuffers(RhiResourceService& resources) noexcept :
+GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept :
 	m_resourceService(resources)
 {
 }
@@ -34,7 +34,7 @@ static MeshInstanceData BuildMeshInstance(const PreparedRenderPrimitive& primiti
 	};
 }
 
-void RenderGpuGeometryBuffers::RefreshMeshInstances(const PreparedRenderScene& preparedScene)
+void GpuSceneInstanceBuffers::RefreshMeshInstances(const PreparedRenderScene& preparedScene)
 {
 	std::size_t requiredCapacity = 1u;
 	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
@@ -68,7 +68,7 @@ void RenderGpuGeometryBuffers::RefreshMeshInstances(const PreparedRenderScene& p
 	}
 }
 
-RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+RenderSceneGpuGeometryBindings GpuSceneInstanceBuffers::Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
 	RefreshMeshInstances(preparedScene);
 	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
@@ -98,7 +98,7 @@ RenderSceneGpuGeometryBindings RenderGpuGeometryBuffers::Update(const PreparedRe
 	};
 }
 
-void RenderGpuGeometryBuffers::Reset() noexcept
+void GpuSceneInstanceBuffers::Reset() noexcept
 {
 	m_meshInstances = std::vector<MeshInstanceData>{};
 	m_meshInstanceRevision = 0u;

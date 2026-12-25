@@ -1,3 +1,5 @@
+// Checks a mesh asset and derives what the GPU needs from it before upload.
+
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"

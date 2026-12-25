@@ -1,16 +1,19 @@
+// Imports the cameras and lights attached to glTF scene nodes.
+
 #include "Gltf/GltfSceneAttachments.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "SourceImporters/Public/Types/ImportedScene.h"
-#include "Types/ImportedSceneName.h"
 
 #include <cgltf.h>
 
 #include <cmath>
 #include <format>
 #include <span>
+#include <string>
+#include <utility>
 
 static std::string_view ResolveAttachmentName(const char* nodeName, const char* attachmentName) noexcept
 {
@@ -18,7 +21,7 @@ static std::string_view ResolveAttachmentName(const char* nodeName, const char* 
 	return name ? name : "";
 }
 
-static Assets::CookedSceneCameraRecord ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex, DirectX::FXMMATRIX worldTransform)
+static CameraDesc ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex)
 {
 	// The renderer derives aspect ratio from the current viewport. The authored aspect ratio is discarded.
 	const cgltf_camera_perspective& perspective = node.camera->data.perspective;
@@ -31,51 +34,42 @@ static Assets::CookedSceneCameraRecord ReadCamera(const cgltf_node& node, std::u
 		throw Diagnostics::Error(std::format("glTF camera {} uses an unsupported projection or perspective parameters.", nodeIndex));
 	}
 
-	Assets::CookedSceneCameraRecord camera;
-	camera.projectionKind = Assets::CookedSceneCameraProjectionKind::Perspective;
-	camera.sourceNodeIndex = nodeIndex;
-	camera.fovYRadians = perspective.yfov;
-	camera.nearZ = perspective.znear;
-	camera.farZ = perspective.zfar;
-	const auto attachmentName = ResolveAttachmentName(node.name, node.camera->name);
-	WriteImportedSceneName(camera.name, attachmentName, "glTF camera", nodeIndex);
-	DirectX::XMStoreFloat4x4(&camera.worldTransform, worldTransform);
-	return camera;
+	const auto name = ResolveAttachmentName(node.name, node.camera->name);
+	return {.name = std::string(name), .fovYDegrees = DirectX::XMConvertToDegrees(perspective.yfov), .nearZ = perspective.znear, .farZ = perspective.zfar};
 }
 
-static SceneLightKind ReadLightKind(cgltf_light_type lightType) noexcept
+static SceneLightPayload BuildLightPayload(const cgltf_light& source, const DirectX::XMFLOAT3& direction, std::uint32_t nodeIndex)
 {
-	switch (lightType)
+	switch (source.type)
 	{
 		case cgltf_light_type_directional:
-			return SceneLightKind::Directional;
+			return SceneDirectionalLightDesc{.direction = direction, .illuminance = source.intensity};
 		case cgltf_light_type_point:
-			return SceneLightKind::Point;
+			return PointLightDesc{.luminousIntensity = source.intensity, .attenuationRange = source.range};
 		case cgltf_light_type_spot:
-			return SceneLightKind::Spot;
+			return SpotLightDesc{
+			    .direction = direction,
+			    .luminousIntensity = source.intensity,
+			    .attenuationRange = source.range,
+			    .innerAngleRadians = source.spot_inner_cone_angle,
+			    .outerAngleRadians = source.spot_outer_cone_angle};
 		default:
-			// The cooked manifest rejects unknown light kinds.
-			return SceneLightKind::Unknown;
+			throw Diagnostics::Error(std::format("glTF light {} has an unsupported kind.", nodeIndex));
 	}
 }
 
-static Assets::CookedSceneLightRecord ReadLight(const cgltf_node& node, std::uint32_t nodeIndex, DirectX::FXMMATRIX worldTransform)
+static SceneLightDesc ReadLight(const cgltf_node& node, std::uint32_t nodeIndex, DirectX::FXMMATRIX worldTransform)
 {
 	const cgltf_light& source = *node.light;
-	Assets::CookedSceneLightRecord light;
-	light.kind = ReadLightKind(source.type);
-	light.color = DirectX::XMFLOAT3(source.color);
-	(light.kind == SceneLightKind::Directional ? light.illuminance : light.luminousIntensity) = source.intensity;
-	light.range = source.range;
-	light.innerAngleRadians = source.spot_inner_cone_angle;
-	light.outerAngleRadians = source.spot_outer_cone_angle;
-	light.sourceNodeIndex = nodeIndex;
-	light.flags = Assets::kCookedSceneLightVisible;
-	const auto forward = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
-	DirectX::XMStoreFloat3(&light.direction, DirectX::XMVector3Normalize(DirectX::XMVector3TransformNormal(forward, worldTransform)));
-	DirectX::XMStoreFloat4x4(&light.worldTransform, worldTransform);
-	const auto attachmentName = ResolveAttachmentName(node.name, source.name);
-	WriteImportedSceneName(light.name, attachmentName, "glTF light", nodeIndex);
+	DirectX::XMFLOAT3 direction;
+	const auto worldForward = DirectX::XMVector3TransformNormal(DirectX::XMLoadFloat3(&WorldCoordinates::kForward), worldTransform);
+	DirectX::XMStoreFloat3(&direction, DirectX::XMVector3Normalize(worldForward));
+
+	SceneLightDesc light;
+	light.common.name = ResolveAttachmentName(node.name, source.name);
+	light.common.color = DirectX::XMFLOAT3(source.color);
+	DirectX::XMStoreFloat4x4(&light.common.worldTransform, worldTransform);
+	light.payload = BuildLightPayload(source, direction, nodeIndex);
 	return light;
 }
 
@@ -87,11 +81,13 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 		const auto worldTransform = DirectX::XMMatrixRotationY(DirectX::XM_PI) * GltfCoordinateConverter::ComputeNodeWorldTransform(node);
 		if (node.camera)
 		{
-			scene.cameras.push_back(ReadCamera(node, nodeIndex, worldTransform));
+			auto camera = ReadCamera(node, nodeIndex);
+			scene.AppendCamera(std::move(camera), worldTransform);
 		}
 		if (node.light)
 		{
-			scene.lights.push_back(ReadLight(node, nodeIndex, worldTransform));
+			auto light = ReadLight(node, nodeIndex, worldTransform);
+			scene.lights.push_back(std::move(light));
 		}
 	}
 }

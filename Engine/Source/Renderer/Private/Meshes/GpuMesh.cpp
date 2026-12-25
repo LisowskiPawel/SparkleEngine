@@ -1,3 +1,5 @@
+// A mesh as the GPU holds it, described for every way the renderer draws or traces it.
+
 #include "PCH.h"
 #include "Meshes/GpuMesh.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
@@ -5,7 +7,7 @@
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "Assets/Public/Scene/Meshes/MeshData.h"
 
@@ -15,7 +17,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshLogger, "Renderer.GpuMesh");
 
-GpuMesh::GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData) :
+GpuMesh::GpuMesh(GpuMeshHandle handle, DynamicRhi& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData) :
 	m_rhi(rhi),
 	m_source(std::move(preparedData.Source)),
 	m_handle(handle),
@@ -44,7 +46,7 @@ std::span<const std::uint32_t> GpuMesh::GetRayTracingHitIndices() const noexcept
 
 std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 {
-	const auto& source = *m_source.GetResource();
+	const Mesh& source = *m_source.GetResource();
 	return source.Kind == SceneMeshKind::Skeletal ? std::span<const VertexSkinInfluence>(source.SkinInfluences) : std::span<const VertexSkinInfluence>{};
 }
 
@@ -117,9 +119,9 @@ const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noex
 
 RhiRayTracingGeometryDesc GpuMesh::GetRayTracingGeometry() const noexcept
 {
-	auto& resources = m_rhi.GetResourceService();
-	const auto vertexResource = resources.GetResourceHandle(m_vertexBuffer.GetResource());
-	const auto indexResource = resources.GetResourceHandle(m_indexBuffer.GetResource());
+	RhiResourceService& resources = m_rhi.GetResourceService();
+	const RhiResourceHandle vertexResource = resources.GetResourceHandle(m_vertexBuffer.GetResource());
+	const RhiResourceHandle indexResource = resources.GetResourceHandle(m_indexBuffer.GetResource());
 
 	return RhiRayTracingGeometryDesc{
 		.VertexBuffer = RhiRayTracingBufferBinding{.Resource = vertexResource},

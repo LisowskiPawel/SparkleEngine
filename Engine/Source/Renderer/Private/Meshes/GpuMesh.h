@@ -1,3 +1,5 @@
+// A mesh as the GPU holds it, described for every way the renderer draws or traces it.
+
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
@@ -16,7 +18,7 @@
 #include <span>
 
 class RhiCommandList;
-class RenderHardwareInterface;
+class DynamicRhi;
 struct GpuMeshPreparedData;
 
 struct GpuMeshBounds final
@@ -29,7 +31,7 @@ struct GpuMeshBounds final
 class GpuMesh final
 {
 public:
-	GpuMesh(GpuMeshHandle handle, RenderHardwareInterface& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData);
+	GpuMesh(GpuMeshHandle handle, DynamicRhi& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData);
 	~GpuMesh() noexcept;
 
 	GpuMesh(const GpuMesh&) = delete;
@@ -51,12 +53,9 @@ public:
 
 	RhiPrimitiveTopology GetPrimitiveTopology() const noexcept { return RhiPrimitiveTopology::TriangleList; }
 
-	ERhiFrontFaceWinding GetFrontFaceWinding() const noexcept { return ERhiFrontFaceWinding::Clockwise; }
+	RhiFrontFaceWinding GetFrontFaceWinding() const noexcept { return RhiFrontFaceWinding::Clockwise; }
 
 	bool UsesDepthClipping() const noexcept { return true; }
-
-	RhiOwnedResourceHandle GetVertexBufferResource() const noexcept { return m_vertexBuffer.GetResource(); }
-
 
 	RhiGpuDescriptorHandle GetSkinInfluencesShaderResourceView() const noexcept { return m_skinInfluences.GetShaderResourceView(); }
 
@@ -77,7 +76,7 @@ private:
 	void CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData);
 	void CreateSkinInfluenceBuffer(RhiCommandList& commandList, GpuMeshPreparedData& preparedData);
 
-	RenderHardwareInterface& m_rhi;
+	DynamicRhi& m_rhi;
 	ImmutableRenderMeshHandle m_source;
 	GpuMeshHandle m_handle = {};
 	GpuMeshBuffer m_vertexBuffer;

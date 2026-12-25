@@ -6,7 +6,7 @@
 #include "Core/Public/Hash/Sha256Hash.h"
 #include "Core/Public/Json/JsonInputAdmission.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
 #include "Core/Public/Paths/ExecutablePaths.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
@@ -72,7 +72,7 @@ static bool AddMatchingShaderExport(nlohmann::json& identity)
 	const auto mapHash = Hash::Sha256Hex(Filesystem::GetGlobalShaderMapPath());
 	const auto libraryHash = Hash::Sha256Hex(Filesystem::GetCookedShaderLibraryPath());
 	const auto symbols = Filesystem::GetCookedShaderSymbolsRootPath();
-	const Files::FileSetReadScope publication(symbols);
+	const Files::DirectoryReadLock publication(symbols);
 	for (const auto& cook : std::filesystem::directory_iterator(symbols))
 	{
 		const auto path = cook.path() / "shader-export.json";
@@ -94,7 +94,7 @@ static bool AddMatchingShaderExport(nlohmann::json& identity)
 	return false;
 }
 
-nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr<Files::FileSetReadScope>& shaderPublication)
+nlohmann::json ResolveGpuCrashLaunchIdentity(RhiBackendApi api, std::unique_ptr<Files::DirectoryReadLock>& shaderPublication)
 {
 	const auto executable = Filesystem::GetExecutablePath();
 	const auto executableHash = Hash::Sha256Hex(executable);
@@ -115,7 +115,7 @@ nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr
 	{
 		if (std::filesystem::is_directory(Filesystem::GetCookedShaderSymbolsRootPath()))
 		{
-			auto publication = std::make_unique<Files::FileSetReadScope>(Filesystem::GetCookedShaderRootPath());
+			auto publication = std::make_unique<Files::DirectoryReadLock>(Filesystem::GetCookedShaderRootPath());
 			if (AddMatchingShaderExport(identity))
 			{
 				shaderPublication = std::move(publication);

@@ -1,3 +1,5 @@
+// One piece of a mesh's GPU storage and its lifetime.
+
 #pragma once
 
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
@@ -10,7 +12,7 @@
 #include <span>
 #include <string_view>
 
-class RenderHardwareInterface;
+class DynamicRhi;
 class RhiCommandList;
 
 class GpuMeshBuffer final
@@ -25,7 +27,7 @@ public:
 	GpuMeshBuffer& operator=(GpuMeshBuffer&&) = delete;
 
 	void Upload(
-		RenderHardwareInterface& renderHardwareInterface,
+		DynamicRhi& rhi,
 		RhiCommandList& commandList,
 		std::span<const std::byte> payload,
 		RhiBufferKind kind,
@@ -40,7 +42,7 @@ public:
 private:
 	void Release() noexcept;
 
-	RenderHardwareInterface* m_renderHardwareInterface = nullptr;
+	DynamicRhi* m_rhi = nullptr;
 	RhiOwnedResourceHandle m_resource = {};
 	RhiResourceViewHandle m_view = {};
 	RhiGpuDescriptorHandle m_shaderResourceView = {};

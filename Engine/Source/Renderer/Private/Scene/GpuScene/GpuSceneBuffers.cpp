@@ -1,18 +1,18 @@
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 
 #include "Resources/OwnedStructuredBuffer.h"
 
-RenderSceneGpuBufferBinding RenderSceneGpuBufferBinding::FromBuffer(const OwnedStructuredBuffer& buffer) noexcept
+GpuSceneBufferView GpuSceneBufferView::FromBuffer(const OwnedStructuredBuffer& buffer) noexcept
 {
 	return {.Resource = buffer.GetResource(), .SizeInBytes = buffer.GetSizeInBytes(), .StrideInBytes = buffer.GetStrideInBytes()};
 }
 
-bool RenderSceneGpuBufferBinding::IsValid() const noexcept
+bool GpuSceneBufferView::IsValid() const noexcept
 {
 	return Resource && SizeInBytes > 0 && StrideInBytes > 0;
 }
 
-RenderSceneGpuBufferBinding::operator bool() const noexcept
+GpuSceneBufferView::operator bool() const noexcept
 {
 	return IsValid();
 }

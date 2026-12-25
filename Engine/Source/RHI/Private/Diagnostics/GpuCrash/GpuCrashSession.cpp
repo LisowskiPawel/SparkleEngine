@@ -3,8 +3,8 @@
 #include "Diagnostics/GpuCrash/GpuCrashIdentity.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 
-#include "Assets/Public/Publication/FileSetPublication.h"
-#include "Assets/Public/Workspace/ProductUserStatePaths.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
+#include "Assets/Public/Workspace/UserStatePaths.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -19,7 +19,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrash, "RHI.GpuCrash");
 static std::atomic<GpuCrashSession*> g_gpuCrashSession{nullptr};
 static std::atomic_flag g_gpuCrashSessionClaimed;
 
-RhiGpuCrash::RhiGpuCrash(ERhiBackendApi api)
+RhiGpuCrash::RhiGpuCrash(RhiBackendApi api)
 {
 	if (g_gpuCrashSessionClaimed.test_and_set(std::memory_order_relaxed))
 	{
@@ -35,7 +35,12 @@ RhiGpuCrash::~RhiGpuCrash()
 	GpuCrashSession::Current()->Finish();
 }
 
-GpuCrashSession::GpuCrashSession(ERhiBackendApi api)
+bool RhiRequiresBaselineDiagnosticScopes() noexcept
+{
+	return GpuCrashSession::Current() != nullptr;
+}
+
+GpuCrashSession::GpuCrashSession(RhiBackendApi api)
 {
 	if (ExternalToolActivity::HasGraphicsCapture() || ExternalToolActivity::HasTrace())
 	{
@@ -49,7 +54,7 @@ GpuCrashSession::GpuCrashSession(ERhiBackendApi api)
 
 	m_aftermath.LoadStagedRuntime();
 
-	const auto outputRoot = Filesystem::GetProductUserStatePaths().CrashesRoot / "GpuCrash";
+	const auto outputRoot = Filesystem::GetUserStateRootPath() / "Crashes" / "GpuCrash";
 	m_sink = std::make_unique<GpuCrashIncidentSink>(outputRoot, m_incidentId, std::move(identity));
 
 	const AftermathCrashCallbacks callbacks{.Dump = DumpCallback, .ShaderDebug = DebugCallback, .Describe = DescriptionCallback, .ResolveMarker = MarkerCallback, .User = this};

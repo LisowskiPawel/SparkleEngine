@@ -1,10 +1,12 @@
+// Imports glTF skins as skeletons and reads per-vertex skin influences.
+
 #include "Gltf/Animation/GltfSkinImporter.h"
 
 #include "Gltf/GltfAccessorReader.h"
 #include "Gltf/GltfCoordinateConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Assets/Public/Scene/Animation/SkeletonTransformContract.h"
-#include "Assets/Public/Cooked/CookedSkeletonAsset.h"
+#include "Assets/Public/Scene/Animation/SkeletonJoint.h"
 
 #include <cgltf.h>
 
@@ -22,7 +24,7 @@ namespace GltfSkinImporter
 	{
 		const auto joints = std::span(skin.joints, skin.joints_count);
 		const auto found = std::ranges::find(joints, node);
-		return found == joints.end() ? Assets::kInvalidCookedSkeletonJointIndex : static_cast<std::uint32_t>(found - joints.begin());
+		return found == joints.end() ? Assets::kInvalidSkeletonJointIndex : static_cast<std::uint32_t>(found - joints.begin());
 	}
 
 	static std::uint32_t FindParentJointIndex(const cgltf_skin& skin, const cgltf_node& jointNode) noexcept
@@ -30,24 +32,27 @@ namespace GltfSkinImporter
 		for (const cgltf_node* ancestor = jointNode.parent; ancestor; ancestor = ancestor->parent)
 		{
 			const auto index = FindJointIndex(skin, ancestor);
-			if (index != Assets::kInvalidCookedSkeletonJointIndex)
+			if (index != Assets::kInvalidSkeletonJointIndex)
 			{
 				return index;
 			}
 		}
-		return Assets::kInvalidCookedSkeletonJointIndex;
+		return Assets::kInvalidSkeletonJointIndex;
+	}
+
+	static void RequireInvertible(DirectX::FXMMATRIX matrix, std::string_view label)
+	{
+		const float determinant = DirectX::XMVectorGetX(DirectX::XMMatrixDeterminant(matrix));
+		if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-8f)
+		{
+			throw Diagnostics::Error(std::format("non-invertible {} transform", label));
+		}
 	}
 
 	static DirectX::XMMATRIX InvertSkinTransform(DirectX::FXMMATRIX matrix, std::string_view label)
 	{
-		DirectX::XMVECTOR determinant;
-		const DirectX::XMMATRIX inverse = DirectX::XMMatrixInverse(&determinant, matrix);
-		const float determinantValue = DirectX::XMVectorGetX(determinant);
-		if (!std::isfinite(determinantValue) || std::abs(determinantValue) <= 1.0e-8f)
-		{
-			throw Diagnostics::Error(std::format("non-invertible {} transform", label));
-		}
-		return inverse;
+		RequireInvertible(matrix, label);
+		return DirectX::XMMatrixInverse(nullptr, matrix);
 	}
 
 	VertexSkinInfluence ReadSkinInfluence(const cgltf_accessor* const (&joints)[2], const cgltf_accessor* const (&weights)[2], std::size_t vertexIndex)
@@ -125,13 +130,13 @@ namespace GltfSkinImporter
 		{
 			throw Diagnostics::Error("inverse-bind matrix is not affine");
 		}
-		(void) InvertSkinTransform(inverseBind, "inverse-bind");
+		RequireInvertible(inverseBind, "inverse-bind");
 		DirectX::XMStoreFloat4x4(&joint.inverseBindMatrix, inverseBind);
 
 		// Non-joint ancestors collapse into a parent-space transform between this joint and its parent joint.
 		const auto bindLocal = GltfCoordinateConverter::ComputeNodeLocalTransform(node);
 		auto collapsedBindLocal = GltfCoordinateConverter::ComputeNodeWorldTransform(node) * worldToSkinReference;
-		if (joint.parentJointIndex != Assets::kInvalidCookedSkeletonJointIndex)
+		if (joint.parentJointIndex != Assets::kInvalidSkeletonJointIndex)
 		{
 			const auto parentBindModel = GltfCoordinateConverter::ComputeNodeWorldTransform(*skin.joints[joint.parentJointIndex]) * worldToSkinReference;
 			collapsedBindLocal = collapsedBindLocal * InvertSkinTransform(parentBindModel, "parent bind-model");

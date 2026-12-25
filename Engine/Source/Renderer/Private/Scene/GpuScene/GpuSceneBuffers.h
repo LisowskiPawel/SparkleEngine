@@ -7,13 +7,13 @@
 
 class OwnedStructuredBuffer;
 
-struct RenderSceneGpuBufferBinding final
+struct GpuSceneBufferView final
 {
 	RhiOwnedResourceHandle Resource = {};
 	std::uint64_t SizeInBytes = 0;
 	std::uint32_t StrideInBytes = 0;
 
-	static RenderSceneGpuBufferBinding FromBuffer(const OwnedStructuredBuffer& buffer) noexcept;
+	static GpuSceneBufferView FromBuffer(const OwnedStructuredBuffer& buffer) noexcept;
 	bool IsValid() const noexcept;
 	explicit operator bool() const noexcept;
 };
@@ -21,34 +21,34 @@ struct RenderSceneGpuBufferBinding final
 struct RenderSceneGpuLightingBindings final
 {
 	SceneLightingUniformData Uniform = {};
-	RenderSceneGpuBufferBinding DirectionalLights;
-	RenderSceneGpuBufferBinding PointLights;
-	RenderSceneGpuBufferBinding SpotLights;
-	RenderSceneGpuBufferBinding RectLights;
+	GpuSceneBufferView DirectionalLights;
+	GpuSceneBufferView PointLights;
+	GpuSceneBufferView SpotLights;
+	GpuSceneBufferView RectLights;
 };
 
 struct RenderSceneGpuGeometryBindings final
 {
-	RenderSceneGpuBufferBinding MeshInstances;
-	RenderSceneGpuBufferBinding MeshInstanceSlots;
-	RenderSceneGpuBufferBinding JointMatrices;
-	RenderSceneGpuBufferBinding PreviousJointMatrices;
+	GpuSceneBufferView MeshInstances;
+	GpuSceneBufferView MeshInstanceSlots;
+	GpuSceneBufferView JointMatrices;
+	GpuSceneBufferView PreviousJointMatrices;
 
 	bool HasSkinningBuffers() const noexcept;
 };
 
 struct RenderSceneGpuRayTracingBindings final
 {
-	RenderSceneGpuBufferBinding Vertices;
-	RenderSceneGpuBufferBinding SkinInfluences;
-	RenderSceneGpuBufferBinding Indices;
-	RenderSceneGpuBufferBinding Instances;
+	GpuSceneBufferView Vertices;
+	GpuSceneBufferView SkinInfluences;
+	GpuSceneBufferView Indices;
+	GpuSceneBufferView Instances;
 };
 
-struct RenderSceneGpuBindings final
+struct GpuSceneBuffers final
 {
 	RenderSceneGpuLightingBindings Lighting = {};
 	RenderSceneGpuGeometryBindings Geometry = {};
-	RenderSceneGpuBufferBinding Materials;
+	GpuSceneBufferView Materials;
 	RenderSceneGpuRayTracingBindings RayTracing = {};
 };

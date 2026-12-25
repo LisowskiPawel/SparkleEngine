@@ -1,3 +1,5 @@
+// Keeps the meshes the scene uses resident on the GPU, within budget and without stalling the frame.
+
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
@@ -13,8 +15,8 @@
 #include <unordered_map>
 
 class RhiCommandList;
-class RenderHardwareInterface;
-class RhiCommandSubmissionService;
+class DynamicRhi;
+class RhiCommandListExecutor;
 
 namespace enki
 {
@@ -27,7 +29,7 @@ struct GpuMeshPreparedData;
 class GpuMeshCache final
 {
 public:
-	GpuMeshCache(RenderHardwareInterface& renderHardwareInterface, RhiCommandSubmissionService& submissions, enki::TaskScheduler* cpu);
+	GpuMeshCache(DynamicRhi& rhi, RhiCommandListExecutor& submissions, enki::TaskScheduler* cpu);
 	~GpuMeshCache() noexcept;
 
 	GpuMeshCache(const GpuMeshCache&) = delete;
@@ -76,8 +78,8 @@ private:
 	void ActivateResidentMeshes() noexcept;
 	void RemoveTerminalRequests() noexcept;
 
-	RenderHardwareInterface& m_renderHardwareInterface;
-	RhiCommandSubmissionService& m_submissions;
+	DynamicRhi& m_rhi;
+	RhiCommandListExecutor& m_submissions;
 	enki::TaskScheduler* m_cpu;
 	std::stop_source m_stop;
 	AssetResidency m_residency;

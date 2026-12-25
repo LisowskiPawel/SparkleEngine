@@ -13,7 +13,7 @@
 
 namespace Files
 {
-	class FileSetReadScope;
+	class DirectoryReadLock;
 }
 
 class GpuCrashIncidentSink;
@@ -21,7 +21,7 @@ class GpuCrashIncidentSink;
 class GpuCrashSession final
 {
 public:
-	explicit GpuCrashSession(ERhiBackendApi api);
+	explicit GpuCrashSession(RhiBackendApi api);
 	~GpuCrashSession();
 	static GpuCrashSession* Current() noexcept;
 
@@ -48,7 +48,7 @@ private:
 
 	std::once_flag m_settleOnce;
 	std::unique_ptr<GpuCrashIncidentSink> m_sink;
-	std::unique_ptr<Files::FileSetReadScope> m_shaderPublication;
+	std::unique_ptr<Files::DirectoryReadLock> m_shaderPublication;
 	std::atomic<bool> m_bLossClaimed{false};
 	std::string m_incidentId;
 

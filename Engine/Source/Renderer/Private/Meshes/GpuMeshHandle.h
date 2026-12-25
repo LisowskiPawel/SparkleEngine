@@ -1,3 +1,5 @@
+// Refers to a mesh requested for GPU residency, whether or not it has arrived yet.
+
 #pragma once
 
 #include <compare>

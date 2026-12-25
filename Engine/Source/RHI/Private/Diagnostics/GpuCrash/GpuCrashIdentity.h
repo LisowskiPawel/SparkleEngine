@@ -7,7 +7,7 @@
 
 namespace Files
 {
-	class FileSetReadScope;
+	class DirectoryReadLock;
 }
 
-nlohmann::json ResolveGpuCrashLaunchIdentity(ERhiBackendApi api, std::unique_ptr<Files::FileSetReadScope>& shaderPublication);
+nlohmann::json ResolveGpuCrashLaunchIdentity(RhiBackendApi api, std::unique_ptr<Files::DirectoryReadLock>& shaderPublication);

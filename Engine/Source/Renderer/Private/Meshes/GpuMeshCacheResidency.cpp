@@ -1,3 +1,5 @@
+// The progress of a requested mesh from asset to resident GPU mesh.
+
 #include "PCH.h"
 #include "Meshes/GpuMeshCache.h"
 
@@ -90,8 +92,8 @@ void GpuMeshCache::LaunchPreparation(MeshRequest& request)
 {
 	if (m_cpu)
 	{
-		const auto config = m_cpu->GetConfig();
-		const auto worker = config.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(request.Handle.Value % config.numTaskThreadsToCreate);
+		const enki::TaskSchedulerConfig config = m_cpu->GetConfig();
+		const std::uint32_t worker = config.numExternalTaskThreads + 1 + static_cast<std::uint32_t>(request.Handle.Value % config.numTaskThreadsToCreate);
 		try
 		{
 			request.Preparation = std::make_unique<enki::LambdaPinnedTask>(worker, [&request] { PrepareMesh(request); });
