@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
+#include "Passes/Lighting/Restir/Indirect/IndirectLightingCVars.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingCVars.h"
 #include "Passes/RenderFrame.h"
 #include "Passes/RenderFrameGraphResources.h"

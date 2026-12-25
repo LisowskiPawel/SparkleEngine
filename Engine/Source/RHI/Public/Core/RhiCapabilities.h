@@ -66,7 +66,7 @@ inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
 
 struct RhiCapabilities
 {
-	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
+	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
 	ShaderBinaryFormat RuntimeShaderBinaryFormat = ShaderBinaryFormat::Dxil;
 	std::uint32_t MaxDescriptorTableEntries = 0;
 	RhiDescriptorIndexingCapabilities DescriptorIndexing;

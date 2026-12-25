@@ -1,4 +1,4 @@
-#include "/Engine/Passes/Lighting/Direct/DirectLightReservoir.hlsli"
+#include "/Engine/Passes/Lighting/Restir/Direct/RestirDirectReservoir.hlsli"
 
 Texture2D<float4> TemporalReservoirSample;
 Texture2D<float4> TemporalReservoirWeight;

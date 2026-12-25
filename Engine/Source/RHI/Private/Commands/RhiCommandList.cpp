@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-RhiCommandList::RhiCommandList(ERhiQueueType queueType) noexcept :
+RhiCommandList::RhiCommandList(RhiQueueType queueType) noexcept :
 	m_queueType(queueType)
 {
 }

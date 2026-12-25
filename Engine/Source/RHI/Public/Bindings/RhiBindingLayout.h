@@ -1,8 +1,8 @@
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
-#include "RHI/Public/Samplers/RhiSamplerDesc.h"
-#include "RHI/Public/ShaderParameters/ShaderParameterSemantics.h"
+#include "RHI/Public/Resources/RhiSamplerDesc.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterSemantics.h"
 #include "RHI/Public/Shaders/ShaderStage.h"
 
 #include <cstdint>
@@ -10,16 +10,15 @@
 #include <string_view>
 #include <vector>
 
-class PassParameterLayout;
+class ShaderParameterLayout;
 struct ResolvedShader;
 
-enum class CompiledBindingType : std::uint8_t
+enum class RhiBindingType : std::uint8_t
 {
 	ConstantBuffer,
 	AccelerationStructure,
 	ReadOnlyResourceTable,
 	ReadWriteResourceTable,
-	PushConstants,
 	ImmutableSampler,
 };
 
@@ -30,26 +29,24 @@ struct RhiBindingPoint
 	std::uint32_t Binding = 0;
 };
 
-struct CompiledBinding
+struct RhiBindingLayoutItem
 {
 	std::string_view Name; // Borrowed from the owning parameter layout.
-	CompiledBindingType Type = CompiledBindingType::ReadOnlyResourceTable;
+	RhiBindingType Type = RhiBindingType::ReadOnlyResourceTable;
 	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
 	std::uint32_t BindingIndex = 0;
 	RhiBindingPoint BindingPoint = {};
 	ShaderStageMask VisibilityMask = ShaderStageMask::None;
 	std::uint32_t DescriptorCount = 0;
-	std::uint32_t PushConstantCount = 0;
 	RhiSamplerDesc Sampler;
 };
 
-struct RhiBindingLayoutCompileDesc
+struct RhiBindingLayoutDesc
 {
-	const PassParameterLayout* ParameterLayout = nullptr;
+	const ShaderParameterLayout* ParameterLayout = nullptr;
 	std::span<const ResolvedShader> Shaders;
 	bool bAllowInputAssemblerInputLayout = false;
 	const wchar_t* DebugName = L"RHI_BindingLayout";
-	bool bInlineUniformDataAsPushConstants = false;
 };
 
 class SPARKLE_RHI_API RhiBindingLayout
@@ -61,15 +58,15 @@ public:
 	RhiBindingLayout(RhiBindingLayout&&) = delete;
 	RhiBindingLayout& operator=(RhiBindingLayout&&) = delete;
 
-	const PassParameterLayout& GetParameterLayout() const noexcept;
+	const ShaderParameterLayout& GetParameterLayout() const noexcept;
 
-	std::span<const CompiledBinding> GetBindings() const noexcept { return m_bindings; }
+	std::span<const RhiBindingLayoutItem> GetBindings() const noexcept { return m_bindings; }
 
 protected:
-	RhiBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept;
+	RhiBindingLayout(const ShaderParameterLayout& parameterLayout, std::vector<RhiBindingLayoutItem> bindings) noexcept;
 
 private:
-	const PassParameterLayout* m_parameterLayout = nullptr;
+	const ShaderParameterLayout* m_parameterLayout = nullptr;
 
-	std::vector<CompiledBinding> m_bindings;
+	std::vector<RhiBindingLayoutItem> m_bindings;
 };

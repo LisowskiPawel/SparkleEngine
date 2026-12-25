@@ -25,7 +25,7 @@ public:
 	RhiCommandRecordingLease(RhiCommandRecordingLease&& other) noexcept;
 	RhiCommandRecordingLease& operator=(RhiCommandRecordingLease&& other) noexcept;
 
-	ERhiQueueType GetQueueType() const noexcept;
+	RhiQueueType GetQueueType() const noexcept;
 
 	bool IsValid() const noexcept { return m_slot != nullptr; }
 

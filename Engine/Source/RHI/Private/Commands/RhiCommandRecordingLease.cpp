@@ -36,7 +36,7 @@ RhiCommandRecordingLease& RhiCommandRecordingLease::operator=(RhiCommandRecordin
 	return *this;
 }
 
-ERhiQueueType RhiCommandRecordingLease::GetQueueType() const noexcept
+RhiQueueType RhiCommandRecordingLease::GetQueueType() const noexcept
 {
 	assert(m_slot != nullptr);
 	return m_slot->GetQueueType();

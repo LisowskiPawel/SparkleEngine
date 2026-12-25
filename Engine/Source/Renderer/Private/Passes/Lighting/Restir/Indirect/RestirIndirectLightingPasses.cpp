@@ -4,7 +4,7 @@
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectReservoirPasses.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectResolve.h"
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
+#include "Passes/Lighting/Restir/Indirect/IndirectLightingCVars.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
 #include "Passes/Lighting/Restir/Reconstruction/RayReconstructionSurfaceGuides.h"
 #include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstructionResources.h"
@@ -23,7 +23,7 @@ void AddRestirIndirectLightingPasses(FrameGraph& graph, const RenderFrame& frame
 	graph.ClearColorAttachments("RayReconstructionGuideClear", sceneExtent, guideTargets);
 	AddRayReconstructionSurfaceGuidesPass(graph, frame, sceneExtent, resources);
 
-	if (!IsIndirectLightingAdmitted())
+	if (!IsIndirectLightingEnabled())
 	{
 		return;
 	}

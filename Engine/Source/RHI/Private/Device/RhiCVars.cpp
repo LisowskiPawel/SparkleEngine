@@ -1,9 +1,9 @@
-#include "RHI/Public/CVars/RhiCVars.h"
+#include "RHI/Public/Device/RhiCVars.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
-ConsoleVariable<bool> CVarVSync("r.VSync", true, "Enable vertical sync during swap chain present.");
+ConsoleVariable<bool> CVarVSync("r.VSync", true, "Enable vertical sync during swap chain present.", ConsoleVariableScope::UserSetting);
 
-ConsoleVariable<bool> CVarPreferHighPerformanceAdapter("r.PreferHighPerformanceAdapter", true, "Prefer the high-performance GPU when selecting a DXGI adapter.");
+ConsoleVariable<bool> CVarPreferHighPerformanceAdapter("r.PreferHighPerformanceAdapter", true, "Prefer the high-performance GPU when selecting a DXGI adapter.", ConsoleVariableScope::UserSetting);
 
 ConsoleVariable<std::uint32_t> CVarBackBufferCount(
 	"r.BackBufferCount",

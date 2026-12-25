@@ -4,8 +4,7 @@
 #include "RHI/Public/Commands/RhiCommandRecordingLease.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/RayTracing/RhiTlasDesc.h"
@@ -22,14 +21,22 @@
 class RhiRecordingResourceLifetime;
 class RhiBindingLayout;
 class RhiPipeline;
-class RayTracingPipeline;
-struct TraceRaysDesc;
+class RhiRayTracingPipeline;
+struct RhiTraceRaysDesc;
 
-enum class ERhiBindPoint : std::uint8_t
+enum class RhiBindPoint : std::uint8_t
 {
 	Graphics,
 	Compute,
 	RayTracing,
+};
+
+struct RhiDiagnosticLabelColor
+{
+	std::uint8_t Red = 255;
+	std::uint8_t Green = 255;
+	std::uint8_t Blue = 255;
+	std::uint8_t Alpha = 255;
 };
 
 struct RhiRasterColorAttachment final
@@ -55,9 +62,9 @@ public:
 	RhiCommandList(RhiCommandList&&) = delete;
 	RhiCommandList& operator=(RhiCommandList&&) = delete;
 
-	virtual ERhiBackendApi GetBackendApi() const noexcept = 0;
+	virtual RhiBackendApi GetBackendApi() const noexcept = 0;
 
-	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
+	RhiQueueType GetQueueType() const noexcept { return m_queueType; }
 
 	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner == RhiCommandRecordingOwner::Coordinator; }
 
@@ -67,20 +74,19 @@ public:
 
 	void ResolveTrackedResources(RhiSubmissionToken submissionToken) noexcept;
 	void ResetTrackedResources() noexcept;
-	virtual NativeGraphicsCommandListHandle GetNativeHandle(const struct RhiNativeInteropRequest& request) const noexcept = 0;
+	virtual NativeGraphicsCommandListHandle GetNativeHandle() const noexcept = 0;
 	virtual bool SupportsDiagnosticScopes() const noexcept = 0;
 	virtual void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
 	virtual void EndDiagnosticScope() noexcept = 0;
 	virtual void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
 	virtual void SetPipeline(const RhiPipeline& pipeline) noexcept = 0;
-	virtual void SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept = 0;
-	virtual void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept = 0;
+	virtual void SetBindingLayout(RhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept = 0;
+	virtual void SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept = 0;
 	virtual void ResetBoundState() noexcept = 0;
-	virtual bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) = 0;
-	virtual void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept = 0;
-	virtual void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept = 0;
-	virtual void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept = 0;
-	virtual void SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept = 0;
+	virtual bool BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) = 0;
+	virtual void BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept = 0;
+	virtual void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept = 0;
+	virtual void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept = 0;
 	virtual void BindVertexBuffer(const RhiVertexBufferView& view) noexcept = 0;
 	virtual void BindIndexBuffer(const RhiIndexBufferView& view) noexcept = 0;
 	virtual void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept = 0;
@@ -95,29 +101,28 @@ public:
 		std::int32_t baseVertexLocation,
 		std::uint32_t startInstanceLocation) noexcept = 0;
 
-	virtual void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept = 0;
 	virtual void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept = 0;
-	virtual void TraceRays(const TraceRaysDesc& desc) noexcept = 0;
-	virtual void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept = 0;
+	virtual void TraceRays(const RhiTraceRaysDesc& desc) noexcept = 0;
+	virtual void BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept = 0;
 
 	virtual void BuildTlas(
 		RhiResourceHandle instances,
 		std::uint32_t instanceCount,
 		RhiResourceHandle scratch,
 		RhiResourceHandle destination,
-		ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept = 0;
+		RhiTlasBuildMode buildMode = RhiTlasBuildMode::Build) noexcept = 0;
 
 	virtual void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept = 0;
 	virtual void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept = 0;
-	virtual void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept = 0;
+	virtual void TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept = 0;
 	virtual void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept = 0;
 
 protected:
-	explicit RhiCommandList(ERhiQueueType queueType) noexcept;
+	explicit RhiCommandList(RhiQueueType queueType) noexcept;
 
 	virtual RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept = 0;
 
-	const ERhiQueueType m_queueType;
+	const RhiQueueType m_queueType;
 
 private:
 	friend class CommandRecordingContext;

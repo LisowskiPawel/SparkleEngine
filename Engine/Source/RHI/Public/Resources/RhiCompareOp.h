@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class CompareOp : std::uint8_t
+enum class RhiCompareOp : std::uint8_t
 {
 	Never = 0,
 	Less,

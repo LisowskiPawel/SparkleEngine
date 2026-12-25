@@ -2,15 +2,15 @@
 
 #include "Core/Public/Hash/FnvHash.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/Lighting/Direct/DirectLightingControls.h"
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
-#include "Passes/Lighting/Shadows/DirectShadowControls.h"
+#include "Passes/Lighting/Restir/Direct/DirectLightingCVars.h"
+#include "Passes/Lighting/Restir/Indirect/IndirectLightingCVars.h"
+#include "Passes/Lighting/Shadows/DirectShadowCVars.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "Passes/Lighting/Shadows/RayTracedShadowCVars.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingCVars.h"
 #include "Passes/FrameHistory.h"
-#include "Scene/Materials/MaterialEmissionControls.h"
-#include "Textures/RendererTexture.h"
+#include "Scene/Materials/MaterialEmissionCVars.h"
+#include "Textures/GpuTexture.h"
 
 template <typename TLight> static std::uint64_t AppendLightIdentities(std::uint64_t hash, const RenderLightCollection<TLight>& lights) noexcept
 {
@@ -53,7 +53,7 @@ void RestirLightingHistory::Update(FrameGraph& frameGraph, const FrameHistoryRes
 		m_invalidationHash.reset();
 	}
 
-	if (!IsDirectLightingAdmitted() && !IsIndirectLightingAdmitted())
+	if (!IsDirectLightingEnabled() && !IsIndirectLightingEnabled())
 	{
 		return;
 	}

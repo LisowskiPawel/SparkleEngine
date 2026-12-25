@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/RHIAPI.h"
 
@@ -17,7 +17,7 @@ struct RhiTextureCaptureRequest final
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
 	PixelFormat SourceFormat = PixelFormat::Unknown;
-	ResourceState SourceState = ResourceState::Common;
+	RhiResourceState SourceState = RhiResourceState::Common;
 	std::uint64_t FrameId = 0;
 };
 

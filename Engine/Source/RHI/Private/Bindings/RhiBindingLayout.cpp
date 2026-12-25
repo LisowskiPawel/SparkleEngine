@@ -1,10 +1,10 @@
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <utility>
 
-RhiBindingLayout::RhiBindingLayout(const PassParameterLayout& parameterLayout, std::vector<CompiledBinding> bindings) noexcept :
+RhiBindingLayout::RhiBindingLayout(const ShaderParameterLayout& parameterLayout, std::vector<RhiBindingLayoutItem> bindings) noexcept :
 	m_parameterLayout(&parameterLayout),
 	m_bindings(std::move(bindings))
 {
@@ -12,7 +12,7 @@ RhiBindingLayout::RhiBindingLayout(const PassParameterLayout& parameterLayout, s
 
 RhiBindingLayout::~RhiBindingLayout() noexcept = default;
 
-const PassParameterLayout& RhiBindingLayout::GetParameterLayout() const noexcept
+const ShaderParameterLayout& RhiBindingLayout::GetParameterLayout() const noexcept
 {
 	return *m_parameterLayout;
 }

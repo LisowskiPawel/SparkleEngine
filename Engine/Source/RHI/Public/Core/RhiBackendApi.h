@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class ERhiBackendApi : std::uint8_t
+enum class RhiBackendApi : std::uint8_t
 {
 	Unknown = 0,
 	D3D12 = 1,

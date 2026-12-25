@@ -8,29 +8,29 @@
 
 class RhiCommandList;
 
-class SPARKLE_RHI_API RhiCommandSubmissionService
+class SPARKLE_RHI_API RhiCommandListExecutor
 {
 public:
-	virtual ~RhiCommandSubmissionService() noexcept;
-	RhiCommandSubmissionService(const RhiCommandSubmissionService&) = delete;
-	RhiCommandSubmissionService& operator=(const RhiCommandSubmissionService&) = delete;
-	RhiCommandSubmissionService(RhiCommandSubmissionService&&) = delete;
-	RhiCommandSubmissionService& operator=(RhiCommandSubmissionService&&) = delete;
+	virtual ~RhiCommandListExecutor() noexcept;
+	RhiCommandListExecutor(const RhiCommandListExecutor&) = delete;
+	RhiCommandListExecutor& operator=(const RhiCommandListExecutor&) = delete;
+	RhiCommandListExecutor(RhiCommandListExecutor&&) = delete;
+	RhiCommandListExecutor& operator=(RhiCommandListExecutor&&) = delete;
 
 	virtual void PrepareCommandRecording() noexcept = 0;
 	virtual RhiCommandList& GetCurrentGraphicsCommandList() noexcept = 0;
 	virtual RhiCommandList& BeginCurrentGraphicsCommandList() noexcept = 0;
-	virtual RhiCommandRecordingLease AcquireCommandRecordingLease(ERhiQueueType queueType, RhiCommandRecordingOwner owner = RhiCommandRecordingOwner::Coordinator) noexcept = 0;
+	virtual RhiCommandRecordingLease AcquireCommandRecordingLease(RhiQueueType queueType, RhiCommandRecordingOwner owner = RhiCommandRecordingOwner::Coordinator) noexcept = 0;
 	virtual RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept = 0;
 	virtual RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits = {}) noexcept = 0;
-	virtual void QueueWait(ERhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept = 0;
+	virtual void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept = 0;
 	virtual bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept = 0;
-	virtual RhiSubmissionToken GetLastSubmittedToken(ERhiQueueType queueType) const noexcept = 0;
+	virtual RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept = 0;
 
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList() noexcept;
 	RhiSubmissionState CaptureLastSubmittedState() const noexcept;
 	bool IsSubmissionStateComplete(const RhiSubmissionState& state) const noexcept;
 
 protected:
-	RhiCommandSubmissionService() noexcept = default;
+	RhiCommandListExecutor() noexcept = default;
 };
