@@ -1,3 +1,5 @@
+// The view's previous-frame state as the temporal shaders read it.
+
 #pragma once
 
 #include <DirectXMath.h>

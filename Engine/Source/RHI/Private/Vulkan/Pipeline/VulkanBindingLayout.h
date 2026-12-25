@@ -7,18 +7,17 @@
 #include <span>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 
 class VulkanBindingLayout final : public RhiBindingLayout
 {
 public:
 	VulkanBindingLayout(
-		VkDevice device,
-		const PassParameterLayout& parameterLayout,
+		VkDevice nativeDevice,
+		const ShaderParameterLayout& parameterLayout,
 		std::vector<VkDescriptorSetLayout> descriptorSetLayouts,
 		std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
-		std::vector<VkPushConstantRange> pushConstantRanges,
-		std::vector<CompiledBinding> bindings) noexcept;
+		std::vector<RhiBindingLayoutItem> bindings) noexcept;
 	~VulkanBindingLayout() noexcept override;
 
 	VulkanBindingLayout(const VulkanBindingLayout&) = delete;
@@ -30,14 +29,11 @@ public:
 
 	std::span<const VkDescriptorPoolSize> GetDescriptorSetRequirements(std::uint32_t setIndex) const noexcept;
 
-	const std::vector<VkPushConstantRange>& GetPushConstantRanges() const noexcept { return m_pushConstantRanges; }
-
 private:
 	VkDevice m_device = VK_NULL_HANDLE;
 
 	std::vector<VkDescriptorSetLayout> m_descriptorSetLayouts;
 	std::vector<std::vector<VkDescriptorPoolSize>> m_descriptorSetRequirements;
-	std::vector<VkPushConstantRange> m_pushConstantRanges;
 };
 
-std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanRhi& rhi, const RhiBindingLayoutCompileDesc& desc);
+std::unique_ptr<VulkanBindingLayout> CompileVulkanBindingLayout(VulkanDevice& device, const RhiBindingLayoutDesc& desc);

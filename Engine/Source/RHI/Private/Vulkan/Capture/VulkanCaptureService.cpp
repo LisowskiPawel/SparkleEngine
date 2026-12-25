@@ -1,21 +1,21 @@
-#include "Vulkan/Capture/VulkanTextureReadback.h"
+#include "Vulkan/Capture/VulkanCaptureService.h"
 
 #include "Capture/RhiCaptureFormat.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 #include <utility>
 
-VulkanTextureReadback::VulkanTextureReadback(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-	m_rhi(rhi),
+VulkanCaptureService::VulkanCaptureService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
+	m_device(device),
 	m_memoryAllocator(memoryAllocator)
 {
 }
 
-static void RecordTransition(VkCommandBuffer commandBuffer, VkImage image, ResourceState before, ResourceState after) noexcept
+static void RecordTransition(VkCommandBuffer commandBuffer, VkImage image, RhiResourceState before, RhiResourceState after) noexcept
 {
 	if (before == after)
 	{
@@ -29,11 +29,11 @@ static void RecordTransition(VkCommandBuffer commandBuffer, VkImage image, Resou
 	RecordVulkanImageTransition(commandBuffer, image, range, source, destination);
 }
 
-VulkanTextureReadback::PendingReadback::~PendingReadback() noexcept
+VulkanCaptureService::PendingReadback::~PendingReadback() noexcept
 {
 	if (Submission.IsValid())
 	{
-		DeviceOwner->GetCommandQueue(ERhiQueueType::Graphics).WaitForSubmission(Submission.Value);
+		DeviceOwner->GetCommandQueue(RhiQueueType::Graphics).WaitForSubmission(Submission.Value);
 	}
 	if (Buffer != nullptr)
 	{
@@ -42,11 +42,11 @@ VulkanTextureReadback::PendingReadback::~PendingReadback() noexcept
 
 	if (CommandPool != VK_NULL_HANDLE)
 	{
-		vkDestroyCommandPool(DeviceOwner->GetDevice(), CommandPool, nullptr);
+		vkDestroyCommandPool(DeviceOwner->GetNativeDevice(), CommandPool, nullptr);
 	}
 }
 
-std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
+std::unique_ptr<RhiTextureReadback> VulkanCaptureService::BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept
 {
 	const bool bHasExtent = request.Width != 0 && request.Height != 0;
 	const bool bCanRead = request.Resource && IsRhiCaptureFormatSupported(request.SourceFormat);
@@ -60,7 +60,7 @@ std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(
 	auto pending = std::make_unique<PendingReadback>();
 	pending->MemoryAllocator = &m_memoryAllocator;
 	pending->Output = {.Result = {.FrameId = request.FrameId}, .Width = request.Width, .Height = request.Height, .RowPitch = static_cast<std::uint32_t>(pitch), .Format = request.SourceFormat};
-	pending->DeviceOwner = &m_rhi;
+	pending->DeviceOwner = &m_device;
 	const auto byteCount = pitch * request.Height;
 	const VkBufferCreateInfo bufferInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = byteCount, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
 	pending->Buffer = m_memoryAllocator.CreateBuffer(bufferInfo, {.ResidencyClass = RhiMemoryResidencyClass::HostReadback}, L"Texture capture readback");
@@ -71,15 +71,15 @@ std::unique_ptr<RhiTextureReadback> VulkanTextureReadback::BeginTextureReadback(
 	return pending;
 }
 
-bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
+bool VulkanCaptureService::RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept
 {
-	const VkDevice device = m_rhi.GetDevice();
+	const VkDevice nativeDevice = m_device.GetNativeDevice();
 	const VkCommandPoolCreateInfo poolInfo{
 		.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
 		.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
-		.queueFamilyIndex = m_rhi.GetQueueFamilyIndex(ERhiQueueType::Graphics)
+		.queueFamilyIndex = m_device.GetQueueFamilyIndex(RhiQueueType::Graphics)
 	};
-	if (vkCreateCommandPool(device, &poolInfo, nullptr, &pending.CommandPool) != VK_SUCCESS)
+	if (vkCreateCommandPool(nativeDevice, &poolInfo, nullptr, &pending.CommandPool) != VK_SUCCESS)
 	{
 		return false;
 	}
@@ -91,7 +91,7 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 		.commandBufferCount = 1
 	};
 
-	if (vkAllocateCommandBuffers(device, &commandBufferInfo, &pending.CommandBuffer) != VK_SUCCESS)
+	if (vkAllocateCommandBuffers(nativeDevice, &commandBufferInfo, &pending.CommandBuffer) != VK_SUCCESS)
 	{
 		return false;
 	}
@@ -103,7 +103,7 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 	}
 
 	const VkImage sourceImage = static_cast<VkImage>(request.Resource.Value);
-	RecordTransition(pending.CommandBuffer, sourceImage, request.SourceState, ResourceState::CopySource);
+	RecordTransition(pending.CommandBuffer, sourceImage, request.SourceState, RhiResourceState::CopySource);
 
 	const VkBufferImageCopy copyRegion{
 		.imageSubresource = VkImageSubresourceLayers{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1},
@@ -111,17 +111,17 @@ bool VulkanTextureReadback::RecordReadbackCopy(PendingReadback& pending, const R
 	};
 
 	vkCmdCopyImageToBuffer(pending.CommandBuffer, sourceImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pending.Buffer->Native.Buffer, 1, &copyRegion);
-	RecordTransition(pending.CommandBuffer, sourceImage, ResourceState::CopySource, request.SourceState);
+	RecordTransition(pending.CommandBuffer, sourceImage, RhiResourceState::CopySource, request.SourceState);
 	return vkEndCommandBuffer(pending.CommandBuffer) == VK_SUCCESS;
 }
 
-bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
+bool VulkanCaptureService::SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept
 {
 	constexpr bool bCoordinatorRecording = true;
 	auto* const sourceLifetime = m_memoryAllocator.RetainRecordingResource(source, bCoordinatorRecording);
 	const VkCommandBufferSubmitInfo commandBuffer{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = pending.CommandBuffer};
 	const VulkanQueueSubmission submission{.CommandBuffers = std::span(&commandBuffer, 1)};
-	pending.Submission = m_rhi.GetCommandQueue(ERhiQueueType::Graphics).Submit(submission);
+	pending.Submission = m_device.GetCommandQueue(RhiQueueType::Graphics).Submit(submission);
 	if (sourceLifetime != nullptr)
 	{
 		sourceLifetime->Release(pending.Submission);
@@ -129,7 +129,7 @@ bool VulkanTextureReadback::SubmitReadback(PendingReadback& pending, RhiResource
 	return pending.Submission.IsValid();
 }
 
-RhiCaptureReadback VulkanTextureReadback::PendingReadback::ReadPixels() noexcept
+RhiCaptureReadback VulkanCaptureService::PendingReadback::ReadPixels() noexcept
 {
 	auto& readback = Output;
 	readback.Pixels.resize(static_cast<std::size_t>(readback.RowPitch) * readback.Height);
@@ -142,9 +142,9 @@ RhiCaptureReadback VulkanTextureReadback::PendingReadback::ReadPixels() noexcept
 	return std::move(readback);
 }
 
-bool VulkanTextureReadback::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
+bool VulkanCaptureService::PendingReadback::TryTake(RhiCaptureReadback& readback) noexcept
 {
-	if (!Submission.IsValid() || !DeviceOwner->GetCommandQueue(ERhiQueueType::Graphics).IsSubmissionComplete(Submission.Value))
+	if (!Submission.IsValid() || !DeviceOwner->GetCommandQueue(RhiQueueType::Graphics).IsSubmissionComplete(Submission.Value))
 	{
 		return false;
 	}

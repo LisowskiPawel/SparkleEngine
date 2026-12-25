@@ -1,10 +1,8 @@
+// Lets the user adjust how the editor viewport's camera projects, moves and exposes the scene.
+
 #pragma once
 
 class EditorViewportSettings;
-struct EngineRenderingSettingsState;
 struct RenderViewportExtent;
 
-namespace ViewportCameraProperties
-{
-	void Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, RenderViewportExtent extent, bool bDisableInteraction);
-}
+void DrawViewportCameraProperties(EditorViewportSettings& settings, RenderViewportExtent extent, bool bDisableInteraction);

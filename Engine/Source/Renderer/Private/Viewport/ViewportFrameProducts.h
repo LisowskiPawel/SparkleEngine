@@ -1,3 +1,5 @@
+// What a rendered frame leaves behind for its viewport.
+
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"

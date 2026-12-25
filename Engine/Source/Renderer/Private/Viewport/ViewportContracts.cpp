@@ -1,3 +1,5 @@
+// The contract between a frontend and the renderer for one viewport: what to render into it and how its requests are told apart.
+
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 bool RenderViewportExtent::IsValid() const noexcept

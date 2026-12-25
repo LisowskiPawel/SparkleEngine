@@ -1,3 +1,5 @@
+// Lets the user choose what the viewport shows: the lit image or one of its diagnostic visualizations.
+
 #include "Viewport/ViewportViewModeMenu.h"
 
 #include "Icons/EditorGlyphs.h"
@@ -74,7 +76,7 @@ static void DrawViewModeSubmenu(const char* label, ViewModeGroup group, RenderVi
 
 RenderViewMode DrawViewportViewModeMenu(RenderViewMode viewMode, bool bDisableInteraction, bool bCompact)
 {
-	const auto& current = *std::ranges::find(viewModes, viewMode, &ViewModePresentation::Mode);
+	const ViewModePresentation& current = *std::ranges::find(viewModes, viewMode, &ViewModePresentation::Mode);
 	const std::string preview = EditorGlyphs::Label(current.Glyph, current.Label);
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
 	const float maxWidth = (bCompact ? 145.0f : 260.0f) * dpiScale;

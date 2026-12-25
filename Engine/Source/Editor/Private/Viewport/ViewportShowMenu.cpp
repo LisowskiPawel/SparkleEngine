@@ -1,11 +1,14 @@
+// Lets the user switch individual kinds of scene content and lighting on or off in the rendered image.
+
 #include "Viewport/ViewportShowMenu.h"
 
 #include "Icons/EditorGlyphs.h"
+#include "Settings/ConsoleVariableWidgets.h"
 
 #include <imgui.h>
 
 #include <cstdint>
-#include <span>
+#include <iterator>
 #include <utility>
 
 enum class ShowGroup : std::uint8_t
@@ -61,38 +64,28 @@ static constexpr ShowMenuGroup showGroups[] = {
 	{ShowGroup::Shadows, "Lighting Features", "Shadows", EditorGlyphs::ViewAmbientOcclusion}
 };
 
-static CVarControlResult QueryShowControls(const CVarControlExecutor& executor)
+static void DrawShowOptions(ShowGroup group, CVarControlRequest& changes)
 {
-	CVarControlRequest query{.Operation = CVarControlOperation::Query};
 	for (const ShowControl& control : showControls)
 	{
-		query.Entries.push_back({control.Name, {}});
-	}
-	return executor(std::move(query));
-}
-
-static void DrawShowOptions(ShowGroup group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
-{
-	for (std::size_t index = 0; index < values.size(); ++index)
-	{
-		const ShowControl& control = showControls[index];
-		bool bEnabled = values[index].Value == "true";
-		if (control.Group == group && ImGui::Checkbox(EditorGlyphs::Label(control.Glyph, control.Label).c_str(), &bEnabled))
+		if (control.Group == group)
 		{
-			changes.Entries.push_back({control.Name, bEnabled ? "true" : "false"});
+			const std::string label = EditorGlyphs::Label(control.Glyph, control.Label);
+			DrawConsoleVariableCheckbox(label.c_str(), control.Name, changes);
 		}
 	}
 }
 
-static void DrawShowAll(ShowGroup group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
+static void DrawShowAll(ShowGroup group, CVarControlRequest& changes)
 {
 	unsigned int enabledOptions = 0;
 	unsigned int allOptions = 0;
-	for (std::size_t index = 0; index < values.size(); ++index)
+	for (std::size_t index = 0; index < std::size(showControls); ++index)
 	{
-		const unsigned int option = showControls[index].Group == group ? 1u << index : 0u;
+		const ShowControl& control = showControls[index];
+		const unsigned int option = control.Group == group ? 1u << index : 0u;
 		allOptions |= option;
-		enabledOptions |= values[index].Value == "true" ? option : 0u;
+		enabledOptions |= ReadConsoleVariableBool(control.Name) ? option : 0u;
 	}
 	const char* toggled = enabledOptions != 0 ? "false" : "true";
 	if (!ImGui::CheckboxFlags("All", &enabledOptions, allOptions))
@@ -108,7 +101,7 @@ static void DrawShowAll(ShowGroup group, std::span<const CVarControlValue> value
 	}
 }
 
-static void DrawShowGroup(const ShowMenuGroup& group, std::span<const CVarControlValue> values, CVarControlRequest& changes)
+static void DrawShowGroup(const ShowMenuGroup& group, CVarControlRequest& changes)
 {
 	if (group.Section)
 	{
@@ -116,31 +109,24 @@ static void DrawShowGroup(const ShowMenuGroup& group, std::span<const CVarContro
 	}
 	if (!group.Submenu)
 	{
-		DrawShowOptions(group.Group, values, changes);
+		DrawShowOptions(group.Group, changes);
 	}
 	else if (ImGui::BeginMenu(EditorGlyphs::Label(group.Glyph, group.Submenu).c_str()))
 	{
-		DrawShowAll(group.Group, values, changes);
+		DrawShowAll(group.Group, changes);
 		ImGui::Separator();
-		DrawShowOptions(group.Group, values, changes);
+		DrawShowOptions(group.Group, changes);
 		ImGui::EndMenu();
 	}
 }
 
 static void DrawShowControls(const CVarControlExecutor& executor, std::string& error)
 {
-	const CVarControlResult response = QueryShowControls(executor);
-	if (!response.Error.empty())
-	{
-		ImGui::TextWrapped("Show controls unavailable: %s", response.Error.c_str());
-		return;
-	}
-
 	CVarControlRequest changes{.Operation = CVarControlOperation::Set};
 	const bool bReset = ImGui::Button(EditorGlyphs::Label(EditorGlyphs::Reset, "Use Defaults").c_str());
 	for (const ShowMenuGroup& group : showGroups)
 	{
-		DrawShowGroup(group, response.Values, changes);
+		DrawShowGroup(group, changes);
 	}
 	if (bReset)
 	{

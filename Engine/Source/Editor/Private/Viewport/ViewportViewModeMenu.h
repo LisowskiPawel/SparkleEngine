@@ -1,3 +1,5 @@
+// Lets the user choose what the viewport shows: the lit image or one of its diagnostic visualizations.
+
 #pragma once
 
 #include "Shaders/Resources/RenderViewModeConstants.hlsli"

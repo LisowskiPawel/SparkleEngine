@@ -1,3 +1,5 @@
+// The contract between a frontend and the renderer for one viewport: what to render into it and how its requests are told apart.
+
 #pragma once
 
 #include "Renderer/Public/RendererAPI.h"

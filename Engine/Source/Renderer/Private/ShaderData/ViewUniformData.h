@@ -1,3 +1,5 @@
+// The view's output and display mode as the shaders read them.
+
 #pragma once
 
 #include <DirectXMath.h>

@@ -1,3 +1,5 @@
+// Answers a request for the viewport's final image by reading it back from the GPU.
+
 #pragma once
 
 #include "RHI/Public/Capture/RhiCaptureService.h"
@@ -7,13 +9,13 @@
 #include <optional>
 
 class FrameGraph;
-class RenderDeviceServices;
+class RhiDeviceResources;
 struct ViewportFrameProducts;
 
 class ViewportCaptureService final
 {
 public:
-	explicit ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept;
+	explicit ViewportCaptureService(RhiDeviceResources& deviceResources) noexcept;
 
 	void BeginCapture(std::promise<RhiCaptureReadback> completion, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId);
 	void CompleteCapture();
@@ -25,6 +27,6 @@ private:
 		std::unique_ptr<RhiTextureReadback> Readback;
 	};
 
-	RenderDeviceServices& m_deviceServices;
+	RhiDeviceResources& m_deviceResources;
 	std::optional<PendingCapture> m_pendingCapture;
 };

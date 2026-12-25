@@ -2,9 +2,9 @@
 
 #include "RHI/Public/Core/RhiCapabilities.h"
 
-class VulkanRhi;
+class VulkanDevice;
 class VulkanSwapChain;
 struct VulkanAdapterInfo;
 
 RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanAdapterInfo& adapter);
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain) noexcept;
+RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& swapChain) noexcept;

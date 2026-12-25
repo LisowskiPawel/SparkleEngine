@@ -1,28 +1,35 @@
+// Lets the user adjust how the editor viewport's camera projects, moves and exposes the scene.
+
 #include "Viewport/ViewportCameraProperties.h"
 #include "Icons/EditorGlyphs.h"
 
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Settings/ConsoleVariableWidgets.h"
 #include "Settings/Rendering/ExposureSettingsEditor.h"
-#include "Settings/Rendering/RenderingSettingsUi.h"
 #include "Viewport/EditorViewportSettings.h"
 
 #include <imgui.h>
 
 static void DrawCameraProperties(EditorViewportSettingsState& settings)
 {
-	using RenderingSettingsUi::ComboOption;
-	constexpr ComboOption<CameraProjectionKind> projections[] = {{"Perspective", CameraProjectionKind::Perspective}, {"Orthographic", CameraProjectionKind::Orthographic}};
+	static constexpr ComboOption projections[] = {
+		{"Perspective", static_cast<int>(CameraProjectionKind::Perspective)},
+		{"Orthographic", static_cast<int>(CameraProjectionKind::Orthographic)},
+	};
 
 	ImGui::SeparatorText("Projection");
-	RenderingSettingsUi::SelectOption("Mode", settings.ProjectionKind, projections);
+	int projection = static_cast<int>(settings.ProjectionKind);
+	if (SelectOption("Mode", projection, projections))
+	{
+		settings.ProjectionKind = static_cast<CameraProjectionKind>(projection);
+	}
 	if (settings.ProjectionKind == CameraProjectionKind::Orthographic)
 	{
 		ImGui::DragFloat("Ortho height (m)", &settings.OrthographicHeightMeters, 0.1f, 0.001f, 1000000.0f, "%.3f", ImGuiSliderFlags_Logarithmic);
 	}
 
 	ImGui::SeparatorText("Navigation");
-	auto& navigation = settings.Navigation;
+	CameraNavigationSettings& navigation = settings.Navigation;
 	const float minimumSpeed = navigation.MinimumMoveSpeedMetersPerSecond;
 	const float maximumSpeed = navigation.MaximumMoveSpeedMetersPerSecond;
 	constexpr ImGuiSliderFlags flags = ImGuiSliderFlags_Logarithmic;
@@ -31,7 +38,7 @@ static void DrawCameraProperties(EditorViewportSettingsState& settings)
 	ImGui::Checkbox("Invert Y", &navigation.bInvertY);
 }
 
-void ViewportCameraProperties::Draw(EditorViewportSettings& settings, const EngineRenderingSettingsState& renderingDefaults, RenderViewportExtent extent, bool bDisableInteraction)
+void DrawViewportCameraProperties(EditorViewportSettings& settings, RenderViewportExtent extent, bool bDisableInteraction)
 {
 	constexpr const char* popupId = "##ViewportCameraProperties";
 	ImGui::BeginDisabled(bDisableInteraction);
@@ -64,7 +71,7 @@ void ViewportCameraProperties::Draw(EditorViewportSettings& settings, const Engi
 			}
 			if (ImGui::CollapsingHeader("Exposure Overrides"))
 			{
-				ExposureSettingsEditor::DrawOverrides(draft.Exposure, renderingDefaults.Exposure);
+				ExposureSettingsEditor::DrawOverrides(draft.Exposure);
 			}
 			settings.Apply(draft);
 		}

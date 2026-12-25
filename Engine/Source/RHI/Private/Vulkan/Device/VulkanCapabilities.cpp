@@ -1,11 +1,11 @@
 #include "Vulkan/Device/VulkanCapabilities.h"
 
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "RHI/Public/Shaders/ShaderTarget.h"
 
-static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) noexcept
+static RhiFormatSupport QueryFormatSupport(VulkanDevice& device, PixelFormat format) noexcept
 {
 	RhiFormatSupport support{.Format = format};
 	if (format == PixelFormat::Unknown)
@@ -20,7 +20,7 @@ static RhiFormatSupport QueryFormatSupport(VulkanRhi& rhi, PixelFormat format) n
 	}
 
 	VkFormatProperties properties{};
-	vkGetPhysicalDeviceFormatProperties(rhi.GetPhysicalDevice(), nativeFormat, &properties);
+	vkGetPhysicalDeviceFormatProperties(device.GetPhysicalDevice(), nativeFormat, &properties);
 	const VkFormatFeatureFlags optimal = properties.optimalTilingFeatures;
 
 	support.bSupportsShaderResource = (optimal & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
@@ -43,35 +43,35 @@ RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanAdapterInfo& adapter)
 	return identity;
 }
 
-RhiCapabilities BuildVulkanCapabilities(VulkanRhi& rhi, VulkanSwapChain& swapChain) noexcept
+RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& swapChain) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
-	vkGetPhysicalDeviceProperties(rhi.GetPhysicalDevice(), &properties);
+	vkGetPhysicalDeviceProperties(device.GetPhysicalDevice(), &properties);
 
 	RhiCapabilities capabilities{};
-	capabilities.BackendApi = ERhiBackendApi::Vulkan;
+	capabilities.BackendApi = RhiBackendApi::Vulkan;
 	capabilities.RuntimeShaderBinaryFormat = ShaderBinaryFormat::SpirV;
 
 	capabilities.MaxDescriptorTableEntries = properties.limits.maxDescriptorSetSampledImages + properties.limits.maxDescriptorSetStorageImages;
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{
-		.bNonUniformSampledImages = rhi.GetFeatureStatus().bNonUniformSampledImagesEnabled,
-		.bSupportsPartiallyBoundDescriptorArrays = rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
+		.bNonUniformSampledImages = device.GetFeatureStatus().bNonUniformSampledImagesEnabled,
+		.bSupportsPartiallyBoundDescriptorArrays = device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
 	};
 
 	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{
-		capabilities.FormatSupport[index] = QueryFormatSupport(rhi, kRhiCapabilityPixelFormats[index]);
+		capabilities.FormatSupport[index] = QueryFormatSupport(device, kRhiCapabilityPixelFormats[index]);
 	}
-	capabilities.RayTracing = rhi.GetRayTracingCapabilities();
-	capabilities.bSupportsShaderFloat64 = rhi.GetFeatureStatus().bEnabledShaderFloat64;
-	const bool bHasComputeQueue = rhi.GetQueue(ERhiQueueType::Compute) != VK_NULL_HANDLE;
-	const bool bHasCopyQueue = rhi.GetQueue(ERhiQueueType::Copy) != VK_NULL_HANDLE;
-	capabilities.Queues.Set(ERhiQueueType::Graphics, true, true);
-	capabilities.Queues.Set(ERhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && rhi.HasIndependentQueue(ERhiQueueType::Compute));
-	capabilities.Queues.Set(ERhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && rhi.HasIndependentQueue(ERhiQueueType::Copy));
-	capabilities.Adapter = BuildVulkanAdapterIdentity(rhi.GetAdapterInfo());
+	capabilities.RayTracing = device.GetRayTracingCapabilities();
+	capabilities.bSupportsShaderFloat64 = device.GetFeatureStatus().bEnabledShaderFloat64;
+	const bool bHasComputeQueue = device.GetQueue(RhiQueueType::Compute) != VK_NULL_HANDLE;
+	const bool bHasCopyQueue = device.GetQueue(RhiQueueType::Copy) != VK_NULL_HANDLE;
+	capabilities.Queues.Set(RhiQueueType::Graphics, true, true);
+	capabilities.Queues.Set(RhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && device.HasIndependentQueue(RhiQueueType::Compute));
+	capabilities.Queues.Set(RhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && device.HasIndependentQueue(RhiQueueType::Copy));
+	capabilities.Adapter = BuildVulkanAdapterIdentity(device.GetAdapterInfo());
 	return capabilities;
 }

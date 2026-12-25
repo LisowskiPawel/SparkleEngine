@@ -1,3 +1,5 @@
+// The view's camera as the shaders read it.
+
 #pragma once
 
 #include <DirectXMath.h>

@@ -1,20 +1,22 @@
+// Answers a request for the viewport's final image by reading it back from the GPU.
+
 #include "Viewport/ViewportCaptureService.h"
 
 #include "Viewport/ViewportFrameProducts.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Device/RenderDeviceServices.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 
 #include <utility>
 
 static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
 {
-	const auto texture = products.FinalColorLdr;
+	const FrameGraphTextureHandle texture = products.FinalColorLdr;
 	if (!texture.IsValid())
 	{
 		return {};
 	}
-	const auto resource = frameGraph.ResolveResource(texture);
+	const RhiResourceHandle resource = frameGraph.ResolveResource(texture);
 	if (!resource)
 	{
 		return {};
@@ -29,8 +31,8 @@ static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& produ
 	};
 }
 
-ViewportCaptureService::ViewportCaptureService(RenderDeviceServices& deviceServices) noexcept :
-	m_deviceServices(deviceServices)
+ViewportCaptureService::ViewportCaptureService(RhiDeviceResources& deviceResources) noexcept :
+	m_deviceResources(deviceResources)
 {
 }
 
@@ -47,14 +49,14 @@ void ViewportCaptureService::BeginCapture(std::promise<RhiCaptureReadback> compl
 		return;
 	}
 
-	const auto source = ResolveSource(products, frameGraph, frameId);
+	const RhiTextureCaptureRequest source = ResolveSource(products, frameGraph, frameId);
 	if (!source.Resource)
 	{
 		fail("Viewport output is not available");
 		return;
 	}
 
-	auto readback = m_deviceServices.GetRenderHardwareInterface().GetCaptureService().BeginTextureReadback(source);
+	std::unique_ptr<RhiTextureReadback> readback = m_deviceResources.GetDynamicRhi().GetCaptureService().BeginTextureReadback(source);
 	if (readback)
 	{
 		m_pendingCapture.emplace(std::move(completion), std::move(readback));
