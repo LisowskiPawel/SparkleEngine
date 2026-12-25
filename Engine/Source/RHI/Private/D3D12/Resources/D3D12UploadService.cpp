@@ -1,7 +1,7 @@
 #include "PCH.h"
 #include "D3D12/Resources/D3D12UploadService.h"
 
-#include "D3D12/Commands/D3D12RhiCommandList.h"
+#include "D3D12/Commands/D3D12CommandList.h"
 #include "D3D12/D3D12TypeConversions.h"
 #include "D3D12/D3DX12Includes.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
@@ -11,13 +11,13 @@
 #include <utility>
 #include <vector>
 
-static D3D12RhiCommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
+static D3D12CommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
 {
-	if (commandList.GetBackendApi() != ERhiBackendApi::D3D12)
+	if (commandList.GetBackendApi() != RhiBackendApi::D3D12)
 	{
 		return nullptr;
 	}
-	auto& nativeList = static_cast<D3D12RhiCommandList&>(commandList);
+	auto& nativeList = static_cast<D3D12CommandList&>(commandList);
 	return nativeList.IsCoordinatorRecording() && nativeList.GetD3D12CommandList() ? &nativeList : nullptr;
 }
 
@@ -27,7 +27,7 @@ D3D12UploadService::D3D12UploadService(D3D12GpuMemoryAllocator& memoryAllocator,
 {
 }
 
-bool D3D12UploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, ResourceState finalState, std::wstring_view debugName)
+bool D3D12UploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName)
 {
 	auto* nativeList = GetUploadCommandList(commandList);
 	auto* destinationRecord = GetD3D12GpuAllocationRecord(destination);
@@ -58,7 +58,7 @@ bool D3D12UploadService::UploadTexture(
 	RhiCommandList& commandList,
 	RhiOwnedResourceHandle destination,
 	const RhiTextureUploadDesc& textureUpload,
-	ResourceState finalState,
+	RhiResourceState finalState,
 	std::wstring_view debugName)
 {
 	auto* nativeList = GetUploadCommandList(commandList);
@@ -103,9 +103,9 @@ bool D3D12UploadService::UploadTexture(
 	return true;
 }
 
-void D3D12UploadService::FinishUpload(D3D12RhiCommandList& commandList, D3D12GpuAllocationRecord& destination, std::unique_ptr<D3D12GpuAllocationRecord> staging, ResourceState finalState)
+void D3D12UploadService::FinishUpload(D3D12CommandList& commandList, D3D12GpuAllocationRecord& destination, std::unique_ptr<D3D12GpuAllocationRecord> staging, RhiResourceState finalState)
 {
-	const auto submittedState = commandList.GetQueueType() == ERhiQueueType::Copy ? ResourceState::Common : finalState;
+	const auto submittedState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
 	const auto nativeState = D3D12TypeConversions::ToResourceStates(submittedState);
 	if (nativeState != D3D12_RESOURCE_STATE_COPY_DEST)
 	{

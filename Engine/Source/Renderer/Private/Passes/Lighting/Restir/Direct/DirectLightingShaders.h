@@ -6,7 +6,7 @@
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/FrameUniformData.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #define DIRECT_LIGHTING_SURFACE_PARAMETERS()                                \
 	SHADER_PARAMETER_CBUFFER(ViewUniformData, View)                         \
@@ -27,10 +27,10 @@
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferSubsurface)              \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
 
-class DirectLightReservoirTemporalCS final : public GlobalShader<DirectLightReservoirTemporalCS>
+class RestirDirectTemporalCS final : public GlobalShader<RestirDirectTemporalCS>
 {
 public:
-	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, DirectLightReservoirTemporalCS)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirDirectTemporalCS)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirSample)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirWeight)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSample)
@@ -42,10 +42,10 @@ public:
 	END_SHADER_PARAMETER_STRUCT()
 };
 
-class DirectLightReservoirSpatialCS final : public GlobalShader<DirectLightReservoirSpatialCS>
+class RestirDirectSpatialCS final : public GlobalShader<RestirDirectSpatialCS>
 {
 public:
-	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, DirectLightReservoirSpatialCS)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirDirectSpatialCS)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirSample)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirWeight)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSample)

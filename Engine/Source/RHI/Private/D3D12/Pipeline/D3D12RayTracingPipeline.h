@@ -6,12 +6,12 @@
 #include <string_view>
 #include <wrl/client.h>
 
-class D3D12Rhi;
+class D3D12Device;
 
-class D3D12RayTracingPipeline final : public RayTracingPipeline
+class D3D12RayTracingPipeline final : public RhiRayTracingPipeline
 {
 public:
-	D3D12RayTracingPipeline(D3D12Rhi& rhi, const RayTracingPipelineDesc& desc);
+	D3D12RayTracingPipeline(D3D12Device& device, const RhiRayTracingPipelineDesc& desc);
 
 	ID3D12StateObject* GetStateObject() const noexcept { return m_stateObject.Get(); }
 

@@ -20,13 +20,13 @@
 using Microsoft::WRL::ComPtr;
 
 class Window;
-class D3D12DescriptorHeapManager;
-class D3D12Rhi;
+class D3D12DescriptorHeaps;
+class D3D12Device;
 
 class D3D12SwapChain final
 {
 public:
-	D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration);
+	D3D12SwapChain(D3D12Device& device, Window& window, D3D12DescriptorHeaps& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration);
 
 	~D3D12SwapChain() noexcept;
 
@@ -46,23 +46,17 @@ public:
 
 	ID3D12Resource* GetCurrentResource() const noexcept { return m_buffers[m_currentBackBufferIndex].Get(); }
 
-	UINT GetCurrentBackBufferIndex() const noexcept { return m_currentBackBufferIndex; }
-
 	UINT GetMaximumFramesInFlight() const noexcept { return m_maximumFramesInFlight; }
 
 	void UpdateCurrentBackBufferIndex() { m_currentBackBufferIndex = GetPresentationInterface()->GetCurrentBackBufferIndex(); }
 
 	RhiViewport GetDefaultViewport() const;
 
-	RhiRect GetDefaultScissorRect() const;
-
 	UINT GetAllowTearingFlag() const;
 
 	UINT GetFrameLatencyWaitableFlag() const;
 
 	UINT ComputeSwapChainFlags() const;
-
-	Window& GetHostWindow() noexcept { return *m_window; }
 
 private:
 	UINT GetWindowWidth() const noexcept;
@@ -76,7 +70,7 @@ private:
 	void ReleaseRenderTargetHandles() noexcept;
 	IDXGISwapChain3* GetPresentationInterface() const noexcept;
 
-	D3D12Rhi& m_rhi;
+	D3D12Device& m_device;
 	UINT m_currentBackBufferIndex = 0;
 	UINT m_backBufferCount = 0;
 	UINT m_maximumFramesInFlight = 0;
@@ -86,5 +80,5 @@ private:
 	std::vector<D3D12DescriptorHandle> m_rtvHandles;
 	HANDLE m_waitableObject = nullptr;
 	Window* m_window = nullptr;
-	D3D12DescriptorHeapManager* m_descriptorHeapManager = nullptr;
+	D3D12DescriptorHeaps* m_descriptorHeaps = nullptr;
 };

@@ -1,7 +1,7 @@
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include <Windows.h>
 #include <ObjIdl.h> // IWYU pragma: keep

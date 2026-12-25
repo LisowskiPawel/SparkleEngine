@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-bool IsDirectLightingAdmitted() noexcept;
+bool IsDirectLightingEnabled() noexcept;
 bool IsDirectDiffuseActive(FrameGraphTextureHandle input, FrameGraphTextureHandle output) noexcept;
 bool IsDirectSpecularActive(FrameGraphTextureHandle input, FrameGraphTextureHandle output) noexcept;
 bool IsDirectSubsurfaceActive(FrameGraphTextureHandle subsurfaceInput, FrameGraphTextureHandle subsurfaceOutput) noexcept;

@@ -72,25 +72,25 @@ DXGI_FORMAT D3D12TypeConversions::ToDxgiShaderResourceViewFormat(PixelFormat for
 	}
 }
 
-D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(CompareOp compareOp) noexcept
+D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compareOp) noexcept
 {
 	switch (compareOp)
 	{
-		case CompareOp::Never:
+		case RhiCompareOp::Never:
 			return D3D12_COMPARISON_FUNC_NEVER;
-		case CompareOp::Less:
+		case RhiCompareOp::Less:
 			return D3D12_COMPARISON_FUNC_LESS;
-		case CompareOp::Equal:
+		case RhiCompareOp::Equal:
 			return D3D12_COMPARISON_FUNC_EQUAL;
-		case CompareOp::LessOrEqual:
+		case RhiCompareOp::LessOrEqual:
 			return D3D12_COMPARISON_FUNC_LESS_EQUAL;
-		case CompareOp::Greater:
+		case RhiCompareOp::Greater:
 			return D3D12_COMPARISON_FUNC_GREATER;
-		case CompareOp::NotEqual:
+		case RhiCompareOp::NotEqual:
 			return D3D12_COMPARISON_FUNC_NOT_EQUAL;
-		case CompareOp::GreaterOrEqual:
+		case RhiCompareOp::GreaterOrEqual:
 			return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
-		case CompareOp::Always:
+		case RhiCompareOp::Always:
 			return D3D12_COMPARISON_FUNC_ALWAYS;
 		default:
 			Diagnostics::Fatal(g_d3d12TypeConversionsLogger, __FILE__, __LINE__, "Unsupported D3D12 comparison operation.");
@@ -117,32 +117,32 @@ D3D12_GPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToGpuDescriptor(RhiGpuDescript
 	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
 }
 
-D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(ResourceState state) noexcept
+D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState state) noexcept
 {
 	switch (state)
 	{
-		case ResourceState::Undefined:
-		case ResourceState::Common:
+		case RhiResourceState::Undefined:
+		case RhiResourceState::Common:
 			return D3D12_RESOURCE_STATE_COMMON;
-		case ResourceState::RenderTarget:
+		case RhiResourceState::RenderTarget:
 			return D3D12_RESOURCE_STATE_RENDER_TARGET;
-		case ResourceState::DepthWrite:
+		case RhiResourceState::DepthWrite:
 			return D3D12_RESOURCE_STATE_DEPTH_WRITE;
-		case ResourceState::DepthRead:
+		case RhiResourceState::DepthRead:
 			return D3D12_RESOURCE_STATE_DEPTH_READ;
-		case ResourceState::ShaderResource:
+		case RhiResourceState::ShaderResource:
 			return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-		case ResourceState::UnorderedAccess:
+		case RhiResourceState::UnorderedAccess:
 			return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-		case ResourceState::RayTracingAccelerationStructure:
+		case RhiResourceState::RayTracingAccelerationStructure:
 			return D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
-		case ResourceState::RayTracingShaderTable:
+		case RhiResourceState::RhiRayTracingShaderTable:
 			return D3D12_RESOURCE_STATE_GENERIC_READ;
-		case ResourceState::CopySource:
+		case RhiResourceState::CopySource:
 			return D3D12_RESOURCE_STATE_COPY_SOURCE;
-		case ResourceState::CopyDest:
+		case RhiResourceState::CopyDest:
 			return D3D12_RESOURCE_STATE_COPY_DEST;
-		case ResourceState::Present:
+		case RhiResourceState::Present:
 			return D3D12_RESOURCE_STATE_PRESENT;
 		default:
 			Diagnostics::Fatal(g_d3d12TypeConversionsLogger, __FILE__, __LINE__, "Unsupported D3D12 resource state.");
@@ -227,17 +227,17 @@ D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::Build
 	return inputs;
 }
 
-D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildTlasInputs(std::uint32_t count, ERhiTlasBuildMode mode, D3D12_GPU_VIRTUAL_ADDRESS instances) noexcept
+D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::BuildTlasInputs(std::uint32_t count, RhiTlasBuildMode mode, D3D12_GPU_VIRTUAL_ADDRESS instances) noexcept
 {
 	D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs{};
 	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
 	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
 	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-	if (mode != ERhiTlasBuildMode::Build)
+	if (mode != RhiTlasBuildMode::Build)
 	{
 		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
 	}
-	if (mode == ERhiTlasBuildMode::Update)
+	if (mode == RhiTlasBuildMode::Update)
 	{
 		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
 	}

@@ -1,14 +1,14 @@
 #include "PCH.h"
-#include "Passes/Lighting/Shadows/DirectShadowControls.h"
+#include "Passes/Lighting/Shadows/DirectShadowCVars.h"
 
 #include "Core/Public/Console/CVar.h"
-#include "Passes/Lighting/Direct/DirectLightingControls.h"
+#include "Passes/Lighting/Restir/Direct/DirectLightingCVars.h"
 
 ConsoleVariable<bool> CVarDirectShadows("r.Lighting.Shadows.Direct", true, "Evaluate primary direct-light shadow visibility.");
 
 bool IsDirectShadowsActive() noexcept
 {
-	return CVarDirectShadows.Get() && IsDirectLightingAdmitted();
+	return CVarDirectShadows.Get() && IsDirectLightingEnabled();
 }
 
 void RequireDirectShadowSignal(bool bAvailable) noexcept

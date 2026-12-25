@@ -1,4 +1,4 @@
-#include "Cooking/Compilation/Dxc/DxcIncludeHandler.h"
+#include "Compiler/Dxc/DxcIncludeHandler.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"

@@ -2,23 +2,23 @@
 #include "D3D12/Diagnostics/D3D12Verify.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 #include "D3D12/Presentation/D3D12SwapChain.h"
-#include "RHI/Public/CVars/RhiCVars.h"
+#include "RHI/Public/Device/RhiCVars.h"
 #include "Platform/Public/Window/Window.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
+#include "D3D12/Descriptors/D3D12DescriptorHeaps.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
 #include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12SwapChainLogger, "RHI.D3D12.SwapChain");
 
-D3D12SwapChain::D3D12SwapChain(D3D12Rhi& rhi, Window& window, D3D12DescriptorHeapManager& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration) :
-	m_rhi(rhi),
+D3D12SwapChain::D3D12SwapChain(D3D12Device& device, Window& window, D3D12DescriptorHeaps& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration) :
+	m_device(device),
 	m_backBufferCount(presentationConfiguration.BackBufferCount),
 	m_maximumFramesInFlight(presentationConfiguration.MaximumFramesInFlight),
 	m_window(&window),
-	m_descriptorHeapManager(&descriptorHeapManager)
+	m_descriptorHeaps(&descriptorHeapManager)
 {
 	m_buffers.resize(m_backBufferCount);
 	m_rtvHandles.resize(m_backBufferCount);
@@ -85,10 +85,10 @@ void D3D12SwapChain::Create()
 	swapChainFullsceenDesc.Windowed = true;
 
 	ComPtr<IDXGIFactory7> externalFactory;
-	const auto& presentationFactory = m_rhi.GetDxgiFactory();
+	const auto& presentationFactory = m_device.GetDxgiFactory();
 
-	const bool bFactoryUpgraded = m_rhi.TryUpgradeInterposerInterface(
-		ERhiInterposerInterfaceKind::PresentationFactory,
+	const bool bFactoryUpgraded = m_device.TryUpgradeInterposerInterface(
+		RhiInterposerInterfaceKind::PresentationFactory,
 		presentationFactory.Get(),
 		IID_PPV_ARGS(externalFactory.ReleaseAndGetAddressOf()));
 
@@ -97,7 +97,7 @@ void D3D12SwapChain::Create()
 		ComPtr<IDXGISwapChain1> externalSwapChain;
 
 		const HRESULT createResult = externalFactory->CreateSwapChainForHwnd(
-			m_rhi.GetPresentationCommandQueue(),
+			m_device.GetPresentationCommandQueue(),
 			static_cast<HWND>(GetWin32WindowHandle(*m_window)),
 			&swapChainDesc,
 			&swapChainFullsceenDesc,
@@ -108,11 +108,11 @@ void D3D12SwapChain::Create()
 		const bool bSwapChainUpgraded = bSwapChainCreated && SUCCEEDED(externalSwapChain.As(&m_externalSwapChain));
 
 		const bool bNativeSwapChainResolved = bSwapChainUpgraded
-			&& m_rhi.TryResolveNativeInterface(ERhiInterposerInterfaceKind::PresentationSurface, m_externalSwapChain.Get(), IID_PPV_ARGS(m_swapChain.ReleaseAndGetAddressOf()));
+			&& m_device.TryResolveNativeInterface(RhiInterposerInterfaceKind::PresentationSurface, m_externalSwapChain.Get(), IID_PPV_ARGS(m_swapChain.ReleaseAndGetAddressOf()));
 
 		if (bNativeSwapChainResolved)
 		{
-			m_rhi.NotifyInterposerPresentationReady(true);
+			m_device.NotifyInterposerPresentationReady(true);
 			return;
 		}
 
@@ -120,15 +120,15 @@ void D3D12SwapChain::Create()
 	}
 
 	ComPtr<IDXGISwapChain1> swapChain;
-	CHECK_D3D12(m_rhi.GetDxgiFactory()->CreateSwapChainForHwnd(
-		m_rhi.GetCommandQueue().Get(),
+	CHECK_D3D12(m_device.GetDxgiFactory()->CreateSwapChainForHwnd(
+		m_device.GetCommandQueue().Get(),
 		static_cast<HWND>(GetWin32WindowHandle(*m_window)),
 		&swapChainDesc,
 		&swapChainFullsceenDesc,
 		nullptr,
 		swapChain.ReleaseAndGetAddressOf()));
 	CHECK_D3D12(swapChain.As(&m_swapChain));
-	m_rhi.NotifyInterposerPresentationReady(false);
+	m_device.NotifyInterposerPresentationReady(false);
 }
 
 void D3D12SwapChain::Resize()
@@ -159,7 +159,7 @@ void D3D12SwapChain::AllocateHandles()
 {
 	for (UINT i = 0; i < m_backBufferCount; i++)
 	{
-		m_rtvHandles[i] = m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Allocate();
+		m_rtvHandles[i] = m_descriptorHeaps->GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Allocate();
 	}
 }
 
@@ -176,7 +176,7 @@ void D3D12SwapChain::CreateRenderTargetViews()
 		rtvDesc.Texture2D.MipSlice = 0;
 		rtvDesc.Texture2D.PlaneSlice = 0;
 
-		m_rhi.GetDevice()->CreateRenderTargetView(m_buffers[i].Get(), &rtvDesc, GetCPUHandle(i));
+		m_device.GetNativeDevice()->CreateRenderTargetView(m_buffers[i].Get(), &rtvDesc, GetCPUHandle(i));
 	}
 }
 
@@ -184,7 +184,7 @@ UINT D3D12SwapChain::GetAllowTearingFlag() const
 {
 	BOOL allowTearing = FALSE;
 
-	m_rhi.GetDxgiFactory()->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
+	m_device.GetDxgiFactory()->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
 
 	return (allowTearing == TRUE) ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
 }
@@ -208,12 +208,6 @@ RhiViewport D3D12SwapChain::GetDefaultViewport() const
 	return RhiViewport{.X = 0.0f, .Y = 0.0f, .Width = static_cast<float>(backBuffer.Width), .Height = static_cast<float>(backBuffer.Height), .MinDepth = 0.0f, .MaxDepth = 1.0f};
 }
 
-RhiRect D3D12SwapChain::GetDefaultScissorRect() const
-{
-	const D3D12_RESOURCE_DESC backBuffer = GetCurrentResource()->GetDesc();
-	return RhiRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(backBuffer.Width), .Bottom = static_cast<std::int32_t>(backBuffer.Height)};
-}
-
 void D3D12SwapChain::Present()
 {
 	const bool bVSync = CVarVSync.Get();
@@ -222,13 +216,13 @@ void D3D12SwapChain::Present()
 	if (!bVSync)
 	{
 		BOOL allowTearing = FALSE;
-		m_rhi.GetDxgiFactory()->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
+		m_device.GetDxgiFactory()->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing));
 		presentFlags = (allowTearing == TRUE) ? DXGI_PRESENT_ALLOW_TEARING : 0u;
 	}
 
 	const HRESULT result = GetPresentationInterface()->Present(presentInterval, presentFlags);
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	m_rhi.ObserveGpuCrash(result);
+	m_device.ObserveGpuCrash(result);
 	#endif
 	CHECK_D3D12(result);
 }
@@ -262,7 +256,7 @@ void D3D12SwapChain::ReleaseRenderTargetHandles() noexcept
 	{
 		if (m_rtvHandles[i].IsValid())
 		{
-			m_descriptorHeapManager->GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Free(m_rtvHandles[i]);
+			m_descriptorHeaps->GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Free(m_rtvHandles[i]);
 		}
 	}
 }

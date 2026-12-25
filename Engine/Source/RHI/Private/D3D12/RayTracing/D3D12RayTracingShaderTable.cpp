@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
 #include "D3D12/Pipeline/D3D12RayTracingPipeline.h"
 #include "D3D12/Resources/D3D12ResourceService.h"
@@ -12,8 +12,8 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12ShaderTableLogger, "RHI.D3D12.UploadBuffer");
 
-D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12ResourceService& resourceService, const RayTracingShaderTableDesc& desc) :
-	RayTracingShaderTable(desc),
+D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Device& device, D3D12ResourceService& resourceService, const RhiRayTracingShaderTableDesc& desc) :
+	RhiRayTracingShaderTable(desc),
 	m_resourceService(&resourceService)
 {
 	const auto* pipeline = dynamic_cast<const D3D12RayTracingPipeline*>(desc.Pipeline);
@@ -38,7 +38,7 @@ D3D12RayTracingShaderTable::D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12Resou
 	                                                         });
 	SetLayout(table.Regions, table.Bytes.size());
 	HRESULT mapStatus = S_OK;
-	m_allocation = rhi.GetMemoryAllocator()
+	m_allocation = device.GetMemoryAllocator()
 	                  .CreateInitializedUploadBuffer(table.Bytes, desc.DebugName != nullptr ? desc.DebugName : L"RHI_RayTracingShaderTable", D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, &mapStatus);
 	CHECK_D3D12(mapStatus);
 	if (!m_allocation)

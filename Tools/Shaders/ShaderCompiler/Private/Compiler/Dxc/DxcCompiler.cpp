@@ -1,14 +1,14 @@
-#include "Cooking/Compilation/Dxc/DxcCompiler.h"
+#include "Compiler/Dxc/DxcCompiler.h"
 
 #include "Compiler/Dxil/DxilReflectionExtractor.h"
 #include "Compiler/SpirV/SpirVDisassembler.h"
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
-#include "Cooking/Compilation/Dxc/DxcArguments.h"
-#include "Cooking/Compilation/Dxc/DxcIncludeHandler.h"
+#include "Compiler/Dxc/DxcArguments.h"
+#include "Compiler/Dxc/DxcIncludeHandler.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Verification/ShaderParameterStructVerifier.h"
+#include "Compiler/ShaderParameterStructVerifier.h"
 
 #include <algorithm>
 #include <format>

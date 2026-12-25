@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "D3D12/Commands/D3D12RecordingUploadPage.h"
+#include "D3D12/Commands/D3D12RecordingUploadAllocator.h"
 
 #include "Core/Public/Math/MathUtils.h"
 #include "D3D12/D3DX12Includes.h"
@@ -12,7 +12,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RecordingUploadLogger, "RHI.D3D12.Commands");
 
-D3D12RecordingUploadPage::D3D12RecordingUploadPage(D3D12GpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes, std::wstring debugName) :
+D3D12RecordingUploadAllocator::D3D12RecordingUploadAllocator(D3D12GpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes, std::wstring debugName) :
 	m_memoryAllocator(memoryAllocator),
 	m_capacityInBytes(capacityInBytes),
 	m_debugName(std::move(debugName))
@@ -20,7 +20,7 @@ D3D12RecordingUploadPage::D3D12RecordingUploadPage(D3D12GpuMemoryAllocator& memo
 	AddPage(capacityInBytes);
 }
 
-void D3D12RecordingUploadPage::AddPage(std::uint64_t capacityInBytes)
+void D3D12RecordingUploadAllocator::AddPage(std::uint64_t capacityInBytes)
 {
 	constexpr bool bRecordingSlotOwned = true;
 	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(capacityInBytes);
@@ -35,7 +35,7 @@ void D3D12RecordingUploadPage::AddPage(std::uint64_t capacityInBytes)
 	m_pages.push_back({std::move(allocation), base, capacityInBytes});
 }
 
-RhiGpuVirtualAddress D3D12RecordingUploadPage::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes)
+RhiGpuVirtualAddress D3D12RecordingUploadAllocator::AllocateAndCopy(const void* data, std::uint32_t sizeInBytes)
 {
 	assert(data != nullptr && sizeInBytes != 0);
 

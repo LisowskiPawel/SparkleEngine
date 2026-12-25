@@ -5,13 +5,13 @@
 
 #include <memory>
 
-class D3D12Rhi;
+class D3D12Device;
 class D3D12ResourceService;
 
-class D3D12RayTracingShaderTable final : public RayTracingShaderTable
+class D3D12RayTracingShaderTable final : public RhiRayTracingShaderTable
 {
 public:
-	D3D12RayTracingShaderTable(D3D12Rhi& rhi, D3D12ResourceService& resourceService, const RayTracingShaderTableDesc& desc);
+	D3D12RayTracingShaderTable(D3D12Device& device, D3D12ResourceService& resourceService, const RhiRayTracingShaderTableDesc& desc);
 	~D3D12RayTracingShaderTable() noexcept override;
 
 	RhiResourceHandle GetResource() const noexcept override { return RhiResourceHandle{m_allocation->Resource.Get()}; }

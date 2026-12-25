@@ -10,17 +10,17 @@
 #include <vector>
 
 class D3D12GpuMemoryAllocator;
-class D3D12Rhi;
+class D3D12Device;
 struct D3D12GpuAllocationRecord;
-struct D3D12GpuHeapRecord;
+struct D3D12GpuMemoryBlockRecord;
 
 class D3D12ResourceService final : public RhiResourceService
 {
 public:
-	D3D12ResourceService(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
+	D3D12ResourceService(D3D12Device& device, D3D12GpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
 
-	RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
-	RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
+	RhiOwnedResourceHandle CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
+	RhiOwnedResourceHandle CreateBufferResource(const RhiBufferResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName) override;
 	bool WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept override;
 	void ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept override;
 	RhiResourceHandle GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept override;
@@ -47,11 +47,11 @@ private:
 
 	void CollectCrashDiagnosticsOnce() noexcept;
 
-	D3D12Rhi& m_rhi;
+	D3D12Device& m_device;
 	D3D12GpuMemoryAllocator& m_memoryAllocator;
 	const RhiCapabilities& m_capabilities;
 	// Aliased resources reference their memory block, so the blocks must be destroyed last.
-	std::vector<std::unique_ptr<D3D12GpuHeapRecord>> m_pendingOwnedMemoryBlockReleases;
+	std::vector<std::unique_ptr<D3D12GpuMemoryBlockRecord>> m_pendingOwnedMemoryBlockReleases;
 	std::vector<std::unique_ptr<D3D12GpuAllocationRecord>> m_pendingOwnedResourceReleases;
 	bool m_bCrashDiagnosticsCollected = false;
 };

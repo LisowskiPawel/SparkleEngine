@@ -1,0 +1,39 @@
+// Holds a shared lock on one output directory and maps the files inside it.
+
+#include "Core/Public/Files/DirectoryReadLock.h"
+
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Strings/StringUtils.h"
+#include "Files/DirectoryLock.h"
+
+#include <format>
+
+namespace Files
+{
+	DirectoryReadLock::DirectoryReadLock(const std::filesystem::path& root, std::stop_token stop) :
+		m_directory(std::make_unique<DirectoryLock>(root, DirectoryLockAccess::Read)),
+		m_stop(stop)
+	{
+	}
+
+	DirectoryReadLock::~DirectoryReadLock() = default;
+
+	bool DirectoryReadLock::Contains(const std::filesystem::path& path) const
+	{
+		return m_directory->Contains(path);
+	}
+
+	MappedFile DirectoryReadLock::Map(const std::filesystem::path& path) const
+	{
+		if (m_stop.stop_requested())
+		{
+			throw Diagnostics::Error("File read cancelled.");
+		}
+		if (!Contains(path))
+		{
+			throw Diagnostics::Error(std::format("File '{}' is outside its locked directory.", Strings::ToNarrow(path.native())));
+		}
+
+		return MappedFile(path);
+	}
+}

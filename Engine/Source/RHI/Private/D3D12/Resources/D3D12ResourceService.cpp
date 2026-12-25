@@ -1,12 +1,12 @@
 #include "D3D12/Resources/D3D12ResourceService.h"
 
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Device/D3D12Rhi.h"
+#include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
+#include "Diagnostics/RhiDiagnosticMessage.h"
 #include "Core/Public/Diagnostics/Logger.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
 #include <algorithm>
 #include <cstring>
@@ -14,16 +14,16 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogD3D12Diagnostics, "RHI.D3D12.Diagnostics");
 
-D3D12ResourceService::D3D12ResourceService(D3D12Rhi& rhi, D3D12GpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
-	m_rhi(rhi),
+D3D12ResourceService::D3D12ResourceService(D3D12Device& device, D3D12GpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
+	m_device(device),
 	m_memoryAllocator(memoryAllocator),
 	m_capabilities(capabilities)
 {
 }
 
-RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
+RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
-	if (!RhiContract::IsTextureResourceDescUsable(m_capabilities, desc))
+	if (!RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc))
 	{
 		return {};
 	}
@@ -34,7 +34,7 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateTextureResource(const RhiText
 	return {m_memoryAllocator.CreateResource(resourceDesc, resourceState, residencyClass, resourceName).release()};
 }
 
-RhiOwnedResourceHandle D3D12ResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, ResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
+RhiOwnedResourceHandle D3D12ResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	if (desc.SizeInBytes == 0)
 	{
@@ -104,13 +104,13 @@ void D3D12ResourceService::DrainCompletedResourceReleases() noexcept
 	std::array<std::uint64_t, RhiQueueTypeCount> completedValues{};
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		completedValues[queueIndex] = m_rhi.GetCompletedSubmissionValue(static_cast<ERhiQueueType>(queueIndex));
+		completedValues[queueIndex] = m_device.GetCompletedSubmissionValue(static_cast<RhiQueueType>(queueIndex));
 	}
 
 	std::erase_if(m_pendingOwnedResourceReleases, [&completedValues](const std::unique_ptr<D3D12GpuAllocationRecord>& resource) { return resource->RecordingLifetime.CanRetire(completedValues); });
 	std::erase_if(
 		m_pendingOwnedMemoryBlockReleases,
-		[&completedValues](const std::unique_ptr<D3D12GpuHeapRecord>& heap) { return heap->AliasingResourceCount == 0 && heap->RecordingLifetime.CanRetire(completedValues); });
+		[&completedValues](const std::unique_ptr<D3D12GpuMemoryBlockRecord>& heap) { return heap->AliasingResourceCount == 0 && heap->RecordingLifetime.CanRetire(completedValues); });
 }
 
 RhiResourceHandle D3D12ResourceService::GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept
@@ -126,7 +126,7 @@ RhiGpuVirtualAddress D3D12ResourceService::GetAccelerationStructureAddress(RhiOw
 
 RhiResourceAllocationInfo D3D12ResourceService::GetAllocationInfo(const D3D12_RESOURCE_DESC& desc) const noexcept
 {
-	const D3D12_RESOURCE_ALLOCATION_INFO info = m_rhi.GetDevice()->GetResourceAllocationInfo(0, 1, &desc);
+	const D3D12_RESOURCE_ALLOCATION_INFO info = m_device.GetNativeDevice()->GetResourceAllocationInfo(0, 1, &desc);
 	return {.SizeInBytes = info.SizeInBytes, .Alignment = info.Alignment};
 }
 
@@ -150,12 +150,12 @@ RhiOwnedMemoryBlockHandle D3D12ResourceService::CreateTransientMemoryBlock(RhiTr
 	}
 
 	const std::wstring_view heapName = debugName.empty() ? L"TransientMemoryBlock" : debugName;
-	return {m_memoryAllocator.CreateTransientHeap(pool, sizeInBytes, alignment, heapName).release()};
+	return {m_memoryAllocator.CreateTransientMemoryBlock(pool, sizeInBytes, alignment, heapName).release()};
 }
 
 void D3D12ResourceService::ReleaseTransientMemoryBlock(RhiOwnedMemoryBlockHandle memoryBlock) noexcept
 {
-	std::unique_ptr<D3D12GpuHeapRecord> ownedMemoryBlock(GetD3D12GpuHeapRecord(memoryBlock));
+	std::unique_ptr<D3D12GpuMemoryBlockRecord> ownedMemoryBlock(GetD3D12GpuMemoryBlockRecord(memoryBlock));
 	if (ownedMemoryBlock == nullptr)
 	{
 		return;
@@ -171,8 +171,8 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateAliasingTextureResource(
 	const RhiTransientTextureAllocationDesc& desc,
 	std::wstring_view debugName)
 {
-	D3D12GpuHeapRecord* const ownedMemoryBlock = GetD3D12GpuHeapRecord(memoryBlock);
-	const bool bUsableTexture = RhiContract::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
+	D3D12GpuMemoryBlockRecord* const ownedMemoryBlock = GetD3D12GpuMemoryBlockRecord(memoryBlock);
+	const bool bUsableTexture = RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc.ResourceDesc);
 	if (ownedMemoryBlock == nullptr || !bUsableTexture)
 	{
 		return {};
@@ -192,7 +192,7 @@ RhiOwnedResourceHandle D3D12ResourceService::CreateAliasingBufferResource(
 	const RhiTransientBufferAllocationDesc& desc,
 	std::wstring_view debugName)
 {
-	D3D12GpuHeapRecord* const ownedMemoryBlock = GetD3D12GpuHeapRecord(memoryBlock);
+	D3D12GpuMemoryBlockRecord* const ownedMemoryBlock = GetD3D12GpuMemoryBlockRecord(memoryBlock);
 	if (ownedMemoryBlock == nullptr)
 	{
 		return {};
@@ -212,16 +212,16 @@ bool D3D12ResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) c
 
 void D3D12ResourceService::CollectCrashDiagnosticsOnce() noexcept
 {
-	if (m_bCrashDiagnosticsCollected || !m_rhi.SupportsCrashDiagnostics())
+	if (m_bCrashDiagnosticsCollected || !m_device.SupportsCrashDiagnostics())
 	{
 		return;
 	}
 
 	m_bCrashDiagnosticsCollected = true;
-	m_rhi.CollectCrashDiagnostics();
+	m_device.CollectCrashDiagnostics();
 
 	RhiDiagnosticMessage message{};
-	while (m_rhi.TryPopDebugMessage(message))
+	while (m_device.TryPopDebugMessage(message))
 	{
 		SPDLOG_LOGGER_WARN(LogD3D12Diagnostics, "{}", message.Text);
 	}

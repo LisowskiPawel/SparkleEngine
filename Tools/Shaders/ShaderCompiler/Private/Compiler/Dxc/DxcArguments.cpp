@@ -1,4 +1,4 @@
-#include "Cooking/Compilation/Dxc/DxcArguments.h"
+#include "Compiler/Dxc/DxcArguments.h"
 
 #include "Compiler/ShaderCompileJob.h"
 #include "Cooking/ShaderCookSettings.h"

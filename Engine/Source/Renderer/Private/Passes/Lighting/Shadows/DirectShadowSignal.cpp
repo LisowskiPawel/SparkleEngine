@@ -5,7 +5,7 @@
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalShader.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalResources.h"
-#include "Passes/Lighting/Shadows/DirectShadowControls.h"
+#include "Passes/Lighting/Shadows/DirectShadowCVars.h"
 #include "Passes/Lighting/Shadows/RayTracedShadowPassData.h"
 #include "Passes/RayTracing/RayTracingMaterialPass.h"
 #include "Passes/SceneShaderParameters.h"
@@ -27,7 +27,7 @@ template <typename TShader> static auto& BuildDirectShadowSignalParameters(Frame
 	return parameters;
 }
 
-void AddDirectShadowSignalPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+void AddDirectShadowSignalPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
 	CreateDirectShadowSignalResources(graph, sceneExtent, resources);
 	if (!IsDirectShadowsActive())

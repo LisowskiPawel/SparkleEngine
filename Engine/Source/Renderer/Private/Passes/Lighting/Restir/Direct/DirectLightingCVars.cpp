@@ -1,5 +1,5 @@
 #include "PCH.h"
-#include "Passes/Lighting/Direct/DirectLightingControls.h"
+#include "Passes/Lighting/Restir/Direct/DirectLightingCVars.h"
 
 #include "Core/Public/Console/CVar.h"
 #include "Core/Public/Hash/FnvHash.h"
@@ -10,7 +10,7 @@ static ConsoleVariable<bool> CVarDirectDiffuse("r.Lighting.Direct.Diffuse", true
 static ConsoleVariable<bool> CVarDirectSpecular("r.Lighting.Direct.Specular", true, "Evaluate direct specular lighting.");
 static ConsoleVariable<bool> CVarDirectSubsurface("r.Lighting.Direct.Subsurface", true, "Evaluate direct subsurface lighting.");
 
-bool IsDirectLightingAdmitted() noexcept
+bool IsDirectLightingEnabled() noexcept
 {
 	return CVarDirectDiffuse.Get() || CVarDirectSpecular.Get() || CVarDirectSubsurface.Get();
 }

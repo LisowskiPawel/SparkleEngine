@@ -11,15 +11,15 @@
 
 class D3D12GpuMemoryAllocator;
 
-class D3D12RecordingUploadPage final
+class D3D12RecordingUploadAllocator final
 {
 public:
-	D3D12RecordingUploadPage(D3D12GpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes, std::wstring debugName);
-	~D3D12RecordingUploadPage() noexcept = default;
-	D3D12RecordingUploadPage(const D3D12RecordingUploadPage&) = delete;
-	D3D12RecordingUploadPage& operator=(const D3D12RecordingUploadPage&) = delete;
-	D3D12RecordingUploadPage(D3D12RecordingUploadPage&&) = delete;
-	D3D12RecordingUploadPage& operator=(D3D12RecordingUploadPage&&) = delete;
+	D3D12RecordingUploadAllocator(D3D12GpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes, std::wstring debugName);
+	~D3D12RecordingUploadAllocator() noexcept = default;
+	D3D12RecordingUploadAllocator(const D3D12RecordingUploadAllocator&) = delete;
+	D3D12RecordingUploadAllocator& operator=(const D3D12RecordingUploadAllocator&) = delete;
+	D3D12RecordingUploadAllocator(D3D12RecordingUploadAllocator&&) = delete;
+	D3D12RecordingUploadAllocator& operator=(D3D12RecordingUploadAllocator&&) = delete;
 
 	void Reset() noexcept { m_cursor = {}; }
 

@@ -1,6 +1,9 @@
 #pragma once
 
 #include "RHI/Public/Core/RhiCapabilities.h"
+#include "RHI/Public/Interop/RhiNativeHandles.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
+#include "RHI/Public/Resources/RhiResourceView.h"
 #include "RHI/Public/RHIAPI.h"
 
 #include <cstdint>
@@ -8,59 +11,63 @@
 
 class RhiCaptureService;
 class RhiDescriptorService;
-class RhiDiagnostics;
-class RhiInteropService;
 class RhiImGuiRenderer;
-class RhiPipelineService;
+class RhiBindingLayout;
+class RhiPipeline;
 class RhiPresentationService;
+class RhiRayTracingPipeline;
 class RhiRayTracingService;
 class RhiResourceService;
 class RhiUploadService;
+struct RhiBindingLayoutDesc;
+struct RhiComputePipelineDesc;
+struct RhiGraphicsPipelineDesc;
+struct RhiRayTracingPipelineDesc;
 
-class SPARKLE_RHI_API RenderHardwareInterface
+class SPARKLE_RHI_API DynamicRhi
 {
 public:
-	virtual ~RenderHardwareInterface() noexcept;
+	virtual ~DynamicRhi() noexcept;
 
-	RenderHardwareInterface(const RenderHardwareInterface&) = delete;
-	RenderHardwareInterface& operator=(const RenderHardwareInterface&) = delete;
-	RenderHardwareInterface(RenderHardwareInterface&&) = delete;
-	RenderHardwareInterface& operator=(RenderHardwareInterface&&) = delete;
+	DynamicRhi(const DynamicRhi&) = delete;
+	DynamicRhi& operator=(const DynamicRhi&) = delete;
+	DynamicRhi(DynamicRhi&&) = delete;
+	DynamicRhi& operator=(DynamicRhi&&) = delete;
 
 	const RhiCapabilities& GetCapabilities() const noexcept { return m_capabilities; }
 	virtual std::uint32_t GetCurrentFrameIndex() const noexcept = 0;
+
+	virtual std::unique_ptr<RhiBindingLayout> CreateBindingLayout(const RhiBindingLayoutDesc& desc) = 0;
+	virtual std::unique_ptr<RhiPipeline> CreateGraphicsPipeline(const RhiGraphicsPipelineDesc& desc) = 0;
+	virtual std::unique_ptr<RhiPipeline> CreateComputePipeline(const RhiComputePipelineDesc& desc) = 0;
+	virtual std::unique_ptr<RhiRayTracingPipeline> CreateRayTracingPipeline(const RhiRayTracingPipelineDesc& desc) = 0;
 
 	RhiResourceService& GetResourceService() noexcept { return *m_resourceService; }
 	const RhiResourceService& GetResourceService() const noexcept { return *m_resourceService; }
 	RhiDescriptorService& GetDescriptorService() noexcept { return *m_descriptorService; }
 	const RhiDescriptorService& GetDescriptorService() const noexcept { return *m_descriptorService; }
-	RhiPipelineService& GetPipelineService() noexcept { return *m_pipelineService; }
 	RhiUploadService& GetUploadService() noexcept { return *m_uploadService; }
 	const RhiUploadService& GetUploadService() const noexcept { return *m_uploadService; }
-	RhiRayTracingService& GetRayTracingService() noexcept { return *m_rayTracingServices; }
-	const RhiRayTracingService& GetRayTracingService() const noexcept { return *m_rayTracingServices; }
-	RhiInteropService& GetInteropService() noexcept { return *m_interopService; }
-	const RhiInteropService& GetInteropService() const noexcept { return *m_interopService; }
+	RhiRayTracingService& GetRayTracingService() noexcept { return *m_rayTracingService; }
+	const RhiRayTracingService& GetRayTracingService() const noexcept { return *m_rayTracingService; }
+	RhiNativeDeviceQueueInterop GetNativeDeviceQueue() const noexcept { return m_nativeDeviceQueue; }
+	NativeTextureViewInfo GetNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept;
 	RhiCaptureService& GetCaptureService() noexcept { return *m_captureService; }
-	RhiDiagnostics& GetDiagnostics() noexcept { return *m_diagnostics; }
-	const RhiDiagnostics& GetDiagnostics() const noexcept { return *m_diagnostics; }
 	RhiPresentationService& GetPresentationService() noexcept { return *m_presentationService; }
 	const RhiPresentationService& GetPresentationService() const noexcept { return *m_presentationService; }
-	RhiImGuiRenderer& GetImGuiRenderer() noexcept { return *m_imguiBackend; }
+	RhiImGuiRenderer& GetImGuiRenderer() noexcept { return *m_imguiRenderer; }
 
 protected:
-	RenderHardwareInterface() noexcept;
+	DynamicRhi() noexcept;
 
 	RhiCapabilities m_capabilities;
+	RhiNativeDeviceQueueInterop m_nativeDeviceQueue;
 	// Native services are destroyed before the resource and descriptor owners they borrow.
 	std::unique_ptr<RhiResourceService> m_resourceService;
 	std::unique_ptr<RhiDescriptorService> m_descriptorService;
 	std::unique_ptr<RhiUploadService> m_uploadService;
-	std::unique_ptr<RhiPipelineService> m_pipelineService;
-	std::unique_ptr<RhiRayTracingService> m_rayTracingServices;
-	std::unique_ptr<RhiInteropService> m_interopService;
+	std::unique_ptr<RhiRayTracingService> m_rayTracingService;
 	std::unique_ptr<RhiPresentationService> m_presentationService;
 	std::unique_ptr<RhiCaptureService> m_captureService;
-	std::unique_ptr<RhiDiagnostics> m_diagnostics;
-	std::unique_ptr<RhiImGuiRenderer> m_imguiBackend;
+	std::unique_ptr<RhiImGuiRenderer> m_imguiRenderer;
 };

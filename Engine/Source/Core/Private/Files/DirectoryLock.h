@@ -1,3 +1,5 @@
+// Owns the cross-process lock of one output directory and its interrupted-write marker.
+
 #pragma once
 
 #include <Windows.h>
@@ -8,17 +10,17 @@
 
 namespace Files
 {
-	enum class PublicationAccess : std::uint8_t
+	enum class DirectoryLockAccess : std::uint8_t
 	{
 		Read,
 		Write
 	};
 
-	// Owns the cross-process lock of one output directory. A marker left by an interrupted writer rejects later owners.
-	class PublicationDirectory final
+	// A marker left by an interrupted writer rejects later owners.
+	class DirectoryLock final
 	{
 	public:
-		PublicationDirectory(const std::filesystem::path& root, PublicationAccess access);
+		DirectoryLock(const std::filesystem::path& root, DirectoryLockAccess access);
 
 		const std::filesystem::path& GetRoot() const noexcept { return m_root; }
 
