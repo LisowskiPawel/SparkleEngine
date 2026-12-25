@@ -1,3 +1,5 @@
+// A material as the shaders read it.
+
 #pragma once
 
 #include "ShaderData/MaterialTextureMappingData.h"

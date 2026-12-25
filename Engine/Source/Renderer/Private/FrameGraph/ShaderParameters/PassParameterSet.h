@@ -2,7 +2,7 @@
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/ShaderParameters/PassParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <cstdint>
 #include <string_view>
@@ -29,12 +29,12 @@ using PassParameterBinding = std::variant<std::monostate, FrameGraphResourceHand
 class PassParameterSet final
 {
 public:
-	explicit PassParameterSet(const PassParameterLayout& layout);
-	PassParameterSet(const PassParameterLayout&& layout) = delete;
+	explicit PassParameterSet(const ShaderParameterLayout& layout);
+	PassParameterSet(const ShaderParameterLayout&& layout) = delete;
 
 	void ClearBindings() noexcept;
 
-	const PassParameterLayout& GetLayout() const noexcept { return m_layout; }
+	const ShaderParameterLayout& GetLayout() const noexcept { return m_layout; }
 
 	const std::vector<PassParameterBinding>& GetBindings() const noexcept { return m_bindings; }
 
@@ -46,6 +46,6 @@ public:
 	[[noreturn]] void ReportMissingBindings() const noexcept;
 
 private:
-	const PassParameterLayout& m_layout;
+	const ShaderParameterLayout& m_layout;
 	std::vector<PassParameterBinding> m_bindings;
 };

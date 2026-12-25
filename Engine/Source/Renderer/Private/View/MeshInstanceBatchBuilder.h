@@ -12,11 +12,11 @@ class MeshInstanceBatchBuilder final
 public:
 	void Build(
 		std::span<const PreparedRenderPrimitive> primitives,
-		std::span<const RenderMaterialClassification> visibility,
+		std::span<const RenderPrimitiveViewRelevance> visibility,
 		MeshInstanceBatchBuildResult& result);
 
 private:
-	void CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderMaterialClassification> visibility);
+	void CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderPrimitiveViewRelevance> visibility);
 
 	std::vector<std::size_t> m_candidates;
 };

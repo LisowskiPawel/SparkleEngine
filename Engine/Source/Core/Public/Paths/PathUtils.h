@@ -1,3 +1,5 @@
+// Path operations shared across modules: canonical form, containment under a root and comparison keys.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,25 +1,25 @@
 #include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "CVars/RendererCVars.h"
+#include "FrameGraph/Execution/FrameGraphExecutionSettings.h"
 
 #include <format>
 
-PassExecutionDiagnostics::PassExecutionDiagnostics(RhiCommandList& commands, std::string_view passScopeLabel, EFrameGraphPassKind passKind) noexcept :
+PassExecutionDiagnostics::PassExecutionDiagnostics(RhiCommandList& commands, std::string_view passScopeLabel, FrameGraphPassKind passKind) noexcept :
 	m_commands(commands),
 	m_passScopeLabel(passScopeLabel),
 	m_passColor(GetPassEventColor(passKind))
 {
 }
 
-ScopedGpuScope PassExecutionDiagnostics::BeginPassGpuScope() noexcept
+ScopedGpuEvent PassExecutionDiagnostics::BeginPassGpuScope() noexcept
 {
-	return ScopedGpuScope(m_commands, m_passScopeLabel, m_passColor);
+	return ScopedGpuEvent(m_commands, m_passScopeLabel, m_passColor);
 }
 
-ScopedGpuScope PassExecutionDiagnostics::BeginGpuScope(std::string_view label) noexcept
+ScopedGpuEvent PassExecutionDiagnostics::BeginGpuScope(std::string_view label) noexcept
 {
-	return EmitsDetailedMarkers(m_commands) ? ScopedGpuScope(m_commands, std::format("{}/{}", m_passScopeLabel, label), m_passColor) : ScopedGpuScope{};
+	return EmitsDetailedMarkers(m_commands) ? ScopedGpuEvent(m_commands, std::format("{}/{}", m_passScopeLabel, label), m_passColor) : ScopedGpuEvent{};
 }
 
 bool PassExecutionDiagnostics::EmitsDetailedMarkers(const RhiCommandList& commands) noexcept
@@ -27,23 +27,23 @@ bool PassExecutionDiagnostics::EmitsDetailedMarkers(const RhiCommandList& comman
 	return CVarRendererDiagnosticMarkerVerbosity.Get() == RendererDiagnosticMarkerVerbosity::Detailed && commands.SupportsDiagnosticScopes();
 }
 
-RhiDiagnosticLabelColor PassExecutionDiagnostics::GetPassEventColor(EFrameGraphPassKind passKind) noexcept
+RhiDiagnosticLabelColor PassExecutionDiagnostics::GetPassEventColor(FrameGraphPassKind passKind) noexcept
 {
 	switch (passKind)
 	{
-		case EFrameGraphPassKind::Raster:
+		case FrameGraphPassKind::Raster:
 			return RhiDiagnosticLabelColor{.Red = 76, .Green = 148, .Blue = 255, .Alpha = 255};
 
-		case EFrameGraphPassKind::Compute:
+		case FrameGraphPassKind::Compute:
 			return RhiDiagnosticLabelColor{.Red = 255, .Green = 162, .Blue = 76, .Alpha = 255};
 
-		case EFrameGraphPassKind::RayTracing:
+		case FrameGraphPassKind::RayTracing:
 			return RhiDiagnosticLabelColor{.Red = 238, .Green = 112, .Blue = 214, .Alpha = 255};
 
-		case EFrameGraphPassKind::Transfer:
+		case FrameGraphPassKind::Transfer:
 			return RhiDiagnosticLabelColor{.Red = 115, .Green = 204, .Blue = 122, .Alpha = 255};
 
-		case EFrameGraphPassKind::ExternalProvider:
+		case FrameGraphPassKind::ExternalProvider:
 			return RhiDiagnosticLabelColor{.Red = 186, .Green = 128, .Blue = 255, .Alpha = 255};
 
 		default:

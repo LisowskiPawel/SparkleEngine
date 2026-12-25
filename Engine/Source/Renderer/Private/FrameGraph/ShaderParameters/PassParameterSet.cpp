@@ -8,7 +8,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_passParameterSetLogger, "Renderer.PassParameters");
 
-PassParameterSet::PassParameterSet(const PassParameterLayout& layout) :
+PassParameterSet::PassParameterSet(const ShaderParameterLayout& layout) :
 	m_layout(layout),
 	m_bindings(layout.GetParameterCount())
 {

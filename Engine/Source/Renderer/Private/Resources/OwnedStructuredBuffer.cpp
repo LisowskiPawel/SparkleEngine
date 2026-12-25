@@ -1,3 +1,5 @@
+// A GPU table the renderer fills from the CPU and releases with its owner.
+
 #include "PCH.h"
 #include "Resources/OwnedStructuredBuffer.h"
 

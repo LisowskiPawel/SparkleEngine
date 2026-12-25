@@ -1,9 +1,10 @@
+// Holds the constant surface properties of one material.
+
 #pragma once
 
-#include "Assets/Public/Cooked/AlphaMode.h"
+#include "Assets/Public/Scene/Materials/AlphaMode.h"
 
 #include <DirectXMath.h>
-#include <cstdint>
 
 namespace Assets
 {
@@ -18,6 +19,6 @@ namespace Assets
 		float subsurfaceStrength = 0.0f;
 		float alphaCutoff = 0.5f;
 		DirectX::XMFLOAT3 emissiveColor = {0.0f, 0.0f, 0.0f};
-		std::uint32_t doubleSided = 0;
+		bool bDoubleSided = false;
 	};
 }

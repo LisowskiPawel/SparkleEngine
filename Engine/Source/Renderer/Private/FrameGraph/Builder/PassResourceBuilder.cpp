@@ -1,5 +1,5 @@
 #include "FrameGraph/Builder/PassResourceBuilder.h"
-#include "FrameGraph/FrameGraphRasterPass.h"
+#include "FrameGraph/FrameGraphRenderTargetBindings.h"
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cassert>
@@ -37,7 +37,7 @@ void PassResourceBuilder::DeclareUsage(FrameGraphResourceHandle handle, Resource
 	m_declarations.push_back(PassResourceDeclaration{.handle = handle, .usage = usage, .label = std::string(label)});
 }
 
-void PassResourceBuilder::DeclareRasterAttachments(const FrameGraphRasterPass& pass)
+void PassResourceBuilder::DeclareRasterAttachments(const FrameGraphRenderTargetBindings& pass)
 {
 	if (pass.ColorCount > pass.Colors.size())
 	{

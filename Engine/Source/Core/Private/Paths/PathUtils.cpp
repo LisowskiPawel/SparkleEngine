@@ -1,3 +1,5 @@
+// Path operations shared across modules: canonical form, containment under a root and comparison keys.
+
 #include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
@@ -18,9 +20,10 @@ namespace Paths
 		{
 			return std::nullopt;
 		}
+
 		// The relative path is empty after an error or when the paths have different roots.
 		std::error_code error;
-		auto relativePath = std::filesystem::relative(path, root, error);
+		std::filesystem::path relativePath = std::filesystem::relative(path, root, error);
 		const bool bContained = !relativePath.empty() && *relativePath.begin() != "..";
 		return bContained ? std::optional(std::move(relativePath)) : std::nullopt;
 	}
@@ -32,9 +35,9 @@ namespace Paths
 			return {};
 		}
 
-		auto normalized = std::filesystem::absolute(path);
+		std::filesystem::path normalized = std::filesystem::absolute(path);
 		std::error_code error;
-		auto canonical = std::filesystem::weakly_canonical(normalized, error);
+		const std::filesystem::path canonical = std::filesystem::weakly_canonical(normalized, error);
 		return error ? normalized.make_preferred() : canonical;
 	}
 

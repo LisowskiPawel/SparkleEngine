@@ -1,3 +1,5 @@
+// How a material's textures are addressed and mapped, as the shaders read it.
+
 #pragma once
 
 #include <DirectXMath.h>

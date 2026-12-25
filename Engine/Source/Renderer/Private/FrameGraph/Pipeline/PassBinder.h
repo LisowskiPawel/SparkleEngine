@@ -5,9 +5,9 @@
 #include <cstdint>
 
 class RhiCommandList;
-class FrameGraphResourceCommands;
+class FrameGraphPassResources;
 class PassParameterSet;
 
-enum class ERhiBindPoint : std::uint8_t;
+enum class RhiBindPoint : std::uint8_t;
 
-void BindPassParameters(RhiCommandList& commandList, const FrameGraphResourceCommands& resources, const RhiBindingLayout& layout, const PassParameterSet& parameterSet, ERhiBindPoint domain);
+void BindPassParameters(RhiCommandList& commandList, const FrameGraphPassResources& resources, const RhiBindingLayout& layout, const PassParameterSet& parameterSet, RhiBindPoint domain);

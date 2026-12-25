@@ -1,4 +1,6 @@
-﻿#include "PCH.h"
+// DLSS Super Resolution as a pass of the frame's render graph.
+
+#include "PCH.h"
 #include "Streamline/NvidiaDlssUpscale.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -39,7 +41,7 @@ void AddNvidiaDlssUpscalePass(FrameGraph& graph, RenderViewportExtent renderExte
 
 	graph.AddPass(
 		"Upscaler",
-		EFrameGraphPassKind::ExternalProvider,
+		FrameGraphPassKind::ExternalProvider,
 		[textures](PassResourceBuilder& resources) { DeclareStreamlineTextures(resources, textures); },
 		[provider, textures, outputExtent](PassCommandContext& context)
 		{

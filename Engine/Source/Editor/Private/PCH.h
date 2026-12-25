@@ -1,3 +1,5 @@
+// Headers the editor module precompiles because most of its sources need them.
+
 #pragma once
 
 #define NOMINMAX

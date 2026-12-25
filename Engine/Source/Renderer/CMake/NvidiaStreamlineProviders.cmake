@@ -1,3 +1,5 @@
+# Keeps the NVIDIA Streamline integration a separately built part of the renderer, together with the runtime files it must ship.
+
 sparkle_take_module_sources(sources streamline_sources "/Private/Streamline/")
 add_library(StreamlineProviders STATIC ${streamline_sources})
 sparkle_configure_native_target(StreamlineProviders)

@@ -1,6 +1,6 @@
 #include "View/MeshInstanceBatchBuilder.h"
 
-#include "CVars/RendererCVars.h"
+#include "View/MeshInstanceBatchSettings.h"
 #include "Scene/Preparation/RenderPrimitivePreparation.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
@@ -10,7 +10,7 @@
 
 struct MeshBatchKey final
 {
-	RenderMaterialClassification Classification;
+	RenderPrimitiveViewRelevance Classification;
 	std::uint64_t MaterialGeneration;
 	std::uint32_t MaterialIndex;
 	GpuMeshHandle Mesh;
@@ -21,7 +21,7 @@ struct MeshBatchKey final
 	auto operator<=>(const MeshBatchKey&) const noexcept = default;
 };
 
-static MeshBatchKey MakeBatchKey(const PreparedRenderPrimitive& primitive, RenderMaterialClassification classification) noexcept
+static MeshBatchKey MakeBatchKey(const PreparedRenderPrimitive& primitive, RenderPrimitiveViewRelevance classification) noexcept
 {
 	const auto& draw = primitive.Draw;
 	return {
@@ -63,7 +63,7 @@ static void AppendBatch(
 		});
 }
 
-void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderMaterialClassification> visibility)
+void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderPrimitiveViewRelevance> visibility)
 {
 	m_candidates.clear();
 	m_candidates.reserve(primitives.size());
@@ -72,7 +72,7 @@ void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderP
 	{
 		const auto& primitive = primitives[index];
 		const bool bDrawable = primitive.Draw.Geometry.Mesh && primitive.Material;
-		if (visibility[index] != RenderMaterialClassification::Rejected && bDrawable)
+		if (visibility[index] != RenderPrimitiveViewRelevance::Rejected && bDrawable)
 		{
 			m_candidates.push_back(index);
 		}
@@ -81,7 +81,7 @@ void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderP
 
 void MeshInstanceBatchBuilder::Build(
 	std::span<const PreparedRenderPrimitive> primitives,
-	std::span<const RenderMaterialClassification> visibility,
+	std::span<const RenderPrimitiveViewRelevance> visibility,
 	MeshInstanceBatchBuildResult& result)
 {
 	result.RasterInstanceSlots.clear();

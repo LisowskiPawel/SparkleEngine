@@ -1,3 +1,5 @@
+// Mesh instances and their skinning as the shaders read them.
+
 #pragma once
 
 #include <DirectXMath.h>

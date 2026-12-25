@@ -1,3 +1,4 @@
+# The build rules every native entry point shares once its project is declared.
 include("${CMAKE_CURRENT_LIST_DIR}/../Build/Profiles.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/../Build/NativeTargets.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/Features.cmake")

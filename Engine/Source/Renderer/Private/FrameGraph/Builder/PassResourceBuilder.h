@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-struct FrameGraphRasterPass;
+struct FrameGraphRenderTargetBindings;
 
 class PassResourceBuilder final
 {
@@ -22,7 +22,7 @@ public:
 	PassResourceBuilder& operator=(PassResourceBuilder&&) = delete;
 
 	void DeclareUsage(FrameGraphResourceHandle handle, ResourceUsage usage, std::string_view label) noexcept;
-	void DeclareRasterAttachments(const FrameGraphRasterPass& pass);
+	void DeclareRasterAttachments(const FrameGraphRenderTargetBindings& pass);
 	void DeclareParameterUsages(const PassParameterSet& parameterSet) noexcept;
 
 private:

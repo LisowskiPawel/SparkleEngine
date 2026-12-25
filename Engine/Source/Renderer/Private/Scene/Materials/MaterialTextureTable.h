@@ -8,7 +8,7 @@
 #include "RHI/Public/Resources/RhiResourceView.h"
 
 class RhiBindingSet;
-class RenderHardwareInterface;
+class DynamicRhi;
 
 class MaterialTextureTable final
 {
@@ -20,7 +20,7 @@ public:
 	MaterialTextureTable(const MaterialTextureTable&) = delete;
 	MaterialTextureTable& operator=(const MaterialTextureTable&) = delete;
 	std::uint32_t GetOrAddTextureIndex(RhiResourceViewHandle textureView);
-	void BuildBindingSet(RenderHardwareInterface& renderHardwareInterface);
+	void BuildBindingSet(DynamicRhi& rhi);
 
 	RhiDescriptorTableHandle GetTableBinding() const noexcept;
 

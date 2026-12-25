@@ -1,3 +1,5 @@
+// Small numeric operations shared across modules: integer rounding, alignment and the identity transform.
+
 #include "Core/Public/Math/MathUtils.h"
 
 #include <cassert>

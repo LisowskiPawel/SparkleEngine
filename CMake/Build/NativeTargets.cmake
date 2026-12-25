@@ -1,3 +1,4 @@
+# Build rules common to every native Sparkle target: the compiler contract and how a module gathers its sources.
 foreach(language IN ITEMS C CXX)
     set(compiler "${CMAKE_${language}_COMPILER_ID}/${CMAKE_${language}_COMPILER_FRONTEND_VARIANT}/${CMAKE_${language}_COMPILER_ARCHITECTURE_ID}")
     if (NOT compiler STREQUAL "Clang/MSVC/x64")

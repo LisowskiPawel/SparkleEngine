@@ -1,3 +1,5 @@
+// The headers precompiled for every Core source file, limited to what most of them need.
+
 #pragma once
 
 #include <cstdint>

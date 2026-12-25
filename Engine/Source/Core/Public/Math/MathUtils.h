@@ -1,3 +1,5 @@
+// Small numeric operations shared across modules: integer rounding, alignment and the identity transform.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

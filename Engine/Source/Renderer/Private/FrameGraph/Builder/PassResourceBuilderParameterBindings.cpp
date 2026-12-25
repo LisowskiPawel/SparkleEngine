@@ -2,7 +2,7 @@
 
 #include <cassert>
 
-static ResourceUsage GetFrameGraphUsage(const PassParameterDesc& parameter) noexcept
+static ResourceUsage GetFrameGraphUsage(const ShaderParameterDesc& parameter) noexcept
 {
 	switch (parameter.Kind)
 	{

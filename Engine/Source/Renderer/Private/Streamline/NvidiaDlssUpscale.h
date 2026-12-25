@@ -1,3 +1,5 @@
+// DLSS Super Resolution as a pass of the frame's render graph.
+
 #pragma once
 
 #include "Renderer/Public/Viewport/ViewportContracts.h"

@@ -5,7 +5,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
 #include "RHI/Public/Bindings/RhiBindingSet.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 
 #include <utility>
 
@@ -40,9 +40,9 @@ std::uint32_t MaterialTextureTable::GetOrAddTextureIndex(RhiResourceViewHandle t
 	return index;
 }
 
-void MaterialTextureTable::BuildBindingSet(RenderHardwareInterface& renderHardwareInterface)
+void MaterialTextureTable::BuildBindingSet(DynamicRhi& rhi)
 {
-	auto bindingSet = renderHardwareInterface.GetDescriptorService().CreateBindingSet(m_textureViews);
+	auto bindingSet = rhi.GetDescriptorService().CreateBindingSet(m_textureViews);
 	if (!bindingSet)
 	{
 		Diagnostics::Fatal(g_materialTextureTableLogger, __FILE__, __LINE__, "Material texture binding set could not be created from its resource views.");

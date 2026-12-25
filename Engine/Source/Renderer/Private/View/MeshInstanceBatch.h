@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-enum class RenderMaterialClassification : std::uint8_t
+enum class RenderPrimitiveViewRelevance : std::uint8_t
 {
 	Opaque,
 	AlphaTested,

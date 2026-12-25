@@ -6,5 +6,5 @@
 
 namespace MaterialHandleResolver
 {
-	std::uint32_t ResolveSlot(MaterialHandle handle, std::uint32_t materialGeneration, std::size_t materialCount);
+	std::uint32_t ResolveSlot(MaterialHandle handle, std::uint32_t materialTable, std::size_t materialCount);
 }

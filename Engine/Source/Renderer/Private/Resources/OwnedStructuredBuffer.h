@@ -1,3 +1,5 @@
+// A GPU table the renderer fills from the CPU and releases with its owner.
+
 #pragma once
 
 #include "RHI/Public/Resources/RhiResourceHandles.h"
@@ -40,7 +42,6 @@ public:
 
 private:
 	RhiResourceService* m_resourceService = nullptr;
-
 	RhiOwnedResourceHandle m_resource = {};
 	std::size_t m_sizeInBytes = 0;
 	std::uint32_t m_strideInBytes = 0;
