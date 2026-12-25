@@ -1,3 +1,5 @@
+// Owns which level is active and runs level changes and saves to completion.
+
 #pragma once
 
 #include "GameFramework/Public/GameFrameworkAPI.h"
@@ -6,28 +8,19 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <stop_token>
 #include <vector>
 
-struct LevelAsset;
+struct LevelDesc;
+class GameWorld;
 class LevelRegistry;
 class LevelSaveOperation;
-class GameWorld;
-
-namespace Assets
-{
-	class SceneLoadRun;
-}
-
-namespace enki
-{
-	class TaskScheduler;
-}
+class SceneLoadRun;
+class TaskLanes;
 
 class SPARKLE_GAMEFRAMEWORK_API LevelSession final
 {
 public:
-	LevelSession(GameWorld& world, enki::TaskScheduler* io, enki::TaskScheduler* cpu, std::stop_token parentStop);
+	LevelSession(GameWorld& world, const TaskLanes& tasks);
 	~LevelSession() noexcept;
 
 	LevelSession(const LevelSession&) = delete;
@@ -61,13 +54,11 @@ private:
 
 	GameWorld& m_gameWorld;
 	std::unique_ptr<LevelRegistry> m_levelRegistry;
-	std::unique_ptr<Assets::SceneLoadRun> m_load;
+	std::unique_ptr<SceneLoadRun> m_load;
 	std::unique_ptr<LevelSaveOperation> m_save;
-	enki::TaskScheduler* m_io;
-	enki::TaskScheduler* m_cpu;
-	std::stop_token m_stop;
+	const TaskLanes& m_tasks;
 	Event<void(std::string_view), 16> m_levelChanged;
-	LevelAsset* m_level = nullptr;
-	LevelAsset* m_pendingLevelChange = nullptr;
+	LevelDesc* m_level = nullptr;
+	LevelDesc* m_pendingLevelChange = nullptr;
 	std::string m_lastLoadDiagnostic;
 };

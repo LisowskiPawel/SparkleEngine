@@ -1,3 +1,5 @@
+// Loads and saves an authored level description.
+
 #include "Assets/Public/Level/LevelDocument.h"
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
@@ -31,15 +33,11 @@ namespace LevelParsing
 
 	static void SerializeSceneCamera(LevelArchive& archive, std::optional<std::uint32_t>& sceneCamera)
 	{
-		std::string camera;
-		if (sceneCamera)
-		{
-			camera = *sceneCamera == kUseLevelCamera ? "Level" : std::to_string(*sceneCamera);
-		}
+		std::string camera = sceneCamera ? std::to_string(*sceneCamera) : std::string{};
 		archive.Serialize("SceneCamera", camera);
 		if (!camera.empty())
 		{
-			sceneCamera = camera == "Level" ? kUseLevelCamera : ParseIndex(camera, "scene camera record");
+			sceneCamera = ParseIndex(camera, "scene camera record");
 		}
 	}
 
@@ -56,7 +54,7 @@ namespace LevelParsing
 
 	static void SerializeCamera(LevelArchive& archive, LevelDesc& level)
 	{
-		auto& camera = level.cameraDesc;
+		auto& camera = level.camera;
 		archive.Serialize("Position", camera.position);
 		archive.Serialize("YawRadians", camera.yawRadians);
 		archive.Serialize("PitchRadians", camera.pitchRadians);
@@ -171,7 +169,7 @@ namespace LevelParsing
 
 	static void ValidateLevel(LevelDesc& level)
 	{
-		const auto& camera = level.cameraDesc;
+		const auto& camera = level.camera;
 		if (level.name.empty())
 		{
 			throw Diagnostics::Error("Level has no name.");
@@ -204,6 +202,7 @@ namespace LevelParsing
 				reader.ReadLine(std::string_view(line.begin(), line.end()));
 			}
 			ValidateLevel(reader.Level);
+			reader.Level.sourcePath = sourcePath;
 		}
 		catch (const Diagnostics::Error& error)
 		{

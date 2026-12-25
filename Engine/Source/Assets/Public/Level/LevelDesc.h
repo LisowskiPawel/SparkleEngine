@@ -1,3 +1,5 @@
+// Describes one authored level: what it shows and how it differs from its scene asset.
+
 #pragma once
 
 #include "Assets/Public/Level/LevelObjectOverride.h"
@@ -7,21 +9,21 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
 
-inline constexpr auto kUseLevelCamera = (std::numeric_limits<std::uint32_t>::max)();
-
 struct LevelDesc
 {
 	std::string name;
-	CameraDesc cameraDesc;
+	// Empty for a level that has no document to save to.
+	std::filesystem::path sourcePath;
+	CameraDesc camera;
+	// The scene-asset camera that `camera` poses; without one the level views through its own camera.
+	std::optional<std::uint32_t> sceneCamera;
 	std::optional<SceneSkyDesc> sky;
 	std::vector<SceneLightDesc> lights;
 	std::filesystem::path sceneAsset;
 	bool bImportSceneLights = true;
-	std::optional<std::uint32_t> sceneCamera;
 	std::vector<LevelObjectOverride> objects;
 };

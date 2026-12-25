@@ -1,3 +1,5 @@
+// The scene's lights as the lighting shaders read them.
+
 #pragma once
 
 #include <DirectXMath.h>

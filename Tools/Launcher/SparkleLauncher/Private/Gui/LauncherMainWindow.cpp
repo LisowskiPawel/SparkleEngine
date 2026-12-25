@@ -1,8 +1,10 @@
+// The Launcher window: connects the level browser and the run options to syncing and opening a level.
+
 #include "Gui/LauncherMainWindow.h"
 
-#include "Gui/LauncherSceneCatalog.h"
-#include "Levels/LevelOperations.h"
-#include "Levels/LevelRunOperations.h"
+#include "Gui/LauncherLevelCatalog.h"
+#include "Levels/LevelAcquisition.h"
+#include "Levels/LevelLaunch.h"
 
 #include <QtCore/QFile>
 #include <QtGui/QIcon>
@@ -28,12 +30,12 @@ namespace SparkleLauncher
 		auto* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
 		layout->setSpacing(0);
-		m_catalog = new LauncherSceneCatalog(m_workspace, this);
+		m_catalog = new LauncherLevelCatalog(m_workspace, this);
 		layout->addWidget(m_catalog, 1);
 		layout->addWidget(CreateFooter());
 
-		connect(m_catalog, &LauncherSceneCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
-		connect(m_catalog, &LauncherSceneCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
+		connect(m_catalog, &LauncherLevelCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
+		connect(m_catalog, &LauncherLevelCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
 		connect(
 			qApp,
 			&QApplication::applicationStateChanged,
@@ -62,9 +64,10 @@ namespace SparkleLauncher
 			return;
 		}
 
-		const auto outputs = ResolveLevelOutputs(m_workspace, m_gpuCrashDebugging->isChecked());
-		const auto cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
-		m_catalog->Refresh(cooked, m_graphicsApi->currentData().toString().toStdString());
+		const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(m_workspace, m_gpuCrashDebugging->isChecked());
+		const std::filesystem::path cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
+		const std::string graphicsApi = m_graphicsApi->currentData().toString().toStdString();
+		m_catalog->Refresh(cooked, graphicsApi);
 	}
 
 	void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
@@ -76,7 +79,7 @@ namespace SparkleLauncher
 
 		const bool bEditor = m_mode->currentData().toBool();
 		const QString role = bEditor ? "Editor" : "Game";
-		const auto profile = m_configuration->currentData().toString() + role;
+		const QString profile = m_configuration->currentData().toString() + role;
 
 		LevelLaunch level{
 			.Workspace = m_workspace,

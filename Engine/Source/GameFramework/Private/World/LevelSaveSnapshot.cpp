@@ -1,3 +1,5 @@
+// Captures the level description a save writes from the current world state.
+
 #include "World/GameWorldState.h"
 
 #include "Assets/Public/Level/LevelDesc.h"
@@ -8,16 +10,14 @@ namespace ECS
 	{
 		const auto camera = m_scene->ActiveCamera;
 		const auto& cameraDesc = m_scene->Cameras.GetComponents()[camera].Description;
-		LevelDesc description{.name = document.name, .cameraDesc = cameraDesc, .sky = m_scene->Sky, .sceneAsset = document.sceneAsset};
-		if (!description.sceneAsset.empty())
-		{
-			description.sceneCamera = kUseLevelCamera;
-			description.bImportSceneLights = false;
-		}
+		LevelDesc description{.name = document.name, .sourcePath = document.sourcePath, .camera = cameraDesc, .sky = m_scene->Sky, .sceneAsset = document.sceneAsset};
+		// Camera 0 is the level's own camera; the scene-asset cameras follow it.
 		if (camera != 0)
 		{
 			description.sceneCamera = camera - 1;
 		}
+		// A saved level owns its lights, so the scene asset's lights are not added again.
+		description.bImportSceneLights = description.sceneAsset.empty();
 
 		const auto lights = m_scene->Lights.GetComponents();
 		description.lights.reserve(lights.size());
@@ -32,7 +32,7 @@ namespace ECS
 			const auto& mesh = meshes[index];
 			const auto& source = m_meshBindings[index];
 			const auto material = mesh.Material.GetIndex();
-			const auto materialSource = material < m_materialSources.size() ? m_materialSources[material] : Assets::InvalidCookedAssetId;
+			const auto materialSource = material < m_materialSources.size() ? m_materialSources[material] : Assets::InvalidAssetId;
 			description.objects.push_back(
 				{
 					.SourceInstance = source.SourceInstanceId,

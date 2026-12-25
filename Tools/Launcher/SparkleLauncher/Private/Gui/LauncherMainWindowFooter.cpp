@@ -1,6 +1,9 @@
+// The Launcher window's run options: which build, graphics API and diagnostics a level opens with.
+
 #include "Gui/LauncherMainWindow.h"
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
+
 #include <QtGui/QStandardItemModel>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -60,7 +63,7 @@ namespace SparkleLauncher
 		m_graphicsApi->addItem("Vulkan", "vulkan");
 		m_capture = combo("GPU Capture", 136, 136);
 		m_capture->setToolTip("Attach an installed GPU capture tool when the Editor starts.");
-		for (const auto& tool : ExternalCaptureTools)
+		for (const ExternalCaptureTool& tool : ExternalCaptureTools)
 		{
 			m_capture->addItem(QString::fromUtf8(tool.Label), static_cast<int>(tool.Provider));
 		}
@@ -74,7 +77,7 @@ namespace SparkleLauncher
 		m_configuration->addItem("Debug", "Debug");
 		m_configuration->addItem("Shipping", "Shipping");
 
-		for (auto* selector : {m_mode, m_configuration, m_graphicsApi})
+		for (QComboBox* selector : {m_mode, m_configuration, m_graphicsApi})
 		{
 			connect(selector, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
 		}

@@ -1,6 +1,8 @@
+// Knows the levels a project offers.
+
 #pragma once
 
-#include "Level/LevelAsset.h"
+#include "Assets/Public/Level/LevelDesc.h"
 
 #include <filesystem>
 #include <functional>
@@ -14,11 +16,11 @@ class LevelRegistry final
 public:
 	explicit LevelRegistry(const std::filesystem::path& projectRoot);
 
-	LevelAsset* FindLevel(std::string_view name);
+	LevelDesc* FindLevel(std::string_view name);
 
 	std::vector<std::string> GetLevelNames() const;
 
 private:
 	void LoadLevelFile(const std::filesystem::path& path);
-	std::map<std::string, LevelAsset, std::less<>> m_levels;
+	std::map<std::string, LevelDesc, std::less<>> m_levels;
 };

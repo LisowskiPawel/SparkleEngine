@@ -1,3 +1,5 @@
+// Loads and saves what an authored level changes on the objects of its scene.
+
 #include "Level/LevelSections.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -10,9 +12,9 @@
 
 namespace LevelParsing
 {
-	static Assets::CookedAssetId ParseAssetId(std::string_view text, std::string_view field)
+	static Assets::AssetId ParseAssetId(std::string_view text, std::string_view field)
 	{
-		Assets::CookedAssetId id = Assets::InvalidCookedAssetId;
+		Assets::AssetId id = Assets::InvalidAssetId;
 		if (!Formatting::TryParseHexUInt64(text, id))
 		{
 			throw Diagnostics::Error(std::format("Invalid scene object {} identity.", field));
@@ -43,7 +45,7 @@ namespace LevelParsing
 			.Material = ParseAssetId(values[4], "material"),
 			.bVisible = ParseBool(values[3], "object visibility"),
 		};
-		if (object.SourceInstance == 0 || object.MeshAssetId == Assets::InvalidCookedAssetId)
+		if (object.SourceInstance == 0 || object.MeshAssetId == Assets::InvalidAssetId)
 		{
 			throw Diagnostics::Error("Scene object requires nonzero source instance and mesh identities.");
 		}

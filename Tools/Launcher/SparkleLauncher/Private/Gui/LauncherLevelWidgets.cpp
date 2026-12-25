@@ -1,4 +1,6 @@
-#include "Gui/LauncherSceneWidgets.h"
+// Artwork presentation for the level browser: the hero banner and cover-fitted images.
+
+#include "Gui/LauncherLevelWidgets.h"
 
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
@@ -26,10 +28,10 @@ namespace SparkleLauncher
 		painter.restore();
 	}
 
-	class SceneHero final : public QWidget
+	class LevelHero final : public QWidget
 	{
 	public:
-		SceneHero(QPixmap artwork, QWidget* parent) :
+		LevelHero(QPixmap artwork, QWidget* parent) :
 			QWidget(parent),
 			m_artwork(std::move(artwork))
 		{
@@ -83,14 +85,14 @@ namespace SparkleLauncher
 		QPixmap m_artwork;
 	};
 
-	QWidget* CreateSceneHeroCard(const std::filesystem::path& workspace, QWidget* parent)
+	QWidget* CreateLevelHeroCard(const std::filesystem::path& workspace, QWidget* parent)
 	{
-		const auto source = workspace / "Tools/Launcher/SparkleLauncher/Assets/Visuals/showcase-hero.png";
+		const std::filesystem::path source = workspace / "Tools/Launcher/SparkleLauncher/Assets/Visuals/showcase-hero.png";
 		QPixmap artwork(QString::fromStdWString(source.wstring()));
 		if (artwork.isNull())
 		{
 			artwork.load(QCoreApplication::applicationDirPath() + "/Visuals/showcase-hero.png");
 		}
-		return new SceneHero(std::move(artwork), parent);
+		return new LevelHero(std::move(artwork), parent);
 	}
 }

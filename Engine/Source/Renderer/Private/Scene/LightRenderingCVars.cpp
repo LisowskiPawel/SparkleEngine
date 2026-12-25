@@ -1,4 +1,4 @@
-#include "Scene/LightRenderingControls.h"
+#include "Scene/LightRenderingCVars.h"
 
 #include "Core/Public/Console/CVar.h"
 

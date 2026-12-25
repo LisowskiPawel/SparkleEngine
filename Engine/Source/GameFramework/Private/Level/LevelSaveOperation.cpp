@@ -1,17 +1,17 @@
+// Saves one level to disk without blocking the frame.
+
 #include "PCH.h"
 #include "Level/LevelSaveOperation.h"
 
-#include "Assets/Public/Cooked/CookedSceneManifest.h"
-#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
-#include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Files/FileUtils.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Assets/Public/Workspace/WorkspacePaths.h"
-#include "Core/Public/Paths/PathUtils.h"
-#include "Level/LevelAsset.h"
-#include "Assets/SceneObjectOverrides.h"
 #include "Assets/Public/Level/LevelDocument.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
+#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Paths/PathUtils.h"
+#include "Level/LevelSceneOverrides.h"
+#include "SceneLoading/SceneResourceLoader.h"
 
 #include <optional>
 #include <span>
@@ -36,11 +36,9 @@ bool CanWriteLevelDocument(const std::filesystem::path& path)
 	return bSourceWorkspace && Paths::IsUnderRoot(path, project / "Levels");
 }
 
-LevelSaveOperation::LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop) :
-	m_description(std::move(description)),
-	m_path(level.SourcePath),
-	m_io(io),
-	m_parentStop(parentStop)
+LevelSaveOperation::LevelSaveOperation(LevelDesc description, enki::TaskScheduler* io) :
+    m_description(std::move(description)),
+    m_io(io)
 {
 	if (m_io)
 	{
@@ -88,30 +86,29 @@ void LevelSaveOperation::Execute() noexcept
 
 void LevelSaveOperation::WriteSourceDocument()
 {
-	const std::stop_callback stopWithHost(m_parentStop, [this] { m_stop.request_stop(); });
 	if (m_stop.stop_requested())
 	{
-		throw Diagnostics::Error("Level save cancelled before publication.");
+		throw Diagnostics::Error("Level save cancelled before the document was written.");
 	}
-	if (!CanWriteLevelDocument(m_path))
+	if (!CanWriteLevelDocument(m_description.sourcePath))
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
 	LevelParsing::ValidateSkyTexture(m_description.sky);
-	std::optional<Files::FileSetReadScope> publication;
+	// The cooked scene stays locked until the document that refers to it is written.
+	std::optional<Files::DirectoryReadLock> files;
 	if (!m_description.sceneAsset.empty())
 	{
-		publication.emplace(Filesystem::GetCookedAssetRootPath(), m_stop.get_token());
-		Assets::CookedAssetAllocationBudget budget;
-		const auto path = Paths::CookedSceneAsset(m_description.sceneAsset);
-		const auto manifest = Assets::ReadCookedSceneManifest(path, *publication, budget);
-		Assets::ValidateSceneCamera(m_description.sceneCamera, manifest);
-		Assets::KeepChangedSceneObjects(m_description, manifest);
+		files.emplace(Filesystem::GetCookedAssetRootPath(), m_stop.get_token());
+		Assets::AssetLoadBudget budget;
+		const auto scene = LoadSceneDescription(*files, m_description.sceneAsset, budget);
+		ValidateSceneCamera(m_description, scene);
+		KeepChangedSceneObjects(m_description, scene);
 	}
-	SerializeAndPublish();
+	SerializeAndReplace();
 }
 
-static void PublishLevelDocument(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation)
+static void ReplaceLevelDocument(const std::filesystem::path& path, std::string_view text, std::stop_token cancellation)
 {
 	const auto lockPath = Files::BuildTemporaryPath(path, ".save-lock");
 	const HANDLE file = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
@@ -127,7 +124,7 @@ static void PublishLevelDocument(const std::filesystem::path& path, std::string_
 		Files::WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)), Files::FileWriteMode::CreateDurable);
 		if (cancellation.stop_requested())
 		{
-			throw Diagnostics::Error("Document save cancelled before publication.");
+			throw Diagnostics::Error("Document save cancelled before the document was replaced.");
 		}
 		if (!ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
 		{
@@ -141,20 +138,21 @@ static void PublishLevelDocument(const std::filesystem::path& path, std::string_
 	}
 }
 
-void LevelSaveOperation::SerializeAndPublish()
+void LevelSaveOperation::SerializeAndReplace()
 {
+	const auto path = m_description.sourcePath;
 	const auto text = LevelParsing::WriteLevelDescription(m_description);
-	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, m_path);
+	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, path);
 
-	PublishLevelDocument(m_path, text, m_stop.get_token());
+	ReplaceLevelDocument(path, text, m_stop.get_token());
 	m_description = std::move(accepted);
 }
 
-void LevelSaveOperation::Accept(LevelAsset& level)
+void LevelSaveOperation::Accept(LevelDesc& level)
 {
 	if (m_failure)
 	{
 		std::rethrow_exception(m_failure);
 	}
-	level.Description = std::move(m_description);
+	level = std::move(m_description);
 }

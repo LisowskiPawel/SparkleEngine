@@ -1,3 +1,5 @@
+// Knows the levels a project offers.
+
 #include "PCH.h"
 #include "Level/LevelRegistry.h"
 
@@ -27,7 +29,7 @@ LevelRegistry::LevelRegistry(const std::filesystem::path& projectRoot)
 		SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Could not discover level documents in '{}': {}.", projectRoot.string(), error.what());
 	}
 
-	m_levels.try_emplace("Empty", LevelAsset{.Description = {.name = "Empty"}});
+	m_levels.try_emplace("Empty", LevelDesc{.name = "Empty"});
 }
 
 void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
@@ -41,7 +43,7 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 			SPDLOG_LOGGER_WARN(g_levelRegistryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.name);
 			return;
 		}
-		m_levels.try_emplace(fileLevelName, LevelAsset{.Description = std::move(description), .SourcePath = path});
+		m_levels.try_emplace(fileLevelName, std::move(description));
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -49,7 +51,7 @@ void LevelRegistry::LoadLevelFile(const std::filesystem::path& path)
 	}
 }
 
-LevelAsset* LevelRegistry::FindLevel(std::string_view name)
+LevelDesc* LevelRegistry::FindLevel(std::string_view name)
 {
 	const auto it = m_levels.find(name);
 	return it != m_levels.end() ? &it->second : nullptr;

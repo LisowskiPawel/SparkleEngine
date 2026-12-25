@@ -1,3 +1,5 @@
+// Opens a level in the Showcase Editor or Game, and explains what is missing when it cannot.
+
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
@@ -9,7 +11,7 @@
 
 namespace SparkleLauncher
 {
-	struct LevelLaunch
+	struct LevelLaunch final
 	{
 		std::filesystem::path Workspace;
 		std::string LevelId;

@@ -1,3 +1,5 @@
+// Admission limits for untrusted JSON text, enforced while a parser reads it.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,7 +1,9 @@
-#include "Levels/LevelRunOperations.h"
+// Opens a level in the Showcase Editor or Game, and explains what is missing when it cannot.
+
+#include "Levels/LevelLaunch.h"
 
 #include "Levels/CookedContentReadiness.h"
-#include "Levels/LevelOperations.h"
+#include "Levels/LevelAcquisition.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Process/ChildProcess.h"
@@ -40,15 +42,14 @@ namespace SparkleLauncher
 
 	static void RequireLevelContent(const LevelLaunch& level, const std::filesystem::path& project, const std::filesystem::path& productRoot)
 	{
-		const auto catalog = LoadProjectLevelCatalog(project);
-		const auto cooked = SparkleTools::ShowcaseCookedDirectory(productRoot);
-		const auto cookCommand = level.bGpuCrashDebugging ? "Projects/Showcase/CookContent.bat DevelopmentEditor gpu-crash" : "Projects/Showcase/CookContent.bat";
-		if (!HasPreparedLevelScene(cooked, catalog.GetLevel(level.LevelId)))
+		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(project);
+		const ProjectLevelCatalogEntry& entry = catalog.GetLevel(level.LevelId);
+		const std::filesystem::path cooked = SparkleTools::ShowcaseCookedDirectory(productRoot);
+		const char* cookCommand = level.bGpuCrashDebugging ? "Projects/Showcase/CookContent.bat DevelopmentEditor gpu-crash" : "Projects/Showcase/CookContent.bat";
+		if (!HasPreparedLevelScene(cooked, entry))
 		{
-			throw Diagnostics::Error(
-				std::filesystem::is_regular_file(level.Workspace / kAssetSyncScript)
-				? std::format("Run {} for this level, then open it again.", cookCommand)
-				: "Use a prepared Showcase installation or the matching source checkout to cook this level.");
+			const bool bSourceCheckout = std::filesystem::is_regular_file(level.Workspace / kAssetSyncScript);
+			throw Diagnostics::Error(bSourceCheckout ? std::format("Run {} for this level, then open it again.", cookCommand) : "Use a prepared Showcase installation or the matching source checkout to cook this level.");
 		}
 		if (!HasPreparedSharedContent(cooked, level.GraphicsApi))
 		{
@@ -62,17 +63,17 @@ namespace SparkleLauncher
 		{
 			throw Diagnostics::Error("Set GPU Capture to None before opening with GPU crash debugging.");
 		}
-		const auto outputs = ResolveLevelOutputs(level.Workspace, level.bGpuCrashDebugging);
+		const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(level.Workspace, level.bGpuCrashDebugging);
 		const char* target = level.Profile.ends_with("Editor") ? "ShowcaseEditor" : "ShowcaseGame";
-		const auto request = BuildLevelLaunchRequest(level, outputs, target, stop);
+		const Process::ChildProcessRequest request = BuildLevelLaunchRequest(level, outputs, target, stop);
 		RequireLevelContent(level, request.WorkingDirectory, outputs.ProductRoot);
 		if (!std::filesystem::is_regular_file(request.ExecutablePath))
 		{
-			const auto variant = level.bGpuCrashDebugging ? " in the gpu-crash variant" : "";
+			const char* variant = level.bGpuCrashDebugging ? " in the gpu-crash variant" : "";
 			throw Diagnostics::Error(std::format("Build {} in {}{}, then open the level again.", target, level.Profile, variant));
 		}
 
-		const auto result = Process::RunChildProcess(request);
+		const Process::ChildProcessResult result = Process::RunChildProcess(request);
 		if (!result.bReady || !result.Succeeded())
 		{
 			throw Diagnostics::Error(result.FailureReason.empty() ? "The application did not report that the selected level was ready." : result.FailureReason);

@@ -1,3 +1,5 @@
+// Saves one level to disk without blocking the frame.
+
 #pragma once
 
 #include "Assets/Public/Level/LevelDesc.h"
@@ -8,14 +10,12 @@
 #include <filesystem>
 #include <stop_token>
 
-struct LevelAsset;
-
 bool CanWriteLevelDocument(const std::filesystem::path& path);
 
 class LevelSaveOperation final : private enki::IPinnedTask
 {
 public:
-	LevelSaveOperation(const LevelAsset& level, LevelDesc description, enki::TaskScheduler* io, std::stop_token parentStop);
+	LevelSaveOperation(LevelDesc description, enki::TaskScheduler* io);
 	~LevelSaveOperation() noexcept override;
 
 	LevelSaveOperation(const LevelSaveOperation&) = delete;
@@ -27,17 +27,15 @@ public:
 
 	void Cancel() noexcept { m_stop.request_stop(); }
 
-	void Accept(LevelAsset& level);
+	void Accept(LevelDesc& level);
 
 private:
 	void Execute() noexcept override;
 	void WriteSourceDocument();
-	void SerializeAndPublish();
+	void SerializeAndReplace();
 
 	LevelDesc m_description;
-	std::filesystem::path m_path;
 	enki::TaskScheduler* m_io;
 	std::stop_source m_stop;
-	std::stop_token m_parentStop;
 	std::exception_ptr m_failure;
 };

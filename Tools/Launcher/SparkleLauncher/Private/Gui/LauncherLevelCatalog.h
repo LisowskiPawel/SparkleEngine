@@ -1,3 +1,5 @@
+// The Launcher's level browser: shows what each level still needs before it can run and lets the user pick one.
+
 #pragma once
 
 #include <QtWidgets/QScrollArea>
@@ -10,14 +12,14 @@ class QPushButton;
 
 namespace SparkleLauncher
 {
-	class SceneGrid;
+	class LevelGrid;
 
-	class LauncherSceneCatalog final : public QScrollArea
+	class LauncherLevelCatalog final : public QScrollArea
 	{
 		Q_OBJECT
 
 	public:
-		explicit LauncherSceneCatalog(const std::filesystem::path& workspace, QWidget* parent);
+		explicit LauncherLevelCatalog(const std::filesystem::path& workspace, QWidget* parent);
 		void Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi);
 		void SetBusy(bool bBusy);
 
@@ -31,7 +33,7 @@ namespace SparkleLauncher
 		const std::filesystem::path& m_workspace;
 		QLabel* m_error = nullptr;
 		QPushButton* m_reload = nullptr;
-		SceneGrid* m_grid = nullptr;
+		LevelGrid* m_grid = nullptr;
 		bool m_bBusy = false;
 	};
 }

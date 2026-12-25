@@ -1,9 +1,13 @@
+// Admission limits for untrusted JSON text, enforced while a parser reads it.
+
 #include "Core/Public/Json/JsonInputAdmission.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
 namespace Json
 {
+	static constexpr int MaximumNestingDepth = 65;
+
 	InputAdmission::InputAdmission(std::string_view input)
 	{
 		if (input.find('\0') != std::string_view::npos)
@@ -14,7 +18,7 @@ namespace Json
 
 	void InputAdmission::CheckDepth(int depth) const
 	{
-		if (depth > 65)
+		if (depth > MaximumNestingDepth)
 		{
 			throw Diagnostics::Error("JSON input exceeds its nesting limit.");
 		}
@@ -27,6 +31,7 @@ namespace Json
 		{
 			throw Diagnostics::Error("JSON input repeats a consumed member.");
 		}
+
 		return true;
 	}
 }

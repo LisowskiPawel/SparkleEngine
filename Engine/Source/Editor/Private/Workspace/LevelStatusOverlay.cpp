@@ -1,3 +1,5 @@
+// Tells the user that a level is loading or why the last load failed.
+
 #include "Workspace/EditorUiImplementation.h"
 
 #include "GameFramework/Public/Level/LevelSession.h"
@@ -7,7 +9,7 @@
 #include <algorithm>
 #include <string_view>
 
-void EditorUi::Implementation::DrawLevelStatus(bool bLoading) noexcept
+void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
 {
 	const std::string_view diagnostic = m_levelSession.GetLastLoadDiagnostic();
 	if (!bLoading && diagnostic.empty())

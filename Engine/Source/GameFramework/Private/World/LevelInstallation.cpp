@@ -1,59 +1,59 @@
+// Builds the world state of one level from its description and loaded scene.
+
 #include "World/GameWorldState.h"
 
-#include "Assets/Public/Cooked/CookedAssetAllocationBudget.h"
 #include "Assets/Public/Level/LevelDesc.h"
-#include "Assets/SceneAssetObjectTranslator.h"
-#include "Assets/SceneLoadPackage.h"
+#include "SceneLoading/LoadedScene.h"
 
 #include <utility>
 
 namespace ECS
 {
-	GameWorldState::GameWorldState(
-		const LevelDesc& level,
-		Assets::CookedSceneManifest&& manifest,
-		Assets::SceneLoadPackage&& package,
-		Assets::CookedAssetAllocationBudget& budget,
-		std::uint32_t sceneIdentity,
-		std::stop_token stop) :
-		m_meshResources(std::move(package.meshResources)),
-		m_materials{std::move(package.materials), sceneIdentity}
+	GameWorldState::GameWorldState(const LevelDesc& level, LoadedScene&& loaded, Assets::AssetLoadBudget& budget, std::uint32_t sceneIdentity, std::stop_token stop) :
+	    m_meshResources(std::move(loaded.meshes)),
+	    m_materials{std::move(loaded.materials), sceneIdentity}
 	{
-		AddCamera({.name = "Scene Camera", .desc = level.cameraDesc}, true);
+		const SceneDesc& scene = loaded.description;
+		CameraDesc levelCamera = level.camera;
+		levelCamera.name = "Scene Camera";
+		AddCamera(std::move(levelCamera), true);
 		for (const auto& light : level.lights)
 		{
 			AddLight(SceneLightDesc(light));
 		}
-		const auto meshCount = manifest.instances.size();
+
+		const auto meshCount = scene.instances.size();
 		budget.Reserve(meshCount, sizeof(WorldMeshReadData) + sizeof(MeshInstance) + sizeof(MeshFrame));
 		m_scene->Meshes.Reserve(meshCount);
 		m_meshBindings.reserve(meshCount);
 		m_meshFrame.reserve(meshCount);
-		AddMeshes(level, manifest, stop);
-		m_materialSources = std::move(manifest.materialAssetReferences);
+		AddMeshes(level, scene, stop);
+		m_materialSources = scene.materialAssetReferences;
 
-		budget.Reserve(manifest.cameras.size(), sizeof(WorldCameraReadData) + sizeof(Assets::CookedSceneCameraRecord));
-		const auto selectedCamera = level.sceneCamera.value_or(0);
-		for (std::size_t index = 0; index < manifest.cameras.size(); ++index)
-		{
-			auto camera = Assets::BuildSceneAssetCamera(manifest.cameras[index]);
-			const bool bActive = index == selectedCamera;
-			if (bActive && level.sceneCamera)
-			{
-				camera.desc = level.cameraDesc;
-			}
-			AddCamera(std::move(camera), bActive);
-		}
+		budget.Reserve(scene.cameras.size(), sizeof(WorldCameraReadData));
+		AddSceneCameras(level, scene);
 		if (level.bImportSceneLights)
 		{
-			budget.Reserve(manifest.lights.size(), sizeof(WorldLightReadData) + sizeof(Assets::CookedSceneLightRecord));
-			for (const auto& light : manifest.lights)
+			budget.Reserve(scene.lights.size(), sizeof(WorldLightReadData));
+			for (const auto& light : scene.lights)
 			{
-				AddLight(Assets::BuildSceneAssetLight(light));
+				AddLight(SceneLightDesc(light));
 			}
 		}
 
-		m_animationEvaluation.Prepare(m_scene->Meshes.GetComponents(), m_meshBindings, std::move(package.animations), std::move(package.skeletons), sceneIdentity);
+		m_animationEvaluation.Prepare(m_scene->Meshes.GetComponents(), m_meshBindings, std::move(loaded.animations), std::move(loaded.skeletons), sceneIdentity);
 		m_scene->Sky = level.sky;
+	}
+
+	// The camera a level selects keeps its scene name and takes the pose the level saved for it.
+	void GameWorldState::AddSceneCameras(const LevelDesc& level, const SceneDesc& scene)
+	{
+		for (std::uint32_t index = 0; index < scene.cameras.size(); ++index)
+		{
+			const bool bActive = level.sceneCamera == index;
+			CameraDesc camera = bActive ? level.camera : scene.cameras[index];
+			camera.name = scene.cameras[index].name;
+			AddCamera(std::move(camera), bActive);
+		}
 	}
 }

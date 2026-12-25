@@ -1,3 +1,5 @@
+// Engine logging: named log categories and the destinations their messages reach.
+
 #include "Core/Public/Diagnostics/Logger.h"
 
 #include "Core/Public/Environment/EnvironmentVariables.h"
@@ -15,9 +17,12 @@
 
 namespace Logging
 {
+	static constexpr std::size_t MaximumLogFileBytes = 5 * 1024 * 1024;
+	static constexpr std::size_t RotatedLogFileCount = 2;
+
 	static const std::shared_ptr<spdlog::sinks::dist_sink_mt>& LogSinks()
 	{
-		static const auto sinks = []
+		static const std::shared_ptr<spdlog::sinks::dist_sink_mt> sinks = []
 		{
 			auto output = std::make_shared<spdlog::sinks::dist_sink_mt>();
 			output->add_sink(std::make_shared<spdlog::sinks::stderr_sink_mt>());
@@ -25,17 +30,19 @@ namespace Logging
 			output->set_pattern("[%n] [%l] %s:%# %v");
 			return output;
 		}();
+
 		return sinks;
 	}
 
 	static std::filesystem::path BuildLogFilePath(const std::filesystem::path& directory)
 	{
-		const auto time = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+		const std::time_t time = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 		std::tm localTime{};
 		localtime_s(&localTime, &time);
 		char timestamp[24]{};
 		std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%d_%H-%M-%S", &localTime);
-		auto filename = Filesystem::GetExecutablePath().stem();
+
+		std::filesystem::path filename = Filesystem::GetExecutablePath().stem();
 		filename += std::format("_{}.log", timestamp);
 		return directory / filename;
 	}
@@ -44,9 +51,10 @@ namespace Logging
 	{
 		try
 		{
-			static const auto file = [&directory]
+			static const std::shared_ptr<spdlog::sinks::rotating_file_sink_mt> file = [&directory]
 			{
-				auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(BuildLogFilePath(directory).string(), 5 * 1024 * 1024, 2);
+				const std::string path = BuildLogFilePath(directory).string();
+				auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(path, MaximumLogFileBytes, RotatedLogFileCount);
 				sink->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%l] %s:%# %v");
 				LogSinks()->add_sink(sink);
 				return sink;
@@ -60,10 +68,12 @@ namespace Logging
 
 	static std::shared_ptr<spdlog::logger> CreateCoreLogger()
 	{
+		std::string configuredLevel;
+		const bool bConfigured = Environment::TryGetVariable("SPARKLE_LOG_LEVEL", configuredLevel);
+		const spdlog::level::level_enum level = bConfigured ? spdlog::level::from_str(Strings::ToLowerCopy(configuredLevel)) : spdlog::level::info;
+
 		auto logger = std::make_shared<spdlog::logger>("SparkleCore", LogSinks());
-		std::string level;
-		const bool bConfigured = Environment::TryGetVariable("SPARKLE_LOG_LEVEL", level);
-		logger->set_level(bConfigured ? spdlog::level::from_str(Strings::ToLowerCopy(level)) : spdlog::level::info);
+		logger->set_level(level);
 		logger->flush_on(spdlog::level::err);
 		spdlog::set_default_logger(logger);
 		return logger;
@@ -73,7 +83,7 @@ namespace Logging
 	{
 		try
 		{
-			static const auto coreLogger = CreateCoreLogger();
+			static const LogCategory coreLogger = CreateCoreLogger();
 			return coreLogger->clone(std::string(name));
 		}
 		catch (...)

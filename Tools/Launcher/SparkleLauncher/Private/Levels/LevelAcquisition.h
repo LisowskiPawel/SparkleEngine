@@ -1,3 +1,5 @@
+// Decides what a level still has to download before it can be cooked, and acquires it.
+
 #pragma once
 
 #include <filesystem>
@@ -10,7 +12,7 @@ struct ProjectLevelCatalogEntry;
 
 namespace SparkleLauncher
 {
-	inline constexpr auto kAssetSyncScript = "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
+	inline constexpr const char* kAssetSyncScript = "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
 
 	struct LevelAcquisition final
 	{

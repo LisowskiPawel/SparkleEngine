@@ -1,8 +1,10 @@
-#include "Gui/LauncherSceneCatalog.h"
+// The Launcher's level browser: shows what each level still needs before it can run and lets the user pick one.
 
-#include "Gui/LauncherSceneWidgets.h"
+#include "Gui/LauncherLevelCatalog.h"
+
+#include "Gui/LauncherLevelWidgets.h"
 #include "Levels/CookedContentReadiness.h"
-#include "Levels/LevelOperations.h"
+#include "Levels/LevelAcquisition.h"
 
 #include "ToolSupport/Public/ProjectLevelCatalog.h"
 #include "ToolSupport/Public/ToolOutputPaths.h"
@@ -22,7 +24,7 @@
 
 namespace SparkleLauncher
 {
-	enum class SceneReadiness : std::uint8_t
+	enum class LevelReadiness : std::uint8_t
 	{
 		Ready,
 		SyncRequired,
@@ -30,18 +32,18 @@ namespace SparkleLauncher
 		Unavailable
 	};
 
-	class SceneCard final : public QWidget
+	class LevelCard final : public QWidget
 	{
 	public:
-		SceneCard(const ProjectLevelCatalogEntry& level, QUrl sourceUrl, SceneReadiness readiness, std::uintmax_t downloadBytes, QWidget* parent) :
+		LevelCard(const ProjectLevelCatalogEntry& level, QUrl sourceUrl, LevelReadiness readiness, std::uintmax_t downloadBytes, QWidget* parent) :
 			QWidget(parent),
 			Id(QString::fromStdString(level.id)),
-			Primary(new QPushButton(readiness == SceneReadiness::SyncRequired ? "Sync" : "Open", this)),
+			Primary(new QPushButton(readiness == LevelReadiness::SyncRequired ? "Sync" : "Open", this)),
 			Source(new QPushButton("Source", this)),
 			m_title(QString::fromStdString(level.displayName.empty() ? level.id : level.displayName)),
 			m_description(QString::fromStdString(level.description)),
 			m_art(QString::fromStdWString(level.thumbnailPath.wstring())),
-			m_accent(readiness == SceneReadiness::Ready ? "#76b900" : "#ffb454")
+			m_accent(readiness == LevelReadiness::Ready ? "#76b900" : "#ffb454")
 		{
 			constexpr const char* statuses[] = {"Ready", "Sync required", "Cook required", "Unavailable"};
 			m_status = QString::fromLatin1(statuses[static_cast<std::size_t>(readiness)]);
@@ -59,7 +61,7 @@ namespace SparkleLauncher
 			Source->setAccessibleName("Source for " + m_title);
 			Source->setVisible(!sourceUrl.isEmpty());
 			connect(Source, &QPushButton::clicked, this, [url = std::move(sourceUrl)] { QDesktopServices::openUrl(url); });
-			for (auto* button : {Source, Primary})
+			for (QPushButton* button : {Source, Primary})
 			{
 				button->setProperty("levelId", Id);
 			}
@@ -130,11 +132,11 @@ namespace SparkleLauncher
 		QColor m_accent;
 	};
 
-	class SceneGrid final : public QWidget
+	class LevelGrid final : public QWidget
 	{
 	public:
 		using QWidget::QWidget;
-		QList<SceneCard*> Cards;
+		QList<LevelCard*> Cards;
 
 		void LayoutCards()
 		{
@@ -158,7 +160,7 @@ namespace SparkleLauncher
 		void resizeEvent(QResizeEvent*) override { LayoutCards(); }
 	};
 
-	LauncherSceneCatalog::LauncherSceneCatalog(const std::filesystem::path& workspace, QWidget* parent) :
+	LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspace, QWidget* parent) :
 		QScrollArea(parent),
 		m_workspace(workspace)
 	{
@@ -172,7 +174,7 @@ namespace SparkleLauncher
 		auto* pageLayout = new QVBoxLayout(page);
 		pageLayout->setContentsMargins(0, 0, 0, 32);
 		pageLayout->setSpacing(0);
-		pageLayout->addWidget(CreateSceneHeroCard(m_workspace, page));
+		pageLayout->addWidget(CreateLevelHeroCard(m_workspace, page));
 
 		auto* layout = new QVBoxLayout();
 		pageLayout->addLayout(layout);
@@ -195,9 +197,9 @@ namespace SparkleLauncher
 		m_reload->setMinimumHeight(36);
 		m_reload->hide();
 		layout->addWidget(m_reload, 0, Qt::AlignLeft);
-		connect(m_reload, &QPushButton::clicked, this, &LauncherSceneCatalog::ReloadRequested);
+		connect(m_reload, &QPushButton::clicked, this, &LauncherLevelCatalog::ReloadRequested);
 
-		m_grid = new SceneGrid(page);
+		m_grid = new LevelGrid(page);
 		m_grid->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 		layout->addWidget(m_grid);
 		pageLayout->addStretch();
@@ -214,9 +216,26 @@ namespace SparkleLauncher
 		return pack == catalog.assetPacks.end() ? QUrl() : QUrl(QString::fromStdString(pack->second.sourcePageUrl));
 	}
 
-	void LauncherSceneCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
+	// A level is offered for sync only while its content can still be acquired from this workspace.
+	static LevelReadiness ResolveLevelReadiness(const ProjectLevelCatalogEntry& level, const LevelAcquisition& acquisition, bool bPrepared, bool bCanSync)
 	{
-		const auto* focus = QApplication::focusWidget();
+		if (bPrepared)
+		{
+			return LevelReadiness::Ready;
+		}
+		const bool bCanAcquire = bCanSync && acquisition.Blocker.empty();
+		if (!bCanAcquire)
+		{
+			return LevelReadiness::Unavailable;
+		}
+		const bool bNeedsAssets = !level.bSelected || acquisition.Pack != nullptr;
+		const bool bOfferSync = level.id != "Empty" && bNeedsAssets;
+		return bOfferSync ? LevelReadiness::SyncRequired : LevelReadiness::CookRequired;
+	}
+
+	void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
+	{
+		const QWidget* focus = QApplication::focusWidget();
 		const bool bCardFocused = focus && m_grid->isAncestorOf(focus);
 		const QString focusedId = bCardFocused ? focus->property("levelId").toString() : QString();
 		const bool bSourceFocused = bCardFocused && focus->objectName() == "MapCardSourceButton";
@@ -227,27 +246,21 @@ namespace SparkleLauncher
 		QString error;
 		try
 		{
-			const auto showcase = SparkleTools::ShowcaseDirectory(m_workspace);
-			const auto catalog = LoadProjectLevelCatalog(showcase);
+			const std::filesystem::path showcase = SparkleTools::ShowcaseDirectory(m_workspace);
+			const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(showcase);
 			const bool bSharedContentReady = HasPreparedSharedContent(cooked, graphicsApi);
 			std::error_code fileError;
 			const bool bCanSync = std::filesystem::is_regular_file(m_workspace / kAssetSyncScript, fileError);
-			for (const auto& level : catalog.levels)
+			for (const ProjectLevelCatalogEntry& level : catalog.levels)
 			{
-				const bool bReady = bSharedContentReady && HasPreparedLevelScene(cooked, level);
-				const auto acquisition = PlanLevelAcquisition(catalog, level);
-				const bool bNeedsAssets = !level.bSelected || acquisition.Pack != nullptr;
-				const bool bCanAcquire = bCanSync && acquisition.Blocker.empty();
-				const bool bOfferSync = level.id != "Empty" && bNeedsAssets;
-				const bool bCanOfferSync = bOfferSync && bCanAcquire;
-				const bool bSync = !bReady && bCanOfferSync;
-				const auto cookState = bCanAcquire ? SceneReadiness::CookRequired : SceneReadiness::Unavailable;
-				const auto pendingState = bSync ? SceneReadiness::SyncRequired : cookState;
-				const auto readiness = bReady ? SceneReadiness::Ready : pendingState;
+				const bool bPrepared = bSharedContentReady && HasPreparedLevelScene(cooked, level);
+				const LevelAcquisition acquisition = PlanLevelAcquisition(catalog, level);
+				const LevelReadiness readiness = ResolveLevelReadiness(level, acquisition, bPrepared, bCanSync);
+				const bool bSync = readiness == LevelReadiness::SyncRequired;
 				const bool bNeedsDownload = bSync && acquisition.Pack != nullptr;
-				const auto downloadBytes = bNeedsDownload ? acquisition.Pack->archiveBytes : 0;
+				const std::uintmax_t downloadBytes = bNeedsDownload ? acquisition.Pack->archiveBytes : 0;
 				const QUrl sourceUrl = ResolveSourceUrl(catalog, level);
-				auto* card = new SceneCard(level, sourceUrl, readiness, downloadBytes, m_grid);
+				auto* card = new LevelCard(level, sourceUrl, readiness, downloadBytes, m_grid);
 				m_grid->Cards.push_back(card);
 				card->show();
 				connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync]() { emit LevelRequested(card->Id, bSync); });
@@ -272,10 +285,10 @@ namespace SparkleLauncher
 		}
 	}
 
-	void LauncherSceneCatalog::SetBusy(bool bBusy)
+	void LauncherLevelCatalog::SetBusy(bool bBusy)
 	{
 		m_bBusy = bBusy;
-		for (auto* card : m_grid->Cards)
+		for (LevelCard* card : m_grid->Cards)
 		{
 			card->Primary->setEnabled(!bBusy);
 		}

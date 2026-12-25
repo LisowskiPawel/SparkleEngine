@@ -1,7 +1,7 @@
 #pragma once
 
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 #include "ShaderData/ViewUniformData.h"
 
 class LightingVisualizationCS final : public GlobalShader<LightingVisualizationCS>

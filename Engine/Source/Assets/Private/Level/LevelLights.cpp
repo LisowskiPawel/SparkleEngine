@@ -1,3 +1,5 @@
+// Loads and saves the lights of an authored level.
+
 #include "Level/LevelSections.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -44,14 +46,6 @@ namespace LevelParsing
 		return lights.emplace_back(SceneLightDesc{.common = {}, .payload = defaults});
 	}
 
-	static void SerializeFalloff(LevelArchive& archive, PunctualLightFalloff& falloff)
-	{
-		archive.Serialize("LuminousIntensityCandela", falloff.luminousIntensity);
-		archive.Serialize("Range", falloff.range);
-		archive.Serialize("Radius", falloff.radius);
-		archive.Serialize("DistanceAttenuationCoefficients", falloff.distanceAttenuationCoefficients);
-	}
-
 	static void SerializePayload(LevelArchive& archive, SceneLightPayload& payload)
 	{
 		if (auto* directional = std::get_if<SceneDirectionalLightDesc>(&payload))
@@ -62,11 +56,15 @@ namespace LevelParsing
 		}
 		else if (auto* point = std::get_if<PointLightDesc>(&payload))
 		{
-			SerializeFalloff(archive, point->falloff);
+			archive.Serialize("LuminousIntensityCandela", point->luminousIntensity);
+			archive.Serialize("Range", point->attenuationRange);
+			archive.Serialize("Radius", point->sourceRadius);
 		}
 		else if (auto* spot = std::get_if<SpotLightDesc>(&payload))
 		{
-			SerializeFalloff(archive, spot->falloff);
+			archive.Serialize("LuminousIntensityCandela", spot->luminousIntensity);
+			archive.Serialize("Range", spot->attenuationRange);
+			archive.Serialize("Radius", spot->sourceRadius);
 			archive.Serialize("Direction", spot->direction);
 			archive.Serialize("InnerAngleRadians", spot->innerAngleRadians);
 			archive.Serialize("OuterAngleRadians", spot->outerAngleRadians);

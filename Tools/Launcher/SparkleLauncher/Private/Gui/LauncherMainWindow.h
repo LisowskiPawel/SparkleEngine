@@ -1,3 +1,5 @@
+// The Launcher window: connects the level browser and the run options to syncing and opening a level.
+
 #pragma once
 
 #include <QtWidgets/QWidget>
@@ -10,7 +12,7 @@ class QComboBox;
 
 namespace SparkleLauncher
 {
-	class LauncherSceneCatalog;
+	class LauncherLevelCatalog;
 
 	class LauncherMainWindow final : public QWidget
 	{
@@ -24,7 +26,7 @@ namespace SparkleLauncher
 		void RequestLevel(const QString& id, bool bSync);
 
 		std::filesystem::path m_workspace;
-		LauncherSceneCatalog* m_catalog = nullptr;
+		LauncherLevelCatalog* m_catalog = nullptr;
 		QComboBox* m_mode = nullptr;
 		QComboBox* m_graphicsApi = nullptr;
 		QComboBox* m_capture = nullptr;
