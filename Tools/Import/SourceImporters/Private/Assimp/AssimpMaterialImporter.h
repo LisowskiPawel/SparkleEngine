@@ -1,3 +1,5 @@
+// Imports material properties and texture sources from an Assimp scene.
+
 #pragma once
 
 #include <filesystem>
@@ -5,7 +7,4 @@
 struct aiScene;
 struct ImportedScene;
 
-namespace AssimpMaterialImporter
-{
-	void ImportMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene);
-}
+void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene);

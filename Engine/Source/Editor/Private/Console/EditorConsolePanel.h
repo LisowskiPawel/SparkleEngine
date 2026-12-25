@@ -1,3 +1,5 @@
+// The docked console panel: output scrollback, a command input line and its history.
+
 #pragma once
 
 #include "Console/ConsoleCommands.h"

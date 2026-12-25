@@ -1,8 +1,8 @@
+// Compiles one shader job with DXC and verifies its reflection against the registered parameters.
+
 #pragma once
 
 #include "Compiler/ShaderCompileJob.h"
 
-class ShaderSourceSnapshot;
-
-// Compiles and verifies one shader. Independent jobs may run on separate threads.
+// Independent jobs may run on separate threads.
 ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnapshot& sources);

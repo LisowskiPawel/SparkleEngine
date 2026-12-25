@@ -140,7 +140,7 @@ Express routine intent with names, domain types, function boundaries and control
 code, label obvious steps or compensate for unclear orchestration. Improve the code when an ordinary operation needs a
 prose explanation.
 
-Start each source, header, shader, CMake file and script with one sentence that names the file's responsibility. It is the only routine comment a file needs; a file whose responsibility does not fit one sentence is split.
+Start each source, header, shader, CMake file and script with one sentence that names the file's responsibility. State the lasting intent: what the file owns and answers for, in domain words that tell a reader why they would open it. Do not describe the current implementation, such as the calls it makes, the members it holds, the steps it runs or the library it uses, because that sentence goes stale with the next change. It is the only routine comment a file needs; a file whose responsibility does not fit one sentence is split.
 
 Reserve comments for critical constraints the code cannot fully express, such as a queue or thread lifetime, a required
 API ordering, a host/shader ABI assumption, or units and numerical assumptions that affect correctness. Explain the

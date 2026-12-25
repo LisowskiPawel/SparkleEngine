@@ -1,3 +1,5 @@
+// Draws the main menu bar: level and shader actions, panel toggles, help and the window controls.
+
 #include "Workspace/EditorUiImplementation.h"
 #include "Icons/EditorGlyphs.h"
 
@@ -27,6 +29,7 @@ static void DrawLevelActions(LevelSession& levels)
 		DrawOpenLevelMenu(levels);
 		ImGui::EndMenu();
 	}
+
 	const bool bCanReload = levels.HasActiveLevel() || levels.IsLevelChangeInProgress();
 	if (ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Level").c_str(), nullptr, false, bCanReload))
 	{

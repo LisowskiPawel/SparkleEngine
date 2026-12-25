@@ -9,7 +9,7 @@
 void CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 {
 	const auto requests = LoadTextureCookRequestList(requestFilePath);
-	Cooking::RunCookRange(
+	RunCookRange(
 		"Textures",
 		requests.size(),
 		[&](std::size_t index)

@@ -1,3 +1,5 @@
+// Builds Ozz animations from the imported animation clips of one scene.
+
 #pragma once
 
 #include "SceneCooker/Public/CookedSceneBuild.h"
@@ -5,7 +7,4 @@
 
 #include <string_view>
 
-namespace CookedAnimationAssetBuilder
-{
-	void Build(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild);
-}
+void BuildCookedAnimations(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild);

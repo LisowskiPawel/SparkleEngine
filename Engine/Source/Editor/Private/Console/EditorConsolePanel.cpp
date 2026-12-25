@@ -1,3 +1,5 @@
+// Draws the console panel and runs submitted lines through the console commands.
+
 #include "Console/EditorConsolePanel.h"
 #include "Icons/EditorGlyphs.h"
 
@@ -15,7 +17,8 @@ EditorConsolePanel::EditorConsolePanel(ConsoleCommandActions actions) :
 
 void EditorConsolePanel::CompileShaders(bool bGenerateSymbols)
 {
-	Append(m_actions.RequestShaderCompile(bGenerateSymbols));
+	ConsoleOutputRecord result = m_actions.RequestShaderCompile(bGenerateSymbols);
+	Append(std::move(result));
 	RequestFocus();
 }
 
@@ -29,7 +32,7 @@ void EditorConsolePanel::Append(ConsoleOutputRecord record)
 	constexpr std::size_t maximumBytes = 256 * 1024;
 	if (m_scrollback.size() > maximumBytes)
 	{
-		const auto firstRetainedLine = m_scrollback.find('\n', m_scrollback.size() - maximumBytes);
+		const std::size_t firstRetainedLine = m_scrollback.find('\n', m_scrollback.size() - maximumBytes);
 		m_scrollback.erase(0, firstRetainedLine + 1);
 	}
 }
@@ -53,12 +56,13 @@ void EditorConsolePanel::SubmitLine(std::string_view line)
 	}
 	m_historyPosition = m_history.size();
 	Append(ConsoleOutputRecord::Success("> " + std::string(line)));
-	Append(ExecuteConsoleLine(m_actions, line));
+	ConsoleOutputRecord result = ExecuteConsoleLine(m_actions, line);
+	Append(std::move(result));
 }
 
 std::optional<std::string_view> EditorConsolePanel::NavigateHistory(bool bPrevious, std::string_view currentLine)
 {
-	const auto end = m_history.size();
+	const std::size_t end = m_history.size();
 	if (bPrevious && m_historyPosition > 0)
 	{
 		if (m_historyPosition == end)
@@ -102,7 +106,7 @@ void EditorConsolePanel::BuildUI(ImVec2 position, ImVec2 size, bool bDisableInte
 
 	ImGui::SetNextWindowPos(position);
 	ImGui::SetNextWindowSize(size);
-	constexpr auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 	if (ImGui::Begin(EditorGlyphs::Label(EditorGlyphs::Console, "Console###Console").c_str(), &m_bIsOpen, flags))
 	{
 		ImGui::BeginDisabled(bDisableInteraction);
@@ -134,7 +138,8 @@ int EditorConsolePanel::HandleInput(ImGuiInputTextCallbackData* callbackData)
 	}
 	auto& console = *static_cast<EditorConsolePanel*>(data.UserData);
 	const std::string_view line(data.Buf, static_cast<std::size_t>(data.BufTextLen));
-	if (const auto replacement = console.NavigateHistory(data.EventKey == ImGuiKey_UpArrow, line))
+	const std::optional<std::string_view> replacement = console.NavigateHistory(data.EventKey == ImGuiKey_UpArrow, line);
+	if (replacement)
 	{
 		data.DeleteChars(0, data.BufTextLen);
 		data.InsertChars(0, replacement->data(), replacement->data() + replacement->size());

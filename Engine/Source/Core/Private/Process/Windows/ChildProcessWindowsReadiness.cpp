@@ -15,6 +15,7 @@ namespace Process
 		const bool bJobReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
 		const bool bPortReleased = bJobReleased && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
 		Windows::Require(bPortReleased, "Failed to transfer ready child ownership");
+
 		child.Job.reset();
 		result.bReady = true;
 		result.bTreeSettled = false;
@@ -24,15 +25,15 @@ namespace Process
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		static std::atomic_uint64_t nextReadinessIdentity{1};
-		const auto identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
-		const auto name = std::format("Local\\Sparkle.ProcessReadiness.{}.{}", GetCurrentProcessId(), identity);
+		const std::uint64_t identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
+		const std::string name = std::format("Local\\Sparkle.ProcessReadiness.{}.{}", GetCurrentProcessId(), identity);
 		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, name.c_str()));
 		Windows::Require(ready != nullptr, "Failed to create the child readiness event");
 
-		auto environment = request.Environment;
+		std::vector<EnvironmentOverride> environment = request.Environment;
 		environment.push_back({ReadinessEventEnvironmentVariable, name});
 		environment.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
-		const auto output = OpenInheritableNullDevice(GENERIC_WRITE);
+		const Windows::Handle output = OpenInheritableNullDevice(GENERIC_WRITE);
 		LaunchOwnedWindowsProcess(request, environment, output.get(), child, result);
 
 		// The lowest signaled index wins, so an exited child is never reported as ready.
@@ -50,6 +51,7 @@ namespace Process
 			result.FailureReason = "Child process exited before reporting application readiness.";
 			return;
 		}
+
 		ReleaseReadyChild(child, result);
 	}
 }

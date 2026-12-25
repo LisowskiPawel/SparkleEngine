@@ -89,7 +89,7 @@ static void PrepareScene(SceneCookItem& item, std::int64_t observedBefore)
 			RecordTextureSource(item.inputs, texture.sourcePath, observedBefore);
 		}
 	}
-	item.build = SceneCooker::Build(std::move(imported), entry.sourceId);
+	item.build = BuildCookedScene(std::move(imported), entry.sourceId);
 }
 
 static void CommitScenes(
@@ -156,7 +156,7 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 		return;
 	}
 
-	Cooking::RunCookRange(
+	RunCookRange(
 		"Scenes",
 		stale.size(),
 		[&](std::size_t index) { PrepareScene(stale[index], plan.observedBefore); },

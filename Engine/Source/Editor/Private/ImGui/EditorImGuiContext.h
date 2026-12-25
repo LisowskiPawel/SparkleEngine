@@ -1,3 +1,5 @@
+// Owns the editor's ImGui context and its SDL platform backend for one window.
+
 #pragma once
 
 #include "Core/Public/Events/ScopedEventHandle.h"

@@ -1,3 +1,5 @@
+// The ray-reconstruction choices the console variable accepts.
+
 #pragma once
 
 #include <cstdint>

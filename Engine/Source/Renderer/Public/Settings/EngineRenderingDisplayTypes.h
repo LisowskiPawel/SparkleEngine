@@ -1,3 +1,5 @@
+// Tone-mapping and exposure values shared by the display settings and the per-viewport overrides.
+
 #pragma once
 
 #include <cstdint>

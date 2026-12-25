@@ -1,3 +1,5 @@
+# Embeds the 32x32 RGBA8 capture-tool icons into the generated EditorIconAssets.h.
+
 set(icon_directory "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Icons/ExternalTools")
 set(catalog "#pragma once\n#include <array>\n#include <cstdint>\nnamespace EditorIconAssets {\n")
 foreach (tool IN ITEMS pix renderdoc)

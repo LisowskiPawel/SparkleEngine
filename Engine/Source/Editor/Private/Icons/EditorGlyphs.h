@@ -1,3 +1,5 @@
+// The icon-font glyphs the editor uses in labels, and the merge of that font into the default ImGui font.
+
 #pragma once
 
 #include <string>

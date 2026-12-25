@@ -1,3 +1,5 @@
+// Creates the ImGui context with the editor fonts and style, and feeds it window events, DPI changes and input cancellation.
+
 #include "ImGui/EditorImGuiContext.h"
 
 #include "Assets/Public/Workspace/UserStatePaths.h"
@@ -141,7 +143,7 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 
 void EditorImGuiContext::BeginFrame(bool bMouseCaptured)
 {
-	auto& flags = ImGui::GetIO().ConfigFlags;
+	ImGuiConfigFlags& flags = ImGui::GetIO().ConfigFlags;
 	flags = bMouseCaptured ? flags | ImGuiConfigFlags_NoMouseCursorChange : flags & ~ImGuiConfigFlags_NoMouseCursorChange;
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();

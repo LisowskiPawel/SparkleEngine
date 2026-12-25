@@ -1,3 +1,5 @@
+// Builds Ozz skeletons and joint tables from the imported skeletons of one scene.
+
 #pragma once
 
 #include "SceneCooker/Public/CookedSceneBuild.h"
@@ -5,7 +7,4 @@
 
 #include <string_view>
 
-namespace CookedSceneSkeletonBuilder
-{
-	void BuildSkeletons(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild);
-}
+void BuildCookedSkeletons(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild);

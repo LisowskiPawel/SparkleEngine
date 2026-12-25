@@ -1,6 +1,7 @@
+// Builds one editor frame: input routing, shortcuts, the panel layout and the resulting UI render packet.
+
 #include "Workspace/EditorUiImplementation.h"
 
-#include "EditorWorkspaceLayout.h"
 #include "ImGui/ImGuiRenderPacketBuilder.h"
 #include "Platform/Public/Input/InputSystem.h"
 #include "GameFramework/Public/Level/LevelSession.h"
@@ -19,16 +20,17 @@ EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapsho
 	{
 		history.FinishInteraction();
 	}
+
 	m_scene.Refresh();
 	const bool bDisableInteraction = m_levelSession.IsLevelChangeInProgress();
 	HandleShortcuts(bDisableInteraction);
 	BeginInputRouting(bDisableInteraction);
 	DrawWorkspace(presentation, bDisableInteraction);
-
 	if (!ImGui::IsAnyItemActive())
 	{
 		history.FinishInteraction();
 	}
+
 	ImGui::Render();
 	return {
 		.Ui = BuildViewportUiPacket(*ImGui::GetDrawData(), presentation.Generation),
@@ -89,16 +91,11 @@ void EditorUiImplementation::BuildCenterWorkspace(const ViewportPresentationSnap
 	const ImGuiIO& io = ImGui::GetIO();
 	const float availableCenterHeight = (std::max)(0.0f, io.DisplaySize.y - mainMenuBarHeight);
 	const float viewportWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, io.DisplaySize.x - m_layout.OutlinerWidth - m_layout.InspectorWidth);
-
-	const auto activeLevelName = m_levelSession.GetActiveLevelName();
-	const ImVec2 position(m_layout.OutlinerWidth, mainMenuBarHeight);
 	const float consoleHeight = m_consolePanel.GetDockHeight(availableCenterHeight);
+	const ImVec2 position(m_layout.OutlinerWidth, mainMenuBarHeight);
 	const ImVec2 size(viewportWidth, availableCenterHeight - consoleHeight);
-	const auto input = m_viewportPanel.Draw(position, size, activeLevelName, presentation, bDisableInteraction);
-	if (input)
-	{
-		m_inputSystem.SetViewportInputRegion(input->Left, input->Top, input->Right, input->Bottom);
-	}
+	m_viewportPanel.Draw(position, size, m_levelSession.GetActiveLevelName(), presentation, bDisableInteraction);
+
 	const ImVec2 consolePosition(position.x, position.y + size.y);
 	m_consolePanel.BuildUI(consolePosition, ImVec2(size.x, consoleHeight), bDisableInteraction);
 }

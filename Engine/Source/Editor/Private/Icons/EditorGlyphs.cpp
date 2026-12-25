@@ -1,3 +1,5 @@
+// Merges the packaged icon font into the default ImGui font and builds glyph-prefixed labels.
+
 #include "Icons/EditorGlyphs.h"
 
 #include "Core/Public/Paths/ExecutablePaths.h"
@@ -10,9 +12,8 @@ namespace EditorGlyphs
 {
 	void MergeIntoDefaultFont(float bodySizePixels)
 	{
-		ImGuiIO& io = ImGui::GetIO();
+		const std::filesystem::path iconFont = Filesystem::GetExecutableDirectory() / "Fonts" / "SparkleEditorIcons.ttf";
 		std::error_code fileError;
-		const auto iconFont = Filesystem::GetExecutableDirectory() / "Fonts" / "SparkleEditorIcons.ttf";
 		if (std::filesystem::is_regular_file(iconFont, fileError))
 		{
 			ImFontConfig config;
@@ -20,7 +21,7 @@ namespace EditorGlyphs
 			config.PixelSnapH = true;
 			config.GlyphMinAdvanceX = bodySizePixels;
 			const std::string path = Strings::ToNarrow(iconFont.wstring());
-			io.Fonts->AddFontFromFileTTF(path.c_str(), bodySizePixels * 0.86f, &config);
+			ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), bodySizePixels * 0.86f, &config);
 		}
 	}
 

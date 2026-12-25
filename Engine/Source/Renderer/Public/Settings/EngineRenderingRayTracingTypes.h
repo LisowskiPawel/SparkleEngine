@@ -1,3 +1,5 @@
+// The algorithms that can produce the G-buffer.
+
 #pragma once
 
 #include <cstdint>

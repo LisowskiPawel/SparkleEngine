@@ -1,3 +1,5 @@
+// Builds the DXC arguments of one compile job: everything the compiler receives besides the source.
+
 #include "Compiler/Dxc/DxcArguments.h"
 
 #include "Compiler/ShaderCompileJob.h"
@@ -46,7 +48,8 @@ static void AppendDxilArguments(const ShaderCookSettings& settings, bool bLibrar
 
 static void AppendSpirVArguments(ShaderFeatureFlags features, bool bLibrary, const char* environment, std::vector<std::string>& arguments)
 {
-	arguments.insert(arguments.end(), {"-spirv", std::format("-fspv-target-env={}", environment), "-fvk-use-dx-layout", "-fspv-use-unknown-image-format"});
+	const std::string targetEnvironment = std::format("-fspv-target-env={}", environment);
+	arguments.insert(arguments.end(), {"-spirv", targetEnvironment, "-fvk-use-dx-layout", "-fspv-use-unknown-image-format"});
 	if (HasShaderFeature(features, ShaderFeatureFlags::UsesInlineRayQuery))
 	{
 		arguments.emplace_back("-fspv-extension=SPV_KHR_ray_query");
@@ -64,15 +67,16 @@ static void AppendSpirVArguments(ShaderFeatureFlags features, bool bLibrary, con
 
 std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job)
 {
-	const auto& shader = job.Shader.Registration;
-	const auto& settings = job.Settings;
+	const ShaderRegistrationDesc& shader = job.Shader.Registration;
+	const ShaderCookSettings& settings = job.Settings;
 	const DxcTarget& target = GetDxcTarget(job.Target);
 	const bool bLibrary = IsRayTracingShaderStage(shader.Stage);
 	const bool bDxil = IsDxilTarget(job.Target);
+	const std::string profile = std::format("{}_{}", bLibrary ? "lib" : GetShaderStagePrefix(shader.Stage), target.ShaderModel);
 	const std::string entryPoint(shader.EntryPoint);
 	std::vector<std::string> arguments{
 		"-T",
-		std::format("{}_{}", bLibrary ? "lib" : GetShaderStagePrefix(shader.Stage), target.ShaderModel),
+		profile,
 		"-E",
 		entryPoint,
 		settings.bEnableOptimizations ? "-O3" : "-Od",

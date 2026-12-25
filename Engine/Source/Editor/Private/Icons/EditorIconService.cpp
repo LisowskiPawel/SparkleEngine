@@ -1,4 +1,8 @@
+// Registers the icon's pixels in the ImGui font atlas on first use and draws the image button.
+
 #include "Icons/EditorIconService.h"
+
+#include <cstring>
 
 EditorIconService::~EditorIconService() noexcept
 {

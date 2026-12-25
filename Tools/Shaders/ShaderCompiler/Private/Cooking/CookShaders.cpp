@@ -1,9 +1,11 @@
+// Cooks the selected shaders: plans the jobs, compiles them in parallel and replaces the cooked artifacts.
+
 #include "Cooking/CookShaders.h"
 
 #include "Compiler/ShaderSourceSnapshot.h"
 #include "Compiler/Dxc/DxcCompiler.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
-#include "Cooking/Publication/ShaderArtifactPublication.h"
+#include "Cooking/Artifacts/ReplaceShaderArtifacts.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "CookTaskRange/Public/CookTaskRange.h"
 #include "ToolSupport/Public/ToolConsole.h"
@@ -19,7 +21,7 @@ bool CookShaders(const ShaderCookSettings& settings)
 
 	ShaderSourceSnapshot sources;
 	std::vector<ShaderCompileResult> results(plan.jobs.size());
-	Cooking::RunCookRange(
+	RunCookRange(
 		"Shaders",
 		results.size(),
 		[&](std::size_t index)
@@ -31,12 +33,12 @@ bool CookShaders(const ShaderCookSettings& settings)
 		settings.maximumParallelCompiles);
 	for (std::size_t index = 0; index < results.size(); ++index)
 	{
-		auto& dependencies = plan.dependencies[std::string(plan.jobs[index].Shader.Registration.ShaderName)];
+		std::set<std::string>& dependencies = plan.dependencies[std::string(plan.jobs[index].Shader.Registration.ShaderName)];
 		dependencies.insert(results[index].Dependencies.begin(), results[index].Dependencies.end());
 	}
 
 	ToolConsole::Progress("Finalizing shaders...");
 	sources.VerifyCurrent();
-	PublishShaderArtifacts(plan, results, sources, settings);
+	ReplaceShaderArtifacts(plan, results, sources, settings);
 	return true;
 }

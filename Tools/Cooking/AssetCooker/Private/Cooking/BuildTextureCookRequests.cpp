@@ -61,7 +61,7 @@ ShowcaseTextureRequests BuildTextureCookRequests(const ShowcaseCookPlan& plan)
 	auto inputs = plan.inputs;
 	AppendAuthoredTextureCookRequests(Filesystem::GetEnginePath(), true, inputs, plan.observedBefore, requestSet);
 	AppendAuthoredTextureCookRequests(plan.projectRoot, false, inputs, plan.observedBefore, requestSet);
-	Cooking::RunCookRange(
+	RunCookRange(
 		"Scene textures",
 		scenes.size(),
 		[&](std::size_t index)

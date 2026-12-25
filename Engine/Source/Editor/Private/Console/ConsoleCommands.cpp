@@ -1,3 +1,5 @@
+// Defines the console commands and dispatches an input line to the matching one.
+
 #include "Console/ConsoleCommands.h"
 #include "Core/Public/Strings/StringUtils.h"
 
@@ -91,7 +93,7 @@ static std::optional<ConsoleOutputRecord> PrintHelp(const ConsoleCommandActions&
 	std::string text;
 	for (const ConsoleCommand& command : commands)
 	{
-		const auto usage = std::format("{} - {}\n", command.Syntax, command.Description);
+		const std::string usage = std::format("{} - {}\n", command.Syntax, command.Description);
 		if (Strings::ContainsIgnoreCase(usage, filter))
 		{
 			text += usage;
@@ -113,6 +115,6 @@ ConsoleOutputRecord ExecuteConsoleLine(const ConsoleCommandActions& actions, std
 	{
 		return ConsoleOutputRecord::Error(std::format("unknown command: {}", name));
 	}
-	const auto result = command->Execute(actions, argument);
-	return result.value_or(ConsoleOutputRecord::Error(std::format("Usage: {}", command->Syntax)));
+	const std::optional<ConsoleOutputRecord> result = command->Execute(actions, argument);
+	return result ? *result : ConsoleOutputRecord::Error(std::format("Usage: {}", command->Syntax));
 }

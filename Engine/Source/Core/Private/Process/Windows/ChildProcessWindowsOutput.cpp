@@ -13,10 +13,11 @@ namespace Process
 	static void CreateChildOutputPipe(Windows::Handle& reader, Windows::Handle& writer)
 	{
 		static std::atomic_uint64_t nextPipeIdentity{1};
-		const auto identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
+		const std::uint64_t identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
 		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(identity);
 		reader = Windows::OwnHandle(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr));
 		Windows::Require(reader != nullptr, "Failed to create the child output pipe");
+
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
 		writer = Windows::OwnHandle(CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
 		Windows::Require(writer != nullptr, "Failed to open the child output pipe");
@@ -31,6 +32,7 @@ namespace Process
 		{
 			return count;
 		}
+
 		DWORD error = GetLastError();
 		if (error == ERROR_IO_PENDING)
 		{
@@ -41,17 +43,19 @@ namespace Process
 			}
 			error = GetLastError();
 		}
+
 		const bool bReadInterrupted = error == ERROR_OPERATION_ABORTED && stop.stop_requested();
 		if (error != ERROR_BROKEN_PIPE && !bReadInterrupted)
 		{
 			Windows::ThrowError("Failed to read child output", error);
 		}
+
 		return {};
 	}
 
 	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, WindowsOwnedProcess& child, Files::BinaryFileWriter* log, ChildProcessResult& result)
 	{
-		auto stop = request.Cancellation;
+		std::stop_token stop = request.Cancellation;
 		std::array<char, 4096> buffer{};
 		for (;;)
 		{
@@ -64,15 +68,18 @@ namespace Process
 					return;
 				}
 			}
-			const auto count = ReadChildPipe(pipe, stop, buffer);
+
+			const std::optional<DWORD> count = ReadChildPipe(pipe, stop, buffer);
 			if (!count)
 			{
 				if (stop.stop_requested())
 				{
 					continue;
 				}
+
 				return;
 			}
+
 			const std::string_view output(buffer.data(), *count);
 			result.CapturedOutput.append(output);
 			if (request.OutputCallback && !output.empty())
@@ -96,6 +103,7 @@ namespace Process
 		{
 			log.emplace(request.LogPath);
 		}
+
 		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
 		writer.reset();
 		DrainChildOutput(request, reader.get(), child, log ? &*log : nullptr, result);

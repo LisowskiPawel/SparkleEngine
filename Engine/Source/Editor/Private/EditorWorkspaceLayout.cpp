@@ -1,3 +1,5 @@
+// Begins a side panel docked to its screen edge and keeps the panel's width within the display.
+
 #include "EditorWorkspaceLayout.h"
 
 #include <algorithm>
@@ -17,7 +19,7 @@ void EditorWorkspaceLayout::BeginScenePanel(const char* title, ScenePanelSide si
 	ImGui::SetNextWindowPos(ImVec2(x, topInsetPixels), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(widthPixels, height), ImGuiCond_Once);
 	ImGui::SetNextWindowSizeConstraints(ImVec2(minWidth, height), ImVec2(maxWidth, height));
-	constexpr auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings;
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings;
 	ImGui::Begin(title, nullptr, flags);
 	widthPixels = ImGui::GetWindowWidth();
 }

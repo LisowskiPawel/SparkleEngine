@@ -1,3 +1,5 @@
+// Owns one 32x32 RGBA8 icon in the ImGui font atlas and draws it as a button.
+
 #pragma once
 
 #include <imgui.h>
