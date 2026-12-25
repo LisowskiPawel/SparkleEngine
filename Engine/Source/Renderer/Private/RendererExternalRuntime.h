@@ -1,7 +1,9 @@
+// Owns the process-wide graphics integrations that must be running before the device is created and stay alive after it is gone.
+
 #pragma once
 
 #include "Core/Public/Threading/ThreadOwnership.h"
-#include "RHI/Public/Device/RhiDeviceLaunch.h"
+#include "RHI/Public/Device/RhiDeviceDesc.h"
 #include "Renderer/Public/RendererGraphicsLaunch.h"
 #include <memory>
 
@@ -9,8 +11,6 @@
 
 class RhiGpuCrash;
 
-// Owns process-facing renderer integration initialization on the application
-// thread. RenderCoordinator receives only the immutable device bootstrap value.
 class RendererExternalRuntime final
 {
 public:
@@ -20,14 +20,14 @@ public:
 	RendererExternalRuntime(const RendererExternalRuntime&) = delete;
 	RendererExternalRuntime& operator=(const RendererExternalRuntime&) = delete;
 
-	const RhiDeviceLaunch& GetDeviceLaunch() const noexcept;
+	const RhiDeviceDesc& GetDeviceDesc() const noexcept;
 	void BeginSimulationFrame(std::uint64_t frameId) noexcept;
 	void EndSimulationFrame(std::uint64_t frameId) noexcept;
 
 private:
 	Threading::OwnerThread m_owner{"Renderer external runtime"};
 
-	RhiDeviceLaunch m_deviceLaunch;
+	RhiDeviceDesc m_deviceLaunch;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<RhiGpuCrash> m_gpuCrash;
 	#endif

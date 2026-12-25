@@ -2,25 +2,25 @@
 
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Scene/GpuScene/RenderGpuScene.h"
+#include "RHI/Public/Device/DynamicRhi.h"
+#include "Scene/GpuScene/GpuScene.h"
 #include "Scene/Materials/MaterialCache.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 
 #include <utility>
 
-RenderScene::RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface) :
-	m_renderGpuScene(std::make_unique<RenderGpuScene>(renderHardwareInterface.GetResourceService(), gpuMeshCache)),
-	m_renderRayTracingScene(std::make_unique<RenderRayTracingScene>(renderHardwareInterface, gpuMeshCache)),
+RenderScene::RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, DynamicRhi& rhi) :
+	m_renderGpuScene(std::make_unique<GpuScene>(rhi.GetResourceService(), gpuMeshCache)),
+	m_renderRayTracingScene(std::make_unique<RayTracingScene>(rhi, gpuMeshCache)),
 	m_gpuMeshCache(&gpuMeshCache),
 	m_textureCache(&textureCache),
-	m_materialCache(std::make_unique<MaterialCache>(textureCache, renderHardwareInterface))
+	m_materialCache(std::make_unique<MaterialCache>(textureCache, rhi))
 {
 }
 
 RenderScene::~RenderScene() noexcept = default;
 
-const RenderSceneGpuBindings& RenderScene::UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+const GpuSceneBuffers& RenderScene::UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
 	return m_renderGpuScene->Update(preparedScene, rasterInstanceSlots, frameIndex);
 }

@@ -14,28 +14,28 @@
 class GpuMeshCache;
 class MaterialCache;
 class PassExecutionDiagnostics;
-class RenderGpuScene;
-class RenderHardwareInterface;
-class RenderRayTracingScene;
+class GpuScene;
+class DynamicRhi;
+class RayTracingScene;
 class TextureCache;
 struct PreparedRenderPrimitive;
 struct PreparedRenderScene;
-struct RenderSceneGpuBindings;
+struct GpuSceneBuffers;
 
 class RenderScene final
 {
 public:
-	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface);
+	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, DynamicRhi& rhi);
 	~RenderScene() noexcept;
 
 	bool Apply(RenderSceneUpdate&& scene);
 	void PromoteResidentGpuMeshes() noexcept;
 	void BuildMaterials(PreparedRenderScene& preparedScene);
-	const RenderSceneGpuBindings& UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
+	const GpuSceneBuffers& UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
-	RenderRayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
+	RayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
 
-	const RenderRayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
+	const RayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
 
 	void CommitContinuity(const PreparedRenderScene& preparedScene);
 	void ResetContinuity() noexcept;
@@ -77,8 +77,8 @@ private:
 	};
 
 	std::vector<RenderPrimitive> m_primitives;
-	std::unique_ptr<RenderGpuScene> m_renderGpuScene;
-	std::unique_ptr<RenderRayTracingScene> m_renderRayTracingScene;
+	std::unique_ptr<GpuScene> m_renderGpuScene;
+	std::unique_ptr<RayTracingScene> m_renderRayTracingScene;
 	GpuMeshCache* m_gpuMeshCache = nullptr;
 	TextureCache* m_textureCache = nullptr;
 	std::unique_ptr<MaterialCache> m_materialCache;

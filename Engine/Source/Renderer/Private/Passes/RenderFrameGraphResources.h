@@ -8,7 +8,7 @@
 class FrameGraph;
 struct RenderFrameGraphSettings;
 
-struct RenderFrameGraphTransientResources final
+struct SceneTextures final
 {
 	SceneRenderTargets Scene = {};
 	GBufferRenderTargets GBuffer = {};
@@ -25,7 +25,7 @@ struct RenderFrameGraphImportedSceneResources final
 
 struct RenderFrameGraphResources final
 {
-	RenderFrameGraphTransientResources Transient = {};
+	SceneTextures Transient = {};
 	RenderFrameGraphImportedSceneResources ImportedScene = {};
 	FrameGraphTextureHandle BackBuffer = {};
 	FrameGraphAccelerationStructureHandle SceneTlas = {};

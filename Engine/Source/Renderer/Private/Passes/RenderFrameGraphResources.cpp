@@ -4,7 +4,7 @@
 #include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
 RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraph& graph, const RenderFrameGraphSettings& settings)
@@ -29,7 +29,7 @@ RenderFrameGraphResources CreateRenderFrameGraphResources(FrameGraph& graph, con
 			settings.OutputExtent.Width,
 			settings.OutputExtent.Height,
 			RhiPresentationDefaults::SdrColorFormat);
-		resources.BackBuffer = graph.ImportBackBuffer(backBufferDesc, ResourceState::Present);
+		resources.BackBuffer = graph.ImportBackBuffer(backBufferDesc, RhiResourceState::Present);
 	}
 
 	return resources;

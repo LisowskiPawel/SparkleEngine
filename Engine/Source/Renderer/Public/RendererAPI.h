@@ -1,3 +1,5 @@
+// Marks which renderer symbols other modules may link against.
+
 #pragma once
 
 #ifdef SPARKLE_RENDERER_EXPORTS

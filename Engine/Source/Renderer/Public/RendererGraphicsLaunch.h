@@ -1,3 +1,5 @@
+// The graphics choices a product makes once at start-up, before any rendering exists.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiBackendApi.h"
@@ -5,7 +7,7 @@
 
 struct RendererGraphicsLaunch final
 {
-	ERhiBackendApi BackendApi = ERhiBackendApi::Unknown;
+	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
 	bool bGpuCrashDebugging = false;
 	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	ExternalCaptureProvider CaptureProvider = ExternalCaptureProvider::None;

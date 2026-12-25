@@ -1,3 +1,5 @@
+// Owns the process-wide graphics integrations that must be running before the device is created and stay alive after it is gone.
+
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "RendererExternalRuntime.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
@@ -46,7 +48,7 @@ RendererExternalRuntime::~RendererExternalRuntime() noexcept
 	#endif
 }
 
-const RhiDeviceLaunch& RendererExternalRuntime::GetDeviceLaunch() const noexcept
+const RhiDeviceDesc& RendererExternalRuntime::GetDeviceDesc() const noexcept
 {
 	m_owner.AssertAccess();
 	return m_deviceLaunch;
@@ -55,11 +57,11 @@ const RhiDeviceLaunch& RendererExternalRuntime::GetDeviceLaunch() const noexcept
 void RendererExternalRuntime::BeginSimulationFrame(std::uint64_t frameId) noexcept
 {
 	m_owner.AssertAccess();
-	SetSharedStreamlineFrameMarker(ERhiFrameLatencyMarker::SimulationStart, frameId);
+	SetSharedStreamlineFrameMarker(RhiFrameLatencyMarker::SimulationStart, frameId);
 }
 
 void RendererExternalRuntime::EndSimulationFrame(std::uint64_t frameId) noexcept
 {
 	m_owner.AssertAccess();
-	SetSharedStreamlineFrameMarker(ERhiFrameLatencyMarker::SimulationEnd, frameId);
+	SetSharedStreamlineFrameMarker(RhiFrameLatencyMarker::SimulationEnd, frameId);
 }

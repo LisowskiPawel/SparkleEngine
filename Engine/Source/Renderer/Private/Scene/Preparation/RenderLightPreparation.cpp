@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "Scene/LightRenderingControls.h"
+#include "Scene/LightRenderingCVars.h"
 
 #include <cmath>
 #include <type_traits>
@@ -26,11 +26,10 @@ static PointLightGpuData PreparePoint(const SceneLightDesc& light, const PointLi
 {
 	return {
 		.Position = position,
-		.Range = point.falloff.range,
+		.Range = point.attenuationRange,
 		.Color = light.common.color,
-		.LuminousIntensity = point.falloff.luminousIntensity,
-		.DistanceAttenuationCoefficients = point.falloff.distanceAttenuationCoefficients,
-		.Radius = point.falloff.radius,
+		.LuminousIntensity = point.luminousIntensity,
+		.Radius = point.sourceRadius,
 		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};
 }
@@ -39,13 +38,12 @@ static SpotLightGpuData PrepareSpot(const SceneLightDesc& light, const SpotLight
 {
 	return {
 		.Position = position,
-		.Range = spot.falloff.range,
+		.Range = spot.attenuationRange,
 		.Direction = spot.direction,
 		.InnerAngleCosine = std::cos(spot.innerAngleRadians),
 		.Color = light.common.color,
-		.LuminousIntensity = spot.falloff.luminousIntensity,
-		.DistanceAttenuationCoefficients = spot.falloff.distanceAttenuationCoefficients,
-		.Radius = spot.falloff.radius,
+		.LuminousIntensity = spot.luminousIntensity,
+		.Radius = spot.sourceRadius,
 		.OuterAngleCosine = std::cos(spot.outerAngleRadians),
 		.CastShadow = light.common.bCastShadow ? 1u : 0u
 	};

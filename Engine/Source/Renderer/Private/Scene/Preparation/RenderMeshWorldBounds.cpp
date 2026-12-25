@@ -1,8 +1,11 @@
+// World-space bounds of a mesh instance, as visibility tests need them.
+
 #include "Scene/Preparation/RenderMeshWorldBounds.h"
 #include "Scene/MeshDraw.h"
 
 #include <algorithm>
 #include <array>
+#include <span>
 
 static std::array<DirectX::XMFLOAT3, 8> BuildBoundsCorners(const MeshDrawGeometry& geometry) noexcept
 {
@@ -29,14 +32,6 @@ static DirectX::XMFLOAT3 TransformPoint(const DirectX::XMFLOAT3& point, DirectX:
 
 void RenderMeshWorldBounds::Expand(const DirectX::XMFLOAT3& point) noexcept
 {
-	if (!bValid)
-	{
-		Min = point;
-		Max = point;
-		bValid = true;
-		return;
-	}
-
 	Min.x = (std::min)(Min.x, point.x);
 	Min.y = (std::min)(Min.y, point.y);
 	Min.z = (std::min)(Min.z, point.z);
@@ -47,17 +42,13 @@ void RenderMeshWorldBounds::Expand(const DirectX::XMFLOAT3& point) noexcept
 
 RenderMeshWorldBounds RenderMeshWorldBounds::Transform(const MeshDrawGeometry& geometry, const DirectX::XMFLOAT4X4& worldMatrix) noexcept
 {
-	if (!geometry.bHasLocalBounds)
-	{
-		const DirectX::XMFLOAT3 position{worldMatrix._41, worldMatrix._42, worldMatrix._43};
-		return RenderMeshWorldBounds{.Min = position, .Max = position, .bValid = true};
-	}
-
 	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&worldMatrix);
 	const std::array<DirectX::XMFLOAT3, 8> corners = BuildBoundsCorners(geometry);
 
-	RenderMeshWorldBounds bounds;
-	for (const DirectX::XMFLOAT3& corner : corners)
+	const DirectX::XMFLOAT3 firstCorner = TransformPoint(corners.front(), world);
+	RenderMeshWorldBounds bounds{.Min = firstCorner, .Max = firstCorner};
+	const auto remainingCorners = std::span(corners).subspan(1);
+	for (const DirectX::XMFLOAT3& corner : remainingCorners)
 	{
 		const DirectX::XMFLOAT3 worldCorner = TransformPoint(corner, world);
 		bounds.Expand(worldCorner);

@@ -1,4 +1,4 @@
-#include "Scene/Preparation/RenderDeformationPreparation.h"
+#include "Scene/Preparation/RenderJointMatrixPreparation.h"
 
 #include "Scene/RenderScene.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
@@ -21,7 +21,7 @@ void PrepareRenderDeformation(const RenderScene& scene, PreparedRenderScene& out
 		}
 
 		const bool bHasPrimitive = primitiveIndex < primitives.size() && primitives[primitiveIndex].Object == range.Object;
-		const bool bHasSkin = bHasPrimitive && primitives[primitiveIndex].Draw.Skinning.SkeletonAssetId != Assets::InvalidCookedAssetId;
+		const bool bHasSkin = bHasPrimitive && primitives[primitiveIndex].Draw.Skinning.SkeletonAssetId != Assets::InvalidAssetId;
 		if (!bHasSkin || range.JointMatrixCount == 0)
 		{
 			continue;

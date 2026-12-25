@@ -1,3 +1,5 @@
+// Owns the image providers the settings select and swaps them without disturbing frames in flight.
+
 #pragma once
 
 #include "Providers/ImageProviderGraphKey.h"
@@ -9,15 +11,15 @@
 #include <cstdint>
 #include <memory>
 
-class RenderDeviceServices;
-class RenderHardwareInterface;
+class RhiDeviceResources;
+class DynamicRhi;
 struct RenderView;
 struct ImageProviderFrameInput;
 
 class RendererImageProviderStack final
 {
 public:
-	RendererImageProviderStack(RenderHardwareInterface& renderHardwareInterface, RenderDeviceServices& deviceServices);
+	RendererImageProviderStack(DynamicRhi& rhi, RhiDeviceResources& deviceResources);
 	~RendererImageProviderStack() noexcept;
 
 	RendererImageProviderStack(const RendererImageProviderStack&) = delete;
@@ -26,16 +28,14 @@ public:
 	RendererImageProviderStack& operator=(RendererImageProviderStack&&) = delete;
 
 	void ResetHistory() noexcept;
-	void Refresh() noexcept;
+	void UpdateSelection();
 	void PollRetiredGenerations() noexcept;
 	void SetupFrame(const RenderView& view, std::uint64_t frameId);
 	RenderViewportExtent ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept;
 	bool HasTemporalResolve(RenderViewMode viewMode) const noexcept;
 
 	ImageProviderGraphKey GetFrameGraphKey() const noexcept;
-
 	StreamlineDlssProvider* GetUpscalerProvider() noexcept { return m_upscaler.Active.get(); }
-
 	StreamlineDlssProvider* GetRayReconstructionProvider() noexcept { return m_rayReconstruction.Active.get(); }
 
 private:
@@ -46,11 +46,10 @@ private:
 		RhiSubmissionState LastUse;
 	};
 
-	void UpdateSelection();
 	void ConfigureFeature(FeatureSlot& slot, StreamlineDlssProvider::Mode mode, bool bEnabled);
 
-	RenderHardwareInterface& m_renderHardwareInterface;
-	RenderDeviceServices& m_deviceServices;
+	DynamicRhi& m_rhi;
+	RhiDeviceResources& m_deviceResources;
 	FeatureSlot m_upscaler;
 	FeatureSlot m_rayReconstruction;
 	bool m_bResetHistoryPending = true;
