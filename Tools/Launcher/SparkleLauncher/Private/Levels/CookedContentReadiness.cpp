@@ -64,7 +64,8 @@ namespace SparkleLauncher
 
 	static bool HasPreparedMesh(const Files::FileSetReadScope& publication, const std::filesystem::path& cooked, const Assets::CookedSceneMeshAssetRef& reference)
 	{
-		const auto mesh = publication.Map(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId, cooked));
+		const auto meshPath = Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId, cooked);
+		const auto mesh = publication.Map(meshPath);
 		const auto header = Files::BinarySpanReader(mesh.GetBytes()).Read<Assets::CookedMeshAssetHeader>();
 		return header.assetKind == reference.meshAssetKind && Assets::MeasureCookedMesh(header) == mesh.GetBytes().size();
 	}
@@ -79,13 +80,15 @@ namespace SparkleLauncher
 				return true;
 			}
 			const Files::FileSetReadScope publication(cooked);
-			const auto manifest = publication.Map(Paths::CookedSceneAsset(sceneAsset, cooked));
+			const auto manifestPath = Paths::CookedSceneAsset(sceneAsset, cooked);
+			const auto manifest = publication.Map(manifestPath);
 			Files::BinarySpanReader reader(manifest.GetBytes());
 			const auto header = reader.Read<Assets::CookedSceneManifestHeader>();
 			bool bPrepared = Assets::MeasureCookedSceneManifest(header) == manifest.GetBytes().size();
 			for (std::uint32_t index = 0; bPrepared && index < header.meshAssetReferenceCount; ++index)
 			{
-				bPrepared = HasPreparedMesh(publication, cooked, reader.Read<Assets::CookedSceneMeshAssetRef>());
+				const auto reference = reader.Read<Assets::CookedSceneMeshAssetRef>();
+				bPrepared = HasPreparedMesh(publication, cooked, reference);
 			}
 			return bPrepared;
 		}

@@ -3,7 +3,7 @@
 
 #include "D3D12/UI/D3D12ImGuiBackend.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Presentation/D3D12SwapChain.h"
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
@@ -75,7 +75,7 @@ void D3D12ImGuiBackend::UpdateTexture(ImTextureData& texture) noexcept
 	RestoreImGuiContext(previousContext);
 }
 
-void D3D12ImGuiBackend::RenderDrawData(RenderCommandList& commandList, ImDrawData* drawData) noexcept
+void D3D12ImGuiBackend::RenderDrawData(RhiCommandList& commandList, ImDrawData* drawData) noexcept
 {
 	ImGuiContext* previousContext = ActivateImGuiContext(m_imguiContext);
 	const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::Presentation, .Reason = "Render ImGui draw data through D3D12 backend"};

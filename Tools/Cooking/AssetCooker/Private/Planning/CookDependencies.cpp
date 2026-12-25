@@ -101,7 +101,8 @@ bool CookInputsCurrent(const CookFiles& inputs)
 
 bool CookProductCurrent(const std::filesystem::path& path, const CookDependencies& dependencies)
 {
-	const auto expected = dependencies.products.find(Paths::Normalize(path));
+	const auto normalizedPath = Paths::Normalize(path);
+	const auto expected = dependencies.products.find(normalizedPath);
 	return expected != dependencies.products.end() && ObserveCookFile(expected->first) == expected->second;
 }
 
@@ -112,7 +113,8 @@ std::optional<CookDependencies> ReadCookDependencies(const std::filesystem::path
 {
 	try
 	{
-		return nlohmann::json::parse(Files::ReadFileText(path)).get<CookDependencies>();
+		const auto text = Files::ReadFileText(path);
+		return nlohmann::json::parse(text).get<CookDependencies>();
 	}
 	catch (const std::exception&)
 	{

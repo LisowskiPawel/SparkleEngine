@@ -73,7 +73,8 @@ static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD
 		case CompiledBindingType::ReadWriteResourceTable:
 		{
 			auto& range = ranges.emplace_back();
-			range.Init(ResolveRangeType(binding.Type), binding.DescriptorCount, shaderRegister, registerSpace);
+			const auto rangeType = ResolveRangeType(binding.Type);
+			range.Init(rangeType, binding.DescriptorCount, shaderRegister, registerSpace);
 			parameter.InitAsDescriptorTable(1, &range, visibility);
 			break;
 		}
@@ -129,7 +130,7 @@ static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const CompiledBinding& bind
 	};
 }
 
-static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi& rhi, std::span<CompiledBinding> bindings, const RenderBindingLayoutCompileDesc& desc)
+static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Rhi& rhi, std::span<CompiledBinding> bindings, const RhiBindingLayoutCompileDesc& desc)
 {
 	// Native parameters borrow descriptor ranges through serialization.
 	std::vector<CD3DX12_DESCRIPTOR_RANGE> ranges;
@@ -165,13 +166,13 @@ D3D12BindingLayout::D3D12BindingLayout(
 	const PassParameterLayout& parameterLayout,
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
 	std::vector<CompiledBinding> bindings) noexcept :
-	RenderBindingLayout(parameterLayout, std::move(bindings)),
+	RhiBindingLayout(parameterLayout, std::move(bindings)),
 	m_rootSignature(std::move(rootSignature))
 {
 	assert(m_rootSignature != nullptr);
 }
 
-std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RenderBindingLayoutCompileDesc& desc)
+std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RhiBindingLayoutCompileDesc& desc)
 {
 	auto bindings = CompileReflectedBindings(desc, std::numeric_limits<std::size_t>::max());
 	auto rootSignature = CreateRootSignature(rhi, bindings, desc);

@@ -1,4 +1,4 @@
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
 #endif
@@ -14,8 +14,8 @@
 #include <cassert>
 #include <string>
 
-D3D12RenderCommandList::D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, D3D12RecordingUploadPage& uploadPage, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept :
-	RenderCommandList(queueType),
+D3D12RhiCommandList::D3D12RhiCommandList(D3D12RenderHardwareInterface& owner, D3D12RecordingUploadPage& uploadPage, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept :
+	RhiCommandList(queueType),
 	m_owner(owner),
 	m_commandList(commandList),
 	m_recordingUploadPage(uploadPage)
@@ -26,24 +26,24 @@ D3D12RenderCommandList::D3D12RenderCommandList(D3D12RenderHardwareInterface& own
 	#endif
 }
 
-D3D12RenderCommandList::~D3D12RenderCommandList() noexcept = default;
+D3D12RhiCommandList::~D3D12RhiCommandList() noexcept = default;
 
-ERhiBackendApi D3D12RenderCommandList::GetBackendApi() const noexcept
+ERhiBackendApi D3D12RhiCommandList::GetBackendApi() const noexcept
 {
 	return ERhiBackendApi::D3D12;
 }
 
-RhiRecordingResourceLifetime* D3D12RenderCommandList::RetainResource(RhiResourceHandle resource) noexcept
+RhiRecordingResourceLifetime* D3D12RhiCommandList::RetainResource(RhiResourceHandle resource) noexcept
 {
 	return m_owner.BeginResourceTracking(resource, IsCoordinatorRecording());
 }
 
-NativeGraphicsCommandListHandle D3D12RenderCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
+NativeGraphicsCommandListHandle D3D12RhiCommandList::GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept
 {
 	return IsRhiNativeInteropRequestValid(request) ? NativeGraphicsCommandListHandle{m_commandList} : NativeGraphicsCommandListHandle{};
 }
 
-bool D3D12RenderCommandList::SupportsDiagnosticScopes() const noexcept
+bool D3D12RhiCommandList::SupportsDiagnosticScopes() const noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
@@ -58,7 +58,7 @@ bool D3D12RenderCommandList::SupportsDiagnosticScopes() const noexcept
 	#endif
 }
 
-void D3D12RenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
+void D3D12RhiCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
@@ -72,7 +72,7 @@ void D3D12RenderCommandList::BeginDiagnosticScope(std::string_view label, RhiDia
 	#endif
 }
 
-void D3D12RenderCommandList::EndDiagnosticScope() noexcept
+void D3D12RhiCommandList::EndDiagnosticScope() noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
@@ -85,7 +85,7 @@ void D3D12RenderCommandList::EndDiagnosticScope() noexcept
 	#endif
 }
 
-void D3D12RenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
+void D3D12RhiCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	if (m_gpuCrash != nullptr)
@@ -104,7 +104,7 @@ void D3D12RenderCommandList::InsertDiagnosticMarker(std::string_view label, RhiD
 	#endif
 }
 
-void D3D12RenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexcept
+void D3D12RhiCommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 {
 	const auto& d3d12Pipeline = static_cast<const D3D12Pipeline&>(pipeline);
 	m_commandList->SetPipelineState(d3d12Pipeline.Get().Get());
@@ -115,7 +115,7 @@ void D3D12RenderCommandList::SetPipeline(const RenderPipeline& pipeline) noexcep
 	}
 }
 
-void D3D12RenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept
+void D3D12RhiCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept
 {
 	const auto& nativeLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
 	ID3D12RootSignature* const signature = nativeLayout.GetRootSignature();
@@ -129,13 +129,13 @@ void D3D12RenderCommandList::SetBindingLayout(ERhiBindPoint bindPoint, const Ren
 	}
 }
 
-void D3D12RenderCommandList::ResetBoundState() noexcept
+void D3D12RhiCommandList::ResetBoundState() noexcept
 {
 	m_boundRayTracingPipeline = nullptr;
 }
 
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-void D3D12RenderCommandList::BeginDiagnosticRecording() noexcept
+void D3D12RhiCommandList::BeginDiagnosticRecording() noexcept
 {
 	if (m_gpuCrash != nullptr)
 	{

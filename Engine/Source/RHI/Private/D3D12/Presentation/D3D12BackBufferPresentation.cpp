@@ -1,4 +1,4 @@
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "D3D12/Presentation/D3D12BackBufferPresentation.h"
 
 #include "D3D12/Presentation/D3D12SwapChain.h"
@@ -31,7 +31,7 @@ RhiResourceHandle D3D12BackBufferPresentation::GetBackBufferResource() const noe
 	return RhiResourceHandle{m_swapChain->GetCurrentResource()};
 }
 
-void D3D12BackBufferPresentation::RecordBeginPresentPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept
+void D3D12BackBufferPresentation::RecordBeginPresentPass(RhiCommandList& commandList, RhiClearColorView clearColor) noexcept
 {
 	commandList.TransitionResource(GetBackBufferResource(), ResourceState::Present, ResourceState::RenderTarget);
 	m_descriptorService->BindGlobalDescriptorState(commandList);
@@ -40,7 +40,7 @@ void D3D12BackBufferPresentation::RecordBeginPresentPass(RenderCommandList& comm
 	commandList.BeginRasterPass(std::span(&color, 1));
 }
 
-void D3D12BackBufferPresentation::RecordEndPresentPass(RenderCommandList& commandList) noexcept
+void D3D12BackBufferPresentation::RecordEndPresentPass(RhiCommandList& commandList) noexcept
 {
 	commandList.TransitionResource(GetBackBufferResource(), ResourceState::RenderTarget, ResourceState::Present);
 }

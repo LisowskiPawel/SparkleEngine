@@ -132,12 +132,14 @@ RhiResourceAllocationInfo D3D12ResourceService::GetAllocationInfo(const D3D12_RE
 
 RhiResourceAllocationInfo D3D12ResourceService::GetTextureAllocationInfo(const RhiTextureResourceDesc& desc) const noexcept
 {
-	return GetAllocationInfo(D3D12TypeConversions::BuildTextureResourceDesc(desc));
+	const D3D12_RESOURCE_DESC nativeDesc = D3D12TypeConversions::BuildTextureResourceDesc(desc);
+	return GetAllocationInfo(nativeDesc);
 }
 
 RhiResourceAllocationInfo D3D12ResourceService::GetBufferAllocationInfo(const RhiBufferResourceDesc& desc) const noexcept
 {
-	return GetAllocationInfo(D3D12TypeConversions::BuildBufferResourceDesc(desc));
+	const D3D12_RESOURCE_DESC nativeDesc = D3D12TypeConversions::BuildBufferResourceDesc(desc);
+	return GetAllocationInfo(nativeDesc);
 }
 
 RhiOwnedMemoryBlockHandle D3D12ResourceService::CreateTransientMemoryBlock(RhiTransientAllocationPool pool, std::uint64_t sizeInBytes, std::uint64_t alignment, std::wstring_view debugName)

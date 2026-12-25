@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Bindings/RenderBindingLayout.h"
+#include "RHI/Public/Bindings/RhiBindingLayout.h"
 
 #include <d3d12.h>
 #include <memory>
@@ -10,7 +10,7 @@
 class D3D12Rhi;
 class PassParameterLayout;
 
-class D3D12BindingLayout final : public RenderBindingLayout
+class D3D12BindingLayout final : public RhiBindingLayout
 {
 public:
 	D3D12BindingLayout(
@@ -29,4 +29,4 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
 };
 
-std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RenderBindingLayoutCompileDesc& desc);
+std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Rhi& rhi, const RhiBindingLayoutCompileDesc& desc);

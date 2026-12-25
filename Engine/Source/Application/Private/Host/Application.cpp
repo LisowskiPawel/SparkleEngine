@@ -21,7 +21,8 @@ int Application::Launch(const wchar_t* role, const char* failureTitle, const std
 		}
 
 		EngineRenderingSettingsPersistence::Apply();
-		run(ResolveApplicationGraphicsLaunch());
+		const RendererGraphicsLaunch graphicsLaunch = ResolveApplicationGraphicsLaunch();
+		run(graphicsLaunch);
 		return 0;
 	}
 	catch (const std::exception& error)

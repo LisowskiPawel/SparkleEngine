@@ -10,7 +10,7 @@
 class RhiRecordingResourceLifetime;
 class D3D12DescriptorHeapManager;
 class D3D12GpuMemoryAllocator;
-class D3D12RenderCommandList;
+class D3D12RhiCommandList;
 class D3D12Rhi;
 class D3D12SwapChain;
 
@@ -29,7 +29,7 @@ public:
 	void WaitForIdle() noexcept;
 
 private:
-	friend class D3D12RenderCommandList;
+	friend class D3D12RhiCommandList;
 
 	D3D12_GPU_DESCRIPTOR_HANDLE ResolveDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle) const noexcept;
 	RhiRecordingResourceLifetime* BeginResourceTracking(RhiResourceHandle resource, bool bCoordinatorRecording) noexcept;

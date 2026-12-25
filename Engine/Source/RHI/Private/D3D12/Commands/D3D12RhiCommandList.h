@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 
 #include <string_view>
 #include <d3d12.h>
@@ -12,11 +12,11 @@ class D3D12RecordingUploadPage;
 class D3D12GpuCrashContext;
 #endif
 
-class D3D12RenderCommandList final : public RenderCommandList
+class D3D12RhiCommandList final : public RhiCommandList
 {
 public:
-	D3D12RenderCommandList(D3D12RenderHardwareInterface& owner, D3D12RecordingUploadPage& uploadPage, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept;
-	~D3D12RenderCommandList() noexcept override;
+	D3D12RhiCommandList(D3D12RenderHardwareInterface& owner, D3D12RecordingUploadPage& uploadPage, ID3D12GraphicsCommandList7* commandList, ERhiQueueType queueType) noexcept;
+	~D3D12RhiCommandList() noexcept override;
 
 	ERhiBackendApi GetBackendApi() const noexcept override;
 
@@ -30,8 +30,8 @@ public:
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	void BeginDiagnosticRecording() noexcept;
 	#endif
-	void SetPipeline(const RenderPipeline& pipeline) noexcept override;
-	void SetBindingLayout(ERhiBindPoint bindPoint, const RenderBindingLayout& bindingLayout) noexcept override;
+	void SetPipeline(const RhiPipeline& pipeline) noexcept override;
+	void SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept override;
 	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
 	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) override;

@@ -18,7 +18,7 @@ CommandRecordingSlot::CommandRecordingSlot(std::size_t ordinal) noexcept :
 
 CommandRecordingSlot::~CommandRecordingSlot() noexcept = default;
 
-RenderCommandList& CommandRecordingSlot::BeginRecording() noexcept
+RhiCommandList& CommandRecordingSlot::BeginRecording() noexcept
 {
 	if (m_status != Status::Recording)
 	{

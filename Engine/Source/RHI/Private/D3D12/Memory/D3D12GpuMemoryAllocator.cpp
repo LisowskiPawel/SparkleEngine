@@ -49,7 +49,7 @@ static D3D12_HEAP_FLAGS ToTransientHeapFlags(RhiTransientAllocationPool pool) no
 
 D3D12GpuMemoryAllocator::D3D12GpuMemoryAllocator(IDXGIAdapter* adapter, ID3D12Device* device) noexcept
 {
-	const D3D12MA::ALLOCATOR_DESC allocatorDesc{.pDevice = device, .pAdapter = adapter};
+	const D3D12MA::ALLOCATOR_DESC allocatorDesc{.Flags = D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS, .pDevice = device, .pAdapter = adapter};
 	CHECK_D3D12(D3D12MA::CreateAllocator(&allocatorDesc, m_allocator.ReleaseAndGetAddressOf()));
 }
 
@@ -113,8 +113,8 @@ std::unique_ptr<D3D12GpuHeapRecord> D3D12GpuMemoryAllocator::CreateTransientHeap
 		return {};
 	}
 
+	// The heap can be a block shared with other allocations, so only the allocation takes the name.
 	const std::wstring name(debugName);
-	record->Allocation->GetHeap()->SetName(name.c_str());
 	record->Allocation->SetName(name.c_str());
 	return record;
 }

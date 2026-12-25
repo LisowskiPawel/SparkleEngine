@@ -127,7 +127,8 @@ void D3D12Rhi::CreateDevice()
 	#endif
 	if (m_interposerHooks.DeviceCreated != nullptr)
 	{
-		m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{m_device.Get()}, BuildD3D12AdapterIdentity(*this), m_interposerHooks.UserData);
+		const auto adapterIdentity = BuildD3D12AdapterIdentity(*this);
+		m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{m_device.Get()}, adapterIdentity, m_interposerHooks.UserData);
 	}
 	CheckRayTracingSupport();
 }

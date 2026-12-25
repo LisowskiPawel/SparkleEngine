@@ -11,7 +11,7 @@ using Microsoft::WRL::ComPtr;
 
 class D3D12Rhi;
 
-class D3D12Pipeline final : public RenderPipeline
+class D3D12Pipeline final : public RhiPipeline
 {
 public:
 	D3D12Pipeline(D3D12Rhi& rhi, const GraphicsPipelineDesc& desc);

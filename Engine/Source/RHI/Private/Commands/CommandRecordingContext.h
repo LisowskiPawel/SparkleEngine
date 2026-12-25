@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Commands/RhiCommandRecordingLease.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 
@@ -29,7 +29,7 @@ public:
 
 	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
 
-	RenderCommandList& BeginRecording() noexcept;
+	RhiCommandList& BeginRecording() noexcept;
 	void Close() noexcept;
 	void Release() noexcept;
 
@@ -42,7 +42,7 @@ protected:
 	std::string MakeDebugName(std::string_view object) const;
 	[[noreturn]] void Fail(std::string_view operation) const noexcept;
 
-	std::unique_ptr<RenderCommandList> m_commandList;
+	std::unique_ptr<RhiCommandList> m_commandList;
 
 private:
 	friend class CommandRecordingContext;

@@ -1,7 +1,7 @@
 #include "D3D12/Descriptors/D3D12DescriptorService.h"
 
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "Validation/RhiContract.h"
@@ -53,11 +53,11 @@ ID3D12DescriptorHeap* D3D12DescriptorService::GetShaderResourceDescriptorHeap() 
 	return m_descriptorHeapManager.GetAllocator(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).GetHeap();
 }
 
-void D3D12DescriptorService::BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept
+void D3D12DescriptorService::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
 {
 	if (commandList.GetBackendApi() == ERhiBackendApi::D3D12)
 	{
-		m_descriptorHeapManager.BindGlobalDescriptorState(static_cast<D3D12RenderCommandList&>(commandList));
+		m_descriptorHeapManager.BindGlobalDescriptorState(static_cast<D3D12RhiCommandList&>(commandList));
 	}
 }
 

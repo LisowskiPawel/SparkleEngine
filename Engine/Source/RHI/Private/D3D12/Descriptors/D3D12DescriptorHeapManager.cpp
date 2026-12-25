@@ -1,6 +1,6 @@
 #include "D3D12/Descriptors/D3D12DescriptorHeapManager.h"
 
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 
 D3D12DescriptorHeapManager::D3D12DescriptorHeapManager(D3D12Rhi& rhi) :
@@ -11,7 +11,7 @@ D3D12DescriptorHeapManager::D3D12DescriptorHeapManager(D3D12Rhi& rhi) :
 {
 }
 
-void D3D12DescriptorHeapManager::BindGlobalDescriptorState(D3D12RenderCommandList& commandList) const
+void D3D12DescriptorHeapManager::BindGlobalDescriptorState(D3D12RhiCommandList& commandList) const
 {
 	ID3D12DescriptorHeap* const heap = m_shaderResources.GetHeap();
 	commandList.GetD3D12CommandList()->SetDescriptorHeaps(1, &heap);

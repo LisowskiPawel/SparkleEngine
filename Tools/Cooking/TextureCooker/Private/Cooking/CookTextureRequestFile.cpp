@@ -15,7 +15,8 @@ void CookTextureRequestFile(const std::filesystem::path& requestFilePath)
 		[&](std::size_t index)
 		{
 			const auto& request = requests[index];
-			const auto texture = ProcessTexture(request.policy, LoadTextureSource(request.sourcePath, request.policy));
+			auto source = LoadTextureSource(request.sourcePath, request.policy);
+			const auto texture = ProcessTexture(request.policy, std::move(source));
 			StageCookedTextureAsset(texture, request.policy.mipPolicy, request.outputPath);
 		},
 		[&](std::size_t index) -> const std::filesystem::path& { return requests[index].sourcePath; });

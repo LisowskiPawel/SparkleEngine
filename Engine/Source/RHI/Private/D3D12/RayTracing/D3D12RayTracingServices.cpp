@@ -41,7 +41,8 @@ RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingServices::GetBotto
 		return {};
 	}
 	const auto nativeGeometry = D3D12TypeConversions::BuildTriangleGeometry(geometry);
-	return QueryPrebuildInfo(D3D12TypeConversions::BuildBlasInputs(nativeGeometry));
+	const auto inputs = D3D12TypeConversions::BuildBlasInputs(nativeGeometry);
+	return QueryPrebuildInfo(inputs);
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingServices::GetTlasPrebuildInfo(std::uint32_t instanceCount, ERhiTlasBuildFlags buildFlags) const noexcept
@@ -51,7 +52,8 @@ RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingServices::GetTlasP
 		return {};
 	}
 	const auto mode = HasFlag(buildFlags, ERhiTlasBuildFlags::AllowUpdate) ? ERhiTlasBuildMode::BuildAllowUpdate : ERhiTlasBuildMode::Build;
-	return QueryPrebuildInfo(D3D12TypeConversions::BuildTlasInputs((std::max)(instanceCount, 1u), mode));
+	const auto inputs = D3D12TypeConversions::BuildTlasInputs((std::max)(instanceCount, 1u), mode);
+	return QueryPrebuildInfo(inputs);
 }
 
 RhiOwnedResourceHandle D3D12RayTracingServices::CreateUnorderedAccessBuffer(std::uint64_t sizeInBytes, std::uint64_t alignment, D3D12_RESOURCE_STATES state, std::wstring_view debugName) noexcept

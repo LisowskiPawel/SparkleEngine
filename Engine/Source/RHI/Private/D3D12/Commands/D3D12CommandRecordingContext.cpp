@@ -4,7 +4,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "D3D12/Commands/D3D12CommandQueue.h"
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 #include "D3D12/Device/D3D12Rhi.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
 
@@ -23,9 +23,11 @@ public:
 		const D3D12_COMMAND_LIST_TYPE nativeType = D3D12CommandQueue::GetNativeCommandListType(GetQueueType());
 		CHECK_D3D12(rhi.GetDevice()->CreateCommandAllocator(nativeType, IID_PPV_ARGS(&m_allocator)));
 		CHECK_D3D12(rhi.GetDevice()->CreateCommandList1(0, nativeType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&m_nativeList)));
-		(void) m_allocator->SetName(Strings::ToWide(MakeDebugName("Command Allocator")).c_str());
-		(void) m_nativeList->SetName(Strings::ToWide(MakeDebugName("Command List")).c_str());
-		m_commandList = std::make_unique<D3D12RenderCommandList>(hardwareInterface, m_uploadPage, m_nativeList.Get(), GetQueueType());
+		const std::wstring allocatorName = Strings::ToWide(MakeDebugName("Command Allocator"));
+		const std::wstring commandListName = Strings::ToWide(MakeDebugName("Command List"));
+		(void) m_allocator->SetName(allocatorName.c_str());
+		(void) m_nativeList->SetName(commandListName.c_str());
+		m_commandList = std::make_unique<D3D12RhiCommandList>(hardwareInterface, m_uploadPage, m_nativeList.Get(), GetQueueType());
 	}
 
 	~D3D12CommandRecordingSlot() noexcept override
@@ -42,7 +44,7 @@ private:
 		CHECK_D3D12(m_allocator->Reset());
 		CHECK_D3D12(m_nativeList->Reset(m_allocator.Get(), nullptr));
 		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		static_cast<D3D12RenderCommandList&>(*m_commandList).BeginDiagnosticRecording();
+		static_cast<D3D12RhiCommandList&>(*m_commandList).BeginDiagnosticRecording();
 		#endif
 	}
 

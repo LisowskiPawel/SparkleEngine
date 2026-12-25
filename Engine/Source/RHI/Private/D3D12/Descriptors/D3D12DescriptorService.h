@@ -23,7 +23,7 @@ public:
 
 	ID3D12DescriptorHeap* GetShaderResourceDescriptorHeap() const noexcept;
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
-	void BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept override;
+	void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept override;
 	D3D12DescriptorHandle AllocateUiDescriptor();
 	void ReleaseUiDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept;
 	D3D12_GPU_DESCRIPTOR_HANDLE GetDescriptorTableGpuHandle(RhiDescriptorTableHandle tableHandle) const noexcept;

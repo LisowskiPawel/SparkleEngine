@@ -34,15 +34,20 @@ static std::filesystem::path SceneDependencyPath(const AssetCookerSceneEntry& en
 
 static bool SceneCurrent(const AssetCookerSceneEntry& entry, const CookFiles& tools, const std::filesystem::path& cache)
 {
-	const auto dependencies = ReadCookDependencies(SceneDependencyPath(entry, cache));
+	const auto dependencyPath = SceneDependencyPath(entry, cache);
+	const auto dependencies = ReadCookDependencies(dependencyPath);
 	const bool bMatchingTools = dependencies && dependencies->tools == tools;
 	const bool bCurrentInputs = bMatchingTools && CookInputsCurrent(dependencies->inputs);
 	if (!bCurrentInputs)
 	{
 		return false;
 	}
-	return dependencies->inputs.contains(CookDependencyPath(entry.levelPath)) && dependencies->inputs.contains(CookDependencyPath(entry.sourcePath))
-		&& dependencies->products.contains(Paths::Normalize(Paths::CookedSceneAsset(entry.sceneAsset)))
+
+	const auto levelInput = CookDependencyPath(entry.levelPath);
+	const auto sourceInput = CookDependencyPath(entry.sourcePath);
+	const auto sceneAssetPath = Paths::CookedSceneAsset(entry.sceneAsset);
+	const auto sceneProduct = Paths::Normalize(sceneAssetPath);
+	return dependencies->inputs.contains(levelInput) && dependencies->inputs.contains(sourceInput) && dependencies->products.contains(sceneProduct)
 		&& std::ranges::all_of(dependencies->products, [&](const auto& product) { return CookProductCurrent(product.first, *dependencies); });
 }
 
@@ -103,7 +108,8 @@ static void PublishScenes(
 		const auto firstProduct = publisher.GetStagedFileCount();
 		StageCookedScene(item.build, item.entry.sceneAsset, publisher);
 		RecordCookOutputs(dependencies, publisher, firstProduct, publisher.GetStagedFileCount());
-		const auto output = publisher.StageFile(SceneDependencyPath(item.entry, cache));
+		const auto dependencyPath = SceneDependencyPath(item.entry, cache);
+		const auto output = publisher.StageFile(dependencyPath);
 		WriteCookDependencies(output.StagedPath, dependencies);
 		inputs.merge(dependencies.inputs);
 	}

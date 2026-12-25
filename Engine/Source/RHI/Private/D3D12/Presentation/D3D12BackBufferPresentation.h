@@ -16,8 +16,8 @@ public:
 	RhiResourceHandle GetBackBufferResource() const noexcept override;
 
 private:
-	void RecordBeginPresentPass(RenderCommandList& commandList, RhiClearColorView clearColor) noexcept override;
-	void RecordEndPresentPass(RenderCommandList& commandList) noexcept override;
+	void RecordBeginPresentPass(RhiCommandList& commandList, RhiClearColorView clearColor) noexcept override;
+	void RecordEndPresentPass(RhiCommandList& commandList) noexcept override;
 
 	D3D12SwapChain* m_swapChain;
 	D3D12DescriptorService* m_descriptorService;

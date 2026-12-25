@@ -1,28 +1,28 @@
 #include "PCH.h"
 
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 
 #include "D3D12/D3D12TypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiCommandListLogger, "RHI.D3D12.CommandList");
 
-void D3D12RenderCommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
+void D3D12RhiCommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
 {
 	if (!destinationResource || !sourceResource)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 CopyResource requires an active command list and two valid resources.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 CopyResource requires an active command list and two valid resources.");
 	}
 	TrackResource(destinationResource);
 	TrackResource(sourceResource);
 	m_commandList->CopyResource(D3D12TypeConversions::ToResource(destinationResource), D3D12TypeConversions::ToResource(sourceResource));
 }
 
-void D3D12RenderCommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
+void D3D12RhiCommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
 {
 	if (!beforeResource || !afterResource)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 aliasing barriers require an active command list and two valid resources.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 aliasing barriers require an active command list and two valid resources.");
 	}
 
 	TrackResource(beforeResource);
@@ -36,11 +36,11 @@ void D3D12RenderCommandList::AliasResource(RhiResourceHandle beforeResource, Rhi
 	m_commandList->ResourceBarrier(1, &barrier);
 }
 
-void D3D12RenderCommandList::TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept
+void D3D12RhiCommandList::TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept
 {
 	if (!resource)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 resource transitions require an active command list and a valid resource.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 resource transitions require an active command list and a valid resource.");
 	}
 	if (before == after)
 	{
@@ -62,11 +62,11 @@ void D3D12RenderCommandList::TransitionResource(RhiResourceHandle resource, Reso
 	m_commandList->ResourceBarrier(1, &barrier);
 }
 
-void D3D12RenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
+void D3D12RhiCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
 {
 	if (!resource)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 unordered-access barriers require an active command list and a valid resource.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 unordered-access barriers require an active command list and a valid resource.");
 	}
 	TrackResource(resource);
 
@@ -77,7 +77,7 @@ void D3D12RenderCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) 
 	m_commandList->ResourceBarrier(1, &barrier);
 }
 
-D3D12_RESOURCE_STATES D3D12RenderCommandList::ResolveResourceState(ResourceState state) const noexcept
+D3D12_RESOURCE_STATES D3D12RhiCommandList::ResolveResourceState(ResourceState state) const noexcept
 {
 	if (m_queueType == ERhiQueueType::Compute && state == ResourceState::ShaderResource)
 	{

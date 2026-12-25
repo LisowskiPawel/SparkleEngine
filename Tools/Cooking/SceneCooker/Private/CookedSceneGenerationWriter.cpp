@@ -44,20 +44,30 @@ void StageCookedScene(const CookedSceneBuild& build, const std::filesystem::path
 	for (std::size_t index = 0; index < meshes.size(); ++index)
 	{
 		const auto& reference = references[index];
-		const auto output = publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId));
+		const auto path = Paths::CookedResource(Paths::CookedResourceKind::Mesh, reference.meshAssetId);
+		const auto output = publisher.StageFile(path);
 		WriteCookedMesh(meshes[index].geometry, reference.meshAssetKind, output.StagedPath);
 	}
 	for (const auto& asset : build.materialAssets)
 	{
-		MaterialCooker::WriteMaterialAsset(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Material, asset.assetId)).StagedPath);
+		const auto path = Paths::CookedResource(Paths::CookedResourceKind::Material, asset.assetId);
+		const auto output = publisher.StageFile(path);
+		MaterialCooker::WriteMaterialAsset(asset, output.StagedPath);
 	}
 	for (const auto& asset : build.skeletonAssets)
 	{
-		WriteCookedSkeleton(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Skeleton, asset.assetId)).StagedPath);
+		const auto path = Paths::CookedResource(Paths::CookedResourceKind::Skeleton, asset.assetId);
+		const auto output = publisher.StageFile(path);
+		WriteCookedSkeleton(asset, output.StagedPath);
 	}
 	for (const auto& asset : build.animationAssets)
 	{
-		WriteCookedAnimation(asset, publisher.StageFile(Paths::CookedResource(Paths::CookedResourceKind::Animation, asset.assetId)).StagedPath);
+		const auto path = Paths::CookedResource(Paths::CookedResourceKind::Animation, asset.assetId);
+		const auto output = publisher.StageFile(path);
+		WriteCookedAnimation(asset, output.StagedPath);
 	}
-	Assets::WriteCookedSceneManifest(publisher.StageFile(Paths::CookedSceneAsset(sceneAsset)).StagedPath, build.manifest);
+
+	const auto manifestPath = Paths::CookedSceneAsset(sceneAsset);
+	const auto manifest = publisher.StageFile(manifestPath);
+	Assets::WriteCookedSceneManifest(manifest.StagedPath, build.manifest);
 }

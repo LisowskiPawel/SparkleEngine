@@ -1,8 +1,8 @@
 #include "PCH.h"
 #include "D3D12/Diagnostics/D3D12Verify.h"
-#include "D3D12/Diagnostics/D3D12RenderDiagnostics.h"
+#include "D3D12/Diagnostics/D3D12RhiDiagnostics.h"
 
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Diagnostics/RhiTimestampQueryAllocator.h"
 
 #include "D3D12/Device/D3D12Rhi.h"
@@ -18,12 +18,12 @@
 #include <utility>
 #include <vector>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderDiagnosticsLogger, "RHI.D3D12.Diagnostics");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiDiagnosticsLogger, "RHI.D3D12.Diagnostics");
 
-class D3D12RenderDiagnostics final : public RenderDiagnostics
+class D3D12RhiDiagnostics final : public RhiDiagnostics
 {
 public:
-	D3D12RenderDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight) noexcept :
+	D3D12RhiDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight) noexcept :
 		m_rhi(rhi),
 		m_maximumFramesInFlight(maximumFramesInFlight),
 		m_poolStates(static_cast<std::size_t>(maximumFramesInFlight) * RhiQueueTypeCount),
@@ -38,13 +38,13 @@ public:
 	{
 		if (!IsRhiQueueTypeValid(queueType))
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Timestamp query requested for an invalid D3D12 queue.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "Timestamp query requested for an invalid D3D12 queue.");
 		}
 
 		const std::uint32_t frameIndex = m_rhi.GetCurrentFrameIndex();
 		if (frameIndex >= m_maximumFramesInFlight)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query addressed an invalid frame slot.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query addressed an invalid frame slot.");
 		}
 
 		const std::uint32_t poolIndex = GetPoolIndex(frameIndex, queueType);
@@ -61,13 +61,13 @@ public:
 		m_queryAllocator.Release(query);
 	}
 
-	void WriteTimestamp(RenderCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
+	void WriteTimestamp(RhiCommandList& commandList, RhiTimestampQueryHandle query) noexcept override
 	{
 		const RhiTimestampQueryLocation location = m_queryAllocator.Resolve(query);
 		PoolTimingState& poolState = m_poolStates[location.PoolIndex];
 		if (commandList.GetQueueType() != poolState.QueueType)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query was written on a different queue than it was allocated for.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query was written on a different queue than it was allocated for.");
 		}
 
 		const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::Diagnostics, .Reason = "Write D3D12 timestamp query"};
@@ -76,7 +76,7 @@ public:
 
 		if (nativeCommandList == nullptr)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query has no native command list.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "D3D12 timestamp query has no native command list.");
 		}
 
 		nativeCommandList->EndQuery(poolState.QueryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, location.QueryIndex);
@@ -126,7 +126,7 @@ private:
 	{
 		if (m_rhi.GetDevice() == nullptr)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Cannot initialize D3D12 timing without a device.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "Cannot initialize D3D12 timing without a device.");
 		}
 
 		for (std::uint32_t frameIndex = 0; frameIndex < m_maximumFramesInFlight; ++frameIndex)
@@ -146,7 +146,7 @@ private:
 
 		if (FAILED(timestampStatus) || poolState.TimestampFrequencyHz == 0)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "D3D12 command queue does not expose a timestamp frequency.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "D3D12 command queue does not expose a timestamp frequency.");
 		}
 
 		const D3D12_QUERY_HEAP_DESC queryHeapDesc{
@@ -164,12 +164,12 @@ private:
 		auto readbackAllocation = m_rhi.GetMemoryAllocator().CreateResource(readbackDesc, D3D12_RESOURCE_STATE_COPY_DEST, RhiMemoryResidencyClass::HostReadback, readbackName);
 		if (readbackAllocation == nullptr)
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Failed to allocate a D3D12 timestamp readback buffer.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "Failed to allocate a D3D12 timestamp readback buffer.");
 		}
 
 		if (FAILED(readbackAllocation->Resource->Map(0, nullptr, reinterpret_cast<void**>(&poolState.MappedReadback))))
 		{
-			Diagnostics::Fatal(g_d3d12RenderDiagnosticsLogger, __FILE__, __LINE__, "Failed to map a D3D12 timestamp readback buffer.");
+			Diagnostics::Fatal(g_d3d12RhiDiagnosticsLogger, __FILE__, __LINE__, "Failed to map a D3D12 timestamp readback buffer.");
 		}
 		readbackAllocation->CpuMappedAddress = poolState.MappedReadback;
 
@@ -185,7 +185,7 @@ private:
 	RhiTimestampQueryAllocator m_queryAllocator;
 };
 
-std::unique_ptr<RenderDiagnostics> CreateD3D12RenderDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight)
+std::unique_ptr<RhiDiagnostics> CreateD3D12RhiDiagnostics(D3D12Rhi& rhi, std::uint32_t maximumFramesInFlight)
 {
-	return std::make_unique<D3D12RenderDiagnostics>(rhi, maximumFramesInFlight);
+	return std::make_unique<D3D12RhiDiagnostics>(rhi, maximumFramesInFlight);
 }

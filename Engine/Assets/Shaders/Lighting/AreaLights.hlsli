@@ -42,11 +42,28 @@ namespace AreaLights
 			return LightSampling::PunctualDirectLightSample(light.Position - positionWorld, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
-		const float3 emitterNormalWorld = CommonSampling::SampleSphereDirection(positionWorld - light.Position, sample);
-		const float3 samplePositionWorld = light.Position + emitterNormalWorld * light.Radius;
-		const float crossSection = PI * light.Radius * light.Radius;
-		const float attenuation = PunctualLights::ComputeAreaAttenuation(distance(samplePositionWorld, positionWorld), light.Range, light.DistanceAttenuationCoefficients);
-		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, emitterNormalWorld, intensity * attenuation / crossSection, rcp(4.0f * crossSection), light.CastShadow);
+		// Sampling the cone the sphere subtends keeps every sample on the visible cap, where radiance is constant.
+		const float3 surfaceToCenter = light.Position - positionWorld;
+		const float centerDistance2 = dot(surfaceToCenter, surfaceToCenter);
+		const float radius2 = light.Radius * light.Radius;
+		if (centerDistance2 <= radius2)
+		{
+			return (LightSampling::DirectLightSample) 0;
+		}
+
+		const float sinHalfAngle2 = radius2 / centerDistance2;
+		const float cosHalfAngle = sqrt(1.0f - sinHalfAngle2);
+		const float3 directionWorld = CommonSampling::SampleConeDirection(surfaceToCenter, cosHalfAngle, sample);
+		const float axisDistance = dot(directionWorld, surfaceToCenter);
+		const float chordHalfLength = sqrt(max(radius2 - (centerDistance2 - axisDistance * axisDistance), 0.0f));
+		const float distanceToLight = axisDistance - chordHalfLength;
+		const float attenuation = PunctualLights::ComputeAreaAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+		const float3 emittedRadiance = intensity * attenuation / (PI * radius2);
+		// sin^2 / (1 + cos) is 1 - cos without the cancellation a distant sphere causes.
+		const float solidAngle = TWO_PI * sinHalfAngle2 / (1.0f + cosHalfAngle);
+		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
+		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
+		return result;
 	}
 
 	LightSampling::DirectLightSample SampleSpotLight(float3 positionWorld, uint lightIndex, float2 sample)

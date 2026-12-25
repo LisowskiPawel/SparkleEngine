@@ -1,15 +1,15 @@
 #include "PCH.h"
 
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 
 #include "D3D12/D3D12TypeConversions.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <array>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiCommandListLogger, "RHI.D3D12.CommandList");
 
-void D3D12RenderCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
+void D3D12RhiCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
 	TrackResource(view.Resource);
 	const auto address = ResolveBufferAddress(view.Resource);
@@ -17,7 +17,7 @@ void D3D12RenderCommandList::BindVertexBuffer(const RhiVertexBufferView& view) n
 	m_commandList->IASetVertexBuffers(0, 1, &nativeView);
 }
 
-void D3D12RenderCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
+void D3D12RhiCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
 	TrackResource(view.Resource);
 	const auto address = ResolveBufferAddress(view.Resource);
@@ -25,12 +25,12 @@ void D3D12RenderCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noe
 	m_commandList->IASetIndexBuffer(&nativeView);
 }
 
-void D3D12RenderCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
+void D3D12RhiCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
 	std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> targets;
 	if (colors.size() > targets.size())
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 raster pass exceeds the color attachment limit.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 raster pass exceeds the color attachment limit.");
 	}
 	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
@@ -57,11 +57,11 @@ void D3D12RenderCommandList::BeginRasterPass(std::span<const RhiRasterColorAttac
 	}
 }
 
-void D3D12RenderCommandList::EndRasterPass() noexcept
+void D3D12RhiCommandList::EndRasterPass() noexcept
 {
 }
 
-void D3D12RenderCommandList::SetViewport(const RhiViewport& viewport) noexcept
+void D3D12RhiCommandList::SetViewport(const RhiViewport& viewport) noexcept
 {
 	const D3D12_VIEWPORT
 		nativeViewport{.TopLeftX = viewport.X, .TopLeftY = viewport.Y, .Width = viewport.Width, .Height = viewport.Height, .MinDepth = viewport.MinDepth, .MaxDepth = viewport.MaxDepth};
@@ -69,13 +69,13 @@ void D3D12RenderCommandList::SetViewport(const RhiViewport& viewport) noexcept
 	m_commandList->RSSetViewports(1, &nativeViewport);
 }
 
-void D3D12RenderCommandList::SetScissorRect(const RhiRect& rect) noexcept
+void D3D12RhiCommandList::SetScissorRect(const RhiRect& rect) noexcept
 {
 	const D3D12_RECT nativeRect{.left = rect.Left, .top = rect.Top, .right = rect.Right, .bottom = rect.Bottom};
 	m_commandList->RSSetScissorRects(1, &nativeRect);
 }
 
-void D3D12RenderCommandList::DrawIndexedInstanced(
+void D3D12RhiCommandList::DrawIndexedInstanced(
 	std::uint32_t indexCountPerInstance,
 	std::uint32_t instanceCount,
 	std::uint32_t startIndexLocation,
@@ -85,12 +85,12 @@ void D3D12RenderCommandList::DrawIndexedInstanced(
 	m_commandList->DrawIndexedInstanced(indexCountPerInstance, instanceCount, startIndexLocation, baseVertexLocation, startInstanceLocation);
 }
 
-void D3D12RenderCommandList::DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept
+void D3D12RhiCommandList::DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept
 {
 	m_commandList->DrawInstanced(vertexCountPerInstance, instanceCount, startVertexLocation, startInstanceLocation);
 }
 
-void D3D12RenderCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
+void D3D12RhiCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
 {
 	m_commandList->Dispatch(groupCountX, groupCountY, groupCountZ);
 }

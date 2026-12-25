@@ -60,7 +60,8 @@ std::uint64_t GetCookedTextureDecodeReservation(const std::filesystem::path& tex
 std::vector<std::uint8_t> ReadCookedTexturePayload(const std::filesystem::path& resolvedPath, std::uint64_t maximumDecodedBytes)
 {
 	const Files::FileSetReadScope publication(resolvedPath.parent_path());
-	const Files::MappedFile file(resolvedPath, CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes));
+	const auto maximumFileBytes = CalculateMaximumCookedTextureFileBytes(maximumDecodedBytes);
+	const Files::MappedFile file(resolvedPath, maximumFileBytes);
 	const auto bytes = file.GetBytes();
 	return {bytes.begin(), bytes.end()};
 }
@@ -71,7 +72,8 @@ RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& resolvedPa
 	const auto header = reader.Read<CookedTextureAssetHeader>();
 	const auto format = AdmitHeader(header, resolvedPath);
 	const std::size_t subresourceCount = static_cast<std::size_t>(header.mipCount) * header.GetArraySize();
-	Files::BinarySpanReader mips(reader.ReadArrayBytes(subresourceCount, sizeof(CookedTextureMipHeader)));
+	const auto mipHeaderBytes = reader.ReadArrayBytes(subresourceCount, sizeof(CookedTextureMipHeader));
+	Files::BinarySpanReader mips(mipHeaderBytes);
 	const auto payloadBytes = reader.GetRemainingByteCount();
 	if (payloadBytes > maximumDecodedBytes)
 	{

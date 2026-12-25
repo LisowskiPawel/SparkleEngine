@@ -53,7 +53,8 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 DirectX::XMFLOAT3 CameraNavigation::BuildDirection(const CameraNavigationState& state) noexcept
 {
 	DirectX::XMFLOAT3 result;
-	DirectX::XMStoreFloat3(&result, ForwardDirection(state));
+	const DirectX::XMVECTOR forward = ForwardDirection(state);
+	DirectX::XMStoreFloat3(&result, forward);
 	return result;
 }
 

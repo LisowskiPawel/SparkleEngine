@@ -69,7 +69,8 @@ namespace Assets
 		const auto quaternion = DecodeRotationKey(values, key);
 		if (offset != 0)
 		{
-			const auto alignment = DirectX::XMVector4Dot(quaternion, DecodeRotationKey(values, key - offset));
+			const auto previousQuaternion = DecodeRotationKey(values, key - offset);
+			const auto alignment = DirectX::XMVector4Dot(quaternion, previousQuaternion);
 			if (DirectX::XMVectorGetX(alignment) < -0.01f)
 			{
 				InvalidTrack();
@@ -121,7 +122,8 @@ namespace Assets
 					InvalidTrack();
 				}
 				const auto previous = key - offset;
-				const float previousTime = ArchiveElement<float>(timepoints, ratioIndex(previous));
+				const std::size_t previousRatio = ratioIndex(previous);
+				const float previousTime = ArchiveElement<float>(timepoints, previousRatio);
 				const float time = ArchiveElement<float>(timepoints, ratio);
 				const bool bLivePredecessor = active[previous] && previousTime >= latestPreviousTime;
 				if (!bLivePredecessor || time <= previousTime)

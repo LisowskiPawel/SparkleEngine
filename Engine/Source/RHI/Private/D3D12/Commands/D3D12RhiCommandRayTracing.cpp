@@ -1,6 +1,6 @@
 #include "PCH.h"
 
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 #include "D3D12/Pipeline/D3D12RayTracingPipeline.h"
 #include "D3D12/RayTracing/D3D12RayTracingShaderTable.h"
 
@@ -9,20 +9,20 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Validation/RhiContract.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RenderCommandListLogger, "RHI.D3D12.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RhiCommandListLogger, "RHI.D3D12.CommandList");
 
-void D3D12RenderCommandList::SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept
+void D3D12RhiCommandList::SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept
 {
 	const auto* nativePipeline = dynamic_cast<const D3D12RayTracingPipeline*>(&pipeline);
 	if (nativePipeline == nullptr)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 ray-tracing pipeline binding received a foreign pipeline.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 ray-tracing pipeline binding received a foreign pipeline.");
 	}
 	m_commandList->SetPipelineState1(nativePipeline->GetStateObject());
 	m_boundRayTracingPipeline = &pipeline;
 }
 
-void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
+void D3D12RhiCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
 	const auto scratchGpuAddress = ResolveBufferAddress(scratch);
 	const auto resultGpuAddress = ResolveBufferAddress(destination);
@@ -36,7 +36,7 @@ void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayT
 	const bool bInputsValid = bGeometryValid && bBuffersValid;
 	if (!bInputsValid || !bOutputValid)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 BLAS build received incomplete geometry or GPU addresses.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 BLAS build received incomplete geometry or GPU addresses.");
 	}
 
 	TrackResource(geometry.VertexBuffer.Resource);
@@ -52,14 +52,14 @@ void D3D12RenderCommandList::BuildBottomLevelAccelerationStructure(const RhiRayT
 	m_commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-D3D12_GPU_VIRTUAL_ADDRESS D3D12RenderCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) noexcept
+D3D12_GPU_VIRTUAL_ADDRESS D3D12RhiCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) noexcept
 {
 	ID3D12Resource* const resource = static_cast<ID3D12Resource*>(handle.Value);
 	const auto baseAddress = resource != nullptr ? resource->GetGPUVirtualAddress() : 0;
 	return baseAddress != 0 ? baseAddress + offsetInBytes : 0;
 }
 
-void D3D12RenderCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode) noexcept
+void D3D12RhiCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode) noexcept
 {
 	const auto instanceDescsGpuAddress = ResolveBufferAddress(instances);
 	const auto scratchGpuAddress = ResolveBufferAddress(scratch);
@@ -67,7 +67,7 @@ void D3D12RenderCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_
 	const bool bOutputValid = scratchGpuAddress != 0 && resultGpuAddress != 0;
 	if (instanceDescsGpuAddress == 0 || !bOutputValid)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TLAS build received an empty GPU address.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 TLAS build received an empty GPU address.");
 	}
 
 	TrackResource(instances);
@@ -82,13 +82,13 @@ void D3D12RenderCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_
 	m_commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-void D3D12RenderCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
+void D3D12RhiCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 {
 	RhiContract::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
 	const auto* table = dynamic_cast<const D3D12RayTracingShaderTable*>(desc.ShaderTable);
 	if (table == nullptr)
 	{
-		Diagnostics::Fatal(g_d3d12RenderCommandListLogger, __FILE__, __LINE__, "D3D12 TraceRays received a foreign shader table.");
+		Diagnostics::Fatal(g_d3d12RhiCommandListLogger, __FILE__, __LINE__, "D3D12 TraceRays received a foreign shader table.");
 	}
 	TrackResource(table->GetResource());
 	const D3D12_GPU_VIRTUAL_ADDRESS baseAddress = table->GetGpuAddress();

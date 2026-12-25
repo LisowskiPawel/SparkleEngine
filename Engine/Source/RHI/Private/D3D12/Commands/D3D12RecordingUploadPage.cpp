@@ -8,8 +8,9 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
-#include <stdexcept>
 #include <utility>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12RecordingUploadLogger, "RHI.D3D12.Commands");
 
 D3D12RecordingUploadPage::D3D12RecordingUploadPage(D3D12GpuMemoryAllocator& memoryAllocator, std::uint64_t capacityInBytes, std::wstring debugName) :
 	m_memoryAllocator(memoryAllocator),
@@ -27,7 +28,7 @@ void D3D12RecordingUploadPage::AddPage(std::uint64_t capacityInBytes)
 	const D3D12_RANGE readRange{0, 0};
 	if (!allocation || FAILED(allocation->Resource->Map(0, &readRange, &allocation->CpuMappedAddress)))
 	{
-		throw std::runtime_error("Failed to allocate a mapped D3D12 command-recording upload page.");
+		Diagnostics::Fatal(g_d3d12RecordingUploadLogger, __FILE__, __LINE__, "Failed to allocate a mapped D3D12 command-recording upload page.");
 	}
 
 	const auto base = allocation->Resource->GetGPUVirtualAddress();

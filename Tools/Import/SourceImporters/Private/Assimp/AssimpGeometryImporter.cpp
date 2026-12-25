@@ -75,7 +75,8 @@ namespace AssimpGeometryImporter
 			auto primitiveIndex = importedScene.FindMeshPrimitive(sceneMeshIndex, 0);
 			if (primitiveIndex == kInvalidImportedMeshPrimitiveIndex)
 			{
-				primitiveIndex = importedScene.AppendMeshPrimitive(ExtractMeshGeometry(mesh), sceneMeshIndex, 0);
+				auto geometry = ExtractMeshGeometry(mesh);
+				primitiveIndex = importedScene.AppendMeshPrimitive(std::move(geometry), sceneMeshIndex, 0);
 			}
 			importedScene.meshInstances.push_back(
 				{

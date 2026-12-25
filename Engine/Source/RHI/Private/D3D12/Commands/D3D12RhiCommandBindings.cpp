@@ -1,10 +1,10 @@
-#include "D3D12/Commands/D3D12RenderCommandList.h"
+#include "D3D12/Commands/D3D12RhiCommandList.h"
 
 #include "D3D12/Commands/D3D12RecordingUploadPage.h"
 #include "D3D12/D3D12RenderHardwareInterface.h"
 #include "D3D12/D3D12TypeConversions.h"
 
-bool D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes)
+bool D3D12RhiCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes)
 {
 	if (data == nullptr || sizeInBytes == 0)
 	{
@@ -26,7 +26,7 @@ bool D3D12RenderCommandList::BindConstantBuffer(ERhiBindPoint bindPoint, std::ui
 	return true;
 }
 
-void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
+void D3D12RhiCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
 {
 	const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = D3D12TypeConversions::ToGpuDescriptor(baseDescriptor);
 	if (bindPoint == ERhiBindPoint::Graphics)
@@ -39,7 +39,7 @@ void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::u
 	}
 }
 
-void D3D12RenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
+void D3D12RhiCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept
 {
 	if (bindPoint == ERhiBindPoint::Graphics)
 	{
@@ -51,7 +51,7 @@ void D3D12RenderCommandList::SetPushConstants(ERhiBindPoint bindPoint, std::uint
 	}
 }
 
-void D3D12RenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
+void D3D12RhiCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
 {
 	ID3D12Resource* const nativeResource = D3D12TypeConversions::ToResource(resource);
 	if (nativeResource == nullptr)
@@ -69,7 +69,7 @@ void D3D12RenderCommandList::BindAccelerationStructure(ERhiBindPoint bindPoint, 
 	}
 }
 
-void D3D12RenderCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept
+void D3D12RhiCommandList::BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept
 {
 	if (tableBinding)
 	{

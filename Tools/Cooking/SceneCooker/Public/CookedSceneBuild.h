@@ -8,6 +8,7 @@
 #include <ozz/animation/runtime/animation.h>
 #include <ozz/animation/runtime/skeleton.h>
 
+#include <cstdint>
 #include <vector>
 
 struct CookedSkeletonAssetBuild final

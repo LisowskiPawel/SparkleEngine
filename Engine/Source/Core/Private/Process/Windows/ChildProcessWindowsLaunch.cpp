@@ -18,7 +18,8 @@ namespace Process
 
 	static DWORD WaitForProcessExit(HANDLE process, ULONGLONG deadline) noexcept
 	{
-		const DWORD state = WaitForSingleObject(process, RemainingTerminationBudget(deadline));
+		const DWORD budget = RemainingTerminationBudget(deadline);
+		const DWORD state = WaitForSingleObject(process, budget);
 		if (state == WAIT_OBJECT_0)
 		{
 			return ERROR_SUCCESS;
