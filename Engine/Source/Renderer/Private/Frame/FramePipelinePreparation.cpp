@@ -1,13 +1,15 @@
+// Gets the scene, the view and the temporal history ready for the frame's passes.
+
 #include "Frame/FramePipeline.h"
 
 #include "Passes/RenderFrame.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Providers/RendererImageProviderStack.h"
-#include "RHI/Public/Device/RenderDeviceServices.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "Passes/FrameHistory.h"
 #include "Scene/Preparation/RenderScenePreparation.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 #include "Scene/RenderScene.h"
 #include "Textures/TextureCache.h"
 #include "View/RenderViewBuilder.h"
@@ -15,32 +17,31 @@
 
 void FramePipeline::UploadSceneAssets()
 {
-	RhiCommandList& graphicsCommandList = m_deviceServices.GetCurrentGraphicsCommandList();
+	RhiCommandList& graphicsCommandList = m_deviceResources.GetCurrentGraphicsCommandList();
 	m_gpuMeshCache->UploadReadyMeshes(graphicsCommandList);
-	m_textureCache->UpdateSceneTextures(m_deviceServices);
+	m_textureCache->UpdateSceneTextures(m_deviceResources);
 }
 
-void FramePipeline::PrepareRenderingState(RenderFrame& frame)
+RenderFrame& FramePipeline::PrepareSceneAndView(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta)
 {
-	UpdateFrameHistory(*m_frameGraph, m_frameHistory, frame.View);
-	m_restirLightingHistory.Update(*m_frameGraph, m_frameHistory, frame, *m_imageProviders);
-
-	m_imageProviders->SetupFrame(frame.View, frame.FrameId);
-	frame.SceneTlas = m_renderScene->GetRayTracingScene().Prepare(frame.PreparedScene);
-}
-
-RenderFrame& FramePipeline::PrepareRenderFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta)
-{
-	RenderFrame& frame = InitializeRenderFrame(unscaledDelta);
+	RenderFrame& frame = BeginRenderFrame(unscaledDelta);
 	m_renderScenePreparation->Execute(*m_renderScene, frame.PreparedScene);
 	PrepareRenderView(frame, camera);
 	frame.PreparedScene.gpuBindings = &m_renderScene->UpdateGpuScene(frame.PreparedScene, frame.View.meshBatches.RasterInstanceSlots, frame.FrameInFlightIndex);
+	frame.SceneTlas = m_renderScene->GetRayTracingScene().Prepare(frame.PreparedScene);
 	return frame;
 }
 
-RenderFrame& FramePipeline::InitializeRenderFrame(std::chrono::duration<double> unscaledDelta)
+void FramePipeline::UpdateTemporalHistory(const RenderFrame& frame)
 {
-	const std::uint32_t frameIndex = m_deviceServices.GetRenderHardwareInterface().GetCurrentFrameIndex();
+	UpdateFrameHistory(*m_frameGraph, m_frameHistory, frame.View);
+	m_restirLightingHistory.Update(*m_frameGraph, m_frameHistory, frame, *m_imageProviders);
+	m_imageProviders->SetupFrame(frame.View, frame.FrameId);
+}
+
+RenderFrame& FramePipeline::BeginRenderFrame(std::chrono::duration<double> unscaledDelta)
+{
+	const std::uint32_t frameIndex = m_deviceResources.GetDynamicRhi().GetCurrentFrameIndex();
 	RenderFrame& frame = *m_renderFrames[frameIndex];
 
 	frame.FrameId = m_frameId;

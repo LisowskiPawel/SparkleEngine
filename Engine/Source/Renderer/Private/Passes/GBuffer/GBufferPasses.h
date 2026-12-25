@@ -7,12 +7,12 @@ struct RenderFrame;
 
 class FrameGraph;
 class GpuMeshCache;
-class RenderRayTracingScene;
+class RayTracingScene;
 
 void AddGBufferPasses(
 	FrameGraph& graph,
 	const RenderFrame& frame,
 	RenderViewportExtent sceneExtent,
 	GpuMeshCache& gpuMeshCache,
-	RenderRayTracingScene& rayTracingScene,
+	RayTracingScene& rayTracingScene,
 	RenderFrameGraphResources& resources);

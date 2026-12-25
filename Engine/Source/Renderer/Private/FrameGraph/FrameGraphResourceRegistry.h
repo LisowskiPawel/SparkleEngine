@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FrameGraph/FrameGraphResourceAccess.h"
+#include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
 #include "FrameGraph/FrameGraphResourceTypes.h"
 
 #include <string_view>
@@ -14,8 +14,8 @@ public:
 	{
 		FrameGraphResourceMetadata metadata;
 		// Materialization and execution update these without editing resource declarations.
-		mutable FrameGraphResourceAccess access;
-		mutable ResourceState runtimeState;
+		mutable FrameGraphPhysicalResource access;
+		mutable RhiResourceState runtimeState;
 	};
 
 	FrameGraphResourceRegistry() = default;
@@ -27,10 +27,10 @@ public:
 	FrameGraphResourceRegistry(FrameGraphResourceRegistry&&) = delete;
 	FrameGraphResourceRegistry& operator=(FrameGraphResourceRegistry&&) = delete;
 
-	FrameGraphResourceHandle RegisterTexture(const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, ResourceState initialState) noexcept;
-	FrameGraphResourceHandle RegisterBuffer(const FrameGraphBufferDesc& desc, FrameGraphResourceOwnership ownership, ResourceState initialState) noexcept;
-	FrameGraphResourceHandle RegisterPersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept;
-	void SetBoundaryStates(FrameGraphResourceHandle handle, ResourceState initialState, ResourceState finalState) noexcept;
+	FrameGraphResourceHandle RegisterTexture(const FrameGraphTextureDesc& desc, FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, RhiResourceState initialState) noexcept;
+	FrameGraphResourceHandle RegisterBuffer(const FrameGraphBufferDesc& desc, FrameGraphResourceOwnership ownership, RhiResourceState initialState) noexcept;
+	FrameGraphResourceHandle RegisterPersistentAccelerationStructure(std::string_view name, RhiResourceState initialState) noexcept;
+	void SetBoundaryStates(FrameGraphResourceHandle handle, RhiResourceState initialState, RhiResourceState finalState) noexcept;
 	bool IsRegistered(FrameGraphResourceHandle handle) const noexcept;
 
 	FrameGraphResourceMetadata& GetMetadata(FrameGraphResourceHandle handle) noexcept;
@@ -41,7 +41,7 @@ public:
 
 private:
 	std::pair<FrameGraphResourceMetadata&, bool> FindOrRegisterMetadata(FrameGraphResourceKind kind, FrameGraphResourceOwnership ownership, std::string_view debugName,
-	                                                                    ResourceState initialState) noexcept;
+	                                                                    RhiResourceState initialState) noexcept;
 
 	std::vector<Entry> m_resources;
 };

@@ -1,7 +1,7 @@
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Memory/RhiMemoryTypes.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
@@ -37,7 +37,7 @@ FrameGraphTextureHistory FrameGraph::CreateTextureHistory(const FrameGraphTextur
 		FrameGraphTextureDesc slotDesc = desc;
 		slotDesc.name = std::string(prefix) + desc.name + "History";
 		const auto kind = bDepthStencil ? FrameGraphResourceKind::DepthStencil : FrameGraphResourceKind::ColorRenderTarget;
-		return FrameGraphTextureHandle{m_resourceRegistry.RegisterTexture(slotDesc, kind, FrameGraphResourceOwnership::External, ResourceState::Undefined)};
+		return FrameGraphTextureHandle{m_resourceRegistry.RegisterTexture(slotDesc, kind, FrameGraphResourceOwnership::External, RhiResourceState::Undefined)};
 	};
 	const FrameGraphTextureHistory handles{.Previous = reserveSlot("Previous"), .Current = reserveSlot("Current")};
 	const RhiTextureResourceDesc resourceDesc{.Width = desc.width, .Height = desc.height, .Format = desc.format, .SampleCount = desc.sampleCount, .bAllowDepthStencil = bDepthStencil};
@@ -56,7 +56,7 @@ void FrameGraph::InvalidateTextureHistory(FrameGraphTextureHistory history) noex
 
 std::uint32_t FrameGraph::GetTextureHistorySlotCount() const noexcept
 {
-	return (std::max)(2u, m_renderHardwareInterface.GetCapabilities().MaximumFramesInFlight);
+	return (std::max)(2u, m_rhi.GetCapabilities().MaximumFramesInFlight);
 }
 
 void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses)
@@ -64,10 +64,10 @@ void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> re
 	const std::uint32_t slotCount = GetTextureHistorySlotCount();
 	m_preparedHistoryCurrent = static_cast<std::uint32_t>(m_historyFrameIndex % slotCount);
 	m_preparedHistoryPrevious = (m_preparedHistoryCurrent + slotCount - 1u) % slotCount;
-	RhiResourceService& resourceService = m_renderHardwareInterface.GetResourceService();
+	RhiResourceService& resourceService = m_rhi.GetResourceService();
 	const auto bindSlot = [this, &resourceService](FrameGraphTextureHandle handle, const TextureHistorySlot& slot)
 	{
-		m_resourceRegistry.SetBoundaryStates(handle, slot.state, ResourceState::ShaderResource);
+		m_resourceRegistry.SetBoundaryStates(handle, slot.state, RhiResourceState::ShaderResource);
 		BindImportedResource(m_resourceRegistry.GetResource(handle), resourceService.GetResourceHandle(slot.resource), slot.state);
 	};
 
@@ -100,7 +100,7 @@ void FrameGraph::PrepareTextureHistories(std::span<const DeclaredResourceUse> re
 		{
 			if (!slot.resource)
 			{
-				slot.resource = resourceService.CreateTextureResource(required, ResourceState::Undefined, RhiMemoryResidencyClass::DeviceLocal, resourceName);
+				slot.resource = resourceService.CreateTextureResource(required, RhiResourceState::Undefined, RhiMemoryResidencyClass::DeviceLocal, resourceName);
 			}
 		}
 		bindSlot(history.handles.Previous, history.slots[m_preparedHistoryPrevious]);
@@ -117,9 +117,9 @@ void FrameGraph::CommitTextureHistories() noexcept
 			continue;
 		}
 
-		history.slots[m_preparedHistoryPrevious].state = ResourceState::ShaderResource;
+		history.slots[m_preparedHistoryPrevious].state = RhiResourceState::ShaderResource;
 		TextureHistorySlot& current = history.slots[m_preparedHistoryCurrent];
-		current.state = ResourceState::ShaderResource;
+		current.state = RhiResourceState::ShaderResource;
 		if (history.bWrittenThisFrame)
 		{
 			current.generation = history.generation;

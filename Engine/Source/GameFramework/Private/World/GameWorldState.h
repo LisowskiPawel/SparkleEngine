@@ -1,7 +1,10 @@
+// Owns the entities, resources and per-frame state of one installed level.
+
 #pragma once
 
 #include "World/AnimationEvaluationStorage.h"
-#include "Assets/Public/Cooked/CookedSceneManifest.h"
+#include "Assets/Public/AssetLoadBudget.h"
+#include "Assets/Public/Scene/SceneDesc.h"
 #include "GameFramework/Public/Rendering/RenderSceneDynamicData.h"
 #include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
@@ -10,22 +13,13 @@
 #include "World/WorldReadViewStorage.h"
 #include "World/ECS/MeshInstance.h"
 
+#include <TaskScheduler.h>
+
 #include <stop_token>
 
 struct LevelDesc;
+struct LoadedScene;
 struct Mesh;
-struct SceneCameraEntry;
-
-namespace Assets
-{
-	class CookedAssetAllocationBudget;
-	struct SceneLoadPackage;
-}
-
-namespace enki
-{
-	class TaskScheduler;
-}
 
 namespace ECS
 {
@@ -36,9 +30,8 @@ namespace ECS
 	public:
 		GameWorldState(
 			const LevelDesc& level,
-			Assets::CookedSceneManifest&& manifest,
-			Assets::SceneLoadPackage&& package,
-			Assets::CookedAssetAllocationBudget& budget,
+			LoadedScene&& loaded,
+			Assets::AssetLoadBudget& budget,
 			std::uint32_t sceneIdentity,
 			std::stop_token stop);
 
@@ -59,9 +52,10 @@ namespace ECS
 
 		WorldReadView::Storage& EditScene();
 		EntityId CreateEntity();
-		void AddCamera(SceneCameraEntry&& entry, bool bActive);
+		void AddCamera(CameraDesc&& camera, bool bActive);
 		void AddLight(SceneLightDesc&& desc);
-		void AddMeshes(const LevelDesc& level, const Assets::CookedSceneManifest& manifest, std::stop_token stop);
+		void AddMeshes(const LevelDesc& level, const SceneDesc& scene, std::stop_token stop);
+		void AddSceneCameras(const LevelDesc& level, const SceneDesc& scene);
 		void AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallback);
 
 		bool ApplyCommand(SetActiveCameraCommand command);
@@ -75,7 +69,7 @@ namespace ECS
 		void ExtractMeshRange(std::uint32_t begin, std::uint32_t end) noexcept;
 
 		std::vector<std::shared_ptr<const Mesh>> m_meshResources;
-		std::vector<Assets::CookedAssetId> m_materialSources;
+		std::vector<Assets::AssetId> m_materialSources;
 		RenderMaterialTable m_materials;
 		AnimationEvaluationStorage m_animationEvaluation;
 		std::vector<MeshInstance> m_meshBindings;

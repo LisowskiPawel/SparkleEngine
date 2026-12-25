@@ -11,11 +11,11 @@ class GpuMesh;
 class GpuMeshCache;
 class RhiBindingLayout;
 class RhiCommandList;
-class RenderPassRuntimeCache;
+class PipelineStateCache;
 class RhiPipeline;
 class ShaderParameterMetadata;
-struct GraphicsPipelineDesc;
-struct MaterialData;
+struct RhiGraphicsPipelineDesc;
+struct RenderMaterial;
 struct MeshInstanceBatch;
 struct PassCommandContext;
 struct PreparedRenderScene;
@@ -36,7 +36,7 @@ public:
 	GBufferMeshPass(const GBufferMeshPass&) = delete;
 	GBufferMeshPass(GBufferMeshPass&&) noexcept = default;
 
-	void MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const GraphicsPipelineDesc& passState);
+	void MaterializePipelines(const PipelineStateCache& runtimeCache, const RhiGraphicsPipelineDesc& passState);
 	void PrepareRasterPass(RhiCommandList& commandList) const;
 	void Draw(PassCommandContext& context, const GBufferShaderParameters& passParameters);
 

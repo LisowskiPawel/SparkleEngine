@@ -6,7 +6,7 @@ namespace BRDF
 {
 	namespace Geometry
 	{
-		float Smith_HeightCorrelated_GGX(float NoV, float NoL, float alpha)
+		float Vis_SmithJoint(float NoV, float NoL, float alpha)
 		{
 			const float a2 = alpha * alpha;
 			const float GGXV = NoL * sqrt(NoV * NoV * (1.0f - a2) + a2);

@@ -4,7 +4,7 @@
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include "ShaderData/MeshInstanceShaderData.h"
 #include "ShaderData/MaterialTextureMappingData.h"

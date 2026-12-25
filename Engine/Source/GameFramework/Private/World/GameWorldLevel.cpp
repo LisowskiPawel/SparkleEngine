@@ -1,6 +1,7 @@
 #include "GameFramework/Public/World/GameWorld.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Platform/Public/Threading/TaskLanes.h"
 #include "World/GameWorldState.h"
 
 #include <limits>
@@ -27,7 +28,8 @@ std::uint32_t GameWorld::GetNextLevelIdentity() const
 void GameWorld::InstallLevel(std::unique_ptr<ECS::GameWorldState> state)
 {
 	const auto identity = GetNextLevelIdentity();
-	if (!state->ExecuteSystems(m_frameScheduler, {}, m_cameraNavigationSettings, 0.0f))
+	enki::TaskScheduler* frameScheduler = m_tasks.GetFrameCritical();
+	if (!state->ExecuteSystems(frameScheduler, {}, m_cameraNavigationSettings, 0.0f))
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}

@@ -3,7 +3,7 @@
 #include "FrameGraph/FrameGraphBufferDesc.h"
 #include "FrameGraph/FrameGraphResourceHandle.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
 #include <cstdint>
 #include <string>
@@ -34,8 +34,8 @@ struct FrameGraphResourceMetadata
 	FrameGraphResourceHandle handle = {};
 	FrameGraphResourceKind kind = FrameGraphResourceKind::BackBuffer;
 	FrameGraphResourceOwnership ownership = FrameGraphResourceOwnership::Transient;
-	ResourceState initialState = ResourceState::Common;
-	ResourceState finalState = ResourceState::Common;
+	RhiResourceState initialState = RhiResourceState::Common;
+	RhiResourceState finalState = RhiResourceState::Common;
 	std::string debugName;
 	FrameGraphTextureDesc textureDesc{};
 	FrameGraphBufferDesc bufferDesc{};

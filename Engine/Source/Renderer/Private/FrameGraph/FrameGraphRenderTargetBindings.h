@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-struct FrameGraphRasterPass final
+struct FrameGraphRenderTargetBindings final
 {
 	std::array<FrameGraphAttachmentBinding, 8> Colors = {};
 	std::uint32_t ColorCount = 0;

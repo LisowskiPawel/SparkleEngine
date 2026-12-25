@@ -1,7 +1,7 @@
 #pragma once
 
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
-#include "FrameGraph/FrameGraphResourceAccess.h"
+#include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
 #include <cstdint>
@@ -9,12 +9,12 @@
 #include <span>
 #include <vector>
 
-class RenderHardwareInterface;
+class DynamicRhi;
 
 class FrameGraphTransientAllocator final
 {
 public:
-	explicit FrameGraphTransientAllocator(RenderHardwareInterface& renderHardwareInterface) noexcept;
+	explicit FrameGraphTransientAllocator(DynamicRhi& rhi) noexcept;
 	~FrameGraphTransientAllocator() = default;
 
 	FrameGraphTransientAllocator(const FrameGraphTransientAllocator&) = delete;
@@ -25,13 +25,13 @@ public:
 	void Reset() noexcept;
 	// Returns true when replacing backing allocations; their native states restart.
 	bool Prepare(std::span<const FrameGraphTransientResourcePlan> plan) noexcept;
-	const FrameGraphResourceAccess& Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata);
+	const FrameGraphPhysicalResource& Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata);
 
 private:
 	struct AllocationRecord
 	{
 		FrameGraphTransientAllocation Plan;
-		FrameGraphResourceAccess Access;
+		FrameGraphPhysicalResource Access;
 		RhiOwnedResourceHandle ownedResource = {};
 		bool bMaterialized = false;
 	};
@@ -39,7 +39,7 @@ private:
 	void CreateAllocation(AllocationRecord& allocation, const FrameGraphResourceMetadata& metadata);
 	RhiOwnedMemoryBlockHandle GetOrCreateMemoryBlock(const FrameGraphTransientAllocation& physical);
 
-	RenderHardwareInterface& m_renderHardwareInterface;
+	DynamicRhi& m_rhi;
 	std::vector<std::optional<RhiOwnedMemoryBlockHandle>> m_memoryBlocks;
 	std::vector<AllocationRecord> m_allocations;
 };

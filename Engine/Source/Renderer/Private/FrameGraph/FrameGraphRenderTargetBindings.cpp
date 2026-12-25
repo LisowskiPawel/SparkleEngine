@@ -18,7 +18,7 @@ static const FrameGraphTextureDesc& ResolveAttachment(const FrameGraphResourceRe
 	return desc;
 }
 
-static void ValidateDepthStencilAccess(const FrameGraphAttachmentBinding& attachment, const GraphicsPipelineDesc& pipeline)
+static void ValidateDepthStencilAccess(const FrameGraphAttachmentBinding& attachment, const RhiGraphicsPipelineDesc& pipeline)
 {
 	if (attachment.DepthStencilAccess == FrameGraphDepthStencilAccess::ReadOnly)
 	{
@@ -27,7 +27,7 @@ static void ValidateDepthStencilAccess(const FrameGraphAttachmentBinding& attach
 	}
 }
 
-GraphicsPipelineDesc FrameGraph::ResolveRasterPipelineState(const FrameGraphRasterPass& pass, GraphicsPipelineDesc pipeline) const
+RhiGraphicsPipelineDesc FrameGraph::ResolveRasterPipelineState(const FrameGraphRenderTargetBindings& pass, RhiGraphicsPipelineDesc pipeline) const
 {
 	Require(pass.ColorCount != 0 || pass.bHasDepthStencil, "Raster pass requires at least one graph attachment.");
 	Require(pipeline.Depth.IsValid(), "Raster depth writes require depth testing to be enabled.");
@@ -54,6 +54,6 @@ GraphicsPipelineDesc FrameGraph::ResolveRasterPipelineState(const FrameGraphRast
 		Require(!pipeline.Depth.bDepthEnable && !pipeline.Stencil.bStencilEnable, "Raster depth or stencil state requires a graph depth-stencil attachment.");
 	}
 
-	Require(GraphicsPipelineDesc::IsValidSampleCount(pipeline.SampleCount), "Raster pass attachments use an unsupported sample count.");
+	Require(RhiGraphicsPipelineDesc::IsValidSampleCount(pipeline.SampleCount), "Raster pass attachments use an unsupported sample count.");
 	return pipeline;
 }

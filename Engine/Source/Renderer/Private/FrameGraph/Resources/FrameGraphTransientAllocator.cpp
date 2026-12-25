@@ -3,21 +3,21 @@
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 
 #include <algorithm>
 #include <cassert>
 #include <string>
 
-FrameGraphTransientAllocator::FrameGraphTransientAllocator(RenderHardwareInterface& renderHardwareInterface) noexcept :
-	m_renderHardwareInterface(renderHardwareInterface)
+FrameGraphTransientAllocator::FrameGraphTransientAllocator(DynamicRhi& rhi) noexcept :
+	m_rhi(rhi)
 {
 }
 
 void FrameGraphTransientAllocator::Reset() noexcept
 {
-	RhiDescriptorService& descriptors = m_renderHardwareInterface.GetDescriptorService();
-	RhiResourceService& resources = m_renderHardwareInterface.GetResourceService();
+	RhiDescriptorService& descriptors = m_rhi.GetDescriptorService();
+	RhiResourceService& resources = m_rhi.GetResourceService();
 	for (AllocationRecord& allocation : m_allocations)
 	{
 		if (allocation.bMaterialized)
@@ -61,7 +61,7 @@ bool FrameGraphTransientAllocator::Prepare(std::span<const FrameGraphTransientRe
 	return true;
 }
 
-const FrameGraphResourceAccess& FrameGraphTransientAllocator::Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata)
+const FrameGraphPhysicalResource& FrameGraphTransientAllocator::Materialize(std::size_t index, const FrameGraphResourceMetadata& metadata)
 {
 	auto& allocation = m_allocations[index];
 	assert(allocation.Plan.handle == metadata.handle);
@@ -79,7 +79,7 @@ RhiOwnedMemoryBlockHandle FrameGraphTransientAllocator::GetOrCreateMemoryBlock(c
 	if (!block)
 	{
 		const auto debugName = L"FG_TransientBlock_" + std::to_wstring(physical.physicalBlockIndex);
-		block = m_renderHardwareInterface.GetResourceService().CreateTransientMemoryBlock(physical.pool, physical.sizeInBytes, physical.alignment, debugName);
+		block = m_rhi.GetResourceService().CreateTransientMemoryBlock(physical.pool, physical.sizeInBytes, physical.alignment, debugName);
 	}
 	return *block;
 }
@@ -89,7 +89,7 @@ void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation
 	const FrameGraphTransientAllocation& plan = allocation.Plan;
 	assert(plan.sizeInBytes > 0 && plan.alignment > 0);
 	const RhiOwnedMemoryBlockHandle memoryBlock = GetOrCreateMemoryBlock(plan);
-	auto& resources = m_renderHardwareInterface.GetResourceService();
+	auto& resources = m_rhi.GetResourceService();
 	const std::wstring debugName(metadata.debugName.begin(), metadata.debugName.end());
 
 	if (plan.pool == RhiTransientAllocationPool::Buffer)
@@ -104,5 +104,5 @@ void FrameGraphTransientAllocator::CreateAllocation(AllocationRecord& allocation
 	}
 
 	allocation.Access.resource = resources.GetResourceHandle(allocation.ownedResource);
-	allocation.Access.EnsureViews(metadata, plan.views, m_renderHardwareInterface.GetDescriptorService());
+	allocation.Access.EnsureViews(metadata, plan.views, m_rhi.GetDescriptorService());
 }

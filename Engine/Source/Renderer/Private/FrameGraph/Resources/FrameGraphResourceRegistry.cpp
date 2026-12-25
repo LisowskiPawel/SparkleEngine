@@ -7,7 +7,7 @@ FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterTexture(
 	const FrameGraphTextureDesc& desc,
 	FrameGraphResourceKind kind,
 	FrameGraphResourceOwnership ownership,
-	ResourceState initialState) noexcept
+	RhiResourceState initialState) noexcept
 {
 	auto [metadata, bAdded] = FindOrRegisterMetadata(kind, ownership, desc.name, initialState);
 	if (bAdded)
@@ -18,7 +18,7 @@ FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterTexture(
 	return metadata.handle;
 }
 
-FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterBuffer(const FrameGraphBufferDesc& desc, FrameGraphResourceOwnership ownership, ResourceState initialState) noexcept
+FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterBuffer(const FrameGraphBufferDesc& desc, FrameGraphResourceOwnership ownership, RhiResourceState initialState) noexcept
 {
 	auto [metadata, bAdded] = FindOrRegisterMetadata(FrameGraphResourceKind::Buffer, ownership, desc.name, initialState);
 	if (bAdded)
@@ -29,12 +29,12 @@ FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterBuffer(const FrameG
 	return metadata.handle;
 }
 
-FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterPersistentAccelerationStructure(std::string_view name, ResourceState initialState) noexcept
+FrameGraphResourceHandle FrameGraphResourceRegistry::RegisterPersistentAccelerationStructure(std::string_view name, RhiResourceState initialState) noexcept
 {
 	return FindOrRegisterMetadata(FrameGraphResourceKind::AccelerationStructure, FrameGraphResourceOwnership::External, name, initialState).first.handle;
 }
 
-void FrameGraphResourceRegistry::SetBoundaryStates(FrameGraphResourceHandle handle, ResourceState initialState, ResourceState finalState) noexcept
+void FrameGraphResourceRegistry::SetBoundaryStates(FrameGraphResourceHandle handle, RhiResourceState initialState, RhiResourceState finalState) noexcept
 {
 	FrameGraphResourceMetadata& metadata = GetMetadata(handle);
 	metadata.initialState = initialState;
@@ -67,7 +67,7 @@ std::pair<FrameGraphResourceMetadata&, bool> FrameGraphResourceRegistry::FindOrR
 	FrameGraphResourceKind kind,
 	FrameGraphResourceOwnership ownership,
 	std::string_view debugName,
-	ResourceState initialState) noexcept
+	RhiResourceState initialState) noexcept
 {
 	for (Entry& entry : m_resources)
 	{

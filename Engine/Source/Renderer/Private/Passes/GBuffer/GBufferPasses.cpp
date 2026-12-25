@@ -1,9 +1,9 @@
 #include "Passes/GBuffer/GBufferPasses.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "CVars/RendererCVars.h"
+#include "Passes/GBuffer/GBufferSettings.h"
 #include "Passes/GBuffer/GBufferRenderTargets.h"
-#include "Passes/GBuffer/LinearizeDeviceZ.h"
+#include "Passes/GBuffer/SceneDepth.h"
 #include "Passes/GBuffer/Raster/RasterizedGBufferMesh.h"
 #include "Passes/GBuffer/RayTracing/RayTracingGBufferMesh.h"
 #include "Passes/GBuffer/SkyMotionVector.h"
@@ -13,7 +13,7 @@ void AddGBufferPasses(
 	const RenderFrame& frame,
 	RenderViewportExtent sceneExtent,
 	GpuMeshCache& gpuMeshCache,
-	RenderRayTracingScene& rayTracingScene,
+	RayTracingScene& rayTracingScene,
 	RenderFrameGraphResources& resources)
 {
 	const GBufferAlgorithm algorithm = CVarGBufferAlgorithm.Get();
@@ -33,5 +33,5 @@ void AddGBufferPasses(
 	}
 
 	AddSkyMotionVectorPass(graph, frame, sceneExtent, resources);
-	AddLinearizeDeviceZPass(graph, frame, sceneExtent, resources);
+	AddSceneDepthPass(graph, frame, sceneExtent, resources);
 }

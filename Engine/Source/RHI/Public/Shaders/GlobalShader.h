@@ -2,7 +2,7 @@
 
 #include "RHI/Public/RHIAPI.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
-#include "RHI/Public/Shaders/Authoring/ShaderParameterStruct.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterStruct.h"
 
 #include <cassert>
 #include <span>
@@ -19,7 +19,7 @@ struct ShaderRegistrationDesc final
 	ShaderStage Stage = ShaderStage::Count;
 	ShaderFeatureFlags Features = ShaderFeatureFlags::None;
 	RayTracingShaderMetadata RayTracing = {};
-	const ShaderParameterStructDescriptor& (*GetParameterStructDescriptor)() = nullptr;
+	const ShaderParameterStructDesc& (*GetParameterStructDescriptor)() = nullptr;
 };
 
 class SPARKLE_RHI_API GlobalShaderRegistry final
@@ -49,7 +49,7 @@ public:
 		return defaultShaderName;
 	}
 
-	static const ShaderParameterStructDescriptor& GetParameterStructDescriptor()
+	static const ShaderParameterStructDesc& GetParameterStructDescriptor()
 	{
 		static_assert(requires { typename TShader::Parameters; });
 		return TShader::Parameters::GetShaderParameterStructDescriptor();
@@ -87,7 +87,7 @@ public:
 	GlobalShaderAutoRegister(std::string_view shaderName, std::string_view sourcePath, std::string_view entryPoint, ShaderStage stage)
 	{
 		const std::string_view resolvedName = GlobalShader<TShader>::GetShaderName(shaderName);
-		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDescriptor& (*)()
+		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDesc& (*)()
 		{
 			if constexpr (requires { typename TShader::Parameters; })
 			{

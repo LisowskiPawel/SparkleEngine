@@ -1,20 +1,21 @@
+// Adds, selects, edits and navigates the cameras of the world state.
+
 #include "World/GameWorldState.h"
 
-#include "Assets/Public/Scene/Camera/SceneCameraEntry.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
 
 #include <cmath>
 
 namespace ECS
 {
-	void GameWorldState::AddCamera(SceneCameraEntry&& entry, bool bActive)
+	void GameWorldState::AddCamera(CameraDesc&& camera, bool bActive)
 	{
 		auto& scene = EditScene();
 		if (bActive)
 		{
 			scene.ActiveCamera = static_cast<EntityId::Slot>(scene.Cameras.GetComponents().size());
 		}
-		scene.Cameras.Add({.Entity = CreateEntity(), .Name = std::move(entry.name), .Description = entry.desc});
+		scene.Cameras.Add({.Entity = CreateEntity(), .Description = std::move(camera)});
 	}
 
 	bool GameWorldState::ApplyCommand(SetActiveCameraCommand command)

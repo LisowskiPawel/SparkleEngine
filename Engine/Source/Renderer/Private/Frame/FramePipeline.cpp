@@ -1,12 +1,14 @@
+// The order in which a frame is rendered, from accepting a submission to presenting it.
+
 #include "Frame/FramePipeline.h"
 
 #include "UI/UiFrameRenderer.h"
 #include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
-#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/PipelineStateCache.h"
 #include "Providers/RendererImageProviderStack.h"
-#include "RHI/Public/Device/RenderDeviceServices.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
 #include "Scene/Preparation/RenderScenePreparation.h"
 #include "Scene/RenderScene.h"
@@ -15,53 +17,43 @@
 #include "View/RenderViewPreparation.h"
 #include "View/RenderViewState.h"
 #include "Viewport/ViewportCaptureService.h"
-#include "Platform/Public/Window/Window.h"
+#include "Platform/Public/Threading/TaskLanes.h"
 
-FramePipeline::FramePipeline(
-	Window& window,
-	RenderDeviceServices& deviceServices,
-	RenderPassRuntimeCache& renderPassRuntimeCache,
-	enki::TaskScheduler* io,
-	enki::TaskScheduler* cpu,
-	enki::TaskScheduler* frameScheduler,
-	bool bEnableUiRenderPackets) :
-	m_window(window),
-	m_deviceServices(deviceServices),
-	m_renderPassRuntimeCache(renderPassRuntimeCache),
-	m_frameScheduler(frameScheduler)
+FramePipeline::FramePipeline(RhiDeviceResources& deviceResources, PipelineStateCache& pipelineStateCache, const TaskLanes& tasks, bool bEnableUiRenderPackets) :
+	m_deviceResources(deviceResources),
+	m_pipelineStateCache(pipelineStateCache),
+	m_frameScheduler(tasks.GetFrameCritical())
 {
-	RenderHardwareInterface& renderHardwareInterface = m_deviceServices.GetRenderHardwareInterface();
-	m_gpuMeshCache = std::make_unique<GpuMeshCache>(renderHardwareInterface, m_deviceServices, cpu);
+	enki::TaskScheduler* io = tasks.GetBlockingIo();
+	enki::TaskScheduler* cpu = tasks.GetBackground();
+	DynamicRhi& rhi = m_deviceResources.GetDynamicRhi();
+	m_gpuMeshCache = std::make_unique<GpuMeshCache>(rhi, m_deviceResources, cpu);
 
 	m_textureCache = std::make_unique<TextureCache>(
-		renderHardwareInterface.GetResourceService(),
-		renderHardwareInterface.GetDescriptorService(),
-		renderHardwareInterface.GetUploadService(),
-		m_deviceServices,
+		rhi.GetResourceService(),
+		rhi.GetDescriptorService(),
+		rhi.GetUploadService(),
+		m_deviceResources,
 		io,
 		cpu);
 
 	m_renderScenePreparation = std::make_unique<RenderScenePreparation>(m_frameScheduler, *m_gpuMeshCache, *m_textureCache);
 	m_renderViewPreparation = std::make_unique<RenderViewPreparation>(m_frameScheduler);
 	m_renderViewState = std::make_unique<RenderViewState>();
+	m_renderScene = std::make_unique<RenderScene>(*m_gpuMeshCache, *m_textureCache, rhi);
+	m_imageProviders = std::make_unique<RendererImageProviderStack>(rhi, m_deviceResources);
+	m_uiFrameRenderer = std::make_unique<UiFrameRenderer>(m_deviceResources, bEnableUiRenderPackets);
+	m_viewportCaptureService = std::make_unique<ViewportCaptureService>(m_deviceResources);
 
-	m_renderScene = std::make_unique<RenderScene>(*m_gpuMeshCache, *m_textureCache, renderHardwareInterface);
-
-	m_imageProviders = std::make_unique<RendererImageProviderStack>(renderHardwareInterface, m_deviceServices);
-
-	m_uiFrameRenderer = std::make_unique<UiFrameRenderer>(m_deviceServices, bEnableUiRenderPackets);
-	m_viewportCaptureService = std::make_unique<ViewportCaptureService>(m_deviceServices);
-	m_windowExtent = {static_cast<std::uint32_t>(m_window.GetWidth()), static_cast<std::uint32_t>(m_window.GetHeight())};
-
-	InitializeRenderFrames();
+	AllocateRenderFrames();
 	const RenderFrameGraphSettings settings = ResolveFrameGraphSettings();
-	InitializeFrameGraph(settings);
+	CreateFrameGraph(settings);
 }
 
-void FramePipeline::InitializeRenderFrames()
+void FramePipeline::AllocateRenderFrames()
 {
 	m_renderFrames.clear();
-	m_renderFrames.resize(m_deviceServices.GetRenderHardwareInterface().GetCapabilities().MaximumFramesInFlight);
+	m_renderFrames.resize(m_deviceResources.GetDynamicRhi().GetCapabilities().MaximumFramesInFlight);
 	for (std::unique_ptr<RenderFrame>& renderFrame : m_renderFrames)
 	{
 		renderFrame = std::make_unique<RenderFrame>();
@@ -87,47 +79,38 @@ void FramePipeline::CompleteViewportCapture()
 
 void FramePipeline::RequestResize(RenderViewportExtent extent, bool bMinimized) noexcept
 {
-	m_windowExtent = extent;
-	m_bWindowMinimized = bMinimized;
-	m_bResizePending = true;
+	m_pendingResize = bMinimized ? RenderViewportExtent{} : extent;
 }
 
 void FramePipeline::OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept
 {
-	if (!BeginFrame(submission))
-	{
-		return;
-	}
-
-	PrepareFrame(submission.Camera, unscaledDelta);
-	m_frameGraph->Compile();
-	m_frameGraph->Execute(m_deviceServices, m_frameScheduler);
-	SubmitAndPresent(ui);
-}
-
-bool FramePipeline::BeginFrame(RenderFrameSubmission& submission) noexcept
-{
-	PollFrameServices();
+	SettleCompletedGpuWork();
 	if (!AcceptFrameSubmission(submission))
 	{
-		return false;
+		return;
 	}
 
 	ApplyPendingResize();
 	if (!BeginBackendFrame())
 	{
-		return false;
+		return;
 	}
-	RefreshFrameResources();
 
-	return true;
+	ReplaceFrameGraphIfChanged();
+	UploadSceneAssets();
+	const RenderFrame& frame = PrepareSceneAndView(submission.Camera, unscaledDelta);
+	UpdateTemporalHistory(frame);
+	m_viewportRenderProducts = AddFramePasses(frame);
+	m_frameGraph->Compile();
+	m_frameGraph->Execute(m_deviceResources, m_frameScheduler);
+	SubmitAndPresent(ui);
 }
 
-void FramePipeline::PollFrameServices() noexcept
+void FramePipeline::SettleCompletedGpuWork() noexcept
 {
-	m_frameExecutionRetirementQueue.Poll(m_deviceServices);
+	m_frameExecutionRetirementQueue.Poll(m_deviceResources);
 	m_imageProviders->PollRetiredGenerations();
-	m_renderPassRuntimeCache.PollRetiredGenerations();
+	m_pipelineStateCache.PollRetiredGenerations();
 	m_textureCache->PollResidency();
 	m_gpuMeshCache->PollResidency();
 	m_renderScene->PromoteResidentGpuMeshes();
@@ -157,7 +140,7 @@ bool FramePipeline::AcceptFrameSubmission(RenderFrameSubmission& submission) noe
 
 bool FramePipeline::BeginBackendFrame() noexcept
 {
-	if (!m_deviceServices.BeginFrame(m_frameId))
+	if (!m_deviceResources.BeginFrame(m_frameId))
 	{
 		m_viewportRenderProducts = ViewportFrameProducts{.Generation = m_viewportRenderProducts.Generation};
 		return false;
@@ -167,25 +150,13 @@ bool FramePipeline::BeginBackendFrame() noexcept
 	return true;
 }
 
-void FramePipeline::PrepareFrame(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta)
-{
-	UploadSceneAssets();
-	RenderFrame& frame = PrepareRenderFrame(camera, unscaledDelta);
-	PrepareRenderingState(frame);
-	m_viewportRenderProducts = PrepareFrameGraph(frame);
-}
-
 void FramePipeline::SubmitAndPresent(const UiRenderPacket& packet) noexcept
 {
 	m_uiFrameRenderer->Render(packet, m_frameGraph.get(), m_viewportRenderProducts);
-	m_deviceServices.SubmitFrame(m_frameId);
-	RecordFrameSubmission();
-	m_deviceServices.AdvanceFrameInFlight();
-}
+	m_deviceResources.SubmitFrame(m_frameId);
 
-void FramePipeline::RecordFrameSubmission() noexcept
-{
-	const RhiSubmissionToken graphicsToken = m_deviceServices.GetLastSubmittedToken(ERhiQueueType::Graphics);
+	const RhiSubmissionToken graphicsToken = m_deviceResources.GetLastSubmittedToken(RhiQueueType::Graphics);
 	m_textureCache->RecordUploadSubmission(graphicsToken);
 	m_gpuMeshCache->RecordUploadSubmission(graphicsToken);
+	m_deviceResources.AdvanceFrameInFlight();
 }

@@ -1,32 +1,34 @@
+// Adds the meshes of a scene to the world state and extracts their per-frame render data.
+
 #include "World/GameWorldState.h"
 
 #include "Assets/Public/Level/LevelDesc.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Assets/SceneObjectOverrides.h"
+#include "Level/LevelSceneOverrides.h"
 
 #include <utility>
 
 namespace ECS
 {
-	void GameWorldState::AddMeshes(const LevelDesc& level, const Assets::CookedSceneManifest& manifest, std::stop_token stop)
+	void GameWorldState::AddMeshes(const LevelDesc& level, const SceneDesc& scene, std::stop_token stop)
 	{
-		if (!level.objects.empty() && level.objects.back().SourceRecord >= manifest.instances.size())
+		if (!level.objects.empty() && level.objects.back().SourceRecord >= scene.instances.size())
 		{
 			throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 		}
-		const auto fallback = static_cast<std::uint32_t>(manifest.materialAssetReferences.size());
+		const auto fallback = static_cast<std::uint32_t>(scene.materialAssetReferences.size());
 		for (const auto kind : {SceneMeshKind::Static, SceneMeshKind::Skeletal})
 		{
 			auto overrides = std::span(level.objects);
 			const bool bSkeletal = kind == SceneMeshKind::Skeletal;
-			for (std::uint32_t record = 0; record < manifest.instances.size(); ++record)
+			for (std::uint32_t record = 0; record < scene.instances.size(); ++record)
 			{
 				if (stop.stop_requested())
 				{
 					throw Diagnostics::Error("Scene load cancelled during world construction.");
 				}
-				const auto& instance = manifest.instances[record];
-				const auto& resource = manifest.meshAssetReferences[instance.meshAssetIndex];
+				const auto& instance = scene.instances[record];
+				const auto& resource = scene.meshAssetReferences[instance.meshAssetIndex];
 				const bool bHasOverride = !overrides.empty() && overrides.front().SourceRecord == record;
 				const auto* saved = bHasOverride ? &overrides.front() : nullptr;
 				overrides = overrides.subspan(bHasOverride ? 1 : 0);
@@ -38,7 +40,7 @@ namespace ECS
 				WorldMeshReadData mesh{
 					.Entity = CreateEntity(),
 					.LocalTransform = saved ? saved->LocalTransform : Transform(DirectX::XMLoadFloat4x4(&instance.worldTransform)),
-					.Material = saved ? Assets::ResolveSceneObjectMaterial(manifest, *saved) : MaterialHandle(instance.materialAssetIndex),
+					.Material = saved ? ResolveSceneObjectMaterial(scene, *saved) : MaterialHandle(instance.materialAssetIndex),
 					.MeshAssetId = resource.meshAssetId,
 					.Kind = kind,
 					.bVisible = saved ? saved->bVisible : true
@@ -47,7 +49,7 @@ namespace ECS
 					.SourceInstanceId = instance.sourceInstanceId,
 					.SourceNodeIndex = instance.sourceNodeIndex,
 					.SourceRecord = record,
-					.SkeletonAssetId = bSkeletal ? manifest.skeletonRefs[instance.skeletonRefIndex] : Assets::InvalidCookedAssetId,
+					.SkeletonAssetId = bSkeletal ? scene.skeletonRefs[instance.skeletonRefIndex] : Assets::InvalidAssetId,
 					.MeshResourceIndex = instance.meshAssetIndex
 				};
 				AddMesh(std::move(mesh), binding, fallback);

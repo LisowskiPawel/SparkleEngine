@@ -3,7 +3,7 @@
 
 #include "RHI/Public/Config/DepthConvention.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include <format>
@@ -81,15 +81,15 @@ static FrameGraphTransientAllocation DescribeTransientAllocation(const FrameGrap
 	return allocation;
 }
 
-static void EnsureImportedViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements views, RenderHardwareInterface& renderHardwareInterface)
+static void EnsureImportedViews(const FrameGraphResourceRegistry::Entry& entry, FrameGraphResourceViewRequirements views, DynamicRhi& rhi)
 {
-	if (views.bUnorderedAccess && !renderHardwareInterface.GetResourceService().SupportsUnorderedAccess(entry.access.resource))
+	if (views.bUnorderedAccess && !rhi.GetResourceService().SupportsUnorderedAccess(entry.access.resource))
 	{
 		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "Renderer.FrameGraph");
 		const auto message = std::format("Frame graph pass writes imported resource '{}', which was created without unordered-access support.", entry.metadata.debugName);
 		Diagnostics::Fatal(logger, __FILE__, __LINE__, message);
 	}
-	entry.access.EnsureViews(entry.metadata, views, renderHardwareInterface.GetDescriptorService());
+	entry.access.EnsureViews(entry.metadata, views, rhi.GetDescriptorService());
 }
 
 void FrameGraph::PrepareGraphResources()
@@ -102,12 +102,12 @@ void FrameGraph::PrepareGraphResources()
 		const FrameGraphResourceViewRequirements views = resourceUses[entry.metadata.handle.index].Views;
 		if (entry.metadata.ownership == FrameGraphResourceOwnership::Transient)
 		{
-			m_compiledPlan.transients.push_back({.allocation = DescribeTransientAllocation(entry.metadata, views, m_renderHardwareInterface.GetResourceService())});
+			m_compiledPlan.transients.push_back({.allocation = DescribeTransientAllocation(entry.metadata, views, m_rhi.GetResourceService())});
 		}
 		else if (entry.access.resource)
 		{
 			// Back buffers have no graph-owned resource; presentation supplies their views.
-			EnsureImportedViews(entry, views, m_renderHardwareInterface);
+			EnsureImportedViews(entry, views, m_rhi);
 		}
 	}
 }

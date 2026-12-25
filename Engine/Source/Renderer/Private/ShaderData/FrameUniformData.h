@@ -1,3 +1,5 @@
+// The per-frame values every shader can read, laid out as the shaders expect.
+
 #pragma once
 
 #include <chrono>

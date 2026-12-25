@@ -3,7 +3,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
+#include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
@@ -17,7 +17,7 @@ static FrameGraphResourceKind ResolveTextureResourceKind(FrameGraphTextureKind k
 	return kind == FrameGraphTextureKind::DepthStencil ? FrameGraphResourceKind::DepthStencil : FrameGraphResourceKind::ColorRenderTarget;
 }
 
-FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc& desc, ResourceState initialState)
+FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc& desc, RhiResourceState initialState)
 {
 	return {m_resourceRegistry.RegisterTexture(desc, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::External, initialState)};
 }
@@ -25,20 +25,20 @@ FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc
 FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& desc)
 {
 	const auto resourceKind = ResolveTextureResourceKind(desc.kind);
-	return {m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::Transient, ResourceState::Undefined)};
+	return {m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::Transient, RhiResourceState::Undefined)};
 }
 
 FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc)
 {
-	return {m_resourceRegistry.RegisterBuffer(desc, FrameGraphResourceOwnership::Transient, ResourceState::Common)};
+	return {m_resourceRegistry.RegisterBuffer(desc, FrameGraphResourceOwnership::Transient, RhiResourceState::Common)};
 }
 
 void FrameGraph::ReleaseResourceViews(FrameGraphResourceHandle handle) const noexcept
 {
-	m_resourceRegistry.GetResource(handle).access.ReleaseViews(m_renderHardwareInterface.GetDescriptorService());
+	m_resourceRegistry.GetResource(handle).access.ReleaseViews(m_rhi.GetDescriptorService());
 }
 
-void FrameGraph::BindImportedResource(const FrameGraphResourceRegistry::Entry& entry, RhiResourceHandle resource, ResourceState state) const
+void FrameGraph::BindImportedResource(const FrameGraphResourceRegistry::Entry& entry, RhiResourceHandle resource, RhiResourceState state) const
 {
 	if (!resource)
 	{
@@ -55,13 +55,13 @@ void FrameGraph::BindImportedResource(const FrameGraphResourceRegistry::Entry& e
 
 FrameGraphAccelerationStructureHandle FrameGraph::ImportAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource)
 {
-	constexpr auto state = ResourceState::RayTracingAccelerationStructure;
+	constexpr auto state = RhiResourceState::RayTracingAccelerationStructure;
 	const auto handle = m_resourceRegistry.RegisterPersistentAccelerationStructure(name, state);
-	BindImportedResource(m_resourceRegistry.GetResource(handle), m_renderHardwareInterface.GetResourceService().GetResourceHandle(resource), state);
+	BindImportedResource(m_resourceRegistry.GetResource(handle), m_rhi.GetResourceService().GetResourceHandle(resource), state);
 	return {handle};
 }
 
-FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, ResourceState state)
+FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state)
 {
 	if (!shaderResourceView)
 	{
@@ -78,14 +78,14 @@ FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& d
 		registered = desc;
 	}
 	const auto& entry = m_resourceRegistry.GetResource(handle);
-	BindImportedResource(entry, m_renderHardwareInterface.GetResourceService().GetResourceHandle(resource), state);
+	BindImportedResource(entry, m_rhi.GetResourceService().GetResourceHandle(resource), state);
 
 	auto& access = entry.access;
 	if (access.shaderResourceView != shaderResourceView)
 	{
 		if (access.bOwnsShaderResourceView)
 		{
-			m_renderHardwareInterface.GetDescriptorService().ReleaseResourceView(access.shaderResourceView);
+			m_rhi.GetDescriptorService().ReleaseResourceView(access.shaderResourceView);
 		}
 		access.shaderResourceView = shaderResourceView;
 		access.bOwnsShaderResourceView = false;
@@ -93,12 +93,12 @@ FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& d
 	return {handle};
 }
 
-FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, ResourceState state)
+FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state)
 {
-	return ImportBuffer(desc, m_renderHardwareInterface.GetResourceService().GetResourceHandle(resource), state);
+	return ImportBuffer(desc, m_rhi.GetResourceService().GetResourceHandle(resource), state);
 }
 
-FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, ResourceState state)
+FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state)
 {
 	const auto handle = m_resourceRegistry.RegisterBuffer(desc, FrameGraphResourceOwnership::External, state);
 	FrameGraphBufferDesc& registered = m_resourceRegistry.GetMetadata(handle).bufferDesc;
@@ -115,11 +115,11 @@ RhiGpuDescriptorHandle FrameGraph::ResolveShaderResourceView(FrameGraphResourceH
 {
 	const auto& access = m_resourceRegistry.GetResource(handle).access;
 	assert(access.shaderResourceView);
-	return m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(access.shaderResourceView);
+	return m_rhi.GetDescriptorService().GetResourceViewGpuHandle(access.shaderResourceView);
 }
 
 RhiResourceHandle FrameGraph::ResolveResource(FrameGraphResourceHandle handle) const noexcept
 {
 	const auto& entry = m_resourceRegistry.GetResource(handle);
-	return entry.metadata.kind == FrameGraphResourceKind::BackBuffer ? m_renderHardwareInterface.GetPresentationService().GetBackBufferResource() : entry.access.resource;
+	return entry.metadata.kind == FrameGraphResourceKind::BackBuffer ? m_rhi.GetPresentationService().GetBackBufferResource() : entry.access.resource;
 }

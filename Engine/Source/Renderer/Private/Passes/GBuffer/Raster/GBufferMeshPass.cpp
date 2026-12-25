@@ -4,10 +4,10 @@
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
-#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/PipelineStateCache.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
-#include "Scene/Materials/MaterialData.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
+#include "Scene/Materials/RenderMaterial.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "FrameGraph/ShaderParameters/TypedPassParameterInstance.h"
 #include "View/RenderView.h"
@@ -56,7 +56,7 @@ void GBufferMeshPass::Draw(PassCommandContext& context, const GBufferShaderParam
 		drawParameters->Pixel.RasterMaterialTextures = draw.MaterialTextures;
 
 		commandList.SetPipeline(draw.Pipeline);
-		BindPassParameters(commandList, context.Resources, draw.BindingLayout, drawParameters.Commit(), ERhiBindPoint::Graphics);
+		BindPassParameters(commandList, context.Resources, draw.BindingLayout, drawParameters.Commit(), RhiBindPoint::Graphics);
 		context.Commands.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount);
 	}
 	m_preparedDraws.clear();
@@ -77,7 +77,7 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 		return nullptr;
 	}
 
-	const MaterialData& material = m_scene.materials[batch.materialSlot];
+	const RenderMaterial& material = m_scene.materials[batch.materialSlot];
 	if (!material.gpuHandle || !material.rasterTextureTable)
 	{
 		return nullptr;
@@ -93,7 +93,7 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 	return mesh;
 }
 
-void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtimeCache, const GraphicsPipelineDesc& passState)
+void GBufferMeshPass::MaterializePipelines(const PipelineStateCache& runtimeCache, const RhiGraphicsPipelineDesc& passState)
 {
 	const bool bWireframe = m_view.viewMode == RenderViewMode::Wireframe;
 	m_preparedDraws.clear();
@@ -105,17 +105,17 @@ void GBufferMeshPass::MaterializePipelines(const RenderPassRuntimeCache& runtime
 			continue;
 		}
 
-		const MaterialData& material = m_scene.materials[batch.materialSlot];
-		GraphicsPipelineDesc drawState = passState;
+		const RenderMaterial& material = m_scene.materials[batch.materialSlot];
+		RhiGraphicsPipelineDesc drawState = passState;
 		drawState.PrimitiveTopology = mesh->GetPrimitiveTopology();
 		drawState.VertexInput = mesh->GetVertexInputDeclaration();
 		drawState.Rasterizer = {
 			.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
-			.CullMode = material.bDoubleSided || bWireframe ? ERhiCullMode::None : ERhiCullMode::Back,
+			.CullMode = material.bDoubleSided || bWireframe ? RhiCullMode::None : RhiCullMode::Back,
 			.FrontFaceWinding = mesh->GetFrontFaceWinding(),
 			.bDepthClipEnable = mesh->UsesDepthClipping()
 		};
-		const PassPipelineRuntime runtime = runtimeCache.MaterializeGraphicsShaderRuntime(GlobalShader<GBufferVS>::GetRegistration(), GlobalShader<GBufferPS>::GetRegistration(), drawState);
+		const PipelineState runtime = runtimeCache.GetOrCreateGraphicsPipeline(GlobalShader<GBufferVS>::GetRegistration(), GlobalShader<GBufferPS>::GetRegistration(), drawState);
 
 		m_preparedDraws.push_back(
 			PreparedDraw{

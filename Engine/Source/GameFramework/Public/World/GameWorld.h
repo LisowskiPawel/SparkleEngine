@@ -1,7 +1,8 @@
+// The simulated world: owns the loaded level's entities, updates them each frame and extracts what the renderer draws.
+
 #pragma once
 
 #include "GameFramework/Public/GameFrameworkAPI.h"
-#include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
@@ -16,15 +17,14 @@ namespace ECS
 	class RenderFrameSubmissionExtractor;
 }
 
-namespace enki
-{
-	class TaskScheduler;
-}
+class CameraInput;
+class InputSystem;
+class TaskLanes;
 
 class SPARKLE_GAMEFRAMEWORK_API GameWorld final
 {
 public:
-	explicit GameWorld(enki::TaskScheduler* frameScheduler);
+	explicit GameWorld(const TaskLanes& tasks);
 	~GameWorld() noexcept;
 
 	GameWorld(const GameWorld&) = delete;
@@ -32,7 +32,10 @@ public:
 	GameWorld(GameWorld&&) = delete;
 	GameWorld& operator=(GameWorld&&) = delete;
 
-	void Update(float deltaSeconds, const CameraInputIntent& cameraIntent = {});
+	// Lets keyboard and mouse fly the active camera; without it cameras move only through edits. The input system outlives the world.
+	void BindCameraInput(InputSystem& inputSystem);
+
+	void Update(float deltaSeconds);
 	RenderFrameSubmission ExtractRenderFrameSubmission(std::uint64_t frameId);
 	// Acquire on the game thread. The returned view owns its immutable rows.
 	WorldReadView AcquireReadView() const;
@@ -49,7 +52,8 @@ private:
 	void InstallLevel(std::unique_ptr<ECS::GameWorldState> state);
 
 	std::unique_ptr<ECS::GameWorldState> m_state;
-	enki::TaskScheduler* m_frameScheduler = nullptr;
+	const TaskLanes& m_tasks;
+	std::unique_ptr<CameraInput> m_cameraInput;
 	CameraNavigationSettings m_cameraNavigationSettings;
 	std::uint64_t m_generation = 1;
 	std::unique_ptr<ECS::RenderFrameSubmissionExtractor> m_renderFrameSubmissionExtractor;
