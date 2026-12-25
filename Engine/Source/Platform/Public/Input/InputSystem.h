@@ -1,4 +1,6 @@
-﻿#pragma once
+﻿// Routes window input to layered subscribers and tracks what each layer currently holds down.
+
+#pragma once
 
 #include "Platform/Public/PlatformAPI.h"
 #include "Core/Public/Events/EventHandle.h"
@@ -7,8 +9,9 @@
 #include <functional>
 #include <memory>
 
-class Window;
 class InputState;
+class Window;
+struct InputSystemState;
 
 enum class InputLayer : std::uint8_t
 {
@@ -49,6 +52,5 @@ public:
 	bool IsMouseCaptured() const noexcept;
 
 private:
-	struct State;
-	std::unique_ptr<State> m_state;
+	std::unique_ptr<InputSystemState> m_state;
 };

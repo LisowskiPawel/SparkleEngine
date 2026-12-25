@@ -1,4 +1,6 @@
-﻿#pragma once
+﻿// Holds the keys and mouse buttons currently held down on one input layer.
+
+#pragma once
 
 #include "Platform/Public/PlatformAPI.h"
 #include "Platform/Public/Input/InputEvent.h"
@@ -11,7 +13,7 @@ public:
 	bool IsMouseButtonDown(MouseButton button) const noexcept;
 
 private:
-	friend class InputSystem;
+	friend struct InputSystemState;
 
 	std::bitset<static_cast<std::size_t>(Key::Count)> m_keys;
 	std::bitset<static_cast<std::size_t>(MouseButton::Count)> m_buttons;

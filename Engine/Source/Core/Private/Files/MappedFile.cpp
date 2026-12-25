@@ -1,3 +1,5 @@
+// Read-only access to a whole file's bytes without copying them.
+
 #include "Core/Public/Files/MappedFile.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -9,9 +11,10 @@ namespace Files
 {
 	MappedFile::MappedFile(const std::filesystem::path& path, std::size_t maximumBytes)
 	{
-		const auto operation = std::format("Could not read file '{}'", Strings::ToNarrow(path.native()));
-		auto file = Windows::OwnHandle(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+		const std::string operation = std::format("Could not read file '{}'", Strings::ToNarrow(path.native()));
+		Windows::Handle file = Windows::OwnHandle(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
 		Windows::Require(file != nullptr, operation);
+
 		LARGE_INTEGER size{};
 		Windows::Require(GetFileSizeEx(file.get(), &size) != FALSE, operation);
 		m_size = static_cast<std::size_t>(size.QuadPart);
@@ -28,6 +31,7 @@ namespace Files
 			m_data = MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, 0);
 			Windows::Require(m_data != nullptr, operation);
 		}
+
 		m_file = file.release();
 	}
 
@@ -37,6 +41,7 @@ namespace Files
 		{
 			UnmapViewOfFile(m_data);
 		}
+
 		CloseHandle(m_file);
 	}
 }

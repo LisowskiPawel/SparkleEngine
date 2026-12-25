@@ -1,3 +1,5 @@
+# Stages the files the Launcher needs beside its executable to run outside the build tree.
+
 sparkle_stage_runtime_files(SparkleLauncher Visuals FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals/showcase-hero.png|Visuals/showcase-hero.png")
 get_target_property(qmake Qt6::qmake IMPORTED_LOCATION)

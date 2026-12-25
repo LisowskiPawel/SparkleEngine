@@ -111,11 +111,11 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	const auto scene = OpenGltfScene(filePath, importedScene.sourceFiles);
 	const cgltf_data& data = *scene;
 	ImportGltfSceneAttachments(data, importedScene);
-	GltfMaterialImporter::ImportMaterials(data, filePath.parent_path(), importedScene);
-	GltfGeometryImporter::ImportGeometry(data, importedScene);
+	ImportGltfMaterials(data, filePath.parent_path(), importedScene);
+	ImportGltfGeometry(data, importedScene);
 	if (requiredAnimation)
 	{
-		importedScene.animation = GltfAnimationImporter::ImportRequiredAnimation(data, *requiredAnimation, importedScene);
+		importedScene.animation = ImportGltfRequiredAnimation(data, *requiredAnimation, importedScene);
 	}
 	else if (data.animations_count != 0 && !importedScene.skeletons.empty())
 	{

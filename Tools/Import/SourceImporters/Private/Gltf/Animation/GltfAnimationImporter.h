@@ -1,10 +1,9 @@
+// Imports the one glTF animation a level requires, checked against the imported skeletons.
+
 #pragma once
 
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
 struct cgltf_data;
 
-namespace GltfAnimationImporter
-{
-	ImportedAnimationClip ImportRequiredAnimation(const cgltf_data& data, const RequiredSourceAnimation& required, const ImportedScene& importedScene);
-}
+ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const RequiredSourceAnimation& required, const ImportedScene& importedScene);

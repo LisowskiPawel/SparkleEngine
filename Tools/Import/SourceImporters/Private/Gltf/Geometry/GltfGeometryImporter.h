@@ -1,9 +1,8 @@
+// Imports glTF mesh primitives and the instances that place them.
+
 #pragma once
 
 struct cgltf_data;
 struct ImportedScene;
 
-namespace GltfGeometryImporter
-{
-	void ImportGeometry(const cgltf_data& data, ImportedScene& importedScene);
-}
+void ImportGltfGeometry(const cgltf_data& data, ImportedScene& importedScene);

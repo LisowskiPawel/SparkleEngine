@@ -1,3 +1,5 @@
+// Engine logging: named log categories and the destinations their messages reach.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

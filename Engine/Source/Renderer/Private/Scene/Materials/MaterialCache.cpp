@@ -2,7 +2,7 @@
 
 #include "Scene/Materials/MaterialCache.h"
 
-#include "Scene/Materials/RenderMaterialGeneration.h"
+#include "Scene/Materials/GpuMaterialTable.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "Textures/TextureCache.h"
 
@@ -10,9 +10,9 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_materialCacheLogger, "Renderer.MaterialCache");
 
-MaterialCache::MaterialCache(TextureCache& textureCache, RenderHardwareInterface& renderHardwareInterface) noexcept :
+MaterialCache::MaterialCache(TextureCache& textureCache, DynamicRhi& rhi) noexcept :
 	m_textureCache(textureCache),
-	m_renderHardwareInterface(renderHardwareInterface)
+	m_rhi(rhi)
 {
 }
 
@@ -28,14 +28,14 @@ void MaterialCache::BuildMaterials(const RenderMaterialTable& materials, std::ui
 		Rebuild(materials, sourceRevision, textureRevision);
 	}
 
-	preparedScene.materialGeneration = m_currentGeneration;
+	preparedScene.materialTable = m_currentGeneration;
 	preparedScene.materials = m_currentGeneration->GetMaterials();
 	PublishMaterialTextureTable(preparedScene);
 }
 
 void MaterialCache::Rebuild(const RenderMaterialTable& materials, std::uint64_t sourceRevision, std::uint64_t textureRevision)
 {
-	std::shared_ptr<RenderMaterialGeneration> output(new RenderMaterialGeneration(GetNextGeneration(), sourceRevision, textureRevision));
+	std::shared_ptr<GpuMaterialTable> output(new GpuMaterialTable(GetNextGeneration(), sourceRevision, textureRevision));
 	BuildMaterialBindings(materials, *output);
 	m_currentGeneration = std::move(output);
 	m_textureCache.CommitBindingRevision(textureRevision);

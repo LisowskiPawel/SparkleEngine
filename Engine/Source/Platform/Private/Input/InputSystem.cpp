@@ -1,10 +1,12 @@
-﻿#include "Input/InputSystemState.h"
+﻿// Binds the input system to a window and owns relative mouse mode.
+
+#include "Input/InputSystemState.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"
 #include "Platform/Public/Window/Window.h"
 #include <utility>
 
 InputSystem::InputSystem() :
-	m_state(std::make_unique<State>())
+	m_state(std::make_unique<InputSystemState>())
 {
 }
 
@@ -61,7 +63,7 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 	return true;
 }
 
-bool InputSystem::State::ReleaseRelativeMode()
+bool InputSystemState::ReleaseRelativeMode()
 {
 	return !std::exchange(bCaptured, false) || SetSdlWindowRelativeMode(*BoundWindow, false);
 }

@@ -1,3 +1,5 @@
+// Read-only access to a whole file's bytes without copying them.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,42 +1,26 @@
-#include "Assets/Public/Workspace/WorkspacePaths.h"
+// The shader cook tool's entry point: maps one invocation to a cook and its outcome to an exit code.
+
 #include "Cli/ShaderCookOptions.h"
 #include "Cooking/CookShaders.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "Core/Public/Environment/EnvironmentVariables.h"
-#include "Core/Public/Strings/StringUtils.h"
 #include "ToolSupport/Public/ToolConsole.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
-
-#include <CLI/CLI.hpp>
 
 #include <exception>
 
-static constexpr int kExitCodeUsage = 1;
 static constexpr int kExitCodeNoWork = 2;
 static constexpr int kExitCodeCookFailure = 6;
 
 int main(int argc, char** argv)
 {
-	CLI::App app("Cook typed shader registrations and export shader debug data.", "ShaderCompiler");
-	app.set_help_flag("-?,-h,--help", "Show help and exit.");
-	app.require_subcommand(1, 1);
 	ShaderCookSettings settings;
-	ConfigureShaderCookOptions(*app.add_subcommand("cook", "Compile typed shader registrations into GlobalShaderMap.smap and CookedShaderLibrary.slib."), settings);
-	try
+	if (const std::optional<int> exitCode = ParseShaderCookOptions(argc, argv, settings))
 	{
-		app.parse(argc, app.ensure_utf8(argv));
-	}
-	catch (const CLI::ParseError& result)
-	{
-		return app.exit(result) == 0 ? 0 : kExitCodeUsage;
+		return *exitCode;
 	}
 
 	try
 	{
-		std::string cookedRoot;
-		Environment::TryGetVariable("SPARKLE_SHADER_COOKED_ROOT", cookedRoot);
-		const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
-		SparkleTools::InitializeShowcasePaths(workspaceRoot, Strings::ToWide(cookedRoot));
+		InitializeShaderCookPaths();
 		return CookShaders(settings) ? 0 : kExitCodeNoWork;
 	}
 	catch (const std::exception& error)
