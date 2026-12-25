@@ -1,0 +1,24 @@
+// Editor controls bound to console variables: each shows a variable's current value and records the user's change to it.
+
+#pragma once
+
+#include "Core/Public/Console/CVarControl.h"
+
+#include <span>
+
+struct ComboOption final
+{
+	const char* Label = "";
+	int Value = 0;
+};
+
+// Returns true when the user picked another option.
+bool SelectOption(const char* label, int& value, std::span<const ComboOption> options);
+
+bool ReadConsoleVariableBool(const char* name);
+int ReadConsoleVariableInt(const char* name);
+float ReadConsoleVariableFloat(const char* name);
+
+void DrawConsoleVariableCheckbox(const char* label, const char* name, CVarControlRequest& edits);
+void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, CVarControlRequest& edits);
+void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, CVarControlRequest& edits);
