@@ -1,4 +1,4 @@
-// Computes 64-bit FNV-1a hashes over bytes and text.
+// Fast non-cryptographic 64-bit hashing of bytes, text and plain values.
 
 #include "PCH.h"
 #include "Core/Public/Hash/FnvHash.h"

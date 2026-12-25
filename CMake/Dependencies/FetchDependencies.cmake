@@ -1,4 +1,4 @@
-# Build recipes read admitted inputs. Only the standalone Sync project acquires them.
+# The third-party recipes a workspace builds from admitted sources; acquiring those sources belongs to Sync.
 include("${CMAKE_CURRENT_LIST_DIR}/DependencySetup.cmake" NO_POLICY_SCOPE)
 include("${CMAKE_CURRENT_LIST_DIR}/SourceDependencyNames.cmake")
 set(SPARKLE_DEPENDENCY_BUILD_ROOT "${CMAKE_BINARY_DIR}/ThirdParty")

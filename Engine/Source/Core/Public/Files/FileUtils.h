@@ -1,4 +1,4 @@
-// Declares whole-file reads and writes and the steps that publish a temporary file over its final path.
+// Whole-file reads and writes, including replacing a file so that readers never see it half written.
 
 #pragma once
 

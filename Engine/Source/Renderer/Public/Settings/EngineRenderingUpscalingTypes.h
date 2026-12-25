@@ -1,4 +1,4 @@
-// The upscaler provider and quality choices the console variables accept.
+// The upscaling choices a user can select, named for the settings that store them and the tools that show them.
 
 #pragma once
 

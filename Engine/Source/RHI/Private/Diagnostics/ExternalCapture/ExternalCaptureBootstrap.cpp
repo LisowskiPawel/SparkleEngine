@@ -6,7 +6,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_externalCaptureBootstrapLogger, "RHI.ExternalCapture.Bootstrap");
 
-std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(ERhiBackendApi api, ExternalCaptureProvider provider, std::string& error)
+std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, std::string& error)
 {
 	if (ExternalToolActivity::HasGraphicsCapture(provider) || ExternalToolActivity::HasTrace())
 	{
@@ -19,7 +19,7 @@ std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(ERhiBackend
 	{
 		adapter = CreateRenderDocCaptureAdapter(error);
 	}
-	else if (api == ERhiBackendApi::D3D12 && provider == ExternalCaptureProvider::Pix)
+	else if (api == RhiBackendApi::D3D12 && provider == ExternalCaptureProvider::Pix)
 	{
 		adapter = CreatePixCaptureAdapter(error);
 	}

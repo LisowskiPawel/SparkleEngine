@@ -30,4 +30,4 @@ public:
 
 std::unique_ptr<ExternalCaptureAdapter> CreatePixCaptureAdapter(std::string& error);
 std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::string& error);
-std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(ERhiBackendApi api, ExternalCaptureProvider provider, std::string& error);
+std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, std::string& error);

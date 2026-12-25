@@ -1,4 +1,4 @@
-// Records the last submission of a retired frame graph and releases it once that submission completes.
+// Keeps replaced frame resources alive until the GPU no longer uses them.
 
 #include "Frame/FrameExecutionRetirementQueue.h"
 

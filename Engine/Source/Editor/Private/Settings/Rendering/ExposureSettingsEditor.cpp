@@ -1,8 +1,10 @@
+// Exposure controls: the renderer-wide exposure settings and a viewport's overrides of them.
+
 #include "Settings/Rendering/ExposureSettingsEditor.h"
 
-#include "Settings/Rendering/RenderingSettingsUi.h"
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
+#include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Settings/ConsoleVariableWidgets.h"
 
 #include <imgui.h>
 
@@ -10,42 +12,41 @@
 
 namespace ExposureSettingsEditor
 {
-	using Overrides = ViewportExposureOverrides;
-	using Mode = EngineExposureMode;
-
-	constexpr RenderingSettingsUi::ComboOption<EngineExposureMode> ExposureModeOptions[] = {
-		{"Manual", EngineExposureMode::Manual},
-		{"Automatic", EngineExposureMode::Automatic},
+	static constexpr ComboOption ExposureModeOptions[] = {
+		{"Manual", static_cast<int>(EngineExposureMode::Manual)},
+		{"Automatic", static_cast<int>(EngineExposureMode::Automatic)},
 	};
 
-	constexpr RenderingSettingsUi::ComboOption<EngineExposureMeteringMethod> ExposureMeteringOptions[] = {
-		{"Histogram", EngineExposureMeteringMethod::Histogram},
-		{"Downsample pyramid", EngineExposureMeteringMethod::DownsamplePyramid},
+	static constexpr ComboOption ExposureMeteringOptions[] = {
+		{"Histogram", static_cast<int>(EngineExposureMeteringMethod::Histogram)},
+		{"Downsample pyramid", static_cast<int>(EngineExposureMeteringMethod::DownsamplePyramid)},
 	};
 
 	struct ExposureFloatOverride final
 	{
 		const char* Label;
-		bool Overrides::* Enabled;
+		const char* Variable;
+		bool ViewportExposureOverrides::* Enabled;
 		float EngineExposureSettings::* Value;
 		float Speed;
 		float Minimum;
 		float Maximum;
 		const char* Format;
-		std::optional<Mode> RequiredMode;
+		std::optional<EngineExposureMode> RequiredMode;
 	};
 
-	constexpr ExposureFloatOverride FloatOverrides[] = {
-		{"Manual exposure", &Overrides::bOverrideManualExposure, &EngineExposureSettings::ManualExposure, 0.05f, 0.0f, 65536.0f, "%.4f", Mode::Manual},
-		{"Compensation (EV)", &Overrides::bOverrideCompensation, &EngineExposureSettings::Compensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
-		{"Target luminance", &Overrides::bOverrideTargetLuminance, &EngineExposureSettings::TargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", Mode::Automatic},
-		{"Minimum exposure", &Overrides::bOverrideMinimum, &EngineExposureSettings::Minimum, 0.001f, 0.0f, 65536.0f, "%.6f", Mode::Automatic},
-		{"Maximum exposure", &Overrides::bOverrideMaximum, &EngineExposureSettings::Maximum, 1.0f, 0.0f, 65536.0f, "%.3f", Mode::Automatic},
-		{"Adapt rate up (1/s)", &Overrides::bOverrideAdaptationSpeedUp, &EngineExposureSettings::AdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
-		{"Adapt rate down (1/s)", &Overrides::bOverrideAdaptationSpeedDown, &EngineExposureSettings::AdaptationSpeedDown, 0.1f, 0.0f, 100.0f, "%.3f", Mode::Automatic},
+	static constexpr ExposureFloatOverride FloatOverrides[] = {
+		{"Manual exposure", "r.Exposure.Manual", &ViewportExposureOverrides::bOverrideManualExposure, &EngineExposureSettings::ManualExposure, 0.05f, 0.0f, 65536.0f, "%.4f", EngineExposureMode::Manual},
+		{"Compensation (EV)", "r.Exposure.Compensation", &ViewportExposureOverrides::bOverrideCompensation, &EngineExposureSettings::Compensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
+		{"Target luminance", "r.Exposure.TargetLuminance", &ViewportExposureOverrides::bOverrideTargetLuminance, &EngineExposureSettings::TargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", EngineExposureMode::Automatic},
+		{"Minimum exposure", "r.Exposure.Min", &ViewportExposureOverrides::bOverrideMinimum, &EngineExposureSettings::Minimum, 0.001f, 0.0f, 65536.0f, "%.6f", EngineExposureMode::Automatic},
+		{"Maximum exposure", "r.Exposure.Max", &ViewportExposureOverrides::bOverrideMaximum, &EngineExposureSettings::Maximum, 1.0f, 0.0f, 65536.0f, "%.3f", EngineExposureMode::Automatic},
+		{"Adapt rate up (1/s)", "r.Exposure.AdaptationSpeedUp", &ViewportExposureOverrides::bOverrideAdaptationSpeedUp, &EngineExposureSettings::AdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", EngineExposureMode::Automatic},
+		{"Adapt rate down (1/s)", "r.Exposure.AdaptationSpeedDown", &ViewportExposureOverrides::bOverrideAdaptationSpeedDown, &EngineExposureSettings::AdaptationSpeedDown, 0.1f, 0.0f, 100.0f, "%.3f", EngineExposureMode::Automatic},
 	};
 
-	bool DrawOverrideToggle(const char* label, bool& bEnabled)
+	// Returns true on the frame the override is switched on.
+	static bool DrawOverrideToggle(const char* label, bool& bEnabled)
 	{
 		const bool bChanged = ImGui::Checkbox("##Override", &bEnabled);
 		ImGui::SetItemTooltip("Override renderer default for %s", label);
@@ -53,27 +54,31 @@ namespace ExposureSettingsEditor
 		return bChanged && bEnabled;
 	}
 
-	template <typename TEnum, std::size_t N> void DrawEnumOverride(const char* label, const RenderingSettingsUi::ComboOption<TEnum> (&options)[N], bool& bOverride, TEnum& value, TEnum rendererDefault)
+	// Returns the option in effect for the viewport: its override, or the renderer-wide value.
+	static int DrawOptionOverride(const char* label, const char* variable, std::span<const ComboOption> options, bool& bOverride, int value)
 	{
+		const int rendererValue = ReadConsoleVariableInt(variable);
 		ImGui::PushID(label);
 		if (DrawOverrideToggle(label, bOverride))
 		{
-			value = rendererDefault;
+			value = rendererValue;
 		}
+
 		ImGui::BeginDisabled(!bOverride);
-		RenderingSettingsUi::SelectOption(label, value, options);
+		SelectOption(label, value, options);
 		ImGui::EndDisabled();
 		ImGui::PopID();
+		return bOverride ? value : rendererValue;
 	}
 
-	void DrawFloatOverride(const ExposureFloatOverride& property, ViewportExposureOverrides& exposure, const EngineExposureSettings& defaults, EngineExposureMode mode)
+	static void DrawFloatOverride(const ExposureFloatOverride& property, ViewportExposureOverrides& exposure, EngineExposureMode mode)
 	{
 		bool& bOverride = exposure.*property.Enabled;
 		float& value = exposure.Values.*property.Value;
 		ImGui::PushID(property.Label);
 		if (DrawOverrideToggle(property.Label, bOverride))
 		{
-			value = defaults.*property.Value;
+			value = ReadConsoleVariableFloat(property.Variable);
 		}
 
 		const bool bModeApplies = !property.RequiredMode || mode == *property.RequiredMode;
@@ -84,34 +89,45 @@ namespace ExposureSettingsEditor
 	}
 }
 
-bool ExposureSettingsEditor::DrawSettings(EngineRenderingSettingsState& draft)
+void ExposureSettingsEditor::DrawSettings(CVarControlRequest& edits)
 {
-	using namespace RenderingSettingsUi;
-	auto& exposure = draft.Exposure;
-	bool bEdited = SelectOption("Exposure mode", exposure.Mode, ExposureModeOptions);
-	bEdited |= SelectOption("Exposure metering", exposure.MeteringMethod, ExposureMeteringOptions);
+	DrawConsoleVariableCombo("Exposure mode", "r.Exposure.Mode", ExposureModeOptions, edits);
+	DrawConsoleVariableCombo("Exposure metering", "r.Exposure.MeteringMethod", ExposureMeteringOptions, edits);
 
-	ImGui::BeginDisabled(exposure.Mode != EngineExposureMode::Manual);
-	bEdited |= ImGui::InputFloat("Manual exposure", &exposure.ManualExposure, 0.1f, 1.0f, "%.4f");
+	const bool bManual = ReadConsoleVariableInt("r.Exposure.Mode") == static_cast<int>(EngineExposureMode::Manual);
+	ImGui::BeginDisabled(!bManual);
+	DrawConsoleVariableFloat("Manual exposure", "r.Exposure.Manual", 0.1f, 1.0f, "%.4f", edits);
 	ImGui::EndDisabled();
 
-	bEdited |= ImGui::InputFloat("Exposure compensation (EV)", &exposure.Compensation, 0.1f, 1.0f, "%.2f");
-	bEdited |= ImGui::InputFloat("Exposure target luminance", &exposure.TargetLuminance, 0.01f, 0.1f, "%.4f");
-	bEdited |= ImGui::InputFloat("Minimum exposure", &exposure.Minimum, 0.0001f, 0.01f, "%.6f");
-	bEdited |= ImGui::InputFloat("Maximum exposure", &exposure.Maximum, 1.0f, 64.0f, "%.3f");
-	bEdited |= ImGui::InputFloat("Adaptation up (1/s)", &exposure.AdaptationSpeedUp, 0.1f, 1.0f, "%.3f");
-	bEdited |= ImGui::InputFloat("Adaptation down (1/s)", &exposure.AdaptationSpeedDown, 0.1f, 1.0f, "%.3f");
-	return bEdited;
+	DrawConsoleVariableFloat("Exposure compensation (EV)", "r.Exposure.Compensation", 0.1f, 1.0f, "%.2f", edits);
+	DrawConsoleVariableFloat("Exposure target luminance", "r.Exposure.TargetLuminance", 0.01f, 0.1f, "%.4f", edits);
+	DrawConsoleVariableFloat("Minimum exposure", "r.Exposure.Min", 0.0001f, 0.01f, "%.6f", edits);
+	DrawConsoleVariableFloat("Maximum exposure", "r.Exposure.Max", 1.0f, 64.0f, "%.3f", edits);
+	DrawConsoleVariableFloat("Adaptation up (1/s)", "r.Exposure.AdaptationSpeedUp", 0.1f, 1.0f, "%.3f", edits);
+	DrawConsoleVariableFloat("Adaptation down (1/s)", "r.Exposure.AdaptationSpeedDown", 0.1f, 1.0f, "%.3f", edits);
 }
 
-void ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure, const EngineExposureSettings& defaults)
+void ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure)
 {
-	DrawEnumOverride("Mode", ExposureModeOptions, exposure.bOverrideMode, exposure.Values.Mode, defaults.Mode);
-	DrawEnumOverride("Metering", ExposureMeteringOptions, exposure.bOverrideMeteringMethod, exposure.Values.MeteringMethod, defaults.MeteringMethod);
+	EngineExposureSettings& values = exposure.Values;
 
-	const EngineExposureMode mode = exposure.bOverrideMode ? exposure.Values.Mode : defaults.Mode;
+	const int modeValue = static_cast<int>(values.Mode);
+	const int mode = DrawOptionOverride("Mode", "r.Exposure.Mode", ExposureModeOptions, exposure.bOverrideMode, modeValue);
+	if (exposure.bOverrideMode)
+	{
+		values.Mode = static_cast<EngineExposureMode>(mode);
+	}
+
+	const int meteringValue = static_cast<int>(values.MeteringMethod);
+	const int metering = DrawOptionOverride("Metering", "r.Exposure.MeteringMethod", ExposureMeteringOptions, exposure.bOverrideMeteringMethod, meteringValue);
+	if (exposure.bOverrideMeteringMethod)
+	{
+		values.MeteringMethod = static_cast<EngineExposureMeteringMethod>(metering);
+	}
+
+	const EngineExposureMode modeInEffect = static_cast<EngineExposureMode>(mode);
 	for (const ExposureFloatOverride& property : FloatOverrides)
 	{
-		DrawFloatOverride(property, exposure, defaults, mode);
+		DrawFloatOverride(property, exposure, modeInEffect);
 	}
 }

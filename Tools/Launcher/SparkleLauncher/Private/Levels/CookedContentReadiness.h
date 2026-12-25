@@ -1,3 +1,5 @@
+// Answers whether the cooked content a level needs is present and usable, without loading it.
+
 #pragma once
 
 #include <filesystem>

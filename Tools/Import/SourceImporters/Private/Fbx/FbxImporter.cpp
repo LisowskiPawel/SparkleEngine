@@ -38,7 +38,7 @@ ImportedScene ImportFbxScene(const std::filesystem::path& filePath)
 		throw Diagnostics::Error("FBX source does not provide a valid linear-unit conversion to metres.");
 	}
 
-	AssimpMaterialImporter::ImportMaterials(*scene, filePath.parent_path(), importedScene);
+	ImportAssimpMaterials(*scene, filePath.parent_path(), importedScene);
 	const auto nodes = AssimpGeometryImporter::ImportGeometry(*scene, importedScene);
 	ImportFbxSceneAttachments(*scene, nodes, sourceMetersPerUnit, importedScene);
 	return importedScene;

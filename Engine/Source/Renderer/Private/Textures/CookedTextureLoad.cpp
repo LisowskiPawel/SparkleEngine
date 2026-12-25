@@ -50,14 +50,14 @@ void CookedTextureLoad::PrepareNativeWork(std::uint32_t admissionIndex)
 	{
 		throw Diagnostics::Error("Texture loading requires both native resources, or neither.");
 	}
-	const auto ioConfig = m_io->GetConfig();
-	const auto cpuConfig = m_cpu->GetConfig();
+	const enki::TaskSchedulerConfig ioConfig = m_io->GetConfig();
+	const enki::TaskSchedulerConfig cpuConfig = m_cpu->GetConfig();
 	if (!ioConfig.numTaskThreadsToCreate || !cpuConfig.numTaskThreadsToCreate)
 	{
 		throw Diagnostics::Error("Texture loading requires physical native I/O and CPU workers.");
 	}
-	const auto reader = ioConfig.numExternalTaskThreads + 1 + admissionIndex % ioConfig.numTaskThreadsToCreate;
-	const auto decoder = cpuConfig.numExternalTaskThreads + 1 + admissionIndex % cpuConfig.numTaskThreadsToCreate;
+	const std::uint32_t reader = ioConfig.numExternalTaskThreads + 1 + admissionIndex % ioConfig.numTaskThreadsToCreate;
+	const std::uint32_t decoder = cpuConfig.numExternalTaskThreads + 1 + admissionIndex % cpuConfig.numTaskThreadsToCreate;
 	m_decode = std::make_unique<enki::LambdaPinnedTask>(decoder, [this] { Decode(); });
 	m_read = std::make_unique<enki::LambdaPinnedTask>(reader,
 	                                                  [this]
@@ -90,7 +90,7 @@ void CookedTextureLoad::Read() noexcept
 
 void CookedTextureLoad::Decode() noexcept
 {
-	auto bytes = std::move(m_file);
+	std::vector<std::uint8_t> bytes = std::move(m_file);
 	if (!m_stop.stop_requested() && !m_failure)
 	{
 		try
@@ -121,7 +121,7 @@ bool CookedTextureLoad::IsSettled() const noexcept
 static void WaitForTextureWork(enki::TaskScheduler* scheduler, const enki::ICompletable* work) noexcept
 {
 	// enkiTS shares one registration index across schedulers on the calling thread.
-	const auto thread = scheduler->GetThreadNum();
+	const std::uint32_t thread = scheduler->GetThreadNum();
 	const bool bRegister = thread == enki::NO_THREAD_NUM;
 	if ((bRegister && !scheduler->RegisterExternalTaskThread()) || (!bRegister && thread != 0))
 	{

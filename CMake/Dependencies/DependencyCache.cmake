@@ -1,3 +1,4 @@
+# Admission of pinned third-party sources: what may enter the shared source cache and be built from it.
 cmake_path(SET SPARKLE_SOURCE_CACHE_ROOT NORMALIZE "${CMAKE_CURRENT_LIST_DIR}/../../ThirdParty/.source-cache")
 
 function(sparkle_require_dependency_files root_path)

@@ -1,11 +1,13 @@
+// Exposure controls: the renderer-wide exposure settings and a viewport's overrides of them.
+
 #pragma once
 
-struct EngineRenderingSettingsState;
-struct EngineExposureSettings;
+struct CVarControlRequest;
 struct ViewportExposureOverrides;
 
 namespace ExposureSettingsEditor
 {
-	bool DrawSettings(EngineRenderingSettingsState& draft);
-	void DrawOverrides(ViewportExposureOverrides& overrides, const EngineExposureSettings& defaults);
+	void DrawSettings(CVarControlRequest& edits);
+	// An override that is switched on starts from the renderer-wide value.
+	void DrawOverrides(ViewportExposureOverrides& overrides);
 }

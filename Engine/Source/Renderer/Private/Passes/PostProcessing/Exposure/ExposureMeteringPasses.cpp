@@ -23,7 +23,7 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraph
 	const auto desc = FrameGraphBufferDesc::Create("ExposureHistogram", histogramBinCount * sizeof(std::uint32_t), sizeof(std::uint32_t));
 	const auto histogram = graph.CreateBuffer(desc);
 	const auto moments = CreateExposureMomentTexture(graph, "ExposureHistogramMoments0", {1u, 1u});
-	constexpr auto queue = ERhiQueueType::Compute;
+	constexpr auto queue = RhiQueueType::Compute;
 
 	auto& clear = graph.AllocParameters<ExposureHistogramClearCS>();
 	clear->HistogramCounts = histogram;
@@ -51,7 +51,7 @@ static RenderViewportExtent NextMomentExtent(RenderViewportExtent extent)
 
 FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraph& graph, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent)
 {
-	constexpr auto queue = ERhiQueueType::Compute;
+	constexpr auto queue = RhiQueueType::Compute;
 	auto momentExtent = NextMomentExtent(extent);
 	auto moments = CreateExposureMomentTexture(graph, "ExposureDownsampleMoments0", momentExtent);
 

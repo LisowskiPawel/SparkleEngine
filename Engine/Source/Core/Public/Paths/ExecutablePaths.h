@@ -1,4 +1,4 @@
-// Declares the running executable's path and directory.
+// Locates the running executable on disk.
 
 #pragma once
 

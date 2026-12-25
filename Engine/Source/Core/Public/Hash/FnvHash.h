@@ -1,4 +1,4 @@
-// Declares 64-bit FNV-1a hashing over bytes, text and trivially copyable values.
+// Fast non-cryptographic 64-bit hashing of bytes, text and plain values.
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// Declares the identity of an event subscription that is removed by handle.
+// Identifies one subscription so that its subscriber can remove it later.
 
 #pragma once
 

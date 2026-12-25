@@ -1,3 +1,4 @@
+# What a third-party recipe uses to turn an admitted source into build targets.
 include("${CMAKE_CURRENT_LIST_DIR}/DependencyCache.cmake")
 find_package(Git REQUIRED)
 

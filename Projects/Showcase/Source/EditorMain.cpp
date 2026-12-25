@@ -1,4 +1,4 @@
-// Entry point of the Showcase Editor: resolves the workspace and runs the editor application.
+// The Showcase Editor product: the editor application bound to the Showcase project.
 
 #include "Application/Public/EditorApplicationLaunch.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"

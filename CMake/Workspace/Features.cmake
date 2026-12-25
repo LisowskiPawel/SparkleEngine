@@ -1,3 +1,4 @@
+# The optional diagnostic features a workspace can be built with.
 option(SPARKLE_WITH_GPU_CRASH_DEBUGGING "Build the opt-in NVIDIA GPU crash debugging variant" OFF)
 option(SPARKLE_RHI_WITH_EXTERNAL_CAPTURE "Enable development Editor native GPU capture integration" ON)
 option(SPARKLE_RHI_WITH_D3D12_PIX_EVENTS "Emit native PIX markers in non-Shipping D3D12 builds" ON)

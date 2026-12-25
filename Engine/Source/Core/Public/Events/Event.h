@@ -1,4 +1,4 @@
-// Declares a fixed-capacity event that broadcasts to its listeners and hands out scoped subscriptions.
+// A typed notification that an owner broadcasts to the listeners subscribed to it.
 
 #pragma once
 

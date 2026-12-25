@@ -1,4 +1,4 @@
-// Declares the exception type for failures reported to the caller with a readable message.
+// The exception for failures a caller can catch and report with a readable message.
 
 #pragma once
 

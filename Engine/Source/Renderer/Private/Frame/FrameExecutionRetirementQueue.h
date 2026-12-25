@@ -1,4 +1,4 @@
-// Keeps a replaced frame graph and its render frames alive until the GPU has finished the work that used them.
+// Keeps replaced frame resources alive until the GPU no longer uses them.
 
 #pragma once
 

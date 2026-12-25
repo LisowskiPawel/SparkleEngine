@@ -1,4 +1,4 @@
-// Declares the reads of process environment variables as text and as on/off flags.
+// Reads the process environment settings that configure the engine from outside.
 
 #pragma once
 
