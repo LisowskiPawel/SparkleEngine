@@ -2,17 +2,17 @@
 
 #include "Vulkan/VulkanIncludes.h"
 
-class VulkanDebugLayer final
+class VulkanDebugMessenger final
 {
 public:
-	VulkanDebugLayer() noexcept = default;
+	VulkanDebugMessenger() noexcept = default;
 
-	~VulkanDebugLayer() noexcept;
+	~VulkanDebugMessenger() noexcept;
 
-	VulkanDebugLayer(const VulkanDebugLayer&) = delete;
-	VulkanDebugLayer& operator=(const VulkanDebugLayer&) = delete;
-	VulkanDebugLayer(VulkanDebugLayer&&) = delete;
-	VulkanDebugLayer& operator=(VulkanDebugLayer&&) = delete;
+	VulkanDebugMessenger(const VulkanDebugMessenger&) = delete;
+	VulkanDebugMessenger& operator=(const VulkanDebugMessenger&) = delete;
+	VulkanDebugMessenger(VulkanDebugMessenger&&) = delete;
+	VulkanDebugMessenger& operator=(VulkanDebugMessenger&&) = delete;
 
 	void Initialize(VkInstance instance) noexcept;
 	void Shutdown() noexcept;

@@ -1,24 +1,24 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Commands/VulkanRhiCommandList.h"
+#include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
 #include "Vulkan/RayTracing/VulkanRayTracingShaderTable.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiCommandListLogger, "RHI.Vulkan.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanRhiCommandList::SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept
+void VulkanCommandList::SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept
 {
 	const auto* nativePipeline = dynamic_cast<const VulkanRayTracingPipeline*>(&pipeline);
 	if (nativePipeline == nullptr)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan ray-tracing pipeline binding received a foreign pipeline.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan ray-tracing pipeline binding received a foreign pipeline.");
 	}
 
 	m_rayTracingBindings.PipelineLayout = nativePipeline->GetPipelineLayout();
@@ -26,28 +26,28 @@ void VulkanRhiCommandList::SetRayTracingPipeline(const RayTracingPipeline& pipel
 	m_boundRayTracingPipeline = &pipeline;
 }
 
-void VulkanRhiCommandList::BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
+void VulkanCommandList::BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
 	const VkDeviceAddress vertices = ResolveBufferAddress(geometry.VertexBuffer.Resource, geometry.VertexBuffer.OffsetInBytes);
 	const VkDeviceAddress indices = ResolveBufferAddress(geometry.IndexBuffer.Resource, geometry.IndexBuffer.OffsetInBytes);
 	const bool bBuffersValid = vertices != 0 && indices != 0;
-	if (!bBuffersValid || !RhiContract::IsRayTracingGeometryDescUsable(geometry))
+	if (!bBuffersValid || !RhiValidation::IsRayTracingGeometryDescUsable(geometry))
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS build requires valid geometry and GPU addresses.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS build requires valid geometry and GPU addresses.");
 	}
 
 	TrackResource(geometry.VertexBuffer.Resource);
 	TrackResource(geometry.IndexBuffer.Resource);
 	const auto nativeGeometry = VulkanTypeConversions::BuildTriangleGeometry(geometry, vertices, indices);
-	BuildAccelerationStructure(nativeGeometry, geometry.IndexCount / 3u, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, ERhiTlasBuildMode::Build, scratch, destination);
+	BuildAccelerationStructure(nativeGeometry, geometry.IndexCount / 3u, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, RhiTlasBuildMode::Build, scratch, destination);
 }
 
-void VulkanRhiCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode) noexcept
+void VulkanCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode) noexcept
 {
 	const VkDeviceAddress instanceAddress = ResolveBufferAddress(instances);
 	if (instanceAddress == 0)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS build requires a valid instance-buffer address.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS build requires a valid instance-buffer address.");
 	}
 
 	TrackResource(instances);
@@ -55,26 +55,26 @@ void VulkanRhiCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t 
 	BuildAccelerationStructure(geometry, instanceCount, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, buildMode, scratch, destination);
 }
 
-void VulkanRhiCommandList::BuildAccelerationStructure(
+void VulkanCommandList::BuildAccelerationStructure(
 	const VkAccelerationStructureGeometryKHR& geometry,
 	std::uint32_t primitiveCount,
 	VkAccelerationStructureTypeKHR type,
-	ERhiTlasBuildMode mode,
+	RhiTlasBuildMode mode,
 	RhiResourceHandle scratch,
 	RhiResourceHandle destination) noexcept
 {
-	const auto build = m_rhi.GetRayTracingFunctions().CmdBuildAccelerationStructures;
+	const auto build = m_device.GetRayTracingFunctions().CmdBuildAccelerationStructures;
 	const VkDeviceAddress scratchAddress = ResolveBufferAddress(scratch);
 	if (build == nullptr || scratchAddress == 0)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure build requires build support and a scratch address.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure build requires build support and a scratch address.");
 	}
 
 	VulkanRecordingResource result;
 	const bool bResolved = ResolveResource(destination, result) && result.AccelerationStructure != VK_NULL_HANDLE;
 	if (!bResolved || result.AccelerationStructureType != type)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure destination does not match the requested level.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure destination does not match the requested level.");
 	}
 
 	EndRasterPass();
@@ -92,14 +92,14 @@ void VulkanRhiCommandList::BuildAccelerationStructure(
 	RecordVulkanMemoryBarrier(m_commandBuffer, written, read);
 }
 
-void VulkanRhiCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
+void VulkanCommandList::TraceRays(const RhiTraceRaysDesc& desc) noexcept
 {
-	RhiContract::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
+	RhiValidation::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
 	const auto* table = dynamic_cast<const VulkanRayTracingShaderTable*>(desc.ShaderTable);
-	const auto traceRays = m_rhi.GetRayTracingFunctions().CmdTraceRays;
+	const auto traceRays = m_device.GetRayTracingFunctions().CmdTraceRays;
 	if (traceRays == nullptr || table == nullptr)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a loaded function and a native shader table.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a loaded function and a native shader table.");
 	}
 
 	TrackResource(table->GetResource());
@@ -118,7 +118,7 @@ void VulkanRhiCommandList::TraceRays(const TraceRaysDesc& desc) noexcept
 	traceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
 }
 
-VkDeviceAddress VulkanRhiCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) const noexcept
+VkDeviceAddress VulkanCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) const noexcept
 {
 	VulkanRecordingResource resource;
 	const bool bAddressable = ResolveResource(handle, resource) && resource.BufferDeviceAddress != 0;

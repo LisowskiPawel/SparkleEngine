@@ -3,19 +3,19 @@
 #include "Commands/CommandRecordingContext.h"
 #include "Vulkan/VulkanIncludes.h"
 
-class VulkanDescriptorAllocator;
+class VulkanDescriptorTableRegistry;
 class VulkanDescriptorService;
 class VulkanGpuMemoryAllocator;
-class VulkanRhi;
+class VulkanDevice;
 
 class VulkanCommandRecordingContext final : public CommandRecordingContext
 {
 public:
-	VulkanCommandRecordingContext(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, VulkanDescriptorService& descriptorService, std::uint32_t maximumFramesInFlight) noexcept;
+	VulkanCommandRecordingContext(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, VulkanDescriptorService& descriptorService, std::uint32_t maximumFramesInFlight) noexcept;
 	~VulkanCommandRecordingContext() noexcept override;
 
 	RhiSubmissionToken SubmitBatch(
-		ERhiQueueType queueType,
+		RhiQueueType queueType,
 		std::span<RhiCommandRecordingLease> leases,
 		const RhiSubmissionState& waits = {},
 		VkSemaphore binaryWaitSemaphore = VK_NULL_HANDLE,
@@ -24,5 +24,5 @@ public:
 private:
 	void WaitForSubmission(RhiSubmissionToken token) noexcept override;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 };

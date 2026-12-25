@@ -1,42 +1,42 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-VkQueue VulkanRhi::GetQueue(ERhiQueueType queueType) const noexcept
+VkQueue VulkanDevice::GetQueue(RhiQueueType queueType) const noexcept
 {
 	const std::unique_ptr<VulkanCommandQueue>& queue = m_queues[RhiQueueTypeToIndex(queueType)];
 	return queue != nullptr ? queue->GetNativeQueue() : VK_NULL_HANDLE;
 }
 
-VulkanCommandQueue& VulkanRhi::GetCommandQueue(ERhiQueueType queueType) noexcept
+VulkanCommandQueue& VulkanDevice::GetCommandQueue(RhiQueueType queueType) noexcept
 {
 	return *m_queues[RhiQueueTypeToIndex(queueType)];
 }
 
-const VulkanCommandQueue& VulkanRhi::GetCommandQueue(ERhiQueueType queueType) const noexcept
+const VulkanCommandQueue& VulkanDevice::GetCommandQueue(RhiQueueType queueType) const noexcept
 {
 	return *m_queues[RhiQueueTypeToIndex(queueType)];
 }
 
-std::uint32_t VulkanRhi::GetQueueFamilyIndex(ERhiQueueType queueType) const noexcept
+std::uint32_t VulkanDevice::GetQueueFamilyIndex(RhiQueueType queueType) const noexcept
 {
 	return m_queueTopology.Get(queueType).FamilyIndex;
 }
 
-bool VulkanRhi::HasIndependentQueue(ERhiQueueType queueType) const noexcept
+bool VulkanDevice::HasIndependentQueue(RhiQueueType queueType) const noexcept
 {
 	return m_queueTopology.HasIndependentQueue(queueType);
 }
 
-void VulkanRhi::CreateCommandQueues() noexcept
+void VulkanDevice::CreateCommandQueues() noexcept
 {
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		const auto queueType = static_cast<ERhiQueueType>(queueIndex);
+		const auto queueType = static_cast<RhiQueueType>(queueIndex);
 		const VulkanQueueLocation& location = m_queueTopology.Get(queueType);
 		VkQueue nativeQueue = VK_NULL_HANDLE;
 		vkGetDeviceQueue(m_device, location.FamilyIndex, location.QueueIndex, &nativeQueue);

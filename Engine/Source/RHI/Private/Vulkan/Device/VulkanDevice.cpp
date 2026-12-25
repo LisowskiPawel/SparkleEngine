@@ -1,6 +1,6 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
@@ -13,7 +13,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-VulkanRhi::VulkanRhi(RhiInterposerHooks interposerHooks) noexcept :
+VulkanDevice::VulkanDevice(RhiInterposerHooks interposerHooks) noexcept :
 	m_interposerHooks(interposerHooks)
 {
 	CreateInstance();
@@ -30,7 +30,7 @@ VulkanRhi::VulkanRhi(RhiInterposerHooks interposerHooks) noexcept :
 	NameBootstrapObjects();
 }
 
-VulkanRhi::~VulkanRhi() noexcept
+VulkanDevice::~VulkanDevice() noexcept
 {
 	if (m_device != VK_NULL_HANDLE)
 	{
@@ -46,7 +46,7 @@ VulkanRhi::~VulkanRhi() noexcept
 		m_device = VK_NULL_HANDLE;
 	}
 
-	m_debugLayer.Shutdown();
+	m_debugMessenger.Shutdown();
 
 	if (m_instance != VK_NULL_HANDLE)
 	{
@@ -55,13 +55,13 @@ VulkanRhi::~VulkanRhi() noexcept
 	}
 }
 
-RhiVulkanExtensionRequirements VulkanRhi::GetInterposerExtensionRequirements() const noexcept
+RhiVulkanExtensionRequirements VulkanDevice::GetInterposerExtensionRequirements() const noexcept
 {
 	const auto callback = m_interposerHooks.VulkanExtensionRequirements;
 	return callback != nullptr ? callback(m_interposerHooks.UserData) : RhiVulkanExtensionRequirements{};
 }
 
-void VulkanRhi::NotifyInterposerDeviceCreated() noexcept
+void VulkanDevice::NotifyInterposerDeviceCreated() noexcept
 {
 	if (m_interposerHooks.DeviceCreated == nullptr)
 	{
@@ -72,8 +72,8 @@ void VulkanRhi::NotifyInterposerDeviceCreated() noexcept
 		.Instance = m_instance,
 		.PhysicalDevice = m_physicalDevice,
 		.Device = m_device,
-		.GraphicsQueueFamily = GetQueueFamilyIndex(ERhiQueueType::Graphics),
-		.ComputeQueueFamily = GetQueueFamilyIndex(ERhiQueueType::Compute)
+		.GraphicsQueueFamily = GetQueueFamilyIndex(RhiQueueType::Graphics),
+		.ComputeQueueFamily = GetQueueFamilyIndex(RhiQueueType::Compute)
 	};
 	const RhiAdapterIdentity adapter = BuildVulkanAdapterIdentity(m_adapterInfo);
 	m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{&nativeDevice}, adapter, m_interposerHooks.UserData);
@@ -83,13 +83,13 @@ void VulkanRhi::NotifyInterposerDeviceCreated() noexcept
 	}
 
 	void* queuePresent = reinterpret_cast<void*>(m_queuePresent);
-	if (m_interposerHooks.UpgradeInterface(ERhiInterposerInterfaceKind::QueuePresentFunction, &queuePresent, m_interposerHooks.UserData))
+	if (m_interposerHooks.UpgradeInterface(RhiInterposerInterfaceKind::QueuePresentFunction, &queuePresent, m_interposerHooks.UserData))
 	{
 		m_queuePresent = reinterpret_cast<PFN_vkQueuePresentKHR>(queuePresent);
 	}
 }
 
-void VulkanRhi::NotifyInterposerPresentationReady(bool bReady) noexcept
+void VulkanDevice::NotifyInterposerPresentationReady(bool bReady) noexcept
 {
 	if (m_interposerHooks.PresentationReady != nullptr)
 	{
@@ -97,7 +97,7 @@ void VulkanRhi::NotifyInterposerPresentationReady(bool bReady) noexcept
 	}
 }
 
-void VulkanRhi::ShutdownInterposer() noexcept
+void VulkanDevice::ShutdownInterposer() noexcept
 {
 	m_bInterposerActive = false;
 	NotifyInterposerPresentationReady(false);
@@ -124,7 +124,7 @@ static VkSamplerAddressMode ToVkAddressMode(RhiSamplerAddressMode address) noexc
 	Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "Vulkan received an unsupported sampler address mode.");
 }
 
-const VkSampler& VulkanRhi::GetImmutableSampler(const RhiSamplerDesc& desc) noexcept
+const VkSampler& VulkanDevice::GetImmutableSampler(const RhiSamplerDesc& desc) noexcept
 {
 	std::lock_guard lock(m_immutableSamplerMutex);
 	const auto existing = std::ranges::find(m_immutableSamplers, desc, &ImmutableSampler::Desc);
@@ -158,13 +158,13 @@ const VkSampler& VulkanRhi::GetImmutableSampler(const RhiSamplerDesc& desc) noex
 	return sampler.Sampler;
 }
 
-void VulkanRhi::WaitForIdle() noexcept
+void VulkanDevice::WaitForIdle() noexcept
 {
 	if (m_device != VK_NULL_HANDLE)
 	{
 		const VkResult result = vkDeviceWaitIdle(m_device);
 		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		VulkanGpuCrash::ObserveLoss(*this, ERhiQueueType::Graphics, result);
+		VulkanGpuCrash::ObserveLoss(*this, RhiQueueType::Graphics, result);
 		if (result == VK_ERROR_DEVICE_LOST)
 		{
 			const auto failureMessage = VulkanResult::FormatFailure("vkDeviceWaitIdle", result);

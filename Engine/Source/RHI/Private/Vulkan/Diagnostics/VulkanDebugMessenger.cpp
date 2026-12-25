@@ -1,17 +1,17 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Diagnostics/VulkanDebugLayer.h"
+#include "Vulkan/Diagnostics/VulkanDebugMessenger.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDebugLayerLogger, "RHI.Vulkan.DebugLayer");
 
-VulkanDebugLayer::~VulkanDebugLayer() noexcept
+VulkanDebugMessenger::~VulkanDebugMessenger() noexcept
 {
 	Shutdown();
 }
 
-void VulkanDebugLayer::Initialize(VkInstance instance) noexcept
+void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 {
 	Shutdown();
 	m_instance = instance;
@@ -46,7 +46,7 @@ void VulkanDebugLayer::Initialize(VkInstance instance) noexcept
 	#endif
 }
 
-void VulkanDebugLayer::Shutdown() noexcept
+void VulkanDebugMessenger::Shutdown() noexcept
 {
 	if (m_instance != VK_NULL_HANDLE && m_messenger != VK_NULL_HANDLE && m_destroyMessenger != nullptr)
 	{
@@ -58,7 +58,7 @@ void VulkanDebugLayer::Shutdown() noexcept
 }
 
 VkBool32 VKAPI_PTR
-VulkanDebugLayer::DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* callbackData, void*) noexcept
+VulkanDebugMessenger::DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* callbackData, void*) noexcept
 {
 	if (callbackData == nullptr || callbackData->pMessage == nullptr)
 	{

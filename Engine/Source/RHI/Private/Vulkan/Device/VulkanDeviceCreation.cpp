@@ -1,6 +1,6 @@
 #include "Vulkan/Device/VulkanDeviceCreation.h"
 #include "Vulkan/Device/VulkanDeviceExtensions.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"

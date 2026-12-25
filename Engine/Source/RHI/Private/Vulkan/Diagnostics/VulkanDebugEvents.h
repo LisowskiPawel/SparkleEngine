@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Public/Diagnostics/RhiDiagnostics.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <string_view>

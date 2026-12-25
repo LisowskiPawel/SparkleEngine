@@ -1,6 +1,6 @@
 #include "Vulkan/VulkanPCH.h"
 
-#include "Vulkan/Commands/VulkanRhiCommandList.h"
+#include "Vulkan/Commands/VulkanCommandList.h"
 
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -9,9 +9,9 @@
 #include <algorithm>
 #include <array>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiCommandListLogger, "RHI.Vulkan.CommandList");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanRhiCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
+void VulkanCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
 	TrackResource(view.Resource);
 	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
@@ -19,7 +19,7 @@ void VulkanRhiCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noe
 	vkCmdBindVertexBuffers(m_commandBuffer, 0, 1, &buffer, &offset);
 }
 
-void VulkanRhiCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
+void VulkanCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
 	TrackResource(view.Resource);
 	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
@@ -40,12 +40,12 @@ static VkClearColorValue ToNativeClearColor(PixelFormat format, RhiClearColorVie
 	return clear;
 }
 
-void VulkanRhiCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
+void VulkanCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
 	EndRasterPass();
 	if (colors.size() > MaxRenderTargets)
 	{
-		Diagnostics::Fatal(g_vulkanRhiCommandListLogger, __FILE__, __LINE__, "Vulkan raster pass exceeds the color attachment limit.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan raster pass exceeds the color attachment limit.");
 	}
 	if (m_scissorRect.extent.width == 0 || m_scissorRect.extent.height == 0)
 	{
@@ -88,7 +88,7 @@ void VulkanRhiCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachm
 	m_bDynamicRenderingActive = true;
 }
 
-void VulkanRhiCommandList::SetViewport(const RhiViewport& viewport) noexcept
+void VulkanCommandList::SetViewport(const RhiViewport& viewport) noexcept
 {
 	const VkViewport
 		nativeViewport{.x = viewport.X, .y = viewport.Y + viewport.Height, .width = viewport.Width, .height = -viewport.Height, .minDepth = viewport.MinDepth, .maxDepth = viewport.MaxDepth};
@@ -96,7 +96,7 @@ void VulkanRhiCommandList::SetViewport(const RhiViewport& viewport) noexcept
 	vkCmdSetViewport(m_commandBuffer, 0, 1, &nativeViewport);
 }
 
-void VulkanRhiCommandList::SetScissorRect(const RhiRect& rect) noexcept
+void VulkanCommandList::SetScissorRect(const RhiRect& rect) noexcept
 {
 	const VkRect2D nativeRect{
 		.offset = VkOffset2D{.x = rect.Left, .y = rect.Top},
@@ -107,7 +107,7 @@ void VulkanRhiCommandList::SetScissorRect(const RhiRect& rect) noexcept
 	vkCmdSetScissor(m_commandBuffer, 0, 1, &nativeRect);
 }
 
-void VulkanRhiCommandList::DrawIndexedInstanced(
+void VulkanCommandList::DrawIndexedInstanced(
 	std::uint32_t indexCountPerInstance,
 	std::uint32_t instanceCount,
 	std::uint32_t startIndexLocation,
@@ -123,25 +123,14 @@ void VulkanRhiCommandList::DrawIndexedInstanced(
 	vkCmdDrawIndexed(m_commandBuffer, indexCountPerInstance, instanceCount, startIndexLocation, baseVertexLocation, startInstanceLocation);
 }
 
-void VulkanRhiCommandList::DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept
-{
-	if (!m_bDynamicRenderingActive)
-	{
-		return;
-	}
-
-	FlushShaderDescriptorSets(VK_PIPELINE_BIND_POINT_GRAPHICS, m_graphicsBindings);
-	vkCmdDraw(m_commandBuffer, vertexCountPerInstance, instanceCount, startVertexLocation, startInstanceLocation);
-}
-
-void VulkanRhiCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
+void VulkanCommandList::Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept
 {
 	EndRasterPass();
 	FlushShaderDescriptorSets(VK_PIPELINE_BIND_POINT_COMPUTE, m_computeBindings);
 	vkCmdDispatch(m_commandBuffer, groupCountX, groupCountY, groupCountZ);
 }
 
-void VulkanRhiCommandList::EndRasterPass() noexcept
+void VulkanCommandList::EndRasterPass() noexcept
 {
 	if (m_bDynamicRenderingActive)
 	{

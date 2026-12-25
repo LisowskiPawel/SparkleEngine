@@ -11,27 +11,27 @@
 #include <mutex>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 class VulkanDescriptorService;
-struct CompiledBinding;
+struct RhiBindingLayoutItem;
 
-class VulkanDescriptorAllocator final
+class VulkanDescriptorTableRegistry final
 {
 public:
-	explicit VulkanDescriptorAllocator(VulkanRhi& rhi) noexcept;
-	~VulkanDescriptorAllocator() noexcept = default;
+	explicit VulkanDescriptorTableRegistry(VulkanDevice& device) noexcept;
+	~VulkanDescriptorTableRegistry() noexcept = default;
 
-	VulkanDescriptorAllocator(const VulkanDescriptorAllocator&) = delete;
-	VulkanDescriptorAllocator& operator=(const VulkanDescriptorAllocator&) = delete;
-	VulkanDescriptorAllocator(VulkanDescriptorAllocator&&) = delete;
-	VulkanDescriptorAllocator& operator=(VulkanDescriptorAllocator&&) = delete;
+	VulkanDescriptorTableRegistry(const VulkanDescriptorTableRegistry&) = delete;
+	VulkanDescriptorTableRegistry& operator=(const VulkanDescriptorTableRegistry&) = delete;
+	VulkanDescriptorTableRegistry(VulkanDescriptorTableRegistry&&) = delete;
+	VulkanDescriptorTableRegistry& operator=(VulkanDescriptorTableRegistry&&) = delete;
 
 	RhiDescriptorTableHandle CreateDescriptorTable(std::vector<VulkanDescriptorEntry> entries);
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept;
 
-	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const CompiledBinding& binding, RhiDescriptorTableHandle tableBinding) noexcept;
-	void WriteBufferDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range) noexcept;
-	void WriteAccelerationStructureDescriptor(VkDescriptorSet descriptorSet, const CompiledBinding& binding, VkAccelerationStructureKHR accelerationStructure) noexcept;
+	void WriteDescriptorTable(VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, RhiDescriptorTableHandle tableBinding) noexcept;
+	void WriteBufferDescriptor(VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range) noexcept;
+	void WriteAccelerationStructureDescriptor(VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, VkAccelerationStructureKHR accelerationStructure) noexcept;
 
 private:
 	friend class VulkanDescriptorService;
@@ -50,7 +50,7 @@ private:
 
 	void PublishRecordingReadView() noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	mutable std::mutex m_registryMutex;
 	std::vector<std::shared_ptr<const std::vector<VulkanDescriptorEntry>>> m_tables;
 	RhiDescriptorSlots m_tableSlots;

@@ -5,8 +5,8 @@
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Interop/RhiInterposerHooks.h"
 #include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
-#include "RHI/Public/Samplers/RhiSamplerDesc.h"
-#include "Vulkan/Diagnostics/VulkanDebugLayer.h"
+#include "RHI/Public/Resources/RhiSamplerDesc.h"
+#include "Vulkan/Diagnostics/VulkanDebugMessenger.h"
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 #include "Vulkan/Device/VulkanQueueTopology.h"
 #include "Vulkan/Device/VulkanRayTracingFeatureQuery.h"
@@ -61,16 +61,16 @@ struct VulkanRayTracingFunctions final
 
 class VulkanCommandQueue;
 
-class VulkanRhi final
+class VulkanDevice final
 {
 public:
-	explicit VulkanRhi(RhiInterposerHooks interposerHooks) noexcept;
-	~VulkanRhi() noexcept;
+	explicit VulkanDevice(RhiInterposerHooks interposerHooks) noexcept;
+	~VulkanDevice() noexcept;
 
-	VulkanRhi(const VulkanRhi&) = delete;
-	VulkanRhi& operator=(const VulkanRhi&) = delete;
-	VulkanRhi(VulkanRhi&&) = delete;
-	VulkanRhi& operator=(VulkanRhi&&) = delete;
+	VulkanDevice(const VulkanDevice&) = delete;
+	VulkanDevice& operator=(const VulkanDevice&) = delete;
+	VulkanDevice(VulkanDevice&&) = delete;
+	VulkanDevice& operator=(VulkanDevice&&) = delete;
 
 	void WaitForIdle() noexcept;
 	PFN_vkQueuePresentKHR GetQueuePresent() const noexcept { return m_queuePresent; }
@@ -81,16 +81,16 @@ public:
 
 	VkPhysicalDevice GetPhysicalDevice() const noexcept { return m_physicalDevice; }
 
-	VkDevice GetDevice() const noexcept { return m_device; }
+	VkDevice GetNativeDevice() const noexcept { return m_device; }
 
 	// Layouts keep the returned address, so samplers live at a stable address until the device goes.
 	const VkSampler& GetImmutableSampler(const RhiSamplerDesc& desc) noexcept;
 
-	VkQueue GetQueue(ERhiQueueType queueType) const noexcept;
-	VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) noexcept;
-	const VulkanCommandQueue& GetCommandQueue(ERhiQueueType queueType) const noexcept;
-	std::uint32_t GetQueueFamilyIndex(ERhiQueueType queueType) const noexcept;
-	bool HasIndependentQueue(ERhiQueueType queueType) const noexcept;
+	VkQueue GetQueue(RhiQueueType queueType) const noexcept;
+	VulkanCommandQueue& GetCommandQueue(RhiQueueType queueType) noexcept;
+	const VulkanCommandQueue& GetCommandQueue(RhiQueueType queueType) const noexcept;
+	std::uint32_t GetQueueFamilyIndex(RhiQueueType queueType) const noexcept;
+	bool HasIndependentQueue(RhiQueueType queueType) const noexcept;
 
 	// Resources stay visible to every admitted queue family without ownership transfers.
 	std::span<const std::uint32_t> GetResourceQueueFamilies() const noexcept { return m_queueTopology.GetFamilyIndices(); }
@@ -130,7 +130,7 @@ private:
 	static VulkanAdapterInfo BuildAdapterInfo(const VkPhysicalDeviceProperties& properties);
 
 	VkInstance m_instance = VK_NULL_HANDLE;
-	VulkanDebugLayer m_debugLayer;
+	VulkanDebugMessenger m_debugMessenger;
 	VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
 	VkDevice m_device = VK_NULL_HANDLE;
 	std::mutex m_immutableSamplerMutex;

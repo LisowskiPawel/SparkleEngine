@@ -15,46 +15,45 @@
 #include <vector>
 
 class VulkanGpuMemoryAllocator;
-class VulkanDescriptorAllocator;
+class VulkanDescriptorTableRegistry;
 class VulkanDescriptorService;
 class VulkanRecordingDescriptorPool;
-class VulkanRecordingUploadPage;
+class VulkanRecordingUploadAllocator;
 class VulkanBindingLayout;
-class VulkanRhi;
+class VulkanDevice;
 struct VulkanResourceStateMapping;
 
-class VulkanRhiCommandList final : public RhiCommandList
+class VulkanCommandList final : public RhiCommandList
 {
 public:
-	VulkanRhiCommandList(
-		const VulkanRhi& rhi,
+	VulkanCommandList(
+		const VulkanDevice& device,
 		const VulkanGpuMemoryAllocator& memoryAllocator,
 		const VulkanDescriptorService& descriptorService,
-		VulkanDescriptorAllocator& descriptorAllocator,
+		VulkanDescriptorTableRegistry& descriptorAllocator,
 		VulkanRecordingDescriptorPool& descriptorPool,
-		VulkanRecordingUploadPage& uploadPage,
+		VulkanRecordingUploadAllocator& uploadPage,
 		VkCommandBuffer commandBuffer,
-		ERhiQueueType queueType);
-	~VulkanRhiCommandList() noexcept override;
+		RhiQueueType queueType);
+	~VulkanCommandList() noexcept override;
 
-	ERhiBackendApi GetBackendApi() const noexcept override;
+	RhiBackendApi GetBackendApi() const noexcept override;
 
 	VkCommandBuffer GetVulkanCommandBuffer() const noexcept { return m_commandBuffer; }
 
-	NativeGraphicsCommandListHandle GetNativeHandle(const RhiNativeInteropRequest& request) const noexcept override;
+	NativeGraphicsCommandListHandle GetNativeHandle() const noexcept override;
 	bool SupportsDiagnosticScopes() const noexcept override;
 	void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept override;
 	void EndDiagnosticScope() noexcept override;
 	void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept override;
 	void SetPipeline(const RhiPipeline& pipeline) noexcept override;
-	void SetBindingLayout(ERhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept override;
-	void SetRayTracingPipeline(const RayTracingPipeline& pipeline) noexcept override;
+	void SetBindingLayout(RhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept override;
+	void SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept override;
 	void ResetBoundState() noexcept override;
-	bool BindConstantBuffer(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept override;
-	void BindAccelerationStructure(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
-	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept override;
-	void BindDescriptorTable(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
-	void SetPushConstants(ERhiBindPoint bindPoint, std::uint32_t bindingIndex, std::uint32_t num32BitValues, const void* data, std::uint32_t destOffsetIn32BitValues) noexcept override;
+	bool BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept override;
+	void BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept override;
+	void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept override;
+	void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept override;
 	void BindVertexBuffer(const RhiVertexBufferView& view) noexcept override;
 	void BindIndexBuffer(const RhiIndexBufferView& view) noexcept override;
 	void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept override;
@@ -67,15 +66,14 @@ public:
 		std::uint32_t startIndexLocation,
 		std::int32_t baseVertexLocation,
 		std::uint32_t startInstanceLocation) noexcept override;
-	void DrawInstanced(std::uint32_t vertexCountPerInstance, std::uint32_t instanceCount, std::uint32_t startVertexLocation, std::uint32_t startInstanceLocation) noexcept override;
 	void Dispatch(std::uint32_t groupCountX, std::uint32_t groupCountY, std::uint32_t groupCountZ) noexcept override;
-	void TraceRays(const TraceRaysDesc& desc) noexcept override;
-	void BuildBottomLevelAccelerationStructure(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
-	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, ERhiTlasBuildMode buildMode = ERhiTlasBuildMode::Build) noexcept
+	void TraceRays(const RhiTraceRaysDesc& desc) noexcept override;
+	void BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept override;
+	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode = RhiTlasBuildMode::Build) noexcept
 	override;
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept override;
 	void AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept override;
-	void TransitionResource(RhiResourceHandle resource, ResourceState before, ResourceState after) noexcept override;
+	void TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept override;
 	void UnorderedAccessBarrier(RhiResourceHandle resource) noexcept override;
 
 private:
@@ -89,13 +87,13 @@ private:
 
 	struct BindingTarget final
 	{
-		const CompiledBinding* Binding = nullptr;
+		const RhiBindingLayoutItem* Binding = nullptr;
 		VkDescriptorSet DescriptorSet = VK_NULL_HANDLE;
 	};
 
 	RhiRecordingResourceLifetime* RetainResource(RhiResourceHandle resource) noexcept override;
 
-	static const CompiledBinding* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
+	static const RhiBindingLayoutItem* FindBindingByIndex(const VulkanBindingLayout* layout, std::uint32_t bindingIndex) noexcept;
 	VkBuffer ResolveVertexInputBuffer(RhiResourceHandle resource) const noexcept;
 	bool ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	VulkanRecordingResource PrepareResource(RhiResourceHandle resource) noexcept;
@@ -104,28 +102,28 @@ private:
 		const VkAccelerationStructureGeometryKHR& geometry,
 		std::uint32_t primitiveCount,
 		VkAccelerationStructureTypeKHR type,
-		ERhiTlasBuildMode mode,
+		RhiTlasBuildMode mode,
 		RhiResourceHandle scratch,
 		RhiResourceHandle destination) noexcept;
 	VkDeviceAddress ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) const noexcept;
-	BindingTarget ResolveBindingTarget(ERhiBindPoint bindPoint, std::uint32_t bindingIndex) noexcept;
-	ShaderBindingState& GetShaderBindingState(ERhiBindPoint bindPoint) noexcept;
+	BindingTarget ResolveBindingTarget(RhiBindPoint bindPoint, std::uint32_t bindingIndex) noexcept;
+	ShaderBindingState& GetShaderBindingState(RhiBindPoint bindPoint) noexcept;
 	static void ResetShaderBindingState(ShaderBindingState& state) noexcept;
 	void FlushShaderDescriptorSets(VkPipelineBindPoint bindPoint, ShaderBindingState& state) noexcept;
 
 	static constexpr std::uint32_t MaxRenderTargets = 8;
 
-	const VulkanRhi& m_rhi;
+	const VulkanDevice& m_device;
 	const VulkanGpuMemoryAllocator& m_memoryAllocator;
 	const VulkanDescriptorService& m_descriptorService;
-	VulkanDescriptorAllocator& m_descriptorAllocator;
+	VulkanDescriptorTableRegistry& m_descriptorAllocator;
 	VulkanRecordingDescriptorPool& m_recordingDescriptorPool;
-	VulkanRecordingUploadPage& m_recordingUploadPage;
+	VulkanRecordingUploadAllocator& m_recordingUploadPage;
 	const VkCommandBuffer m_commandBuffer;
 	ShaderBindingState m_graphicsBindings;
 	ShaderBindingState m_computeBindings;
 	ShaderBindingState m_rayTracingBindings;
-	const RayTracingPipeline* m_boundRayTracingPipeline = nullptr;
+	const RhiRayTracingPipeline* m_boundRayTracingPipeline = nullptr;
 	const VulkanDebugEventFunctions& m_debugEvents;
 	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	GpuCrashScopes m_gpuCrashScopes;

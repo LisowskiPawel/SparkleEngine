@@ -1,10 +1,10 @@
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 
 #include <format>
 
-void VulkanRhi::SetObjectName(VkObjectType type, const void* handle, const std::string& name) const noexcept
+void VulkanDevice::SetObjectName(VkObjectType type, const void* handle, const std::string& name) const noexcept
 {
 	if (m_setDebugUtilsObjectName == nullptr || handle == nullptr || name.empty())
 	{
@@ -19,7 +19,7 @@ void VulkanRhi::SetObjectName(VkObjectType type, const void* handle, const std::
 	(void) m_setDebugUtilsObjectName(m_device, &nameInfo);
 }
 
-void VulkanRhi::LoadDeviceDebugFunctions() noexcept
+void VulkanDevice::LoadDeviceDebugFunctions() noexcept
 {
 	if (!m_bDebugUtilsEnabled || m_device == VK_NULL_HANDLE)
 	{
@@ -34,19 +34,19 @@ void VulkanRhi::LoadDeviceDebugFunctions() noexcept
 	};
 }
 
-void VulkanRhi::NameBootstrapObjects() noexcept
+void VulkanDevice::NameBootstrapObjects() noexcept
 {
 	SetObjectName(VK_OBJECT_TYPE_DEVICE, m_device, "Sparkle Vulkan Device");
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		const VulkanCommandQueue& queue = *m_queues[queueIndex];
-		const std::string queueName = std::format("Sparkle Vulkan {} Queue", RhiQueueTypeToString(static_cast<ERhiQueueType>(queueIndex)));
+		const std::string queueName = std::format("Sparkle Vulkan {} Queue", RhiQueueTypeToString(static_cast<RhiQueueType>(queueIndex)));
 		SetObjectName(VK_OBJECT_TYPE_QUEUE, queue.GetNativeQueue(), queueName);
 		SetObjectName(VK_OBJECT_TYPE_SEMAPHORE, queue.GetTimelineSemaphore(), queueName + " Timeline");
 	}
 }
 
-VulkanAdapterInfo VulkanRhi::BuildAdapterInfo(const VkPhysicalDeviceProperties& properties)
+VulkanAdapterInfo VulkanDevice::BuildAdapterInfo(const VkPhysicalDeviceProperties& properties)
 {
 	const std::uint32_t version = properties.driverVersion;
 	return VulkanAdapterInfo{

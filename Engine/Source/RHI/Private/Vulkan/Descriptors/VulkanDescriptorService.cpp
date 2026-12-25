@@ -5,24 +5,24 @@
 #include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Memory/VulkanRecordingResource.h"
 #include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "Validation/RhiContract.h"
+#include "Validation/RhiValidation.h"
 
 #include <algorithm>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorServiceLogger, "RHI.Vulkan.DescriptorService");
 
-VulkanDescriptorService::VulkanDescriptorService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
+VulkanDescriptorService::VulkanDescriptorService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
 	RhiDescriptorService(capabilities),
-	m_rhi(rhi),
+	m_device(device),
 	m_memoryAllocator(memoryAllocator),
-	m_allocator(rhi)
+	m_allocator(device)
 {
 }
 
@@ -105,23 +105,23 @@ void VulkanDescriptorService::ReleaseDescriptorTable(RhiDescriptorTableHandle ta
 
 RhiResourceViewHandle VulkanDescriptorService::CreateResourceView(const RhiResourceViewDesc& desc)
 {
-	if (!RhiContract::IsResourceViewDescUsable(desc))
+	if (!RhiValidation::IsResourceViewDescUsable(desc))
 	{
 		return {};
 	}
 
 	switch (desc.Kind)
 	{
-		case ERhiResourceViewKind::TextureShaderResource:
+		case RhiResourceViewKind::TextureShaderResource:
 			return CreateImageResourceView(desc, VK_IMAGE_USAGE_SAMPLED_BIT);
-		case ERhiResourceViewKind::TextureUnorderedAccess:
+		case RhiResourceViewKind::TextureUnorderedAccess:
 			return CreateImageResourceView(desc, VK_IMAGE_USAGE_STORAGE_BIT);
-		case ERhiResourceViewKind::RenderTarget:
+		case RhiResourceViewKind::RenderTarget:
 			return CreateImageResourceView(desc, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
-		case ERhiResourceViewKind::DepthStencil:
+		case RhiResourceViewKind::DepthStencil:
 			return CreateImageResourceView(desc, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
-		case ERhiResourceViewKind::BufferShaderResource:
-		case ERhiResourceViewKind::BufferUnorderedAccess:
+		case RhiResourceViewKind::BufferShaderResource:
+		case RhiResourceViewKind::BufferUnorderedAccess:
 			return CreateBufferDescriptorView(desc);
 	}
 
@@ -188,7 +188,7 @@ RhiGpuDescriptorHandle VulkanDescriptorService::GetResourceViewGpuHandle(RhiReso
 	return bShaderVisible ? VulkanDescriptorHandles::MakeGpuDescriptorHandle(view) : RhiGpuDescriptorHandle{};
 }
 
-NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle, ResourceState state) const noexcept
+NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle, RhiResourceState state) const noexcept
 {
 	const ResourceViewRecord* const record = FindResourceViewRecord(view);
 	if (record == nullptr || record->Image == VK_NULL_HANDLE || record->ImageView == VK_NULL_HANDLE)
@@ -326,7 +326,7 @@ void VulkanDescriptorService::DestroyResourceView(ResourceViewRecord& record) no
 {
 	if (record.bOwnsImageView && record.ImageView != VK_NULL_HANDLE)
 	{
-		vkDestroyImageView(m_rhi.GetDevice(), record.ImageView, nullptr);
+		vkDestroyImageView(m_device.GetNativeDevice(), record.ImageView, nullptr);
 	}
 	record = {};
 }
@@ -363,7 +363,7 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 		.pNext = nullptr,
 		.flags = 0,
 		.image = static_cast<VkImage>(desc.Resource.Value),
-		.viewType = desc.TextureDimension == TextureResourceDimension::TextureCube ? VK_IMAGE_VIEW_TYPE_CUBE : flatViewType,
+		.viewType = desc.TextureDimension == RhiTextureDimension::TextureCube ? VK_IMAGE_VIEW_TYPE_CUBE : flatViewType,
 		.format = VulkanTypeConversions::ToVkFormat(desc.Format),
 		.components = VkComponentMapping{.r = VK_COMPONENT_SWIZZLE_IDENTITY, .g = VK_COMPONENT_SWIZZLE_IDENTITY, .b = VK_COMPONENT_SWIZZLE_IDENTITY, .a = VK_COMPONENT_SWIZZLE_IDENTITY},
 		.subresourceRange = VkImageSubresourceRange{
@@ -376,7 +376,7 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 	};
 
 	VkImageView imageView = VK_NULL_HANDLE;
-	const VkResult result = vkCreateImageView(m_rhi.GetDevice(), &createInfo, nullptr, &imageView);
+	const VkResult result = vkCreateImageView(m_device.GetNativeDevice(), &createInfo, nullptr, &imageView);
 	VulkanResult::RequireSuccess(result, "vkCreateImageView", g_vulkanDescriptorServiceLogger);
 	return imageView;
 }
@@ -385,12 +385,12 @@ VkImageAspectFlags VulkanDescriptorService::ResolveViewAspectMask(const RhiResou
 {
 	switch (desc.Kind)
 	{
-		case ERhiResourceViewKind::RenderTarget:
+		case RhiResourceViewKind::RenderTarget:
 			return VK_IMAGE_ASPECT_COLOR_BIT;
-		case ERhiResourceViewKind::DepthStencil:
+		case RhiResourceViewKind::DepthStencil:
 			return VulkanTypeConversions::ResolveAspectMask(desc.Format);
-		case ERhiResourceViewKind::TextureShaderResource:
-		case ERhiResourceViewKind::TextureUnorderedAccess:
+		case RhiResourceViewKind::TextureShaderResource:
+		case RhiResourceViewKind::TextureUnorderedAccess:
 			if (desc.Format == PixelFormat::D32_Float || desc.Format == PixelFormat::D24_UNorm_S8_UInt)
 			{
 				return VK_IMAGE_ASPECT_DEPTH_BIT;

@@ -3,7 +3,7 @@
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/VulkanTypeConversions.h"
 
 #include <algorithm>
@@ -15,9 +15,9 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDescriptorWriterLogger, "RHI.Vulkan.D
 static constexpr std::size_t DescriptorWriteChunkCapacity = 64;
 
 static bool WriteChunk(
-	VkDevice device,
+	VkDevice nativeDevice,
 	VkDescriptorSet descriptorSet,
-	const CompiledBinding& binding,
+	const RhiBindingLayoutItem& binding,
 	VkDescriptorType descriptorType,
 	std::uint32_t firstDescriptor,
 	std::span<const VulkanDescriptorEntry> entries) noexcept
@@ -71,11 +71,11 @@ static bool WriteChunk(
 		.pImageInfo = bImageEntry ? images.data() : nullptr,
 		.pBufferInfo = bWritesBuffers ? buffers.data() : nullptr
 	};
-	vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+	vkUpdateDescriptorSets(nativeDevice, 1, &write, 0, nullptr);
 	return true;
 }
 
-void VulkanDescriptorWrites::Write(const VulkanRhi& rhi, VkDescriptorSet descriptorSet, const CompiledBinding& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
+void VulkanDescriptorWrites::Write(const VulkanDevice& device, VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
 {
 	const std::string_view bindingName = binding.Name.empty() ? "<unnamed>" : binding.Name;
 	if (descriptorSet == VK_NULL_HANDLE || entries.empty())
@@ -83,14 +83,14 @@ void VulkanDescriptorWrites::Write(const VulkanRhi& rhi, VkDescriptorSet descrip
 		const auto failureMessage = std::format("Vulkan binding '{}' requires a descriptor set and at least one descriptor.", bindingName);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
-	if (entries.size() > binding.DescriptorCount || (entries.size() < binding.DescriptorCount && !rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays))
+	if (entries.size() > binding.DescriptorCount || (entries.size() < binding.DescriptorCount && !device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays))
 	{
 		const auto failureMessage = std::format(
 			"Vulkan binding '{}' received {} descriptors for {} slots (partially bound arrays {}).",
 			bindingName,
 			entries.size(),
 			binding.DescriptorCount,
-			rhi.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays ? "enabled" : "disabled");
+			device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays ? "enabled" : "disabled");
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 
@@ -113,7 +113,7 @@ void VulkanDescriptorWrites::Write(const VulkanRhi& rhi, VkDescriptorSet descrip
 		const std::size_t descriptorCount = std::min(DescriptorWriteChunkCapacity, entries.size() - firstDescriptor);
 		const std::span<const VulkanDescriptorEntry> entryChunk = entries.subspan(firstDescriptor, descriptorCount);
 
-		if (!WriteChunk(rhi.GetDevice(), descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), entryChunk))
+		if (!WriteChunk(device.GetNativeDevice(), descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), entryChunk))
 		{
 			const auto failureMessage = std::format("Vulkan binding '{}' contains inconsistent descriptor entries.", bindingName);
 			Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);

@@ -8,13 +8,13 @@
 #include <cstdint>
 #include <memory>
 
-class VulkanRhi;
+class VulkanDevice;
 class VulkanGpuMemoryAllocator;
 
-class VulkanTextureReadback final : public RhiCaptureService
+class VulkanCaptureService final : public RhiCaptureService
 {
 public:
-	explicit VulkanTextureReadback(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator) noexcept;
+	explicit VulkanCaptureService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator) noexcept;
 	std::unique_ptr<RhiTextureReadback> BeginTextureReadback(const RhiTextureCaptureRequest& request) noexcept override;
 
 private:
@@ -23,11 +23,11 @@ private:
 	bool RecordReadbackCopy(PendingReadback& pending, const RhiTextureCaptureRequest& request) noexcept;
 	bool SubmitReadback(PendingReadback& pending, RhiResourceHandle source) noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
 };
 
-struct VulkanTextureReadback::PendingReadback final : RhiTextureReadback
+struct VulkanCaptureService::PendingReadback final : RhiTextureReadback
 {
 	PendingReadback() noexcept = default;
 	~PendingReadback() noexcept override;
@@ -39,7 +39,7 @@ struct VulkanTextureReadback::PendingReadback final : RhiTextureReadback
 	PendingReadback& operator=(PendingReadback&&) = delete;
 
 	VulkanGpuMemoryAllocator* MemoryAllocator = nullptr;
-	VulkanRhi* DeviceOwner = nullptr;
+	VulkanDevice* DeviceOwner = nullptr;
 	RhiCaptureReadback Output;
 	RhiSubmissionToken Submission;
 	std::unique_ptr<VulkanGpuAllocationRecord> Buffer;

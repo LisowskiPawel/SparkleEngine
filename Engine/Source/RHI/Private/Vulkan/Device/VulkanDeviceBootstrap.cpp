@@ -1,8 +1,8 @@
-#include "Vulkan/Device/VulkanRhi.h"
+#include "Vulkan/Device/VulkanDevice.h"
 
 #include "Vulkan/Device/VulkanDeviceCreation.h"
 
-#include "RHI/Public/CVars/RhiCVars.h"
+#include "RHI/Public/Device/RhiCVars.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
@@ -12,7 +12,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-void VulkanRhi::CreateInstance() noexcept
+void VulkanDevice::CreateInstance() noexcept
 {
 	std::uint32_t loaderApiVersion = VK_API_VERSION_1_0;
 	if (vkEnumerateInstanceVersion != nullptr)
@@ -89,9 +89,9 @@ void VulkanRhi::CreateInstance() noexcept
 	VulkanResult::RequireSuccess(result, "vkCreateInstance", g_vulkanRhiLogger);
 }
 
-void VulkanRhi::CreateDebugMessenger() noexcept
+void VulkanDevice::CreateDebugMessenger() noexcept
 {
-	m_debugLayer.Initialize(m_instance);
+	m_debugMessenger.Initialize(m_instance);
 }
 
 struct PhysicalDeviceCandidate final
@@ -169,8 +169,8 @@ static bool InspectPhysicalDevice(VkPhysicalDevice device, PhysicalDeviceCandida
 	candidate.Features.pNext = nullptr;
 	candidate.Features12.pNext = nullptr;
 	candidate.QueueTopology = VulkanQueueTopology::Select(device);
-	const bool bRequiredQueueMissingQueueTopology = !candidate.QueueTopology.Supports(ERhiQueueType::Graphics) || !candidate.QueueTopology.Supports(ERhiQueueType::Compute);
-	const bool bRequiredQueueMissing = bRequiredQueueMissingQueueTopology || (!candidate.QueueTopology.Supports(ERhiQueueType::Copy));
+	const bool bRequiredQueueMissingQueueTopology = !candidate.QueueTopology.Supports(RhiQueueType::Graphics) || !candidate.QueueTopology.Supports(RhiQueueType::Compute);
+	const bool bRequiredQueueMissing = bRequiredQueueMissingQueueTopology || (!candidate.QueueTopology.Supports(RhiQueueType::Copy));
 
 	if (bRequiredQueueMissing)
 	{
@@ -208,7 +208,7 @@ static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, Vulk
 	status.bSupportsDescriptorIndexing = selected.Features12.descriptorIndexing == VK_TRUE;
 }
 
-void VulkanRhi::SelectPhysicalDevice() noexcept
+void VulkanDevice::SelectPhysicalDevice() noexcept
 {
 	const std::vector<VkPhysicalDevice> devices = EnumeratePhysicalDevices(m_instance);
 	std::vector<PhysicalDeviceCandidate> candidates = CollectEligibleDevices(devices);
@@ -235,14 +235,14 @@ void VulkanRhi::SelectPhysicalDevice() noexcept
 	m_adapterInfo.bLuidValid = identity.deviceLUIDValid == VK_TRUE;
 }
 
-void VulkanRhi::CreateLogicalDevice() noexcept
+void VulkanDevice::CreateLogicalDevice() noexcept
 {
 	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
 	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, interposerRequirements.Device, m_featureStatus);
 	CreateCommandQueues();
 }
 
-bool VulkanRhi::IsLayerAvailable(const char* layerName) noexcept
+bool VulkanDevice::IsLayerAvailable(const char* layerName) noexcept
 {
 	std::uint32_t layerCount = 0;
 	const VkResult countResult = vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
@@ -261,7 +261,7 @@ bool VulkanRhi::IsLayerAvailable(const char* layerName) noexcept
 	return std::any_of(layers.begin(), layers.end(), [layerName](const VkLayerProperties& layer) noexcept { return std::string_view(layer.layerName) == layerName; });
 }
 
-bool VulkanRhi::IsInstanceExtensionAvailable(const char* extensionName) noexcept
+bool VulkanDevice::IsInstanceExtensionAvailable(const char* extensionName) noexcept
 {
 	std::uint32_t extensionCount = 0;
 	const VkResult countResult = vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);

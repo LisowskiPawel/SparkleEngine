@@ -1,12 +1,12 @@
 #pragma once
 
-#include "RHI/Public/Interop/ResourceState.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "Descriptors/RhiDescriptorSlots.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
-#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
+#include "Vulkan/Descriptors/VulkanDescriptorTableRegistry.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <atomic>
@@ -14,18 +14,18 @@
 #include <memory>
 #include <vector>
 
-class VulkanRhi;
+class VulkanDevice;
 class VulkanSwapChain;
 class VulkanGpuMemoryAllocator;
-class VulkanRhiCommandList;
-class VulkanRenderHardwareInterface;
+class VulkanCommandList;
+class VulkanDynamicRhi;
 struct RhiCapabilities;
 struct VulkanRecordingResource;
 
 class VulkanDescriptorService final : public RhiDescriptorService
 {
 public:
-	VulkanDescriptorService(VulkanRhi& rhi, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
+	VulkanDescriptorService(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept;
 	~VulkanDescriptorService() noexcept;
 
 	VulkanDescriptorService(const VulkanDescriptorService&) = delete;
@@ -33,7 +33,7 @@ public:
 	VulkanDescriptorService(VulkanDescriptorService&&) = delete;
 	VulkanDescriptorService& operator=(VulkanDescriptorService&&) = delete;
 
-	VulkanDescriptorAllocator& GetAllocator() noexcept { return m_allocator; }
+	VulkanDescriptorTableRegistry& GetDescriptorTables() noexcept { return m_allocator; }
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
 	void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept override;
@@ -49,13 +49,13 @@ public:
 private:
 	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) override;
 	void ReleaseDescriptorTable(RhiDescriptorTableHandle tableHandle) noexcept override;
-	friend class VulkanRhiCommandList;
-	friend class VulkanRenderDeviceServices;
-	friend class VulkanRenderHardwareInterface;
+	friend class VulkanCommandList;
+	friend class VulkanDeviceResources;
+	friend class VulkanDynamicRhi;
 
 	void PublishRecordingReadView() noexcept;
 	VulkanDescriptorEntry ResolveRecordingDescriptor(RhiGpuDescriptorHandle handle) const noexcept;
-	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, ResourceState state) const noexcept override;
+	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept override;
 	RhiResourceViewHandle CreateImageResourceView(const RhiResourceViewDesc& desc, VkImageUsageFlagBits usage);
 	RhiResourceViewHandle CreateBufferDescriptorView(const RhiResourceViewDesc& desc);
 
@@ -101,9 +101,9 @@ private:
 	bool ResolveRegisteredImageResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept;
 	void DestroyResourceView(ResourceViewRecord& record) noexcept;
 
-	VulkanRhi& m_rhi;
+	VulkanDevice& m_device;
 	VulkanGpuMemoryAllocator& m_memoryAllocator;
-	VulkanDescriptorAllocator m_allocator;
+	VulkanDescriptorTableRegistry m_allocator;
 	std::vector<ResourceViewRecord> m_resourceViewRecords;
 	RhiDescriptorSlots m_resourceViewSlots;
 	std::vector<RhiResourceViewHandle> m_swapChainBackBufferViews;

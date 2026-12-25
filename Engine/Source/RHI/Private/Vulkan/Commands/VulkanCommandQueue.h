@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <span>
 
-class VulkanRhi;
+class VulkanDevice;
 
 namespace spdlog
 {
@@ -25,7 +25,7 @@ struct VulkanQueueSubmission final
 class VulkanCommandQueue final
 {
 public:
-	VulkanCommandQueue(VulkanRhi& rhi, ERhiQueueType queueType, VkQueue nativeQueue) noexcept;
+	VulkanCommandQueue(VulkanDevice& device, RhiQueueType queueType, VkQueue nativeQueue) noexcept;
 	~VulkanCommandQueue() noexcept;
 
 	VulkanCommandQueue(const VulkanCommandQueue&) = delete;
@@ -43,8 +43,6 @@ public:
 	RhiSubmissionToken GetLastSubmittedToken() const noexcept;
 	std::uint64_t GetCompletedSubmissionValue() const noexcept;
 
-	ERhiQueueType GetQueueType() const noexcept { return m_queueType; }
-
 	VkQueue GetNativeQueue() const noexcept;
 	VkSemaphore GetTimelineSemaphore() const noexcept;
 
@@ -52,8 +50,8 @@ private:
 	static std::uint64_t GetWaitTimeoutNanoseconds() noexcept;
 
 	Threading::OwnerThread m_owner{"Vulkan command queue"};
-	VulkanRhi& m_rhi;
-	ERhiQueueType m_queueType = ERhiQueueType::Graphics;
+	VulkanDevice& m_device;
+	RhiQueueType m_queueType = RhiQueueType::Graphics;
 	VkQueue m_nativeQueue;
 	VkSemaphore m_timelineSemaphore = VK_NULL_HANDLE;
 	std::uint64_t m_lastSubmittedValue = 0;
