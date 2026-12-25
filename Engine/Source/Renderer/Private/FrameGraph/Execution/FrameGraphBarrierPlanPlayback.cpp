@@ -2,12 +2,12 @@
 #include "FrameGraph/FrameGraph.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Diagnostics/PassExecutionDiagnostics.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 
 #include <format>
 
-static void InsertBarrierMarker(RenderCommandList& commandList, std::string_view passName, std::string_view barrierKind)
+static void InsertBarrierMarker(RhiCommandList& commandList, std::string_view passName, std::string_view barrierKind)
 {
 	if (PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
 	{
@@ -28,7 +28,7 @@ RhiResourceHandle FrameGraph::RequireBarrierResource(std::string_view passName, 
 	return resource;
 }
 
-void FrameGraph::EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const
+void FrameGraph::EmitTransientAliasingBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const
 {
 	if (!barriers.empty())
 	{
@@ -36,11 +36,13 @@ void FrameGraph::EmitTransientAliasingBarriers(RenderCommandList& commandList, s
 	}
 	for (const FrameGraphAliasingBarrier& barrier : barriers)
 	{
-		commandList.AliasResource(RequireBarrierResource(passName, barrier.beforeHandle), RequireBarrierResource(passName, barrier.afterHandle));
+		const RhiResourceHandle before = RequireBarrierResource(passName, barrier.beforeHandle);
+		const RhiResourceHandle after = RequireBarrierResource(passName, barrier.afterHandle);
+		commandList.AliasResource(before, after);
 	}
 }
 
-void FrameGraph::EmitCompiledBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const
+void FrameGraph::EmitCompiledBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const
 {
 	if (!barriers.empty())
 	{

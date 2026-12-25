@@ -70,12 +70,13 @@ void FrameGraph::Execute(RhiCommandSubmissionService& submissionService, enki::T
 	}
 
 	submissionService.PrepareCommandRecording();
-	RenderCommandList& initialGraphicsCommandList = submissionService.GetCurrentGraphicsCommandList();
+	RhiCommandList& initialGraphicsCommandList = submissionService.GetCurrentGraphicsCommandList();
 	EmitTransientAliasingBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialTransientAliasingBarriers);
 	EmitCompiledBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialBarriers);
 
 	FrameGraphSubmissionExecutor submissionExecutor(*this, m_compiledPlan, submissionService, frameScheduler);
-	EmitCompiledBarriers(submissionExecutor.Execute(initialGraphicsCommandList), "FrameEnd", m_compiledPlan.finalBarriers);
+	RhiCommandList& finalCommandList = submissionExecutor.Execute(initialGraphicsCommandList);
+	EmitCompiledBarriers(finalCommandList, "FrameEnd", m_compiledPlan.finalBarriers);
 	CommitTextureHistories();
 }
 

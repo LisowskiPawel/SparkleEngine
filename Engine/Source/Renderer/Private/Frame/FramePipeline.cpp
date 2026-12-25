@@ -1,9 +1,9 @@
 #include "Frame/FramePipeline.h"
 
 #include "UI/UiFrameRenderer.h"
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
@@ -54,7 +54,8 @@ FramePipeline::FramePipeline(
 	m_windowExtent = {static_cast<std::uint32_t>(m_window.GetWidth()), static_cast<std::uint32_t>(m_window.GetHeight())};
 
 	InitializeRenderFrames();
-	InitializeFrameGraph(ResolveFrameGraphSettings());
+	const RenderFrameGraphSettings settings = ResolveFrameGraphSettings();
+	InitializeFrameGraph(settings);
 }
 
 void FramePipeline::InitializeRenderFrames()

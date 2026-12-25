@@ -1,7 +1,7 @@
 #include "Passes/PostProcessing/Exposure/ExposureAdaptation.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/PostProcessing/Exposure/ExposureShader.h"
 #include "ShaderData/FrameUniformData.h"

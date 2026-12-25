@@ -1,16 +1,16 @@
 #include "Frame/FramePipeline.h"
 
 #include "CVars/RendererCVars.h"
-#include "Frame/RenderFrame.h" // IWYU pragma: keep
+#include "Passes/RenderFrame.h" // IWYU pragma: keep
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Providers/RendererImageProviderStack.h"
-#include "Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
-#include "Resources/FrameHistory.h"
-#include "Scene/RenderRayTracingScene.h"
+#include "Passes/FrameHistory.h"
+#include "Scene/RayTracing/RenderRayTracingScene.h"
 #include "Scene/RenderScene.h"
 #include "View/RenderViewState.h"
 #include "View/ViewportDisplaySettings.h"
@@ -101,7 +101,8 @@ void FramePipeline::ApplyPendingResize() noexcept
 		if (!m_bWindowMinimized && m_windowExtent.IsValid())
 		{
 			m_deviceServices.ResizeSwapChain();
-			RebuildFrameExecutionAfterSwapChainDrain(ResolveFrameGraphSettings());
+			const RenderFrameGraphSettings settings = ResolveFrameGraphSettings();
+			RebuildFrameExecutionAfterSwapChainDrain(settings);
 		}
 	}
 }

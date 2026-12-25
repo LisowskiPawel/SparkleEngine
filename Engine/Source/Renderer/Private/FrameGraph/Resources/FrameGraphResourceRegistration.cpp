@@ -24,7 +24,8 @@ FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc
 
 FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& desc)
 {
-	return {m_resourceRegistry.RegisterTexture(desc, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::Transient, ResourceState::Undefined)};
+	const auto resourceKind = ResolveTextureResourceKind(desc.kind);
+	return {m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::Transient, ResourceState::Undefined)};
 }
 
 FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc)
@@ -68,7 +69,8 @@ FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& d
 		Diagnostics::Fatal(g_frameGraphResourceLogger, __FILE__, __LINE__, message);
 	}
 
-	const auto handle = m_resourceRegistry.RegisterTexture(desc, ResolveTextureResourceKind(desc.kind), FrameGraphResourceOwnership::External, state);
+	const auto resourceKind = ResolveTextureResourceKind(desc.kind);
+	const auto handle = m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::External, state);
 	FrameGraphTextureDesc& registered = m_resourceRegistry.GetMetadata(handle).textureDesc;
 	if (registered != desc)
 	{

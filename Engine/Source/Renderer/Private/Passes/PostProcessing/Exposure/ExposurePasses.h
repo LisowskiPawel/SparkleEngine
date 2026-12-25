@@ -2,7 +2,7 @@
 
 struct RenderFrame;
 
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrameGraphSettings.h"
 
 class FrameGraph;
 struct RenderFrameGraphResources;

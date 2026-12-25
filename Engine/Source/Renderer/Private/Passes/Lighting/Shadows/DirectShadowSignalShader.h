@@ -4,9 +4,9 @@
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
-#include "RayTracing/RayTracingShaderFeatureFlags.h"
+#include "Passes/RayTracing/RayTracingShaderFeatureFlags.h"
 #include "ShaderData/RayTracingMaterialPayload.h"
 #include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
 

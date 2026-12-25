@@ -1,7 +1,7 @@
 #include "Passes/PostProcessing/Exposure/ExposurePasses.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "Passes/PostProcessing/Exposure/ExposureAdaptation.h"
 #include "Passes/PostProcessing/Exposure/ExposureMeteringPasses.h"
 

@@ -37,5 +37,6 @@ void EngineRenderingSettingsPersistence::Write(const EngineRenderingSettingsStat
 {
 	const auto path = GetUserConfigPath();
 	const auto document = std::filesystem::exists(path) ? Files::ReadFileText(path) : std::string{};
-	Files::WriteFileTextAtomic(path, EngineRenderingConfig::ReplaceSection(document, state));
+	const auto updatedDocument = EngineRenderingConfig::ReplaceSection(document, state);
+	Files::WriteFileTextAtomic(path, updatedDocument);
 }

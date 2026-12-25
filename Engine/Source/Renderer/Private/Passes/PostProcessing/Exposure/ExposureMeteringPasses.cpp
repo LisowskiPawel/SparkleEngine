@@ -32,7 +32,8 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraph
 	auto& build = graph.AllocParameters<ExposureHistogramBuildCS>();
 	build->SceneColor = sceneColor;
 	build->HistogramCounts = histogram;
-	graph.Dispatch<ExposureHistogramBuildCS>(build, ComputeDispatchDesc::Cover2D(extent, 16u, 16u), queue);
+	const auto buildGroupCount = ComputeDispatchDesc::Cover2D(extent, 16u, 16u);
+	graph.Dispatch<ExposureHistogramBuildCS>(build, buildGroupCount, queue);
 
 	auto& resolve = graph.AllocParameters<ExposureHistogramResolveCS>();
 	resolve->HistogramCounts = histogram;
@@ -57,7 +58,8 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraph& graph, FrameGrap
 	auto& seed = graph.AllocParameters<ExposureDownsampleSceneCS>();
 	seed->LuminanceMomentsInput = sceneColor;
 	seed->LuminanceMomentsOutput = moments;
-	graph.Dispatch<ExposureDownsampleSceneCS>(seed, ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u), queue);
+	const auto seedGroupCount = ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u);
+	graph.Dispatch<ExposureDownsampleSceneCS>(seed, seedGroupCount, queue);
 
 	for (std::uint32_t level = 1u; momentExtent.Width > 1u || momentExtent.Height > 1u; ++level)
 	{
@@ -66,7 +68,8 @@ FrameGraphTextureHandle AddExposureDownsamplePasses(FrameGraph& graph, FrameGrap
 		auto& reduce = graph.AllocParameters<ExposureDownsampleTextureCS>();
 		reduce->LuminanceMomentsInput = moments;
 		reduce->LuminanceMomentsOutput = next;
-		graph.Dispatch<ExposureDownsampleTextureCS>(reduce, ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u), queue);
+		const auto reduceGroupCount = ComputeDispatchDesc::Cover2D(momentExtent, 8u, 8u);
+		graph.Dispatch<ExposureDownsampleTextureCS>(reduce, reduceGroupCount, queue);
 		moments = next;
 	}
 	return moments;

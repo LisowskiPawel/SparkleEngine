@@ -1,14 +1,14 @@
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalShader.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignalResources.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
 #include "Passes/Lighting/Shadows/RayTracedShadowPassData.h"
-#include "RayTracing/RayTracingMaterialPass.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/RayTracing/RayTracingMaterialPass.h"
+#include "Passes/SceneShaderParameters.h"
 
 #include <array>
 

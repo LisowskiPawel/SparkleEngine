@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Cooking/Compilation/ShaderCompileJob.h"
+#include "Compiler/ShaderCompileJob.h"
 
 class ShaderSourceSnapshot;
 

@@ -46,7 +46,7 @@ std::span<RhiCommandRecordingLease> FrameGraphRecordingExecutor::RecordSerialBat
 	auto& lease = m_leases.front();
 	const auto queue = chunks.front().Queue;
 	lease = initializationLease.IsValid() ? std::move(initializationLease) : m_submissionService.AcquireCommandRecordingLease(queue);
-	RenderCommandList& commandList = lease.GetCommandList();
+	RhiCommandList& commandList = lease.GetCommandList();
 	for (const auto& chunk : chunks)
 	{
 		m_chunkRecorder.Record(chunk, commandList);

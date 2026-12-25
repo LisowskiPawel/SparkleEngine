@@ -4,7 +4,7 @@
 
 #include "RHI/Public/Config/DepthConvention.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Interop/RhiInteropService.h"
 
@@ -16,7 +16,7 @@ FrameGraphResourceCommands::FrameGraphResourceCommands(const FrameGraph& frameGr
 {
 }
 
-void FrameGraphResourceCommands::BeginRasterPass(RenderCommandList& commandList, const FrameGraphRasterPass& rasterPass) const noexcept
+void FrameGraphResourceCommands::BeginRasterPass(RhiCommandList& commandList, const FrameGraphRasterPass& rasterPass) const noexcept
 {
 	assert(rasterPass.ColorCount > 0 && rasterPass.ColorCount <= rasterPass.Colors.size());
 	std::array<RhiRasterColorAttachment, 8> colors{};
@@ -110,7 +110,7 @@ RhiResourceHandle FrameGraphResourceCommands::ResolveAccelerationStructure(Frame
 	return m_frameGraph.ResolveResource(handle);
 }
 
-void FrameGraphResourceCommands::BindGlobalDescriptorState(RenderCommandList& commandList) const noexcept
+void FrameGraphResourceCommands::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
 {
 	GetRenderHardwareInterface().GetDescriptorService().BindGlobalDescriptorState(commandList);
 }
@@ -150,7 +150,7 @@ RhiGpuDescriptorHandle FrameGraphResourceCommands::ResolveUnorderedAccessView(Fr
 	return m_frameGraph.m_renderHardwareInterface.GetDescriptorService().GetResourceViewGpuHandle(entry.access.unorderedAccessView);
 }
 
-void FrameGraphResourceCommands::CopyTexture(RenderCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
+void FrameGraphResourceCommands::CopyTexture(RhiCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept
 {
 	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(destinationHandle).kind));
 	assert(IsFrameGraphTexture(m_frameGraph.m_resourceRegistry.GetMetadata(sourceHandle).kind));

@@ -7,7 +7,7 @@
 #include "Scene/SceneOutlinerPanel.h"
 #include "Settings/SettingsPanel.h"
 #include "Viewport/ViewportPanel.h"
-#include "Workspace/EditorWorkspaceLayout.h"
+#include "EditorWorkspaceLayout.h"
 
 class EditorUi::Implementation final
 {

@@ -11,11 +11,13 @@ void FrameGraphResourceAccess::EnsureViews(const FrameGraphResourceMetadata& met
 	const PixelFormat format = metadata.textureDesc.format;
 	if (bDepthStencil && !depthStencilView)
 	{
-		depthStencilView = descriptors.CreateResourceView(RhiResourceViewDesc::DepthStencil(resource, format));
+		const RhiResourceViewDesc view = RhiResourceViewDesc::DepthStencil(resource, format);
+		depthStencilView = descriptors.CreateResourceView(view);
 	}
 	if (requirements.bRenderTarget && !renderTargetView)
 	{
-		renderTargetView = descriptors.CreateResourceView(RhiResourceViewDesc::RenderTarget(resource, format));
+		const RhiResourceViewDesc view = RhiResourceViewDesc::RenderTarget(resource, format);
+		renderTargetView = descriptors.CreateResourceView(view);
 	}
 	if (requirements.bShaderRead && !shaderResourceView)
 	{

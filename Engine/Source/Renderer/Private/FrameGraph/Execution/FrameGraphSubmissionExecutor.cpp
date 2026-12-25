@@ -17,7 +17,7 @@ FrameGraphSubmissionExecutor::FrameGraphSubmissionExecutor(
 {
 }
 
-RenderCommandList& FrameGraphSubmissionExecutor::Execute(RenderCommandList& initialGraphicsCommandList)
+RhiCommandList& FrameGraphSubmissionExecutor::Execute(RhiCommandList& initialGraphicsCommandList)
 {
 	// Other queues wait for the frame-begin barriers, so those must be submitted first.
 	if (std::ranges::any_of(m_plan.submissionBatches, [](const FrameGraphSubmissionBatch& batch) { return batch.queue != ERhiQueueType::Graphics; }))

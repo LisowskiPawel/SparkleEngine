@@ -10,13 +10,13 @@
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "FrameGraph/FrameGraphTextureHistory.h"
 #include "FrameGraph/ComputeDispatchDesc.h"
-#include "Pipeline/RenderPassRuntimeCache.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Frame/RhiFrameConstants.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
-#include "ShaderParameters/TypedPassParameterInstance.h"
+#include "FrameGraph/ShaderParameters/TypedPassParameterInstance.h"
 
 #include <array>
 #include <cstdint>
@@ -92,7 +92,7 @@ public:
 			},
 			[attachments, draw, &parameters](PassCommandContext& context)
 			{
-				RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+				RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 				draw->PrepareRasterPass(commandList);
 				context.Resources.BeginRasterPass(commandList, attachments);
 				draw->Draw(context, *parameters);
@@ -198,8 +198,8 @@ private:
 	void ReleaseResourceViews(FrameGraphResourceHandle handle) const noexcept;
 
 	RhiResourceHandle RequireBarrierResource(std::string_view passName, FrameGraphResourceHandle handle) const noexcept;
-	void EmitTransientAliasingBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const;
-	void EmitCompiledBarriers(RenderCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const;
+	void EmitTransientAliasingBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const;
+	void EmitCompiledBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const;
 
 	std::uint32_t GetTextureHistorySlotCount() const noexcept;
 	void PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses);

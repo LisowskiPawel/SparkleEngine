@@ -56,7 +56,7 @@ void FrameGraph::ClearColorAttachments(std::string_view name, RenderViewportExte
 		[&pass](PassResourceBuilder& resources) { resources.DeclareRasterAttachments(pass); },
 		[pass, extent](PassCommandContext& context)
 		{
-			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+			RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 			commandList.SetScissorRect(RhiRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)});
 			context.Resources.BeginRasterPass(commandList, pass);
 			commandList.EndRasterPass();
@@ -71,7 +71,7 @@ void FrameGraph::AddComputePass(const ShaderRegistrationDesc& shader, const Pass
 		[&bindings](PassResourceBuilder& builder) { builder.DeclareParameterUsages(bindings); },
 		[runtime = m_renderPassRuntimeCache.MaterializeComputeShaderRuntime(shader), groupCount, &bindings](PassCommandContext& context)
 		{
-			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+			RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 			context.Resources.BindGlobalDescriptorState(commandList);
 			commandList.SetPipeline(runtime.Pipeline);
 			BindPassParameters(commandList, context.Resources, runtime.BindingLayout, bindings, ERhiBindPoint::Compute);
@@ -102,7 +102,7 @@ void FrameGraph::AddRayTracingPass(
 		},
 		[&runtime, dimensions, &bindings](PassCommandContext& context)
 		{
-			RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+			RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 			context.Resources.BindGlobalDescriptorState(commandList);
 			commandList.SetRayTracingPipeline(runtime.GetPipeline());
 			BindPassParameters(commandList, context.Resources, runtime.GetBindingLayout(), bindings, ERhiBindPoint::RayTracing);

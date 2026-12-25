@@ -2,7 +2,7 @@
 
 #include "FrameGraph/Execution/RenderCommandContext.h"
 #include "CVars/RendererCVars.h"
-#include "Diagnostics/PassExecutionDiagnostics.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "Diagnostics/ScopedGpuScope.h"
 #include "FrameGraph/Execution/FrameGraphResourceCommands.h"
 #include "FrameGraph/FrameGraph.h"
@@ -17,7 +17,7 @@ FrameGraphRecordingChunkRecorder::FrameGraphRecordingChunkRecorder(const FrameGr
 {
 }
 
-void FrameGraphRecordingChunkRecorder::Record(const RecordingChunk& chunk, RenderCommandList& commandList) const
+void FrameGraphRecordingChunkRecorder::Record(const RecordingChunk& chunk, RhiCommandList& commandList) const
 {
 	std::string chunkLabel;
 	if (CVarRendererDiagnosticMarkerVerbosity.Get() != RendererDiagnosticMarkerVerbosity::Off)
@@ -34,7 +34,7 @@ void FrameGraphRecordingChunkRecorder::Record(const RecordingChunk& chunk, Rende
 	}
 }
 
-void FrameGraphRecordingChunkRecorder::RecordPass(const FrameGraphPassNode& pass, RenderCommandList& commandList, RenderCommandContext& commands) const
+void FrameGraphRecordingChunkRecorder::RecordPass(const FrameGraphPassNode& pass, RhiCommandList& commandList, RenderCommandContext& commands) const
 {
 	for (const PassResourceDeclaration& declaration : pass.declarations)
 	{

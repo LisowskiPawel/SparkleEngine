@@ -1,6 +1,6 @@
 #include "Workspace/EditorUiImplementation.h"
 
-#include "Workspace/EditorWorkspaceLayout.h"
+#include "EditorWorkspaceLayout.h"
 #include "ImGui/ImGuiRenderPacketBuilder.h"
 #include "Platform/Public/Input/InputSystem.h"
 #include "GameFramework/Public/Level/LevelSession.h"

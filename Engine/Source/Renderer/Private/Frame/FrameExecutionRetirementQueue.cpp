@@ -1,6 +1,6 @@
 #include "Frame/FrameExecutionRetirementQueue.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 

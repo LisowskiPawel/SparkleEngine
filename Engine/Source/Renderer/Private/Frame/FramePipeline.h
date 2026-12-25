@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Frame/RenderFrameGraphResources.h"
-#include "Frame/RenderFrameGraphSettings.h"
+#include "Passes/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphSettings.h"
 #include "Frame/FrameExecutionRetirementQueue.h"
 #include "Passes/Lighting/Restir/RestirLightingHistory.h"
 #include "Providers/ImageProviderGraphKey.h"

@@ -50,7 +50,8 @@ namespace DxcCompilation
 	static Microsoft::WRL::ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompileJob& job, IDxcIncludeHandler& includes)
 	{
 		std::vector<std::wstring> arguments;
-		std::ranges::transform(BuildDxcArguments(job), std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
+		const auto dxcArguments = BuildDxcArguments(job);
+		std::ranges::transform(dxcArguments, std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
 		// Virtual paths start at the root, so the root is their include directory.
 		arguments.insert(arguments.end(), {L"-I", L"/", Strings::ToWide(job.Shader.Registration.ShaderName)});
 		std::vector<LPCWSTR> pointers;

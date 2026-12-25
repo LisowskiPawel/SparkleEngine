@@ -45,14 +45,15 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 
 		// Undo Assimp's 2 * Position - LookAt rewrite before converting the attachment.
 		const aiVector3D authoredDirection = source->mPosition * 2.0f - source->mLookAt;
-		const auto position = DirectX::XMVectorScale(ReflectAttachmentVector(source->mPosition), sourceMetersPerUnit);
+		const auto reflectedPosition = ReflectAttachmentVector(source->mPosition);
+		const auto position = DirectX::XMVectorScale(reflectedPosition, sourceMetersPerUnit);
 		const auto localPose = BuildAttachedOrientation(position, authoredDirection, source->mUp);
 		DirectX::XMStoreFloat4x4(&camera.worldTransform, localPose * DirectX::XMLoadFloat4x4(&nodes[camera.sourceNodeIndex].WorldTransform));
 		WriteImportedSceneName(camera.name, source->mName.C_Str(), "FBX camera", cameraIndex);
 	}
 }
 
-static void ApplyKindAndPhotometry(const aiLight& source, float metersPerUnit, Assets::CookedSceneLightRecord& light)
+static void ApplyKindAndPhotometry(const aiLight& source, Assets::CookedSceneLightRecord& light)
 {
 	const float peak = std::max({source.mColorDiffuse.r, source.mColorDiffuse.g, source.mColorDiffuse.b});
 	light.color = {};
@@ -63,7 +64,6 @@ static void ApplyKindAndPhotometry(const aiLight& source, float metersPerUnit, A
 	light.illuminance = 0.0f;
 	light.luminousIntensity = 0.0f;
 	light.luminance = 0.0f;
-	light.distanceAttenuationCoefficients = {};
 	switch (source.mType)
 	{
 		case aiLightSource_DIRECTIONAL:
@@ -74,7 +74,6 @@ static void ApplyKindAndPhotometry(const aiLight& source, float metersPerUnit, A
 		case aiLightSource_SPOT:
 			light.kind = source.mType == aiLightSource_POINT ? SceneLightKind::Point : SceneLightKind::Spot;
 			light.luminousIntensity = peak;
-			light.distanceAttenuationCoefficients = {source.mAttenuationConstant, source.mAttenuationLinear / metersPerUnit, source.mAttenuationQuadratic / (metersPerUnit * metersPerUnit)};
 			break;
 		case aiLightSource_AREA:
 			light.kind = SceneLightKind::Rect;
@@ -88,7 +87,8 @@ static void ApplyKindAndPhotometry(const aiLight& source, float metersPerUnit, A
 static void ApplyWorldPose(const aiLight& source, const DirectX::XMFLOAT4X4& nodeWorldTransform, float metersPerUnit, Assets::CookedSceneLightRecord& light)
 {
 	using namespace DirectX;
-	const auto position = XMVectorScale(ReflectAttachmentVector(source.mPosition), metersPerUnit);
+	const auto reflectedPosition = ReflectAttachmentVector(source.mPosition);
+	const auto position = XMVectorScale(reflectedPosition, metersPerUnit);
 	const auto localPose = light.kind == SceneLightKind::Point ? XMMatrixTranslationFromVector(position) : BuildAttachedOrientation(position, source.mDirection, source.mUp);
 	const auto world = localPose * XMLoadFloat4x4(&nodeWorldTransform);
 	const auto direction = XMVector3TransformNormal(XMLoadFloat3(&WorldCoordinates::kForward), world);
@@ -105,12 +105,13 @@ static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> 
 		const auto lightIndex = importedScene.lights.size();
 		auto& light = importedScene.lights.emplace_back();
 		light.sourceNodeIndex = AssimpGeometryImporter::RequireSourceNodeIndex(nodes, source->mName);
-		light.innerAngleRadians = source->mAngleInnerCone;
-		light.outerAngleRadians = source->mAngleOuterCone;
+		// FBX stores full cone angles; the scene stores the angle from the axis.
+		light.innerAngleRadians = source->mAngleInnerCone * 0.5f;
+		light.outerAngleRadians = source->mAngleOuterCone * 0.5f;
 		light.width = source->mSize.x * sourceMetersPerUnit;
 		light.height = source->mSize.y * sourceMetersPerUnit;
 		light.flags = Assets::kCookedSceneLightVisible;
-		ApplyKindAndPhotometry(*source, sourceMetersPerUnit, light);
+		ApplyKindAndPhotometry(*source, light);
 		ApplyWorldPose(*source, nodes[light.sourceNodeIndex].WorldTransform, sourceMetersPerUnit, light);
 		WriteImportedSceneName(light.name, source->mName.C_Str(), "FBX light", lightIndex);
 	}

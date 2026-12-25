@@ -6,7 +6,7 @@
 #include <vector>
 
 class FrameGraph;
-class RenderCommandList;
+class RhiCommandList;
 class RhiCommandSubmissionService;
 
 namespace enki
@@ -19,7 +19,7 @@ class FrameGraphSubmissionExecutor final
 public:
 	FrameGraphSubmissionExecutor(const FrameGraph& frameGraph, const FrameGraphPlan& plan, RhiCommandSubmissionService& submissionService, enki::TaskScheduler* frameScheduler);
 
-	RenderCommandList& Execute(RenderCommandList& initialGraphicsCommandList);
+	RhiCommandList& Execute(RhiCommandList& initialGraphicsCommandList);
 
 private:
 	RhiSubmissionState ResolveBatchWaits(const FrameGraphSubmissionBatch& batch) const noexcept;

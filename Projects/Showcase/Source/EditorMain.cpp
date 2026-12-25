@@ -41,7 +41,8 @@ static ConsoleOutputRecord RecompileShaders(bool bGenerateSymbols, std::stop_tok
 
 int wmain()
 {
-	SparkleTools::InitializeShowcasePaths(Filesystem::ResolveWorkspaceRootPath());
+	const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
+	SparkleTools::InitializeShowcasePaths(workspaceRoot);
 	std::error_code error;
 	if (std::filesystem::is_regular_file(Filesystem::GetWorkspaceRootPath() / "CMakeLists.txt", error))
 	{

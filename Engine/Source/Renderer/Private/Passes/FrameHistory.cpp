@@ -1,4 +1,4 @@
-#include "Resources/FrameHistory.h"
+#include "Passes/FrameHistory.h"
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"

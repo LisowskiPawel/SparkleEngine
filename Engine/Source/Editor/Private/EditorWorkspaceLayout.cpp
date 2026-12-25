@@ -1,4 +1,4 @@
-#include "Workspace/EditorWorkspaceLayout.h"
+#include "EditorWorkspaceLayout.h"
 
 #include <algorithm>
 #include <imgui.h>

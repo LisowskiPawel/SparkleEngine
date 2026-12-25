@@ -5,7 +5,7 @@
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/FrameUniformData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 
 #define DIRECT_LIGHTING_SURFACE_PARAMETERS()                                \
