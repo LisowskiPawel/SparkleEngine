@@ -1,11 +1,11 @@
-#include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
+#include "Passes/Lighting/Restir/Direct/RestirDirectLightingPasses.h"
 
 #include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/Lighting/Direct/DirectLightingControls.h"
-#include "Passes/Lighting/Direct/DirectLightingShaders.h"
+#include "Passes/Lighting/Restir/Direct/DirectLightingCVars.h"
+#include "Passes/Lighting/Restir/Direct/DirectLightingShaders.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
-#include "Passes/Lighting/Shadows/DirectShadowControls.h"
+#include "Passes/Lighting/Shadows/DirectShadowCVars.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 #include "Passes/SceneShaderParameters.h"
 
@@ -34,7 +34,7 @@ static void AddDirectLightReservoirTemporalPass(
 	const LightingReservoirTextures& working,
 	const RenderFrameGraphResources& resources)
 {
-	auto& parameters = graph.AllocParameters<DirectLightReservoirTemporalCS>();
+	auto& parameters = graph.AllocParameters<RestirDirectTemporalCS>();
 	parameters->TemporalReservoirSample = working.Sample;
 	parameters->TemporalReservoirWeight = working.Weight;
 	parameters->PreviousReservoirSample = resources.History.DirectLightReservoir.Sample.Previous;
@@ -55,7 +55,7 @@ static void AddDirectLightReservoirTemporalPass(
 		parameters->ViewTemporal = temporal;
 	}
 
-	graph.Dispatch<DirectLightReservoirTemporalCS>(parameters, groupCount);
+	graph.Dispatch<RestirDirectTemporalCS>(parameters, groupCount);
 }
 
 static void AddDirectLightReservoirSpatialPass(
@@ -65,7 +65,7 @@ static void AddDirectLightReservoirSpatialPass(
 	const LightingReservoirTextures& working,
 	const RenderFrameGraphResources& resources)
 {
-	auto& parameters = graph.AllocParameters<DirectLightReservoirSpatialCS>();
+	auto& parameters = graph.AllocParameters<RestirDirectSpatialCS>();
 	parameters->TemporalReservoirSample = working.Sample;
 	parameters->TemporalReservoirWeight = working.Weight;
 	parameters->CurrentReservoirSample = resources.History.DirectLightReservoir.Sample.Current;
@@ -74,7 +74,7 @@ static void AddDirectLightReservoirSpatialPass(
 
 	BindDirectLightingSurface(frame, parameters, resources);
 
-	graph.Dispatch<DirectLightReservoirSpatialCS>(parameters, groupCount);
+	graph.Dispatch<RestirDirectSpatialCS>(parameters, groupCount);
 }
 
 static void AddDirectLightingPass(FrameGraph& graph, const RenderFrame& frame, ComputeDispatchDesc groupCount, const RenderFrameGraphResources& resources)
@@ -95,12 +95,12 @@ static void AddDirectLightingPass(FrameGraph& graph, const RenderFrame& frame, C
 	graph.Dispatch<DirectLightingCS>(parameters, groupCount);
 }
 
-void AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderRayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+void AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
 {
 	CreateDirectLightingRenderTargets(graph, sceneExtent, resources);
 	const auto& lighting = resources.Transient.Lighting;
 	graph.ClearColorAttachments("DirectLightingTargetClear", sceneExtent, std::array{lighting.DirectDiffuse, lighting.DirectSpecular, lighting.DirectSubsurface});
-	if (!IsDirectLightingAdmitted())
+	if (!IsDirectLightingEnabled())
 	{
 		return;
 	}

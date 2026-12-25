@@ -5,13 +5,13 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
-#include "Scene/LightRenderingControls.h"
+#include "Scene/LightRenderingCVars.h"
 #include "Scene/Materials/MaterialHandleResolver.h"
-#include "Scene/MeshRenderingControls.h"
+#include "Scene/MeshRenderingCVars.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
 #include "Scene/RenderScene.h"
 #include "ShaderData/MeshInstanceShaderData.h"
-#include "Textures/RendererTexture.h"
+#include "Textures/GpuTexture.h"
 #include "Textures/TextureCache.h"
 
 #include <cstdint>
@@ -22,7 +22,7 @@ static PreparedRenderPrimitive ResolvePrimitive(
 	const RenderScene& scene,
 	const GpuMeshCache& gpuMeshCache,
 	const RenderPrimitive& primitive,
-	std::uint32_t materialGeneration,
+	std::uint32_t materialTable,
 	const PreparedRenderScene& preparedScene)
 {
 	if (!primitive.Dynamic.Object.IsValid() || !primitive.Static.Mesh.IsValid())
@@ -36,8 +36,8 @@ static PreparedRenderPrimitive ResolvePrimitive(
 		Diagnostics::Fatal(g_renderPreparationInputResolverLogger, __FILE__, __LINE__, "Resident render scene primitive has no GPU mesh.");
 	}
 
-	const std::uint32_t materialSlot = MaterialHandleResolver::ResolveSlot(primitive.Static.Material, materialGeneration, preparedScene.materials.size());
-	const MaterialData& material = preparedScene.materials[materialSlot];
+	const std::uint32_t materialSlot = MaterialHandleResolver::ResolveSlot(primitive.Static.Material, materialTable, preparedScene.materials.size());
+	const RenderMaterial& material = preparedScene.materials[materialSlot];
 
 	MeshDraw draw;
 	draw.Transform = {.WorldMatrix = primitive.Dynamic.WorldMatrix, .PreviousWorldMatrix = scene.ResolvePreviousWorldMatrix(primitive)};

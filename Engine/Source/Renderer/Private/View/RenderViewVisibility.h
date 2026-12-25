@@ -10,4 +10,4 @@ struct PreparedRenderPrimitive;
 void EvaluateRenderViewVisibility(
 	const Frustum& frustum,
 	std::span<const PreparedRenderPrimitive> primitives,
-	std::span<RenderMaterialClassification> visibility) noexcept;
+	std::span<RenderPrimitiveViewRelevance> visibility) noexcept;

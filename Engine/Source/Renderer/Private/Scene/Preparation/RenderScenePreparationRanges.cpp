@@ -2,7 +2,7 @@
 
 #include "Scene/Preparation/RenderScenePreparationRun.h"
 #include "Scene/Preparation/PreparedRenderScene.h"
-#include "Scene/Preparation/RenderDeformationPreparation.h"
+#include "Scene/Preparation/RenderJointMatrixPreparation.h"
 #include "Scene/Preparation/RenderPrimitivePreparation.h"
 #include "Scene/Preparation/RenderLightPreparation.h"
 #include <TaskScheduler.h>

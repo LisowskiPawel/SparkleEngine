@@ -3,12 +3,12 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 
 #include <format>
 #include <string_view>
 
-static FrameGraphBufferHandle ImportRenderSceneGpuBuffer(FrameGraph& graph, const RenderSceneGpuBufferBinding& buffer, std::string_view name)
+static FrameGraphBufferHandle ImportRenderSceneGpuBuffer(FrameGraph& graph, const GpuSceneBufferView& buffer, std::string_view name)
 {
 	if (!buffer)
 	{
@@ -18,10 +18,10 @@ static FrameGraphBufferHandle ImportRenderSceneGpuBuffer(FrameGraph& graph, cons
 	}
 
 	const auto desc = FrameGraphBufferDesc::Create(name, buffer.SizeInBytes, buffer.StrideInBytes);
-	return graph.ImportBuffer(desc, buffer.Resource, ResourceState::ShaderResource);
+	return graph.ImportBuffer(desc, buffer.Resource, RhiResourceState::ShaderResource);
 }
 
-RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuBindings& bindings)
+RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraph& graph, const GpuSceneBuffers& bindings)
 {
 	return {
 		.Lighting =

@@ -24,6 +24,6 @@ private:
 	void ExecuteVisibility(const Frustum& frustum, std::span<const PreparedRenderPrimitive> primitives);
 
 	enki::TaskScheduler* m_scheduler = nullptr;
-	std::vector<RenderMaterialClassification> m_visibility;
+	std::vector<RenderPrimitiveViewRelevance> m_visibility;
 	MeshInstanceBatchBuilder m_batchBuilder;
 };

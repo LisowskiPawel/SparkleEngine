@@ -1,3 +1,5 @@
+// Describes what changed in the world since the last frame, in the form the renderer consumes.
+
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderAssetHandles.h"
@@ -15,7 +17,7 @@ struct RenderObjectStaticData final
 {
 	ImmutableRenderMeshHandle Mesh;
 	MaterialHandle Material;
-	Assets::CookedAssetId SkeletonAssetId = Assets::InvalidCookedAssetId;
+	Assets::AssetId SkeletonAssetId = Assets::InvalidAssetId;
 	SceneMeshKind MeshKind = SceneMeshKind::Static;
 };
 

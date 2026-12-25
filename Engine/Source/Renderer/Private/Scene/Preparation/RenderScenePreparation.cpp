@@ -1,7 +1,7 @@
 #include "Scene/Preparation/RenderScenePreparation.h"
 
 #include "Scene/RenderScene.h"
-#include "Scene/Preparation/RenderDeformationPreparation.h"
+#include "Scene/Preparation/RenderJointMatrixPreparation.h"
 #include "Scene/Preparation/RenderScenePreparationInputResolver.h"
 #include "Scene/Preparation/RenderScenePreparationRanges.h"
 #include "Scene/Preparation/PreparedRenderScene.h"

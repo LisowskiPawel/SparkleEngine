@@ -1,3 +1,5 @@
+// The ordered hand-off channel from the game thread to the render thread, with back-pressure and a clean shutdown.
+
 #include "PCH.h"
 #include "Concurrency/RenderThreadCommandQueue.h"
 

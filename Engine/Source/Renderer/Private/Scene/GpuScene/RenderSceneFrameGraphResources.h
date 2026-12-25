@@ -3,7 +3,7 @@
 #include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
-struct RenderSceneGpuBindings;
+struct GpuSceneBuffers;
 
 struct RenderSceneGpuLightingResources final
 {
@@ -37,4 +37,4 @@ struct RenderSceneGpuResources final
 	RenderSceneGpuRayTracingResources RayTracing = {};
 };
 
-RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraph& graph, const RenderSceneGpuBindings& sceneGpuBindings);
+RenderSceneGpuResources ImportRenderSceneGpuResources(FrameGraph& graph, const GpuSceneBuffers& sceneGpuBindings);

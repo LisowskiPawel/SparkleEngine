@@ -1,7 +1,8 @@
+// The work the game thread can hand to the render thread; each piece carries everything it needs across the thread boundary.
+
 #pragma once
 
 #include "Core/Public/Console/CVarControl.h"
-#include "Renderer/Public/Settings/EngineRenderingSettings.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
@@ -40,20 +41,10 @@ struct RenderCaptureCommand final
 	std::promise<RhiCaptureReadback> Completion;
 };
 
-struct RenderSettingsChangedCommand final
-{
-	EngineRenderingSettingsState Settings;
-};
-
 struct RenderCVarCommand final
 {
 	CVarControlRequest Request;
 	std::promise<CVarControlResult> Completion;
-};
-
-struct RenderSettingsCaptureCommand final
-{
-	std::promise<EngineRenderingSettingsState> Completion;
 };
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
@@ -63,16 +54,13 @@ struct RenderExternalCaptureCommand final
 };
 #endif
 
-// Each command owns the values it hands to the render thread.
 using RenderThreadCommand = std::variant<
 	RenderFrameCommand,
 	RenderResizeCommand,
 	RenderViewportCommand,
 	RenderReloadShadersCommand,
 	RenderCaptureCommand,
-	RenderSettingsChangedCommand,
-	RenderCVarCommand,
-	RenderSettingsCaptureCommand
+	RenderCVarCommand
 	#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	,
 	RenderExternalCaptureCommand

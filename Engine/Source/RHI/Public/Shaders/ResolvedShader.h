@@ -2,7 +2,7 @@
 
 #include "RHI/Public/RHIAPI.h"
 #include "RHI/Public/Shaders/ShaderBytecode.h"
-#include "RHI/Public/Shaders/ShaderMap.h"
+#include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 
 class GlobalShaderMap;
 class CookedShaderLibrary;

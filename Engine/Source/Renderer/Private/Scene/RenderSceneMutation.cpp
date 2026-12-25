@@ -2,8 +2,8 @@
 
 #include "Meshes/GpuMeshCache.h"
 #include "Textures/TextureCache.h"
-#include "Scene/GpuScene/RenderGpuScene.h"
-#include "Scene/RayTracing/RenderRayTracingScene.h"
+#include "Scene/GpuScene/GpuScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 
 #include <utility>
 

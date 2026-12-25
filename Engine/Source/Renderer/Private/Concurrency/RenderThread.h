@@ -1,10 +1,11 @@
+// The render thread as the game thread sees it: the only way to hand it frames and requests, in order and without outrunning it.
+
 #pragma once
 
 #include "Renderer/Public/Viewport/ViewportPresentationSnapshot.h"
 
 #include "Concurrency/RenderThreadCommandQueue.h"
-#include "RHI/Public/Device/RhiDeviceLaunch.h"
-#include "Renderer/Public/Concurrency/RendererExecutionConfig.h"
+#include "RHI/Public/Device/RhiDeviceDesc.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "Core/Public/Events/ScopedEventHandle.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
@@ -17,22 +18,21 @@
 #include <semaphore>
 #include <thread>
 
-class RendererExecutionContext;
+class RenderThreadCommandExecutor;
+class TaskLanes;
 class Window;
 
-class RenderCoordinator final
+class RenderThread final
 {
 public:
-	RenderCoordinator(Window& window, RendererExecutionConfig config, RhiDeviceLaunch deviceLaunch);
-	~RenderCoordinator() noexcept;
+	RenderThread(Window& window, RhiDeviceDesc deviceLaunch, const TaskLanes& tasks, bool bUiRenderPackets);
+	~RenderThread() noexcept;
 
-	RenderCoordinator(const RenderCoordinator&) = delete;
-	RenderCoordinator& operator=(const RenderCoordinator&) = delete;
+	RenderThread(const RenderThread&) = delete;
+	RenderThread& operator=(const RenderThread&) = delete;
 
 	void StageFrameSubmission(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta);
 	void StageUiRenderPacket(UiRenderPacket packet);
-	void SubmitRenderingSettings(EngineRenderingSettingsState settings);
-	EngineRenderingSettingsState CaptureRenderingSettings();
 	CVarControlResult ExecuteConsoleVariables(CVarControlRequest request);
 	void SubmitViewportRequest(ViewportRenderRequest request);
 	void RenderFrame();
@@ -45,20 +45,23 @@ public:
 
 private:
 	static constexpr std::size_t RenderThreadCommandCapacity = 64;
+	static constexpr std::uint32_t FrameQueueCapacity = 2;
 
-	void StartRenderThread(RendererExecutionConfig config);
-	void RenderThreadMain(const RendererExecutionConfig& config, std::promise<void> started);
-	void ProcessRenderThreadCommands(RendererExecutionContext& context);
+	void StartRenderThread();
+	void RenderThreadMain(std::promise<void> started);
+	void ProcessRenderThreadCommands(RenderThreadCommandExecutor& executor);
 	void SettleAbandonedWork() noexcept;
-	void PublishReadState(RendererExecutionContext& context);
+	void PublishReadState(RenderThreadCommandExecutor& executor);
 	void SubmitThreadCommand(RenderThreadCommand command);
 	void SubmitResize();
 
 	Window* m_window = nullptr;
-	RhiDeviceLaunch m_deviceLaunch;
-	Threading::OwnerThread m_producerOwner{"RenderCoordinator producer"};
+	RhiDeviceDesc m_deviceLaunch;
+	const TaskLanes& m_tasks;
+	const bool m_bUiRenderPackets;
+	Threading::OwnerThread m_producerOwner{"RenderThread producer"};
 	// Bounds frames that are queued or rendering; the command queue alone defines their order.
-	std::counting_semaphore<> m_frameSlots{RendererExecutionConfig::FrameQueueCapacity};
+	std::counting_semaphore<> m_frameSlots{FrameQueueCapacity};
 	RenderThreadCommandQueue m_threadCommandQueue{RenderThreadCommandCapacity};
 	std::thread m_renderThread;
 	ScopedEventHandle m_resizeHandle;

@@ -1,0 +1,116 @@
+// The render thread's own lifetime, from start-up to a shutdown that leaves no request unanswered.
+
+#include "PCH.h"
+#include "Concurrency/RenderThread.h"
+
+#include "Concurrency/RenderThreadCommandExecutor.h"
+#include "Core/Public/Diagnostics/Error.h"
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+#endif
+
+void RenderThread::StartRenderThread()
+{
+	std::promise<void> started;
+	auto startResult = started.get_future();
+	m_renderThread = std::thread([this, started = std::move(started)]() mutable { RenderThreadMain(std::move(started)); });
+
+	try
+	{
+		startResult.get();
+	}
+	catch (...)
+	{
+		m_renderThread.join();
+		throw;
+	}
+}
+
+void RenderThread::RenderThreadMain(std::promise<void> started)
+{
+	Threading::SetCurrentThreadRole(L"Sparkle.RenderThread");
+	// The executor outlives the cancellation of queued work, including on failure.
+	std::optional<RenderThreadCommandExecutor> executor;
+	try
+	{
+		executor.emplace(*m_window, m_deviceLaunch, m_tasks, m_bUiRenderPackets);
+		PublishReadState(*executor);
+	}
+	catch (...)
+	{
+		SettleAbandonedWork();
+		started.set_exception(std::current_exception());
+		return;
+	}
+	started.set_value();
+
+	try
+	{
+		ProcessRenderThreadCommands(*executor);
+	}
+	catch (const std::exception& exception)
+	{
+		SPDLOG_ERROR("RenderThread terminated after an exception: {}", exception.what());
+	}
+	SettleAbandonedWork();
+}
+
+void RenderThread::ProcessRenderThreadCommands(RenderThreadCommandExecutor& executor)
+{
+	while (std::optional<RenderThreadCommand> command = m_threadCommandQueue.WaitPop())
+	{
+		const bool bFrame = std::holds_alternative<RenderFrameCommand>(*command);
+		executor.Execute(std::move(*command));
+		PublishReadState(executor);
+		if (bFrame)
+		{
+			m_frameSlots.release();
+		}
+	}
+}
+
+void RenderThread::SettleAbandonedWork() noexcept
+{
+	m_threadCommandQueue.Close();
+	// A producer waiting for a frame slot must reach the closed queue instead of a stopped thread.
+	m_frameSlots.release(FrameQueueCapacity);
+
+	const std::exception_ptr stopped = std::make_exception_ptr(Diagnostics::Error("RenderThread stopped before the render command completed."));
+	for (RenderThreadCommand& command : m_threadCommandQueue.Drain())
+	{
+		if (auto* reload = std::get_if<RenderReloadShadersCommand>(&command))
+		{
+			reload->Completion.set_exception(stopped);
+		}
+		else if (auto* capture = std::get_if<RenderCaptureCommand>(&command))
+		{
+			capture->Completion.set_exception(stopped);
+		}
+		else if (auto* consoleVariables = std::get_if<RenderCVarCommand>(&command))
+		{
+			consoleVariables->Completion.set_exception(stopped);
+		}
+		#if SPARKLE_WITH_EXTERNAL_CAPTURE
+		else if (auto* externalCapture = std::get_if<RenderExternalCaptureCommand>(&command))
+		{
+			m_deviceLaunch.ExternalCapture->Reject(externalCapture->RequestId, "Render owner stopped before capture began.");
+		}
+		#endif
+	}
+}
+
+void RenderThread::PublishReadState(RenderThreadCommandExecutor& executor)
+{
+	{
+		std::lock_guard lock(m_readStateMutex);
+		m_publishedViewportPresentation = executor.GetViewportPresentation();
+	}
+	executor.CompleteViewportCapture();
+}
+
+ViewportPresentationSnapshot RenderThread::GetViewportPresentation() const
+{
+	m_producerOwner.AssertAccess();
+	std::lock_guard lock(m_readStateMutex);
+	return m_publishedViewportPresentation;
+}
