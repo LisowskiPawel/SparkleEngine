@@ -6,6 +6,7 @@
 #include "Assets/Public/AssetLoadBudget.h"
 #include "Assets/Public/Cooked/CookedAssets.h"
 #include "Assets/Public/Level/LevelDocument.h"
+#include "Assets/Public/Scene/SceneDesc.h"
 #include "Core/Public/Files/DirectoryReadLock.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"

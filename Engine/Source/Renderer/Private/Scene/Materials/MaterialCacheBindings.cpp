@@ -205,7 +205,6 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 
 		output.m_materials.push_back(
 			{
-				.gpuHandle = {.Index = static_cast<std::uint32_t>(materialIndex), .Generation = output.GetGeneration()},
 				.alphaMode = desc.properties.alphaMode,
 				.bDoubleSided = bDoubleSided,
 				.rasterTextureTable = rasterTextureTable

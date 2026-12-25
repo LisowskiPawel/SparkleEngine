@@ -115,7 +115,7 @@ ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnaps
 	VerifyCookedShaderParameters(job, result.Reflection);
 	if (job.Settings.bEnableDebugInfo)
 	{
-		ReadDebugArtifacts(*compiler.Get(), *output.Get(), IsDxilTarget(job.Target), result);
+		ReadDebugArtifacts(*compiler.Get(), *output.Get(), job.Target, result);
 	}
 	return result;
 }

@@ -11,8 +11,6 @@
 struct MeshBatchKey final
 {
 	RenderPrimitiveViewRelevance Classification;
-	std::uint64_t MaterialGeneration;
-	std::uint32_t MaterialIndex;
 	GpuMeshHandle Mesh;
 	std::uint32_t MaterialSlot;
 	std::uint64_t SkeletonAssetId;
@@ -26,8 +24,6 @@ static MeshBatchKey MakeBatchKey(const PreparedRenderPrimitive& primitive, Rende
 	const auto& draw = primitive.Draw;
 	return {
 		.Classification = classification,
-		.MaterialGeneration = primitive.Material.Generation,
-		.MaterialIndex = primitive.Material.Index,
 		.Mesh = draw.Geometry.Mesh,
 		.MaterialSlot = draw.MaterialSlot,
 		.SkeletonAssetId = draw.Skinning.SkeletonAssetId,
@@ -71,7 +67,7 @@ void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderP
 	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
 		const auto& primitive = primitives[index];
-		const bool bDrawable = primitive.Draw.Geometry.Mesh && primitive.Material;
+		const bool bDrawable = static_cast<bool>(primitive.Draw.Geometry.Mesh);
 		if (visibility[index] != RenderPrimitiveViewRelevance::Rejected && bDrawable)
 		{
 			m_candidates.push_back(index);

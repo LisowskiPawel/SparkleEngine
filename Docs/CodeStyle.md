@@ -84,6 +84,8 @@ Extract by responsibility and shared lifetime, not by arbitrary line count. Keep
 
 Finish each change by removing what it made redundant: duplicated state, forwarding wrappers, unused parameters, stale comments and files with nothing left to own. The delivered change is the smallest footprint that expresses the design.
 
+Every file, type, function, member, parameter, constant and line earns its place. Review from the assumption that it is unnecessary or wrongly shaped: name the observable behaviour of the retained product that would break without it, and compare at least one other shape (inline at its single caller, merged with its only collaborator, a library facility, the shape a reference repository uses) before keeping it. Code kept for a hypothetical future is removed.
+
 Review every changed function manually for purpose, abstraction level, ownership, naming, data flow and failure behavior before running mechanical checks. Formatting success does not establish single responsibility or correct separation of orchestration and mechanisms.
 
 ### Generalization and content
@@ -128,11 +130,13 @@ Every piece of state has one owner. Do not add a struct or members that copy val
 
 Each third-party library has one owning system that creates and configures its objects. Clients receive that owner instead of constructing or validating the library object themselves.
 
-A feature keeps what it declares in its own files: console variables in `<Feature>Settings`, persistent GPU resources in `<Feature>Resources`, a shader's registration in that shader's source file. No file collects the variables, resources or registrations of unrelated features; one orchestration file calls each feature in order.
+A feature keeps what it declares in its own files: console variables in `<Feature>Settings`, the declaration and clearing of its graph resources and its history in `<Feature>Resources`, and each pass in one file. No file collects the variables, resources, shaders or passes of unrelated features; one orchestration file calls each feature in order.
 
 Describe sibling kinds of object the same way: one `Desc` per kind that carries its own name and identity, not a description for one kind and a wrapping entry for another. One type represents a piece of data through loading and use; a second representation needs a different invariant, layout or lifetime.
 
-A structural pattern (entry sequence, loop, registry, dispatcher, command queue) is adopted from a repository in [References](References.md) and keeps that repository's shape and vocabulary.
+A structural pattern (entry sequence, loop, registry, dispatcher, command queue, render graph, device interface) is adopted from a repository in [References](References.md) and keeps that repository's shape and vocabulary. An algorithm, formula or constant cites its paper, specification or reference implementation beside it. Code that cannot name its source is replaced by the established shape.
+
+A system is separate from the clients that drive it. The system is the reusable mechanism and names none of its users; a client (a feature, a pass, a panel, a tool command) lives in its own file and does not re-implement part of the system. Structure repeated across clients becomes one operation of the system.
 
 ### Comments
 
@@ -158,7 +162,7 @@ Anonymous namespaces are forbidden. Use an established domain namespace or the a
 
 A namespace groups several related declarations. Do not open one for a single function, constant or type, and do not open one only to forward-declare a type: include the owning header, or depend on the engine type that owns the object. A qualified name contains at most one `::`. Namespaces are not nested, and a nested class does not have out-of-line members; give that type its own name and file.
 
-Match the filename to its primary type or operation. Independent state/lifetime/responsibility may justify a file pair; small records can stay with their sole owner. Folders express ownership, lifetime, capability or backend.
+Match the filename to its primary type or operation. Independent state/lifetime/responsibility may justify a file pair; small records can stay with their sole owner. Folders express ownership, lifetime, capability or backend: a module's tree reads as its systems and, beneath them, their features. Backends of one interface mirror each other folder for folder and file for file wherever the concept exists in both, with the same function order, so that two implementations can be compared side by side and a further backend has a checklist to follow.
 
 ### Helper placement
 
@@ -184,7 +188,7 @@ Types, functions, methods and enum values use `UpperCamelCase`; parameters/local
 
 Use the surrounding context without repeating an operation's entire name. Acronyms use `Rhi/Gpu/Io`; macros serve build/export/preprocessor requirements. Preserve standard technical acronyms in prose; apply the project casing convention in code.
 
-Avoid vague `Manager/Helper/Util/Data/Info`, unsupported `ThreadSafe/LockFree/Async` claims and replacement `New/*2/Legacy` names. A name is understood without opening the implementation. A pipeline-stage word such as `Cooked` names only that stage's own files and formats; the object a system loads and uses carries its domain name.
+Avoid vague `Manager/Helper/Util/Data/Info`, unsupported `ThreadSafe/LockFree/Async` claims and replacement `New/*2/Legacy` names. A name is understood without opening the implementation. Name a variable, member or parameter for its role at the use site, not for the module its type comes from, and name a type for the one thing it owns; a prefix such as `Rhi` marks only hardware-interface concepts. A pipeline-stage word such as `Cooked` names only that stage's own files and formats; the object a system loads and uses carries its domain name.
 
 | Term | Meaning |
 | --- | --- |
@@ -219,7 +223,7 @@ Read a runtime CVar where its subsystem decides policy. Do not forward the CVar 
 
 Console variables are the only source of truth for settings. Do not mirror them in a settings struct, a draft or a cache. A variable declared with `ConsoleVariableScope::UserSetting` is a saved user preference: declaring it is all that is needed for the console, the command line, the settings UI and the saved user config to reach it. UI reads the variable by name and edits it through the console-variable control path.
 
-A topology owner may remember what it built for change detection, without sending that cache back as policy.
+Do not keep a copy of another owner's value to detect that it changed (`built`, `last`, `cached`, a compared generation). Work that depends on current values is redone from them each frame, as the render graph is; work that is expensive to redo is invalidated by the owner that makes the change.
 
 A frontend must not mutate Renderer CVars across threads. Global changes use the sequenced owner-thread control path. Per-view choices use one `RenderViewMode` stored in the viewport/View, without mirrored Editor enums, show flags, RHI fields or UI metadata.
 
@@ -229,7 +233,7 @@ perform the same operation. Use enum order for enumeration and domain validation
 
 Shaders follow the same readability and responsibility rules. Put attributes on their own line before the governed declaration/control statement. Separate input checks/output from shared mathematics and feature policy.
 
-Preserve the established per-shader/pass files: declarations, registrations and `Add...Pass` functions must remain recognizable from filenames. Keep the [Unreal RDG-style](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-dependency-graph-in-unreal-engine) sequence of typed parameter allocation, resource/value binding and pass addition or dispatch. Do not combine shader/pass families into aggregate files or introduce replacement binding groups to reduce file count. Small pass files are intentional.
+A pass is one source file in the [Unreal RDG style](https://dev.epicgames.com/documentation/en-us/unreal-engine/render-dependency-graph-in-unreal-engine): the shader class with its parameter struct, its `IMPLEMENT_GLOBAL_SHADER` line and the `Add...Pass` function that allocates the parameters, binds resources and values and adds the pass. Its header declares only the pass function and the records it takes or returns. The render graph is built every frame. A pass creates or registers the resources it needs where it needs them, a clear directly follows the declaration or import it belongs to, and a texture that must reach the next frame is queued for extraction right after the pass that writes it. A resource is passed from the feature that produces it to the features that consume it; apart from the scene textures (colour, depth, GBuffer) no record groups the resources of unrelated features. Do not combine unrelated passes into aggregate files.
 
 Validate domains at construction, publication or dispatch. Avoid repeated `IsValid/IsSupported/Try*`, range/finite checks, sentinels and validity plumbing inside BSDF, lighting, sampling, traversal and accumulation. Keep mathematical support, sidedness, visibility, random outcomes and required terminal branches, plus checks for values that can actually change after input validation. Fix missing guarantees at the input boundary.
 

@@ -78,7 +78,7 @@ const GpuMesh* GBufferMeshPass::ResolveDrawableMesh(const MeshInstanceBatch& bat
 	}
 
 	const RenderMaterial& material = m_scene.materials[batch.materialSlot];
-	if (!material.gpuHandle || !material.rasterTextureTable)
+	if (!material.rasterTextureTable)
 	{
 		return nullptr;
 	}

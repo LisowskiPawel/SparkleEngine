@@ -48,12 +48,10 @@ static PreparedRenderPrimitive ResolvePrimitive(
 	draw.Geometry.Mesh = primitive.GpuMesh;
 	draw.Geometry.LocalBoundsMin = gpuMesh->GetLocalBounds().Min;
 	draw.Geometry.LocalBoundsMax = gpuMesh->GetLocalBounds().Max;
-	draw.Geometry.bHasLocalBounds = gpuMesh->GetLocalBounds().bValid;
 
 	return PreparedRenderPrimitive{
 		.Object = primitive.Object,
 		.Draw = draw,
-		.Material = material.gpuHandle,
 		.MaterialAlphaMode = material.alphaMode
 	};
 }
