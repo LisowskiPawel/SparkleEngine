@@ -5,4 +5,4 @@
 #include <DirectXMath.h>
 #include <cstdint>
 
-DirectX::XMFLOAT2 GenerateHaltonJitterNdc(RenderViewportExtent extent, std::uint64_t frameId) noexcept;
+DirectX::XMFLOAT2 GenerateHaltonJitterNdc(RenderViewportExtent renderExtent, RenderViewportExtent outputExtent, std::uint64_t frameId) noexcept;

@@ -45,7 +45,9 @@ static std::map<std::wstring, std::string> VerifySourceFiles(const nlohmann::jso
 std::optional<std::string> ReadShaderSourceReceipt(std::string_view executableHash, const std::map<std::string, std::string, std::less<>>& capturedSources)
 try
 {
-	const auto receipt = nlohmann::json::parse(Files::ReadFileText(Filesystem::GetExecutablePath().parent_path() / "gpu-crash-product.json"));
+	const auto receiptPath = Filesystem::GetExecutablePath().parent_path() / "gpu-crash-product.json";
+	const auto receiptText = Files::ReadFileText(receiptPath);
+	const auto receipt = nlohmann::json::parse(receiptText);
 	nlohmann::json identity;
 	for (const char* key : {"product", "profile", "variant", "revision", "sourceInputsSha256", "executableSha256"})
 	{
@@ -59,7 +61,8 @@ try
 	const auto sourceHashes = VerifySourceFiles(receipt.at("sourceFiles"));
 	for (const auto& [virtualPath, contents] : capturedSources)
 	{
-		const auto source = sourceHashes.find(Paths::MakePathKey(ShaderSourceMounts::ResolvePhysicalPath(virtualPath)));
+		const auto physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
+		const auto source = sourceHashes.find(Paths::MakePathKey(physicalPath));
 		if (source == sourceHashes.end() || source->second != Hash::Sha256Hex(std::as_bytes(std::span(contents))))
 		{
 			throw Diagnostics::Error("Captured shader source does not belong to the diagnostic source candidate.");

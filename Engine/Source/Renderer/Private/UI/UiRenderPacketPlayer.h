@@ -6,7 +6,7 @@
 
 #include <memory>
 
-class RenderCommandList;
+class RhiCommandList;
 class RhiImGuiRenderer;
 struct ImTextureData;
 
@@ -20,7 +20,7 @@ public:
 	UiRenderPacketPlayer& operator=(const UiRenderPacketPlayer&) = delete;
 
 	void SynchronizeTextures(const UiRenderPacket& packet, RhiImGuiRenderer& renderer);
-	void Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RenderCommandList& commandList);
+	void Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RhiCommandList& commandList);
 	void Shutdown(RhiImGuiRenderer& renderer) noexcept;
 
 private:

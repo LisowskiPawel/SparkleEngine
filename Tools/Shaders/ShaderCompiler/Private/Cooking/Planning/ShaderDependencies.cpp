@@ -19,7 +19,9 @@ ShaderDependencies ReadShaderDependencies(const std::filesystem::path& shaderRoo
 	try
 	{
 		const Files::FileSetReadScope publication(shaderRoot);
-		return nlohmann::json::parse(Files::ReadFileText(GetShaderDependenciesPath(shaderRoot))).get<ShaderDependencies>();
+		const auto path = GetShaderDependenciesPath(shaderRoot);
+		const auto text = Files::ReadFileText(path);
+		return nlohmann::json::parse(text).get<ShaderDependencies>();
 	}
 	catch (const std::exception& error)
 	{

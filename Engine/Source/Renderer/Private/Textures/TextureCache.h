@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
-class RenderCommandList;
+class RhiCommandList;
 class RenderDeviceServices;
 class RhiCommandSubmissionService;
 class RhiDescriptorService;
@@ -94,14 +94,14 @@ private:
 
 	static constexpr std::size_t kMaximumConcurrentLoads = 16;
 
-	void LoadDefaultTextures(RenderCommandList& commandList);
+	void LoadDefaultTextures(RhiCommandList& commandList);
 	bool HasPendingSceneTextureUploads() const noexcept;
 	void QueueSceneTexture(const ResolvedTexturePath& source, std::uint32_t generation);
 	void CancelRequest(TextureRequest& request) noexcept;
 	void LaunchPendingRequests();
 	void ConsumeCompletedRequests() noexcept;
 	void ValidateSceneTextureCapacity() const noexcept;
-	void UploadReadyTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources);
+	void UploadReadyTextures(RhiCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources);
 	void ActivateResidentRequests() noexcept;
 	void QueueTextureRetirement(ActiveTexture texture, std::uint64_t bindingRevision);
 	const RendererTexture* FindPathTexture(const TextureKey& key) const noexcept;

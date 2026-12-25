@@ -1,6 +1,6 @@
-#include "ShaderParameters/ShaderParameterMetadata.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMetadata.h"
 
-#include "ShaderParameters/PassParameterSet.h"
+#include "FrameGraph/ShaderParameters/PassParameterSet.h"
 
 #include <cstring>
 

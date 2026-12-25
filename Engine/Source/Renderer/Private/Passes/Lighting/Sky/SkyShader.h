@@ -2,12 +2,12 @@
 
 #include "ShaderData/SkySampler.h"
 
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
-#include "ShaderData/SkyUniformData.h"
+#include "Passes/Lighting/Sky/SkyUniformData.h"
 
 class SkyCS final : public GlobalShader<SkyCS>
 {

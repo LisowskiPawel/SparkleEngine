@@ -1,6 +1,6 @@
 #include "Passes/Presentation/Display/ToneMapping.h"
 
-#include "Frame/RenderFrameGraphFormats.h"
+#include "Passes/RenderFrameGraphFormats.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 #include "Passes/Presentation/Display/ToneMappingShader.h"
@@ -17,7 +17,8 @@ FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExte
 
 	parameters->ToneMapper = static_cast<std::uint32_t>(toneMapper);
 
-	graph.Dispatch<ToneMappingCS>(parameters, ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u);
+	graph.Dispatch<ToneMappingCS>(parameters, groupCount);
 
 	return toneMappedColor;
 }

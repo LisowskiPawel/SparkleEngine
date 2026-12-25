@@ -1,5 +1,5 @@
 #include "Compiler/SpirV/SpirVReflectionExtractor.h"
-#include "Cooking/Compilation/ShaderCompileJob.h"
+#include "Compiler/ShaderCompileJob.h"
 #include <spirv_reflect.h>
 
 #include "Core/Public/Diagnostics/Error.h"

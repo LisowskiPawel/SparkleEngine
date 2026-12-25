@@ -13,7 +13,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache");
 
-void TextureCache::LoadDefaultTextures(RenderCommandList& commandList)
+void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
 {
 	if (m_semanticDefaults.back() != nullptr)
 	{
@@ -36,7 +36,8 @@ void TextureCache::LoadDefaultTextures(RenderCommandList& commandList)
 			try
 			{
 				const auto limit = m_residency.GetBudget().MaximumDecodedBytes;
-				const auto decoded = DecodeCookedTexture(source->Path, ReadCookedTexturePayload(source->Path, limit), limit);
+				auto payload = ReadCookedTexturePayload(source->Path, limit);
+				const auto decoded = DecodeCookedTexture(source->Path, std::move(payload), limit);
 				auto texture = m_textureFactory.Create(source->Path, decoded, commandList);
 				existing = m_defaultTextures.emplace(source->CacheKey, texture).first;
 			}

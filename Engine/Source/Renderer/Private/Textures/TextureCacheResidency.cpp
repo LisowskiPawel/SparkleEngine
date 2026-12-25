@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include <algorithm>
@@ -12,7 +12,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache");
 
-void TextureCache::UploadReadyTextures(RenderCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources)
+void TextureCache::UploadReadyTextures(RhiCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources)
 {
 	for (TextureRequest& request : m_requests)
 	{

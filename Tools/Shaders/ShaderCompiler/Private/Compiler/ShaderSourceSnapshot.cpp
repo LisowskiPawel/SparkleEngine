@@ -14,14 +14,17 @@ const std::string& ShaderSourceSnapshot::Read(std::string_view virtualPath)
 	{
 		return captured->second;
 	}
-	return m_files.emplace(virtualPath, Files::ReadFileText(ShaderSourceMounts::ResolvePhysicalPath(virtualPath))).first->second;
+
+	const auto physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
+	return m_files.emplace(virtualPath, Files::ReadFileText(physicalPath)).first->second;
 }
 
 void ShaderSourceSnapshot::VerifyCurrent() const
 {
 	for (const auto& [path, contents] : m_files)
 	{
-		if (Files::ReadFileText(ShaderSourceMounts::ResolvePhysicalPath(path)) != contents)
+		const auto physicalPath = ShaderSourceMounts::ResolvePhysicalPath(path);
+		if (Files::ReadFileText(physicalPath) != contents)
 		{
 			throw Diagnostics::Error(std::format("Shader source '{}' changed during the cook.", path));
 		}

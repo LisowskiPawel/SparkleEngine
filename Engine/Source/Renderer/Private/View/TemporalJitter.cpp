@@ -1,5 +1,7 @@
 #include "View/TemporalJitter.h"
 
+#include <cmath>
+
 static float RadicalInverse(std::uint32_t index, std::uint32_t base) noexcept
 {
 	float result = 0.0f;
@@ -13,16 +15,18 @@ static float RadicalInverse(std::uint32_t index, std::uint32_t base) noexcept
 	return result;
 }
 
-DirectX::XMFLOAT2 GenerateHaltonJitterNdc(RenderViewportExtent extent, std::uint64_t frameId) noexcept
+DirectX::XMFLOAT2 GenerateHaltonJitterNdc(RenderViewportExtent renderExtent, RenderViewportExtent outputExtent, std::uint64_t frameId) noexcept
 {
-	if (extent.Width <= 1u || extent.Height <= 1u)
+	if (renderExtent.Width <= 1u || renderExtent.Height <= 1u)
 	{
 		return {};
 	}
 
-	constexpr std::uint32_t phaseCount = 16u;
+	// DLSS expects eight jitter phases for every output pixel a render pixel covers.
+	const float upscaleRatio = static_cast<float>(outputExtent.Width) / static_cast<float>(renderExtent.Width);
+	const auto phaseCount = static_cast<std::uint32_t>(std::ceil(8.0f * upscaleRatio * upscaleRatio));
 	const auto sample = static_cast<std::uint32_t>(frameId % phaseCount) + 1u;
 	const float x = RadicalInverse(sample, 2u) - 0.5f;
 	const float y = RadicalInverse(sample, 3u) - 0.5f;
-	return {2.0f * x / static_cast<float>(extent.Width), -(2.0f * y / static_cast<float>(extent.Height))};
+	return {2.0f * x / static_cast<float>(renderExtent.Width), -(2.0f * y / static_cast<float>(renderExtent.Height))};
 }

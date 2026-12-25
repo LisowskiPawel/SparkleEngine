@@ -3,7 +3,7 @@
 #include "Textures/TextureCache.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Commands/RhiCommandSubmissionService.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
@@ -66,7 +66,7 @@ TextureCache::~TextureCache() noexcept
 
 void TextureCache::UpdateSceneTextures(RenderDeviceServices& deviceServices)
 {
-	RenderCommandList& graphicsCommandList = deviceServices.GetCurrentGraphicsCommandList();
+	RhiCommandList& graphicsCommandList = deviceServices.GetCurrentGraphicsCommandList();
 	LoadDefaultTextures(graphicsCommandList);
 	ConsumeCompletedRequests();
 	LaunchPendingRequests();

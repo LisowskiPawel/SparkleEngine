@@ -4,7 +4,7 @@
 #include "Viewport/ViewportViewModeMenu.h"
 #include "Icons/EditorGlyphs.h"
 
-#include "Workspace/EditorWorkspaceLayout.h"
+#include "EditorWorkspaceLayout.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 
 #include <algorithm>

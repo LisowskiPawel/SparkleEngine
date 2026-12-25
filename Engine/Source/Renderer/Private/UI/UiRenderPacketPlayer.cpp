@@ -50,7 +50,7 @@ void UiRenderPacketPlayer::SynchronizeTextures(const UiRenderPacket& packet, Rhi
 	RetireReleasedTextures();
 }
 
-void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RenderCommandList& commandList)
+void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RhiCommandList& commandList)
 {
 	if (!packet.HasDrawData())
 	{

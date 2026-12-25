@@ -151,7 +151,9 @@ std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileR
 	{
 		std::format_to(std::back_inserter(identity), "{}:{};", value.size(), value);
 	};
-	std::ranges::for_each(BuildDxcArguments(job), append);
+
+	const auto dxcArguments = BuildDxcArguments(job);
+	std::ranges::for_each(dxcArguments, append);
 	if (IsSpirVTarget(job.Target))
 	{
 		for (const auto& binding : job.DescriptorBindings)

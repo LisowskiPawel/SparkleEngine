@@ -51,14 +51,16 @@ bool StreamlineDlssProvider::Initialize(const RhiCapabilities& capabilities, Rhi
 
 RenderViewportExtent StreamlineDlssProvider::ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept
 {
+	const RenderViewportExtent renderExtent = m_bInitialized ? ResolveDlssRenderExtent(outputExtent, CVarUpscalerQualityMode.Get()) : RenderViewportExtent{};
+	SetExtents(renderExtent, outputExtent);
+	return m_renderExtent;
+}
+
+void StreamlineDlssProvider::SetExtents(RenderViewportExtent renderExtent, RenderViewportExtent outputExtent) noexcept
+{
+	m_renderExtent = renderExtent;
 	m_outputExtent = outputExtent;
 	m_bFrameValid = false;
-	m_renderExtent = {};
-	if (m_bInitialized)
-	{
-		m_renderExtent = m_mode == Mode::SuperResolution ? ResolveDlssRenderExtent(outputExtent, CVarUpscalerQualityMode.Get()) : outputExtent;
-	}
-	return m_renderExtent;
 }
 
 void StreamlineDlssProvider::SetupFrame(const ImageProviderFrameInput& input) noexcept
@@ -87,7 +89,9 @@ bool StreamlineDlssProvider::Evaluate(const StreamlineFrameResources& resources,
 	}
 
 	const bool bReconstruct = m_mode == Mode::RayReconstruction;
-	const auto quality = bReconstruct ? EUpscalerQualityMode::NativeAA : m_qualityMode;
+	// Ray Reconstruction upscales in the configured quality mode; without an upscaling extent it resolves natively.
+	const bool bNativeReconstruction = bReconstruct && m_renderExtent == m_outputExtent;
+	const auto quality = bNativeReconstruction ? EUpscalerQualityMode::NativeAA : m_qualityMode;
 	const auto viewport = GetViewport(m_mode);
 	StreamlineFrameEvaluation evaluation(viewport, resources);
 	const bool bHasToken = evaluation.AcquireFrameToken(m_frameInput.FrameId);

@@ -4,7 +4,6 @@
 #include "Contracts/ShaderContractCatalog.h"
 #include "RHI/Public/Shaders/ShaderTarget.h"
 
-#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>

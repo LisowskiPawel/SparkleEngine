@@ -2,7 +2,7 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
-#include "RHI/Public/Commands/RenderCommandList.h"
+#include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Device/RenderDeviceServices.h"
 #include "RHI/Public/Device/RenderHardwareInterface.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
@@ -114,7 +114,7 @@ void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGra
 		return;
 	}
 
-	RenderCommandList& commandList = m_deviceServices.GetCurrentGraphicsCommandList();
+	RhiCommandList& commandList = m_deviceServices.GetCurrentGraphicsCommandList();
 	commandList.TransitionResource(resource, before, after);
 	frameGraph.UpdateTrackedResourceState(resourceHandle, after);
 }

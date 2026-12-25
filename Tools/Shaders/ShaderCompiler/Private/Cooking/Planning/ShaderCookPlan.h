@@ -2,7 +2,7 @@
 
 #include "Compiler/ShaderCompilerToolchain.h"
 #include "Contracts/ShaderContractCatalog.h"
-#include "Cooking/Compilation/ShaderCompileJob.h"
+#include "Compiler/ShaderCompileJob.h"
 #include "Cooking/Planning/ShaderDependencies.h"
 
 #include <vector>

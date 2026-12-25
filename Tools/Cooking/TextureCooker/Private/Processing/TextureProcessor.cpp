@@ -55,7 +55,8 @@ namespace TextureProcessing
 		{
 			return std::move(source);
 		}
-		source.OverrideFormat(MakeLinear(format));
+		const DXGI_FORMAT linearFormat = MakeLinear(format);
+		source.OverrideFormat(linearFormat);
 		const auto metadata = SelectMipMetadata(source, mipPolicy != TextureMipPolicy::PreserveExisting);
 		std::vector<Image> baseImages;
 		const auto images = SelectImages(source, metadata, baseImages);
@@ -328,7 +329,8 @@ bool CanPreserveTextureBlocks(const TextureCookPolicy& policy, DXGI_FORMAT forma
 	const bool bLinearSource = format == DXGI_FORMAT_BC6H_UF16 || bSignedValues;
 	const bool bDecodeSrgb = !bLinearSource && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
 	const bool bUnchangedTransfer = bDecodeSrgb == policy.IsSrgb();
-	const bool bOutputIntentSupported = !policy.IsSrgb() || IsSRGB(MakeSRGB(format));
+	const DXGI_FORMAT srgbFormat = MakeSRGB(format);
+	const bool bOutputIntentSupported = !policy.IsSrgb() || IsSRGB(srgbFormat);
 	const bool bPreserveSemantics = !bSignedNormal && !bDecodeHdr;
 	const bool bUnchangedEncoding = IsCompressed(format) && bPreserveSemantics;
 	return bUnchangedEncoding && bSuppliedMips && bUnchangedChannels && bUnchangedTransfer && bOutputIntentSupported;
@@ -339,7 +341,8 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	const auto sourceFormat = source.GetMetadata().format;
 	if (CanPreserveTextureBlocks(policy, sourceFormat))
 	{
-		source.OverrideFormat(ApplyOutputIntent(sourceFormat, policy));
+		const auto outputFormat = ApplyOutputIntent(sourceFormat, policy);
+		source.OverrideFormat(outputFormat);
 		return std::move(source);
 	}
 

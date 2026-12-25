@@ -26,6 +26,7 @@ public:
 
 	bool Initialize(const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop);
 	RenderViewportExtent ResolveRenderExtent(RenderViewportExtent outputExtent) noexcept;
+	void SetExtents(RenderViewportExtent renderExtent, RenderViewportExtent outputExtent) noexcept;
 	void SetupFrame(const ImageProviderFrameInput& frameInput) noexcept;
 	bool Evaluate(const StreamlineFrameResources& resources, RenderViewportExtent outputExtent);
 

@@ -5,12 +5,17 @@
 #include "RHI/Public/Interop/RhiInteropService.h"
 #include "Streamline/StreamlineFeatureSupport.h"
 
+#include <Windows.h>
+#include <vulkan/vulkan.h>
+
 #include <sl_helpers.h>
+#include <sl_helpers_vk.h>
 #include <sl_pcl.h>
 #include <sl_reflex.h>
 
 #include <condition_variable>
 #include <mutex>
+#include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_streamlineRuntimeLogger, "Renderer.Streamline.Runtime");
 
@@ -19,7 +24,7 @@ class StreamlineRuntime final
 public:
 	static bool Initialize(ERhiBackendApi backendApi)
 	{
-		if (backendApi != ERhiBackendApi::D3D12)
+		if (backendApi != ERhiBackendApi::D3D12 && backendApi != ERhiBackendApi::Vulkan)
 		{
 			return false;
 		}
@@ -37,10 +42,16 @@ public:
 			s_bInitializing = true;
 		}
 
-		const sl::Preferences preferences = BuildPreferences();
+		const sl::Preferences preferences = BuildPreferences(backendApi);
 		const bool bInitialized = slInit(preferences, sl::kSDKVersion) == sl::Result::eOk;
+		if (bInitialized && backendApi == ERhiBackendApi::Vulkan)
+		{
+			AppendVulkanExtensions(sl::kFeatureDLSS);
+			AppendVulkanExtensions(sl::kFeatureDLSS_RR);
+		}
 		{
 			std::lock_guard lock(s_mutex);
+			s_backendApi = backendApi;
 			s_bInitializing = false;
 			s_stage = bInitialized ? RuntimeStage::Initialized : RuntimeStage::Inactive;
 		}
@@ -62,7 +73,8 @@ public:
 			.ResolveNativeInterface = &ResolveNativeInterface,
 			.PresentationReady = &SetPresentationReady,
 			.FrameMarker = &SetFrameMarker,
-			.RuntimeShutdown = &ShutdownFromInterposer
+			.RuntimeShutdown = &ShutdownFromInterposer,
+			.VulkanExtensionRequirements = &GetVulkanExtensionRequirements
 		};
 	}
 
@@ -82,6 +94,8 @@ public:
 		{
 			std::lock_guard lock(s_mutex);
 			s_stage = RuntimeStage::Inactive;
+			s_vulkanInstanceExtensions.clear();
+			s_vulkanDeviceExtensions.clear();
 			s_bPclSupported = false;
 			s_bReflexSupported = false;
 			s_bShuttingDown = false;
@@ -156,6 +170,37 @@ private:
 		return slIsFeatureSupported(feature, info) == sl::Result::eOk;
 	}
 
+	// Streamline owns the returned names until slShutdown.
+	static void AppendVulkanExtensions(sl::Feature feature)
+	{
+		sl::FeatureRequirements requirements{};
+		if (slGetFeatureRequirements(feature, requirements) != sl::Result::eOk)
+		{
+			return;
+		}
+		s_vulkanInstanceExtensions.insert(s_vulkanInstanceExtensions.end(), requirements.vkInstanceExtensions, requirements.vkInstanceExtensions + requirements.vkNumInstanceExtensions);
+		s_vulkanDeviceExtensions.insert(s_vulkanDeviceExtensions.end(), requirements.vkDeviceExtensions, requirements.vkDeviceExtensions + requirements.vkNumDeviceExtensions);
+	}
+
+	static RhiVulkanExtensionRequirements GetVulkanExtensionRequirements(void*) noexcept { return {.Instance = s_vulkanInstanceExtensions, .Device = s_vulkanDeviceExtensions}; }
+
+	static sl::Result BindNativeDevice(NativeGraphicsDeviceHandle nativeDevice) noexcept
+	{
+		if (s_backendApi != ERhiBackendApi::Vulkan)
+		{
+			return slSetD3DDevice(nativeDevice.Value);
+		}
+
+		const auto& vulkan = *static_cast<const RhiVulkanNativeDevice*>(nativeDevice.Value);
+		sl::VulkanInfo info{};
+		info.device = static_cast<VkDevice>(vulkan.Device);
+		info.instance = static_cast<VkInstance>(vulkan.Instance);
+		info.physicalDevice = static_cast<VkPhysicalDevice>(vulkan.PhysicalDevice);
+		info.computeQueueFamily = vulkan.ComputeQueueFamily;
+		info.graphicsQueueFamily = vulkan.GraphicsQueueFamily;
+		return slSetVulkanInfo(info);
+	}
+
 	static bool SetNativeDevice(NativeGraphicsDeviceHandle nativeDevice, const RhiAdapterIdentity& adapter, void*) noexcept
 	{
 		CallLease call(RuntimeStage::Initialized);
@@ -164,7 +209,7 @@ private:
 			return false;
 		}
 
-		const bool bDeviceBound = slSetD3DDevice(nativeDevice.Value) == sl::Result::eOk;
+		const bool bDeviceBound = BindNativeDevice(nativeDevice) == sl::Result::eOk;
 		bool bPclSupported = false;
 		bool bReflexSupported = false;
 		if (bDeviceBound && HasAdapterLuid(adapter))
@@ -185,10 +230,27 @@ private:
 		return bDeviceBound;
 	}
 
-	static bool UpgradeInterface(ERhiInterposerInterfaceKind, void** nativeInterface, void*) noexcept
+	static bool UpgradeInterface(ERhiInterposerInterfaceKind kind, void** nativeInterface, void*) noexcept
 	{
 		CallLease call(RuntimeStage::DeviceBound);
-		return call && nativeInterface != nullptr && slUpgradeInterface(nativeInterface) == sl::Result::eOk;
+		if (!call || nativeInterface == nullptr)
+		{
+			return false;
+		}
+		if (kind != ERhiInterposerInterfaceKind::QueuePresentFunction)
+		{
+			return slUpgradeInterface(nativeInterface) == sl::Result::eOk;
+		}
+
+		// Streamline runs its per-frame bookkeeping in the present proxy that the interposer module exports.
+		const HMODULE interposer = GetModuleHandleW(L"sl.interposer.dll");
+		const FARPROC present = interposer != nullptr ? GetProcAddress(interposer, "vkQueuePresentKHR") : nullptr;
+		if (present == nullptr)
+		{
+			return false;
+		}
+		*nativeInterface = reinterpret_cast<void*>(present);
+		return true;
 	}
 
 	static bool ResolveNativeInterface(ERhiInterposerInterfaceKind, void* externalInterface, void** nativeInterface, void*) noexcept
@@ -253,19 +315,21 @@ private:
 
 	static void ShutdownFromInterposer(void*) noexcept { Shutdown(); }
 
-	static sl::Preferences BuildPreferences()
+	static sl::Preferences BuildPreferences(ERhiBackendApi backendApi)
 	{
+		// Reflex and PCL on Vulkan depend on Streamline's swap-chain proxies, so that backend loads the image features only.
 		static constexpr sl::Feature features[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeaturePCL, sl::kFeatureReflex};
+		const bool bVulkan = backendApi == ERhiBackendApi::Vulkan;
 		sl::Preferences preferences{};
 		preferences.featuresToLoad = features;
-		preferences.numFeaturesToLoad = static_cast<std::uint32_t>(std::size(features));
+		preferences.numFeaturesToLoad = bVulkan ? 2u : static_cast<std::uint32_t>(std::size(features));
 
 		preferences.flags = sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eUseManualHooking | sl::PreferenceFlags::eUseFrameBasedResourceTagging;
 
 		preferences.engine = sl::EngineType::eCustom;
 		preferences.engineVersion = "SparkleEngine-Development";
 		preferences.projectId = "535041524B4C45454E47494E45303031";
-		preferences.renderAPI = sl::RenderAPI::eD3D12;
+		preferences.renderAPI = bVulkan ? sl::RenderAPI::eVulkan : sl::RenderAPI::eD3D12;
 		return preferences;
 	}
 
@@ -273,13 +337,16 @@ private:
 
 	static bool ValidateBackend(const RhiCapabilities& capabilities, RhiNativeDeviceQueueInterop nativeInterop) noexcept
 	{
-		const bool bD3D12Interop = capabilities.BackendApi == ERhiBackendApi::D3D12 && nativeInterop;
-		return bD3D12Interop && HasAdapterLuid(capabilities.Adapter);
+		const bool bBoundBackend = capabilities.BackendApi == s_backendApi && nativeInterop;
+		return bBoundBackend && HasAdapterLuid(capabilities.Adapter);
 	}
 
 	inline static std::mutex s_mutex;
 	inline static std::condition_variable s_idle;
 	inline static RuntimeStage s_stage = RuntimeStage::Inactive;
+	inline static ERhiBackendApi s_backendApi = ERhiBackendApi::Unknown;
+	inline static std::vector<const char*> s_vulkanInstanceExtensions;
+	inline static std::vector<const char*> s_vulkanDeviceExtensions;
 	inline static bool s_bPclSupported = false;
 	inline static bool s_bReflexSupported = false;
 	inline static bool s_bInitializing = false;

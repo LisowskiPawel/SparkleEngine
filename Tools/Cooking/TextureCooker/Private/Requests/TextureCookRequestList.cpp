@@ -82,7 +82,8 @@ std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem
 {
 	try
 	{
-		const auto document = nlohmann::json::parse(Files::ReadFileText(inputPath));
+		const auto text = Files::ReadFileText(inputPath);
+		const auto document = nlohmann::json::parse(text);
 		auto requests = document.get<std::vector<TextureCookRequest>>();
 		// Unknown fields and policy names read as defaults, so an exact document must survive the round trip.
 		const auto difference = nlohmann::json::diff(document, requests);

@@ -48,7 +48,7 @@ bool StreamlineFrameResources::Resolve(PassCommandContext& context, const char* 
 		return false;
 	}
 
-	RenderCommandList& commandList = context.Commands.GetRenderCommandList();
+	RhiCommandList& commandList = context.Commands.GetRhiCommandList();
 	const RhiNativeInteropRequest request{.Consumer = ERhiNativeInteropConsumer::ExternalProvider, .Reason = reason};
 	const ERhiBackendApi backendApi = commandList.GetBackendApi();
 	m_commandList = commandList.GetNativeHandle(request);

@@ -1,4 +1,4 @@
-#include "ShaderData/SkyUniformData.h"
+#include "Passes/Lighting/Sky/SkyUniformData.h"
 
 SkyUniformData MakeSkyUniformData(const RenderSkyData& sky) noexcept
 {
