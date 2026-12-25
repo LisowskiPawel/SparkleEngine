@@ -12,14 +12,14 @@ static void CopyEncodedColorToBackBuffer(FrameGraph& graph, FrameGraphTextureHan
 {
 	graph.AddPass(
 		"CopyEncodedColorToBackBuffer",
-		EFrameGraphPassKind::Transfer,
+		FrameGraphPassKind::Transfer,
 		[backBuffer, encodedColor](PassResourceBuilder& resources)
 		{
 			resources.DeclareUsage(encodedColor, ResourceUsage::CopySource, "Source");
 			resources.DeclareUsage(backBuffer, ResourceUsage::CopyDest, "Destination");
 		},
 		[backBuffer, encodedColor](PassCommandContext& context) { context.Resources.CopyTexture(context.Commands.GetRhiCommandList(), backBuffer, encodedColor); },
-		ERhiQueueType::Copy);
+		RhiQueueType::Copy);
 }
 
 FrameGraphTextureHandle AddPresentationPasses(

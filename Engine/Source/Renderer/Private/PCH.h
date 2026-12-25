@@ -1,3 +1,5 @@
+// The headers shared by the renderer's sources, precompiled to shorten builds.
+
 #pragma once
 
 #define NOMINMAX

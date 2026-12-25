@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Resources/OwnedStructuredBuffer.h"
-#include "Scene/GpuScene/RenderSceneGpuBindings.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 
 #include <cstdint>
 #include <cstddef>
@@ -21,7 +21,7 @@ public:
 		Update(resourceService, std::as_bytes(values), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
 	}
 
-	RenderSceneGpuBufferBinding GetBinding() const noexcept;
+	GpuSceneBufferView GetBinding() const noexcept;
 	void Reset() noexcept;
 
 private:

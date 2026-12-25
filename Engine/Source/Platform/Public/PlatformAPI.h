@@ -1,3 +1,5 @@
+// Marks the symbols Platform exports to the modules that link it.
+
 #pragma once
 
 #ifdef SPARKLE_PLATFORM_EXPORTS

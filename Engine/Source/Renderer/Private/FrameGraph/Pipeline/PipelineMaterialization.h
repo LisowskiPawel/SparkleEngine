@@ -5,24 +5,24 @@
 #include <memory>
 #include <span>
 
-class PassParameterLayout;
+class ShaderParameterLayout;
 class RhiBindingLayout;
-class RenderHardwareInterface;
+class DynamicRhi;
 struct ShaderRegistrationDesc;
 
 namespace PipelineMaterialization
 {
 	// Throws when the active shader map lacks the shader or the backend cannot run it.
 	ResolvedShader ResolveShader(
-		RenderHardwareInterface& renderHardwareInterface,
+		DynamicRhi& rhi,
 		const GlobalShaderMap& map,
 		const CookedShaderLibrary& library,
 		const ShaderRegistrationDesc& registration,
 		ShaderTarget target);
 
 	std::unique_ptr<RhiBindingLayout> CreateBindingLayout(
-		RenderHardwareInterface& renderHardwareInterface,
-		const PassParameterLayout& parameterLayout,
+		DynamicRhi& rhi,
+		const ShaderParameterLayout& parameterLayout,
 		std::span<const ResolvedShader> shaders,
 		bool bAllowInputAssemblerInputLayout,
 		const wchar_t* debugName);

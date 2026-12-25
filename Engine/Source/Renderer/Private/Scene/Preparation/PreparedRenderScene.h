@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ShaderData/LightGpuData.h"
-#include "Scene/Materials/MaterialData.h"
+#include "Scene/Materials/RenderMaterial.h"
 #include "Scene/Preparation/RenderLightCollection.h"
 #include "Scene/Preparation/RenderPrimitivePreparation.h"
 #include "Scene/Preparation/RenderSkyData.h"
@@ -14,8 +14,8 @@
 #include <span>
 #include <vector>
 
-class RenderMaterialGeneration;
-struct RenderSceneGpuBindings;
+class GpuMaterialTable;
+struct GpuSceneBuffers;
 
 struct ResolvedMaterialTextureTable final
 {
@@ -37,11 +37,11 @@ struct PreparedRenderScene final
 	std::vector<PreparedRenderPrimitive> primitives;
 	std::vector<DirectX::XMFLOAT4X4> jointMatrices;
 	std::vector<DirectX::XMFLOAT4X4> previousJointMatrices;
-	std::shared_ptr<const RenderMaterialGeneration> materialGeneration;
-	std::span<const MaterialData> materials;
+	std::shared_ptr<const GpuMaterialTable> materialTable;
+	std::span<const RenderMaterial> materials;
 	ResolvedMaterialTextureTable materialTextureTable = {};
 	// This borrows the selected frame-slot projection owned by RenderScene's GPU capability.
-	const RenderSceneGpuBindings* gpuBindings = nullptr;
+	const GpuSceneBuffers* gpuBindings = nullptr;
 
 	void ResetForReuse() noexcept;
 };

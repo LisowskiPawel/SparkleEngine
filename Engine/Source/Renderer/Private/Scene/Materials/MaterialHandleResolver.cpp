@@ -7,9 +7,9 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_materialHandleResolverLogger, "Renderer.Mat
 
 namespace MaterialHandleResolver
 {
-	std::uint32_t ResolveSlot(MaterialHandle handle, std::uint32_t materialGeneration, std::size_t materialCount)
+	std::uint32_t ResolveSlot(MaterialHandle handle, std::uint32_t materialTable, std::size_t materialCount)
 	{
-		if (!handle.IsValid() || handle.GetGeneration() != materialGeneration || handle.GetIndex() >= materialCount)
+		if (!handle.IsValid() || handle.GetGeneration() != materialTable || handle.GetIndex() >= materialCount)
 		{
 			Diagnostics::Fatal(g_materialHandleResolverLogger, __FILE__, __LINE__, "Render object references an invalid material handle.");
 		}

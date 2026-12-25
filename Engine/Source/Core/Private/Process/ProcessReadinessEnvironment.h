@@ -1,3 +1,5 @@
+// The contract by which a parent process hands a readiness request to the child it launches.
+
 #pragma once
 
 namespace Process

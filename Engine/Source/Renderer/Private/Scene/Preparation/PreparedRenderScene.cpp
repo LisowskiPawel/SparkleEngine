@@ -16,7 +16,7 @@ void PreparedRenderScene::ResetForReuse() noexcept
 	primitives.clear();
 	jointMatrices.clear();
 	previousJointMatrices.clear();
-	materialGeneration.reset();
+	materialTable.reset();
 	materials = {};
 	materialTextureTable = {};
 	gpuBindings = nullptr;

@@ -1,40 +1,40 @@
 #pragma once
 
-#include "FrameGraph/Pipeline/PassPipelineRuntime.h"
-#include "FrameGraph/Pipeline/RayTracingPipelineRuntime.h"
+#include "FrameGraph/Pipeline/PipelineState.h"
+#include "FrameGraph/Pipeline/RayTracingPipelineState.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
 #include <memory>
 #include <string_view>
 #include <vector>
 
-struct GraphicsPipelineDesc;
-class RenderDeviceServices;
-class RenderHardwareInterface;
+struct RhiGraphicsPipelineDesc;
+class RhiDeviceResources;
+class DynamicRhi;
 
 namespace RenderPassRuntimeStorage
 {
 	struct ShaderGeneration;
 }
 
-class RenderPassRuntimeCache final
+class PipelineStateCache final
 {
 public:
-	explicit RenderPassRuntimeCache(RenderDeviceServices& deviceServices);
-	~RenderPassRuntimeCache() noexcept;
+	explicit PipelineStateCache(RhiDeviceResources& deviceResources);
+	~PipelineStateCache() noexcept;
 
-	RenderPassRuntimeCache(const RenderPassRuntimeCache&) = delete;
-	RenderPassRuntimeCache& operator=(const RenderPassRuntimeCache&) = delete;
-	RenderPassRuntimeCache(RenderPassRuntimeCache&&) = delete;
-	RenderPassRuntimeCache& operator=(RenderPassRuntimeCache&&) = delete;
+	PipelineStateCache(const PipelineStateCache&) = delete;
+	PipelineStateCache& operator=(const PipelineStateCache&) = delete;
+	PipelineStateCache(PipelineStateCache&&) = delete;
+	PipelineStateCache& operator=(PipelineStateCache&&) = delete;
 	std::uint64_t GetShaderGeneration() const noexcept;
 
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 
-	PassPipelineRuntime MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept;
-	PassPipelineRuntime MaterializeGraphicsShaderRuntime(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const GraphicsPipelineDesc& state) const noexcept;
-	const RayTracingPipelineRuntime& MaterializeRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept;
+	PipelineState GetOrCreateComputePipeline(const ShaderRegistrationDesc& registration) const noexcept;
+	PipelineState GetOrCreateGraphicsPipeline(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const RhiGraphicsPipelineDesc& state) const noexcept;
+	const RayTracingPipelineState& GetOrCreateRayTracingPipeline(const RayTracingPipelineInitializer& composition) const noexcept;
 
 private:
 	struct RetiredShaderRuntimeGeneration final
@@ -49,8 +49,8 @@ private:
 	static void ValidateGenerationContracts(const RenderPassRuntimeStorage::ShaderGeneration& generation);
 	[[noreturn]] void HandleRuntimeCreationFailure(std::string_view errorMessage) const;
 
-	RenderDeviceServices& m_deviceServices;
-	RenderHardwareInterface& m_renderHardwareInterface;
+	RhiDeviceResources& m_deviceResources;
+	DynamicRhi& m_rhi;
 	mutable std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> m_activeGeneration;
 	std::vector<RetiredShaderRuntimeGeneration> m_retiredGenerations;
 };

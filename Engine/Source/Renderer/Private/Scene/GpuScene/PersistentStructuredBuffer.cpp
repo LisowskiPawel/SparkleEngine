@@ -27,9 +27,9 @@ void PersistentStructuredBuffer::Update(RhiResourceService& resourceService, std
 	WriteDirtyRanges(payload);
 }
 
-RenderSceneGpuBufferBinding PersistentStructuredBuffer::GetBinding() const noexcept
+GpuSceneBufferView PersistentStructuredBuffer::GetBinding() const noexcept
 {
-	return RenderSceneGpuBufferBinding::FromBuffer(m_buffer);
+	return GpuSceneBufferView::FromBuffer(m_buffer);
 }
 
 void PersistentStructuredBuffer::Reset() noexcept

@@ -1,3 +1,5 @@
+// Lets a launched process tell the parent that started it that it is ready.
+
 #pragma once
 
 #include "Core/Public/CoreAPI.h"

@@ -1,3 +1,5 @@
+// Lets a launched process tell the parent that started it that it is ready.
+
 #include "Core/Public/Process/ProcessReadiness.h"
 
 #include "Core/Public/Environment/EnvironmentVariables.h"

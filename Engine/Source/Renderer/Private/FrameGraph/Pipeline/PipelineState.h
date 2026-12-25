@@ -3,7 +3,7 @@
 class RhiBindingLayout;
 class RhiPipeline;
 
-struct PassPipelineRuntime
+struct PipelineState
 {
 	const RhiBindingLayout& BindingLayout;
 	const RhiPipeline& Pipeline;

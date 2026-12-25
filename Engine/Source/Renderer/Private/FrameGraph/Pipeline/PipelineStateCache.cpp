@@ -2,7 +2,7 @@
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 
-#include "FrameGraph/Pipeline/RenderPassRuntimeCache.h"
+#include "FrameGraph/Pipeline/PipelineStateCache.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
@@ -10,11 +10,11 @@
 #include "FrameGraph/Pipeline/PipelineMaterialization.h"
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
-#include "Assets/Public/Publication/FileSetPublication.h"
-#include "RHI/Public/Device/RenderDeviceServices.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/Pipeline/RhiPipelineService.h"
-#include "RHI/Public/Shaders/ShaderParameterLayoutBuilder.h"
+#include "Core/Public/Files/DirectoryReadLock.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Device/DynamicRhi.h"
+#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
 
 #include <algorithm>
 #include <array>
@@ -28,7 +28,7 @@ namespace RenderPassRuntimeStorage
 {
 	struct ComputeRuntime final
 	{
-		PassParameterLayout ParameterLayout;
+		ShaderParameterLayout ParameterLayout;
 		std::unique_ptr<RhiBindingLayout> BindingLayout;
 		std::unique_ptr<RhiPipeline> Pipeline;
 	};
@@ -36,24 +36,24 @@ namespace RenderPassRuntimeStorage
 	struct RasterVariant final
 	{
 		// Fixed-function state and attachment formats; shaders and layout belong to the runtime.
-		GraphicsPipelineDesc State;
+		RhiGraphicsPipelineDesc State;
 		std::unique_ptr<RhiPipeline> Pipeline;
 	};
 
 	struct RasterRuntime final
 	{
-		PassParameterLayout ParameterLayout;
+		ShaderParameterLayout ParameterLayout;
 		std::array<ResolvedShader, 2> Shaders;
 		std::unique_ptr<RhiBindingLayout> BindingLayout;
 		std::vector<RasterVariant> Variants;
 
-		const RhiPipeline& AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state);
+		const RhiPipeline& AddVariant(DynamicRhi& hardware, const RhiGraphicsPipelineDesc& state);
 	};
 
 	struct RayRuntime final
 	{
-		RayTracingPipelineComposition Definition;
-		std::unique_ptr<RayTracingPipelineRuntime> Runtime;
+		RayTracingPipelineInitializer Definition;
+		std::unique_ptr<RayTracingPipelineState> Runtime;
 	};
 
 	struct ShaderGeneration final
@@ -67,44 +67,44 @@ namespace RenderPassRuntimeStorage
 		std::map<std::pair<ShaderTypeId, ShaderTypeId>, std::unique_ptr<RasterRuntime>> Raster;
 		std::vector<RayRuntime> RayTracing;
 
-		ResolvedShader Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const;
-		std::unique_ptr<ComputeRuntime> CreateCompute(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const;
-		std::unique_ptr<RasterRuntime> CreateRaster(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel) const;
-		const RayTracingPipelineRuntime& AddRayTracing(RenderHardwareInterface& hardware, const RayTracingPipelineComposition& composition);
+		ResolvedShader Resolve(DynamicRhi& hardware, const ShaderRegistrationDesc& registration) const;
+		std::unique_ptr<ComputeRuntime> CreateCompute(DynamicRhi& hardware, const ShaderRegistrationDesc& registration) const;
+		std::unique_ptr<RasterRuntime> CreateRaster(DynamicRhi& hardware, const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel) const;
+		const RayTracingPipelineState& AddRayTracing(DynamicRhi& hardware, const RayTracingPipelineInitializer& composition);
 	};
 
-	const RhiPipeline& RasterRuntime::AddVariant(RenderHardwareInterface& hardware, const GraphicsPipelineDesc& state)
+	const RhiPipeline& RasterRuntime::AddVariant(DynamicRhi& hardware, const RhiGraphicsPipelineDesc& state)
 	{
 		const auto& shader = Shaders.front();
 		std::wstring debugName = Strings::ToWide(shader.Map->ResolveString(shader.Entry->ShaderName));
 		debugName += L"_GraphicsVariant_";
 		debugName += std::to_wstring(Variants.size());
-		GraphicsPipelineDesc desc = state;
+		RhiGraphicsPipelineDesc desc = state;
 		desc.BindingLayout = BindingLayout.get();
 		desc.VertexShader = &Shaders[0];
 		desc.PixelShader = &Shaders[1];
 		desc.DebugName = debugName.c_str();
-		return *Variants.emplace_back(state, hardware.GetPipelineService().CreateGraphicsPipeline(desc)).Pipeline;
+		return *Variants.emplace_back(state, hardware.CreateGraphicsPipeline(desc)).Pipeline;
 	}
 
-	ResolvedShader ShaderGeneration::Resolve(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const
+	ResolvedShader ShaderGeneration::Resolve(DynamicRhi& hardware, const ShaderRegistrationDesc& registration) const
 	{
 		return PipelineMaterialization::ResolveShader(hardware, Map, Library, registration, Target);
 	}
 
-	std::unique_ptr<ComputeRuntime> ShaderGeneration::CreateCompute(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& registration) const
+	std::unique_ptr<ComputeRuntime> ShaderGeneration::CreateCompute(DynamicRhi& hardware, const ShaderRegistrationDesc& registration) const
 	{
 		auto runtime = std::make_unique<ComputeRuntime>();
 		runtime->ParameterLayout = BuildShaderParameterLayout(registration);
 		const auto shader = Resolve(hardware, registration);
 		const std::wstring name = Strings::ToWide(registration.ShaderName);
 		runtime->BindingLayout = PipelineMaterialization::CreateBindingLayout(hardware, runtime->ParameterLayout, std::span(&shader, 1), false, name.c_str());
-		const ComputePipelineDesc desc{.BindingLayout = runtime->BindingLayout.get(), .ComputeShader = &shader, .DebugName = name.c_str()};
-		runtime->Pipeline = hardware.GetPipelineService().CreateComputePipeline(desc);
+		const RhiComputePipelineDesc desc{.BindingLayout = runtime->BindingLayout.get(), .ComputeShader = &shader, .DebugName = name.c_str()};
+		runtime->Pipeline = hardware.CreateComputePipeline(desc);
 		return runtime;
 	}
 
-	std::unique_ptr<RasterRuntime> ShaderGeneration::CreateRaster(RenderHardwareInterface& hardware, const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel) const
+	std::unique_ptr<RasterRuntime> ShaderGeneration::CreateRaster(DynamicRhi& hardware, const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel) const
 	{
 		const ShaderRegistrationDesc* registrations[]{&vertex, &pixel};
 		auto runtime = std::make_unique<RasterRuntime>();
@@ -115,28 +115,28 @@ namespace RenderPassRuntimeStorage
 		return runtime;
 	}
 
-	const RayTracingPipelineRuntime& ShaderGeneration::AddRayTracing(RenderHardwareInterface& hardware, const RayTracingPipelineComposition& composition)
+	const RayTracingPipelineState& ShaderGeneration::AddRayTracing(DynamicRhi& hardware, const RayTracingPipelineInitializer& composition)
 	{
-		auto runtime = std::make_unique<RayTracingPipelineRuntime>(hardware, Map, Library, Target, Generation, composition);
+		auto runtime = std::make_unique<RayTracingPipelineState>(hardware, Map, Library, Target, Generation, composition);
 		return *RayTracing.emplace_back(composition, std::move(runtime)).Runtime;
 	}
 }
 
-RenderPassRuntimeCache::RenderPassRuntimeCache(RenderDeviceServices& deviceServices) :
-	m_deviceServices(deviceServices),
-	m_renderHardwareInterface(deviceServices.GetRenderHardwareInterface()),
+PipelineStateCache::PipelineStateCache(RhiDeviceResources& deviceResources) :
+	m_deviceResources(deviceResources),
+	m_rhi(deviceResources.GetDynamicRhi()),
 	m_activeGeneration(OpenGeneration(1))
 {
 }
 
-RenderPassRuntimeCache::~RenderPassRuntimeCache() noexcept = default;
+PipelineStateCache::~PipelineStateCache() noexcept = default;
 
-std::uint64_t RenderPassRuntimeCache::GetShaderGeneration() const noexcept
+std::uint64_t PipelineStateCache::GetShaderGeneration() const noexcept
 {
 	return m_activeGeneration->Generation;
 }
 
-PassPipelineRuntime RenderPassRuntimeCache::MaterializeComputeShaderRuntime(const ShaderRegistrationDesc& registration) const noexcept
+PipelineState PipelineStateCache::GetOrCreateComputePipeline(const ShaderRegistrationDesc& registration) const noexcept
 {
 	try
 	{
@@ -144,7 +144,7 @@ PassPipelineRuntime RenderPassRuntimeCache::MaterializeComputeShaderRuntime(cons
 		auto runtime = generation.Compute.find(registration.TypeId);
 		if (runtime == generation.Compute.end())
 		{
-			runtime = generation.Compute.emplace(registration.TypeId, generation.CreateCompute(m_renderHardwareInterface, registration)).first;
+			runtime = generation.Compute.emplace(registration.TypeId, generation.CreateCompute(m_rhi, registration)).first;
 		}
 		return {*runtime->second->BindingLayout, *runtime->second->Pipeline};
 	}
@@ -154,10 +154,10 @@ PassPipelineRuntime RenderPassRuntimeCache::MaterializeComputeShaderRuntime(cons
 	}
 }
 
-PassPipelineRuntime RenderPassRuntimeCache::MaterializeGraphicsShaderRuntime(
+PipelineState PipelineStateCache::GetOrCreateGraphicsPipeline(
 	const ShaderRegistrationDesc& vertex,
 	const ShaderRegistrationDesc& pixel,
-	const GraphicsPipelineDesc& state) const noexcept
+	const RhiGraphicsPipelineDesc& state) const noexcept
 {
 	try
 	{
@@ -167,7 +167,7 @@ PassPipelineRuntime RenderPassRuntimeCache::MaterializeGraphicsShaderRuntime(
 		auto entry = raster.find(shaders);
 		if (entry == raster.end())
 		{
-			entry = raster.emplace(shaders, generation.CreateRaster(m_renderHardwareInterface, vertex, pixel)).first;
+			entry = raster.emplace(shaders, generation.CreateRaster(m_rhi, vertex, pixel)).first;
 		}
 		auto& runtime = *entry->second;
 		const auto variant = std::ranges::find(runtime.Variants, state, &RenderPassRuntimeStorage::RasterVariant::State);
@@ -175,7 +175,7 @@ PassPipelineRuntime RenderPassRuntimeCache::MaterializeGraphicsShaderRuntime(
 		{
 			return {*runtime.BindingLayout, *variant->Pipeline};
 		}
-		return {*runtime.BindingLayout, runtime.AddVariant(m_renderHardwareInterface, state)};
+		return {*runtime.BindingLayout, runtime.AddVariant(m_rhi, state)};
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -183,7 +183,7 @@ PassPipelineRuntime RenderPassRuntimeCache::MaterializeGraphicsShaderRuntime(
 	}
 }
 
-const RayTracingPipelineRuntime& RenderPassRuntimeCache::MaterializeRayTracingRuntime(const RayTracingPipelineComposition& composition) const noexcept
+const RayTracingPipelineState& PipelineStateCache::GetOrCreateRayTracingPipeline(const RayTracingPipelineInitializer& composition) const noexcept
 {
 	try
 	{
@@ -193,7 +193,7 @@ const RayTracingPipelineRuntime& RenderPassRuntimeCache::MaterializeRayTracingRu
 		{
 			return *entry->Runtime;
 		}
-		return generation.AddRayTracing(m_renderHardwareInterface, composition);
+		return generation.AddRayTracing(m_rhi, composition);
 	}
 	catch (const Diagnostics::Error& error)
 	{
@@ -201,7 +201,7 @@ const RayTracingPipelineRuntime& RenderPassRuntimeCache::MaterializeRayTracingRu
 	}
 }
 
-void RenderPassRuntimeCache::ReloadShaders()
+void PipelineStateCache::ReloadShaders()
 {
 	PollRetiredGenerations();
 	try
@@ -215,52 +215,52 @@ void RenderPassRuntimeCache::ReloadShaders()
 	}
 }
 
-std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> RenderPassRuntimeCache::CreateReplacementGeneration(std::uint64_t generation) const
+std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> PipelineStateCache::CreateReplacementGeneration(std::uint64_t generation) const
 {
 	auto replacement = OpenGeneration(generation);
 	for (const auto& [type, runtime] : m_activeGeneration->Compute)
 	{
 		const ShaderRegistrationDesc& registration = GlobalShaderRegistry::RequireById(type);
-		replacement->Compute.emplace(type, replacement->CreateCompute(m_renderHardwareInterface, registration));
+		replacement->Compute.emplace(type, replacement->CreateCompute(m_rhi, registration));
 	}
 	for (const auto& [types, runtime] : m_activeGeneration->Raster)
 	{
 		const auto& vertex = GlobalShaderRegistry::RequireById(types.first);
 		const auto& pixel = GlobalShaderRegistry::RequireById(types.second);
-		auto& restored = *replacement->Raster.emplace(types, replacement->CreateRaster(m_renderHardwareInterface, vertex, pixel)).first->second;
+		auto& restored = *replacement->Raster.emplace(types, replacement->CreateRaster(m_rhi, vertex, pixel)).first->second;
 		for (const auto& variant : runtime->Variants)
 		{
-			restored.AddVariant(m_renderHardwareInterface, variant.State);
+			restored.AddVariant(m_rhi, variant.State);
 		}
 	}
 	for (const auto& entry : m_activeGeneration->RayTracing)
 	{
-		replacement->AddRayTracing(m_renderHardwareInterface, entry.Definition);
+		replacement->AddRayTracing(m_rhi, entry.Definition);
 	}
 	return replacement;
 }
 
-void RenderPassRuntimeCache::ActivateGeneration(std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> replacement)
+void PipelineStateCache::ActivateGeneration(std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> replacement)
 {
 	auto& retired = m_retiredGenerations.emplace_back();
-	retired.LastUse = m_deviceServices.CaptureLastSubmittedState();
+	retired.LastUse = m_deviceResources.CaptureLastSubmittedState();
 	retired.Runtime = std::move(m_activeGeneration);
 	m_activeGeneration = std::move(replacement);
 }
 
-std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> RenderPassRuntimeCache::OpenGeneration(std::uint64_t generation) const
+std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> PipelineStateCache::OpenGeneration(std::uint64_t generation) const
 {
-	const Files::FileSetReadScope publication(Filesystem::GetCookedShaderRootPath());
+	const Files::DirectoryReadLock publication(Filesystem::GetCookedShaderRootPath());
 	auto result = std::make_unique<RenderPassRuntimeStorage::ShaderGeneration>();
 	result->Generation = generation;
-	result->Target = GetRuntimeShaderTarget(m_renderHardwareInterface.GetCapabilities().RuntimeShaderBinaryFormat);
+	result->Target = GetRuntimeShaderTarget(m_rhi.GetCapabilities().RuntimeShaderBinaryFormat);
 	result->Library = CookedShaderLibrary::Open(Filesystem::GetCookedShaderLibraryPath());
 	result->Map = GlobalShaderMap::Open(Filesystem::GetGlobalShaderMapPath(), result->Library);
 	ValidateGenerationContracts(*result);
 	return result;
 }
 
-void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntimeStorage::ShaderGeneration& generation)
+void PipelineStateCache::ValidateGenerationContracts(const RenderPassRuntimeStorage::ShaderGeneration& generation)
 {
 	ShaderTypeId previousType = 0;
 	for (const ShaderRegistrationDesc& registration : GlobalShaderRegistry::GetRegistrations())
@@ -293,12 +293,12 @@ void RenderPassRuntimeCache::ValidateGenerationContracts(const RenderPassRuntime
 	}
 }
 
-void RenderPassRuntimeCache::PollRetiredGenerations() noexcept
+void PipelineStateCache::PollRetiredGenerations() noexcept
 {
-	std::erase_if(m_retiredGenerations, [this](const RetiredShaderRuntimeGeneration& generation) { return m_deviceServices.IsSubmissionStateComplete(generation.LastUse); });
+	std::erase_if(m_retiredGenerations, [this](const RetiredShaderRuntimeGeneration& generation) { return m_deviceResources.IsSubmissionStateComplete(generation.LastUse); });
 }
 
-[[noreturn]] void RenderPassRuntimeCache::HandleRuntimeCreationFailure(std::string_view errorMessage) const
+[[noreturn]] void PipelineStateCache::HandleRuntimeCreationFailure(std::string_view errorMessage) const
 {
 	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogRenderer, "Renderer");
 	Diagnostics::Fatal(LogRenderer, __FILE__, __LINE__, errorMessage);

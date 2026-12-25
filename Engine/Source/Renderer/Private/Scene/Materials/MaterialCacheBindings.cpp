@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "Shaders/Material/MaterialShaderFlags.hlsli"
 
 #include "Scene/Materials/MaterialCache.h"
 
@@ -6,11 +7,11 @@
 #include "Shaders/Material/MaterialTextureFlags.hlsli"
 #include "RHI/Public/Bindings/RhiBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "Scene/Materials/MaterialData.h"
-#include "Scene/Materials/RenderMaterialGeneration.h"
+#include "RHI/Public/Device/DynamicRhi.h"
+#include "Scene/Materials/RenderMaterial.h"
+#include "Scene/Materials/GpuMaterialTable.h"
 #include "ShaderData/MaterialShaderData.h"
-#include "Textures/RendererTexture.h"
+#include "Textures/GpuTexture.h"
 #include "Textures/TextureCache.h"
 
 #include <algorithm>
@@ -23,7 +24,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_materialCacheLogger, "Renderer.MaterialCache");
 
-using MaterialTextures = std::array<const RendererTexture*, MaterialTextureSlots::Count>;
+using MaterialTextures = std::array<const GpuTexture*, MaterialTextureSlots::Count>;
 
 struct MaterialTextureSlot final
 {
@@ -63,7 +64,7 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 	const std::string emptyPath;
 	for (const MaterialTextureSlot& slot : materialTextureSlots)
 	{
-		const auto reference = std::ranges::find(desc.textureReferences, slot.Group, &Assets::CookedTextureReference::textureGroup);
+		const auto reference = std::ranges::find(desc.textureReferences, slot.Group, &Assets::MaterialTextureReference::textureGroup);
 		const bool bHasReference = reference != desc.textureReferences.end();
 		const auto& path = bHasReference ? reference->texturePath : emptyPath;
 		textures[slot.Index] = textureCache.ResolveTextureOrDefault(path, slot.Fallback);
@@ -80,12 +81,12 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::size
 {
 	for (std::size_t slot = 0; slot < textures.size(); ++slot)
 	{
-		const RendererTexture* texture = textures[slot];
+		const GpuTexture* texture = textures[slot];
 		if (texture == nullptr)
 		{
 			continue;
 		}
-		const bool bSingle2DImage = texture->Dimension == TextureResourceDimension::Texture2D && texture->ArraySize == 1;
+		const bool bSingle2DImage = texture->Dimension == RhiTextureDimension::Texture2D && texture->ArraySize == 1;
 		if (!bSingle2DImage || texture->Format == PixelFormat::R32_UInt)
 		{
 			const auto message = std::format(
@@ -100,7 +101,7 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::size
 	}
 }
 
-static std::uint32_t ResolveNormalTextureFlags(const RendererTexture* texture)
+static std::uint32_t ResolveNormalTextureFlags(const GpuTexture* texture)
 {
 	if (texture == nullptr)
 	{
@@ -135,7 +136,7 @@ static std::unique_ptr<RhiBindingSet> BuildMaterialTextureBindings(
 	std::array<std::uint32_t, MaterialTextureSlots::Count> indices{};
 	for (std::uint32_t slot = 0u; slot < textures.size(); ++slot)
 	{
-		const RendererTexture* texture = textures[slot];
+		const GpuTexture* texture = textures[slot];
 		if (texture == nullptr)
 		{
 			Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "A semantic material texture was not loaded.");
@@ -174,9 +175,9 @@ static MaterialShaderData BuildMaterialShaderData(const Assets::MaterialProperti
 	};
 }
 
-void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, RenderMaterialGeneration& output)
+void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, GpuMaterialTable& output)
 {
-	const RendererTexture* tableAnchor = m_textureCache.ResolveTextureOrDefault({}, DefaultTexture::White);
+	const GpuTexture* tableAnchor = m_textureCache.ResolveTextureOrDefault({}, DefaultTexture::White);
 	if (tableAnchor == nullptr)
 	{
 		Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Material texture table anchor was not loaded.");
@@ -188,12 +189,12 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 	records.reserve(std::max(materialCount, std::size_t{1}));
 	output.m_materials.reserve(materialCount);
 	output.m_rasterTextureTables.reserve(materialCount);
-	auto& descriptors = m_renderHardwareInterface.GetDescriptorService();
+	auto& descriptors = m_rhi.GetDescriptorService();
 	for (std::size_t materialIndex = 0; materialIndex < materialCount; ++materialIndex)
 	{
 		const MaterialDesc& desc = materials.Values[materialIndex];
 		MaterialShaderData& shaderData = records.emplace_back(BuildMaterialShaderData(desc.properties));
-		const bool bDoubleSided = desc.properties.doubleSided != 0;
+		const bool bDoubleSided = desc.properties.bDoubleSided;
 		shaderData.Flags |= bDoubleSided ? MaterialShaderFlags::DoubleSided : 0u;
 		const auto textures = ResolveMaterialTextures(m_textureCache, desc, shaderData);
 		ValidateMaterialTextures(textures, materialIndex);
@@ -215,8 +216,8 @@ void MaterialCache::BuildMaterialBindings(const RenderMaterialTable& materials, 
 	{
 		records.emplace_back();
 	}
-	output.m_textureTable.BuildBindingSet(m_renderHardwareInterface);
-	output.m_materialBuffer = OwnedStructuredBuffer::Upload(m_renderHardwareInterface.GetResourceService(), std::span<const MaterialShaderData>{records}, L"SceneMaterials");
+	output.m_textureTable.BuildBindingSet(m_rhi);
+	output.m_materialBuffer = OwnedStructuredBuffer::Upload(m_rhi.GetResourceService(), std::span<const MaterialShaderData>{records}, L"SceneMaterials");
 	if (!output.m_materialBuffer)
 	{
 		Diagnostics::Fatal(g_materialCacheLogger, __FILE__, __LINE__, "Scene material buffer upload failed.");

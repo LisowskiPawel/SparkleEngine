@@ -1,3 +1,4 @@
+// What the renderer needs to draw or trace one mesh instance.
 #pragma once
 
 #include "Meshes/GpuMeshHandle.h"
@@ -25,7 +26,6 @@ struct MeshDrawGeometry final
 	GpuMeshHandle Mesh;
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
-	bool bHasLocalBounds = false;
 };
 
 struct MeshDraw

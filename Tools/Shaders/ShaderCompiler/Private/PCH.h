@@ -1,3 +1,5 @@
+// The cook tool's precompiled header: widely used headers that rarely change.
+
 #pragma once
 
 #define NOMINMAX

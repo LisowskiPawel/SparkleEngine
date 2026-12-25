@@ -4,9 +4,8 @@
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Core/RhiBackendSelection.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Device/RenderHardwareInterface.h"
-#include "RHI/Public/Pipeline/RhiPipelineService.h"
-#include "RHI/Public/Shaders/Authoring/GlobalShader.h"
+#include "RHI/Public/Device/DynamicRhi.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
 #include <format>
 
@@ -18,7 +17,7 @@ struct ShaderCapabilityRequirement final
 };
 
 ResolvedShader PipelineMaterialization::ResolveShader(
-	RenderHardwareInterface& renderHardwareInterface,
+	DynamicRhi& rhi,
 	const GlobalShaderMap& map,
 	const CookedShaderLibrary& library,
 	const ShaderRegistrationDesc& registration,
@@ -30,7 +29,7 @@ ResolvedShader PipelineMaterialization::ResolveShader(
 		throw Diagnostics::Error(std::format("Shader '{}' did not resolve through the active global shader map.", registration.ShaderName));
 	}
 
-	const RhiCapabilities& capabilities = renderHardwareInterface.GetCapabilities();
+	const RhiCapabilities& capabilities = rhi.GetCapabilities();
 	const bool bDescriptorIndexing = capabilities.DescriptorIndexing.bNonUniformSampledImages && capabilities.DescriptorIndexing.bSupportsPartiallyBoundDescriptorArrays;
 	const ShaderCapabilityRequirement requirements[]{
 		{ShaderFeatureFlags::UsesAccelerationStructure, capabilities.RayTracing.bSupportsAccelerationStructure, "ray tracing"},
@@ -50,12 +49,12 @@ ResolvedShader PipelineMaterialization::ResolveShader(
 }
 
 std::unique_ptr<RhiBindingLayout> PipelineMaterialization::CreateBindingLayout(
-	RenderHardwareInterface& renderHardwareInterface,
-	const PassParameterLayout& parameterLayout,
+	DynamicRhi& rhi,
+	const ShaderParameterLayout& parameterLayout,
 	std::span<const ResolvedShader> shaders,
 	bool bAllowInputAssemblerInputLayout,
 	const wchar_t* debugName)
 {
-	return renderHardwareInterface.GetPipelineService().CreateBindingLayout(
-		RhiBindingLayoutCompileDesc{.ParameterLayout = &parameterLayout, .Shaders = shaders, .bAllowInputAssemblerInputLayout = bAllowInputAssemblerInputLayout, .DebugName = debugName});
+	return rhi.CreateBindingLayout(
+		RhiBindingLayoutDesc{.ParameterLayout = &parameterLayout, .Shaders = shaders, .bAllowInputAssemblerInputLayout = bAllowInputAssemblerInputLayout, .DebugName = debugName});
 }
