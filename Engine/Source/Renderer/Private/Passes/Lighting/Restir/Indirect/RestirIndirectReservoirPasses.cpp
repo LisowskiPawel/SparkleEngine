@@ -1,11 +1,11 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectReservoirPasses.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaderParameters.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaders.h"
-#include "Resources/FrameHistory.h"
+#include "Passes/FrameHistory.h"
 
 static void AddRestirIndirectTemporalPass(
 	FrameGraph& graph,

@@ -87,7 +87,11 @@ void RenderViewState::UpdateTemporal(RenderView& view, const RenderViewBuildRequ
 	const bool bHistoryValid = bProjectionContinuous && !IsLikelyCameraCut(m_previousPose, pose);
 
 	ViewTemporalUniformData temporal{};
-	temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(request.RenderExtent, request.FrameId);
+	// Jitter needs a temporal resolve to integrate it; without one it only shakes the image.
+	if (request.bTemporalJitter)
+	{
+		temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(request.RenderExtent, request.OutputExtent, request.FrameId);
+	}
 	temporal.PreviousJitterNdc = m_previousJitterNdc;
 	if (bHistoryValid)
 	{

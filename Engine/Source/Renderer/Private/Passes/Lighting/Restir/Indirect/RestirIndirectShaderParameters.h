@@ -2,10 +2,10 @@
 
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingCVars.h"
-#include "Frame/RenderFrame.h"
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "Passes/Lighting/Shadows/RayTracedShadowPassData.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/SceneShaderParameters.h"
 
 template <typename TParameters> void BindRestirIndirectParameters(
 	const RenderFrame& frame, TParameters& parameters, const RenderFrameGraphResources& resources)
@@ -13,6 +13,7 @@ template <typename TParameters> void BindRestirIndirectParameters(
 	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
 	parameters->GBufferWorldNormal = resources.Transient.GBuffer.WorldNormal;
 	parameters->GBufferMaterial = resources.Transient.GBuffer.Material;
+	parameters->GBufferSubsurface = resources.Transient.GBuffer.Subsurface;
 	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
 
 	BindSceneShaderParameters(frame, parameters, resources);

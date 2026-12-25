@@ -1,6 +1,6 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingPasses.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectReservoirPasses.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectResolve.h"

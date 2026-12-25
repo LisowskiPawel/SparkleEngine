@@ -1,8 +1,8 @@
 #include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstructionResources.h"
 
-#include "Frame/RenderFrameGraphFormats.h"
+#include "Passes/RenderFrameGraphFormats.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/FrameGraphTextureDesc.h"
 
@@ -22,9 +22,9 @@ void CreateRayReconstructionGuideRenderTargets(FrameGraph& graph, RenderViewport
 	guides.SpecularHitDistance = createGuide("RayReconstructionSpecularHitDistance", PixelFormat::R32_Float);
 }
 
-RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraph& graph, RenderViewportExtent renderExtent, const RenderFrameGraphResources& resources)
+RayReconstructionPassResources CreateRestirRayReconstructionResources(FrameGraph& graph, RenderViewportExtent outputExtent, const RenderFrameGraphResources& resources)
 {
-	const FrameGraphTextureDesc denoisedSceneColorDesc = FrameGraphTextureDesc::CreateColor("DenoisedSceneColor", renderExtent.Width, renderExtent.Height, RenderFrameGraphFormats::SceneColor);
+	const FrameGraphTextureDesc denoisedSceneColorDesc = FrameGraphTextureDesc::CreateColor("DenoisedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
 	const FrameGraphTextureHandle denoisedSceneColor = graph.CreateTexture(denoisedSceneColorDesc);
 
 	return RayReconstructionPassResources{

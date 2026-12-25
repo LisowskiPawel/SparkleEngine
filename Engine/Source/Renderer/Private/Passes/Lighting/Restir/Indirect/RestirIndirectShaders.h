@@ -2,16 +2,15 @@
 
 #include "ShaderData/SkySampler.h"
 
-#include "ShaderData/SkyUniformData.h"
+#include "Passes/Lighting/Sky/SkyUniformData.h"
 #include "ShaderData/SceneLightingUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewUniformData.h"
 #include "ShaderData/FrameUniformData.h"
-#include "ShaderData/MaterialShaderData.h"
-#include "ShaderParameters/ShaderParameterMacros.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "RHI/Public/Shaders/Authoring/GlobalShader.h"
-#include "RayTracing/RayTracingShaderFeatureFlags.h"
+#include "Passes/RayTracing/RayTracingShaderFeatureFlags.h"
 #include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
 
 #define RESTIR_INDIRECT_PATH_PARAMETERS() \
@@ -27,6 +26,7 @@
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldNormal) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial) \
+	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferSubsurface) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth) \
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture) \
 	SHADER_PARAMETER_STATIC_SAMPLER(SamplerLinearNoMipWrapClampClamp, kLinearSkySampler) \

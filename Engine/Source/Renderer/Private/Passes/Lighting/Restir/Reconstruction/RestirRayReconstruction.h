@@ -4,12 +4,11 @@
 
 class FrameGraph;
 class RendererImageProviderStack;
-struct RenderFrame;
 struct RenderFrameGraphResources;
+struct RenderFrameGraphSettings;
 
 FrameGraphTextureHandle AddRestirRayReconstructionPass(
 	FrameGraph& graph,
-	const RenderFrame& frame,
-	RenderViewportExtent sceneExtent,
+	const RenderFrameGraphSettings& settings,
 	RendererImageProviderStack& imageProviders,
 	const RenderFrameGraphResources& resources);

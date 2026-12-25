@@ -1,6 +1,6 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectResolve.h"
 
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaders.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectShaderParameters.h"
@@ -22,5 +22,6 @@ void AddRestirIndirectResolvePass(FrameGraph& graph, const RenderFrame& frame, R
 	parameters->IndirectSpecular = resources.Transient.Lighting.IndirectSpecular;
 	BindRestirIndirectParameters(frame, parameters, resources);
 
-	graph.Dispatch<RestirIndirectResolveCS>(parameters, ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u));
+	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	graph.Dispatch<RestirIndirectResolveCS>(parameters, groupCount);
 }

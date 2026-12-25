@@ -15,6 +15,7 @@ struct RenderViewBuildRequest final
 	RenderViewportExtent RenderExtent = {};
 	RenderViewportExtent OutputExtent = {};
 	std::uint64_t FrameId = 0u;
+	bool bTemporalJitter = false;
 };
 
 void BuildRenderView(RenderView& output, RenderViewState& state, const RenderViewBuildRequest& request) noexcept;

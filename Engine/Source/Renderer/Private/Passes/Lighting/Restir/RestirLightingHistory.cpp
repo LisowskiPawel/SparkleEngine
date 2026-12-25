@@ -1,14 +1,14 @@
 #include "Passes/Lighting/Restir/RestirLightingHistory.h"
 
 #include "Core/Public/Hash/FnvHash.h"
-#include "Frame/RenderFrame.h"
+#include "Passes/RenderFrame.h"
 #include "Passes/Lighting/Direct/DirectLightingControls.h"
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingControls.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
 #include "Providers/RendererImageProviderStack.h"
 #include "Passes/Lighting/Shadows/RayTracedShadowCVars.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingCVars.h"
-#include "Resources/FrameHistory.h"
+#include "Passes/FrameHistory.h"
 #include "Scene/Materials/MaterialEmissionControls.h"
 #include "Textures/RendererTexture.h"
 

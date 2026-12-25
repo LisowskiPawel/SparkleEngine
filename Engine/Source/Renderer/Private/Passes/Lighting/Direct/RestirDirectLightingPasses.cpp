@@ -1,13 +1,13 @@
 #include "Passes/Lighting/Direct/RestirDirectLightingPasses.h"
 
-#include "Frame/RenderFrameGraphResources.h"
+#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
 #include "Passes/Lighting/Direct/DirectLightingControls.h"
 #include "Passes/Lighting/Direct/DirectLightingShaders.h"
 #include "Passes/Lighting/LightingRenderTargets.h"
 #include "Passes/Lighting/Shadows/DirectShadowControls.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
-#include "ShaderData/SceneShaderParameters.h"
+#include "Passes/SceneShaderParameters.h"
 
 #include <array>
 
