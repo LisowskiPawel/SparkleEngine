@@ -75,7 +75,6 @@ void AddRasterizedTransparencyPass(
 	const RenderFrame& frame,
 	const GpuMeshCache& gpuMeshCache,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer,
 	FrameGraphTextureHandle sceneColor)
 {
@@ -83,7 +82,7 @@ void AddRasterizedTransparencyPass(
 	BindGBufferVertexParameters(*vertexParameters, frame, scene.Buffers);
 	auto* pixelParameters = graph.AllocParameters<RasterizedTransparencyPS>();
 	pixelParameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindPathLighting(*pixelParameters, frame, scene, emissiveTriangles);
+	BindPathLighting(*pixelParameters, frame, scene);
 
 	FrameGraphRenderTargetBindings attachments{.DepthStencil = {.Handle = gbuffer.DeviceZ}, .bHasDepthStencil = true};
 	attachments.Colors[0] = {.Handle = sceneColor};

@@ -32,18 +32,10 @@ struct GpuSceneHitGeometryBufferViews final
 	StructuredBufferView Instances;
 };
 
-struct GpuSceneEmissiveTriangleBufferViews final
-{
-	StructuredBufferView Sources;
-	StructuredBufferView Offsets;
-	std::uint32_t TriangleCount = 0u;
-};
-
 struct GpuSceneBuffers final
 {
 	GpuSceneLightBufferViews Lighting = {};
 	GpuSceneInstanceBufferViews Geometry = {};
 	StructuredBufferView Materials;
 	GpuSceneHitGeometryBufferViews RayTracing = {};
-	GpuSceneEmissiveTriangleBufferViews EmissiveTriangles = {};
 };

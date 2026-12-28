@@ -58,7 +58,7 @@ namespace AnalyticLights
 		const float3 sampledDirectionWorld = CommonSampling::SampleConeDirection(centerDirectionWorld, cosHalfAngle, sample);
 		const float3 radiance = illuminance / projectedSolidAngle;
 		const float pdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
-		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledDirectionWorld, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u, 0.0f};
+		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledDirectionWorld, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u};
 		return result;
 	}
 
@@ -95,7 +95,7 @@ namespace AnalyticLights
 		// sin^2 / (1 + cos) is 1 - cos without the cancellation a distant sphere causes.
 		const float solidAngle = TWO_PI * sinHalfAngle2 / (1.0f + cosHalfAngle);
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u, 0.0f};
+		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
 		return result;
 	}
 

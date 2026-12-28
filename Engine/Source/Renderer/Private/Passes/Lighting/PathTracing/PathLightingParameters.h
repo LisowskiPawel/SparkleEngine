@@ -29,7 +29,6 @@ BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(PathLightingParameters, , SceneLightParame
 	SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 	SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
 	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
-	SHADER_PARAMETER_BUFFER_SRV(uint32_t, EmissiveTriangleOffsets)
 	SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
 	SHADER_PARAMETER(std::uint32_t, PathBounceCount)
 	SHADER_PARAMETER(std::uint32_t, PathEvaluateDiffuse)
@@ -37,4 +36,4 @@ BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(PathLightingParameters, , SceneLightParame
 	SHADER_PARAMETER(std::uint32_t, PathTraceShadows)
 END_SHADER_PARAMETER_STRUCT()
 
-void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources, const EmissiveTriangleLightHandles& emissiveTriangles);
+void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources);

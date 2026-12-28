@@ -7,7 +7,7 @@
 #include "Passes/SceneGraphResources.h"
 #include "Scene/Materials/MaterialEmissionSettings.h"
 
-void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources, const EmissiveTriangleLightHandles& emissiveTriangles)
+void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources)
 {
 	parameters.View = frame.View.uniform;
 	parameters.ViewCamera = frame.View.cameraUniform;
@@ -25,8 +25,7 @@ void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& fra
 	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 
-	BindSceneLights(parameters, frame, sceneResources, emissiveTriangles);
-	parameters.EmissiveTriangleOffsets = scene.EmissiveTriangles.Offsets;
+	BindSceneLights(parameters, frame, sceneResources);
 	parameters.Sky = MakeSkyUniformData(frame.Scene.Sky);
 	parameters.SkyTexture = sceneResources.Sky;
 	parameters.SecondSkyTexture = sceneResources.SecondSky;

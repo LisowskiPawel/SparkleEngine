@@ -1,8 +1,9 @@
+// Evaluates the material of a ray hit from its textures.
+
 #pragma once
 
-#include "/Engine/Material/MaterialTextureTable.hlsli"
 #include "/Engine/Material/MaterialSurface.hlsli"
-#include "/Engine/Material/MaterialAlpha.hlsli"
+#include "/Engine/Material/MaterialTextureTable.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
 float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv)
@@ -12,7 +13,7 @@ float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint texture
 		return 1.0f.xxxx;
 	}
 
-	const uint textureIndex = MaterialTextures::ResolveTextureIndex(material.TextureIndices0, material.TextureIndices1, textureSlot);
+	const uint textureIndex = material.TextureIndices[textureSlot];
 	const MaterialTextureMappingData mapping = material.TextureMappings[textureSlot];
 	const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
 	return MaterialTextures::SampleBaseLevelBilinear(textureIndex, mappedUv, mapping.AddressModes);

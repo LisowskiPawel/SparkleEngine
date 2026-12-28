@@ -41,8 +41,5 @@ GpuSceneFrameGraphBuffers ImportGpuSceneBuffers(FrameGraph& graph, const GpuScen
 			{.Vertices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Vertices, "RayTracingHitVertices"),
 				.SkinInfluences = ImportGpuSceneBuffer(graph, buffers.RayTracing.SkinInfluences, "RayTracingHitSkinInfluences"),
 				.Indices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Indices, "RayTracingHitIndices"),
-				.Instances = ImportGpuSceneBuffer(graph, buffers.RayTracing.Instances, "RayTracingHitInstances")},
-		.EmissiveTriangles = {
-			.Sources = ImportGpuSceneBuffer(graph, buffers.EmissiveTriangles.Sources, "EmissiveTriangleSources"),
-			.Offsets = ImportGpuSceneBuffer(graph, buffers.EmissiveTriangles.Offsets, "EmissiveTriangleOffsets")}};
+				.Instances = ImportGpuSceneBuffer(graph, buffers.RayTracing.Instances, "RayTracingHitInstances")}};
 }

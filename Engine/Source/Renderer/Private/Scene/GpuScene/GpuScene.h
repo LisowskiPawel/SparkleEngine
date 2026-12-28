@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "Scene/GpuScene/GpuSceneEmissiveTriangleBuffers.h"
 #include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
 #include "Scene/GpuScene/GpuSceneLightBuffers.h"
 #include "Scene/GpuScene/GpuSceneRayTracingHitBuffers.h"
@@ -21,5 +20,4 @@ private:
 	GpuSceneLightBuffers m_lights;
 	GpuSceneInstanceBuffers m_instances;
 	GpuSceneRayTracingHitBuffers m_hitGeometry;
-	GpuSceneEmissiveTriangleBuffers m_emissiveTriangles;
 };

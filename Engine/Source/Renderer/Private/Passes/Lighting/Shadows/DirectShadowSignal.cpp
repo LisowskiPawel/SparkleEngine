@@ -64,7 +64,6 @@ static void BindDirectShadowSignalParameters(
 	FrameGraphTextureHandle signal,
 	const RestirReservoirTextures& lightReservoir,
 	const SceneGraphResources& sceneResources,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer)
 {
 	parameters.ShadowVisibilitySignal = signal;
@@ -77,7 +76,7 @@ static void BindDirectShadowSignalParameters(
 	parameters.ViewCamera = frame.View.cameraUniform;
 	parameters.ViewTemporal = frame.View.temporalUniform;
 
-	BindSceneLights(parameters, frame, sceneResources, emissiveTriangles);
+	BindSceneLights(parameters, frame, sceneResources);
 
 	const GpuSceneFrameGraphBuffers& scene = sceneResources.Buffers;
 	parameters.SceneTlas = sceneResources.Tlas;
@@ -102,7 +101,6 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 	const RayTracingScene& rayTracingScene,
 	const RestirReservoirTextures& lightReservoir,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer)
 {
 	const RenderViewportExtent sceneExtent = frame.View.renderExtent;
@@ -113,7 +111,7 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 	}
 
 	auto* parameters = graph.AllocParameters<DirectShadowSignalCS>();
-	BindDirectShadowSignalParameters(*parameters, frame, signal, lightReservoir, scene, emissiveTriangles, gbuffer);
+	BindDirectShadowSignalParameters(*parameters, frame, signal, lightReservoir, scene, gbuffer);
 
 	if (rayTracingScene.GetTraceMode() == RayTracingTraceMode::Inline)
 	{

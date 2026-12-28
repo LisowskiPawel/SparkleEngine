@@ -5,7 +5,6 @@
 #include "/Engine/Common/Color.hlsli"
 #include "/Engine/Common/Random.hlsli"
 #include "/Engine/Lighting/DirectLightSampling.hlsli"
-#include "/Engine/Lighting/EmissiveTriangleLayout.hlsli"
 #include "/Engine/Lighting/Sky.hlsli"
 #include "/Engine/Lighting/SurfaceLighting.hlsli"
 #include "/Engine/Passes/GBuffer/GBufferSurface.hlsli"
@@ -19,8 +18,6 @@ Texture2D SkyTexture;
 Texture2D SecondSkyTexture;
 SamplerState SamplerLinearNoMipWrapClampClamp;
 RaytracingAccelerationStructure SceneTlas;
-// The first emissive triangle of each instance, or NoEmissiveTriangle.
-StructuredBuffer<uint> EmissiveTriangleOffsets;
 
 namespace PathLighting
 {
@@ -99,18 +96,6 @@ namespace PathLighting
 		return !surface.Material.bRefractive || surface.Interior.IsEmpty();
 	}
 
-	// How many emissive triangles the surface that a bounce reached draws. Its scattered ray must weigh the emission it finds
-	// by the same count. The last surface scatters no ray that could carry the other share, so it draws none
-	// (PBRT-v4, section 13.4, stops at the depth limit before it samples lights).
-	uint GetTriangleCandidateCount(uint bounceIndex)
-	{
-		if (bounceIndex == StartingSurface)
-		{
-			return EmissiveTriangleLights::PrimaryCandidateCount;
-		}
-		return bounceIndex + 1u < PathBounceCount ? EmissiveTriangleLights::PathCandidateCount : 0u;
-	}
-
 	// Direct light at a surface: the candidates are resampled by the light they would add without shadows, and one shadow
 	// ray tests the chosen one (Talbot et al. 2005, "Importance Resampling for Global Illumination").
 	float3 SampleDirectLighting(PathSurface surface, Seed seed, uint bounceIndex)
@@ -123,15 +108,14 @@ namespace PathLighting
 		LightSampling::DirectLightSample chosenSample = (LightSampling::DirectLightSample) 0;
 		float3 chosenReflection = 0.0f.xxx;
 		float weightSum = 0.0f;
-		const uint triangleCandidateCount = GetTriangleCandidateCount(bounceIndex);
-		const uint candidateCount = DirectLightSampling::GetCandidateCount(triangleCandidateCount);
+		const uint candidateCount = DirectLightSampling::GetCandidateCount();
 
 		[loop]
 		for (uint candidateIndex = 0u; candidateIndex < candidateCount; ++candidateIndex)
 		{
 			const LightSamples random = GenerateLightSamples(seed, bounceIndex, candidateIndex);
-			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, triangleCandidateCount, random.Candidate);
-			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleDirectLight(candidate.Light, triangleCandidateCount, surface.PositionWorld, random.Shape);
+			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, random.Candidate);
+			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleLight(candidate.Light, surface.PositionWorld, random.Shape);
 			const SurfaceBsdf::Lobes lobes = SurfaceLighting::EvaluateDirectLightSample(surface, sample, 1.0f.xxx);
 			const float3 reflection = (lobes.Diffuse + lobes.Specular + lobes.Subsurface) * candidate.InverseProbability;
 			const float weight = CommonColor::LuminanceRec709(reflection);
@@ -148,22 +132,6 @@ namespace PathLighting
 		const float3 shadowOffset = litSideNormalWorld * surface.PositionError;
 		const float3 visibility = bTraceShadow ? TraceDirectLightVisibility(SceneTlas, surface.PositionWorld, shadowOffset, chosenSample, surface.Interior) : 1.0f.xxx;
 		return chosenReflection * weightSum * visibility;
-	}
-
-	// Share of the emission that a scattered ray carries from the triangle it hit: what the light samples of the surface
-	// it started from leave over (SurfaceLighting::LightSampleShare), or all where they cannot reach it.
-	float EmissionShare(PathSurface surface, SurfaceBsdf::DirectionSample scatter, SolidTransport::Segment segment, uint triangleCandidateCount)
-	{
-		const uint firstTriangle = EmissiveTriangleOffsets[segment.Hit.GpuSceneSlot];
-		const bool bSampledAsLight = firstTriangle != NoEmissiveTriangle && ConnectsToLights(surface);
-		if (!bSampledAsLight || scatter.PdfW <= 0.0f)
-		{
-			return 1.0f;
-		}
-
-		const uint triangleIndex = firstTriangle + segment.Hit.PrimitiveIndex;
-		const float lightPdfW = float(triangleCandidateCount) * EmissiveTriangleLights::HitPdfW(triangleIndex, scatter.DirectionWorld, segment.Distance);
-		return scatter.PdfW / (scatter.PdfW + lightPdfW);
 	}
 
 	struct Result
@@ -258,9 +226,7 @@ namespace PathLighting
 				interior,
 				segment.InteriorBehind,
 				bBlendedOverBackground};
-			const uint previousBounce = bPrimaryBounce ? StartingSurface : bounceIndex - 1u;
-			const uint triangleCandidateCount = GetTriangleCandidateCount(previousBounce);
-			const float3 emission = hit.Surface.Material.Opacity * hit.Surface.Emissive * EmissionShare(surface, scatter, segment, triangleCandidateCount);
+			const float3 emission = hit.Surface.Material.Opacity * hit.Surface.Emissive;
 			const float3 hitRadiance = emission + SampleDirectLighting(hitSurface, seed, bounceIndex);
 			result.DiffuseContribution += diffuseThroughput * hitRadiance;
 			result.SpecularContribution += specularThroughput * hitRadiance;

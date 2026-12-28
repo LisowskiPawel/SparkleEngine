@@ -27,7 +27,6 @@ FrameGraphTextureHandle AddTransparencyPass(
 	const RenderFrame& frame,
 	const GpuMeshCache& gpuMeshCache,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer,
 	FrameGraphTextureHandle sceneColor)
 {
@@ -39,9 +38,9 @@ FrameGraphTextureHandle AddTransparencyPass(
 	const FrameGraphTextureHandle opaqueSceneColor = AddOpaqueSceneColorCopyPass(graph, frame.View.renderExtent, sceneColor);
 	if (CVarGBufferAlgorithm.Get() == GBufferAlgorithm::RayTracing)
 	{
-		AddRayTracedTransparencyPass(graph, frame, scene, emissiveTriangles, gbuffer, sceneColor);
+		AddRayTracedTransparencyPass(graph, frame, scene, gbuffer, sceneColor);
 		return opaqueSceneColor;
 	}
-	AddRasterizedTransparencyPass(graph, frame, gpuMeshCache, scene, emissiveTriangles, gbuffer, sceneColor);
+	AddRasterizedTransparencyPass(graph, frame, gpuMeshCache, scene, gbuffer, sceneColor);
 	return opaqueSceneColor;
 }

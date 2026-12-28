@@ -28,7 +28,6 @@ void AddRayTracedTransparencyPass(
 	FrameGraph& graph,
 	const RenderFrame& frame,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer,
 	FrameGraphTextureHandle sceneColor)
 {
@@ -36,7 +35,7 @@ void AddRayTracedTransparencyPass(
 	parameters->SceneColor = sceneColor;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 	parameters->SceneDepth = gbuffer.SceneDepth;
-	BindPathLighting(*parameters, frame, scene, emissiveTriangles);
+	BindPathLighting(*parameters, frame, scene);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
 	graph.Dispatch<RayTracedTransparencyCS>(parameters, groupCount);

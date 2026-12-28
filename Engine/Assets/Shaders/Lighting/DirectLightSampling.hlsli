@@ -3,7 +3,6 @@
 #pragma once
 
 #include "/Engine/Lighting/AnalyticLights.hlsli"
-#include "/Engine/Lighting/EmissiveTriangleLights.hlsli"
 #include "/Engine/Resources/SceneLightingUniformData.hlsli"
 
 namespace DirectLightSampling
@@ -17,8 +16,8 @@ namespace DirectLightSampling
 	// The counts are listed in the order of the LightSampling light types.
 	uint GetLightCount(uint type)
 	{
-		const uint counts[5] = {SceneLighting.DirectionalLightCount, SceneLighting.PointLightCount, SceneLighting.SpotLightCount, SceneLighting.RectLightCount, SceneLighting.EmissiveTriangleCount};
-		return type <= LightSampling::LightTypeEmissiveTriangle ? counts[type] : 0u;
+		const uint counts[4] = {SceneLighting.DirectionalLightCount, SceneLighting.PointLightCount, SceneLighting.SpotLightCount, SceneLighting.RectLightCount};
+		return type <= LightSampling::LightTypeRect ? counts[type] : 0u;
 	}
 
 	// A light offered to resampling, with the inverse of the probability it had of being offered.
@@ -36,15 +35,9 @@ namespace DirectLightSampling
 		return SceneLighting.PointLightCount + SceneLighting.SpotLightCount + SceneLighting.RectLightCount;
 	}
 
-	// Directional and local lights come first, then the emissive triangles.
-	uint GetAnalyticCandidateCount()
+	uint GetCandidateCount()
 	{
 		return SceneLighting.DirectionalLightCount + min(GetLocalLightCount(), MaximumLocalCandidateCount);
-	}
-
-	uint GetCandidateCount(uint triangleCandidateCount)
-	{
-		return GetAnalyticCandidateCount() + (SceneLighting.EmissiveTriangleCount > 0u ? triangleCandidateCount : 0u);
 	}
 
 	LightId GetLocalLight(uint index)
@@ -58,31 +51,15 @@ namespace DirectLightSampling
 		return light;
 	}
 
-	// Each candidate draws from its own equal share of the total power.
-	Candidate SampleEmissiveTriangle(uint stratum, uint triangleCandidateCount, float random)
-	{
-		const float candidateCount = float(triangleCandidateCount);
-		const uint triangleIndex = EmissiveTriangleLights::SelectTriangle((float(stratum) + random) / candidateCount);
-		const float expectedCount = candidateCount * EmissiveTriangleLights::SelectionProbability(triangleIndex);
-		const Candidate candidate = {{LightSampling::LightTypeEmissiveTriangle, triangleIndex}, expectedCount > 0.0f ? rcp(expectedCount) : 0.0f};
-		return candidate;
-	}
-
 	// Directional lights reach every surface, so each is always offered. The analytic local lights are split into equal
 	// strata that offer one light each. Keeping the kinds apart follows RTXDI, which samples infinite and local lights
 	// separately.
-	Candidate SampleCandidate(uint candidateIndex, uint triangleCandidateCount, float random)
+	Candidate SampleCandidate(uint candidateIndex, float random)
 	{
 		if (candidateIndex < SceneLighting.DirectionalLightCount)
 		{
 			const Candidate directional = {{LightSampling::LightTypeDirectional, candidateIndex}, 1.0f};
 			return directional;
-		}
-
-		const uint analyticCandidateCount = GetAnalyticCandidateCount();
-		if (candidateIndex >= analyticCandidateCount)
-		{
-			return SampleEmissiveTriangle(candidateIndex - analyticCandidateCount, triangleCandidateCount, random);
 		}
 
 		const uint localLightCount = GetLocalLightCount();
@@ -105,19 +82,9 @@ namespace DirectLightSampling
 				return AnalyticLights::SampleSpotLight(positionWorld, light.Index, shapeSample);
 			case LightSampling::LightTypeRect:
 				return AnalyticLights::SampleRectLight(positionWorld, light.Index, shapeSample);
-			case LightSampling::LightTypeEmissiveTriangle:
-				return EmissiveTriangleLights::SamplePoint(positionWorld, light.Index, shapeSample);
 			default:
 				return (LightSampling::DirectLightSample) 0;
 		}
-	}
-
-	// The sample as one of the candidates of a surface: together they compete with the ray it scatters.
-	LightSampling::DirectLightSample SampleDirectLight(LightId light, uint triangleCandidateCount, float3 positionWorld, float2 shapeSample)
-	{
-		LightSampling::DirectLightSample sample = SampleLight(light, positionWorld, shapeSample);
-		sample.CompetingPdfW *= float(triangleCandidateCount);
-		return sample;
 	}
 
 	// A reservoir stores the light and the random point on it, so any surface can re-evaluate the same sample.
@@ -138,9 +105,8 @@ namespace DirectLightSampling
 		}
 		if (bPreviousFrame)
 		{
-			const bool bTriangle = light.Type == LightSampling::LightTypeEmissiveTriangle;
-			light.Index = bTriangle ? EmissiveTriangleLights::GetPreviousTriangleIndex(light.Index) : light.Index + lightCount;
+			light.Index += lightCount;
 		}
-		return SampleDirectLight(light, EmissiveTriangleLights::PrimaryCandidateCount, positionWorld, packedSample.zw);
+		return SampleLight(light, positionWorld, packedSample.zw);
 	}
 }

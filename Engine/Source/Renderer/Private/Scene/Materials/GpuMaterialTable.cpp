@@ -208,12 +208,6 @@ static std::uint32_t ResolveNestedPriority(const MaterialProperties& properties)
 	return properties.nestedPriority == 0u ? highestPriority : properties.nestedPriority;
 }
 
-static bool IsEmissive(const MaterialProperties& properties) noexcept
-{
-	const DirectX::XMFLOAT3& emissive = properties.emissiveColor;
-	return emissive.x > 0.0f || emissive.y > 0.0f || emissive.z > 0.0f;
-}
-
 static std::uint32_t ResolveMaterialFlags(const MaterialProperties& properties) noexcept
 {
 	const std::uint32_t doubleSidedFlag = IsDoubleSided(properties) ? MaterialShaderFlags::DoubleSided : 0u;
@@ -271,7 +265,6 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 			{.alphaMode = properties.alphaMode,
 				.transparency = ResolveTransparency(properties),
 				.bDoubleSided = IsDoubleSided(properties),
-				.bEmissive = IsEmissive(properties),
 				.rasterTextureTable = rasterTextureTable->GetTableBinding()});
 		m_rasterTextureTables.push_back(std::move(rasterTextureTable));
 	}

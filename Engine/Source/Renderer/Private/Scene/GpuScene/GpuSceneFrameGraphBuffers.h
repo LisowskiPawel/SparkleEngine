@@ -31,19 +31,12 @@ struct GpuSceneHitGeometryBufferHandles final
 	FrameGraphBufferHandle Instances = {};
 };
 
-struct GpuSceneEmissiveTriangleBufferHandles final
-{
-	FrameGraphBufferHandle Sources = {};
-	FrameGraphBufferHandle Offsets = {};
-};
-
 struct GpuSceneFrameGraphBuffers final
 {
 	GpuSceneLightBufferHandles Lighting = {};
 	GpuSceneInstanceBufferHandles Geometry = {};
 	FrameGraphBufferHandle Materials = {};
 	GpuSceneHitGeometryBufferHandles RayTracing = {};
-	GpuSceneEmissiveTriangleBufferHandles EmissiveTriangles = {};
 };
 
 GpuSceneFrameGraphBuffers ImportGpuSceneBuffers(FrameGraph& graph, const GpuSceneBuffers& buffers);

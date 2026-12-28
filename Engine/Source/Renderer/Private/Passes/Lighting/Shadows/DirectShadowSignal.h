@@ -6,7 +6,6 @@
 
 class FrameGraph;
 class RayTracingScene;
-struct EmissiveTriangleLightHandles;
 struct GBufferTextures;
 struct RenderFrame;
 struct RestirReservoirTextures;
@@ -18,5 +17,4 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 	const RayTracingScene& rayTracingScene,
 	const RestirReservoirTextures& lightReservoir,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer);

@@ -1,8 +1,9 @@
+// A hit triangle with its vertices skinned, and the position and shading normal interpolated across it.
+
 #pragma once
 
-#include "/Engine/Resources/MeshInstanceShaderData.hlsli"
-#include "/Engine/Geometry/Basis.hlsli"
 #include "/Engine/Geometry/Skinning.hlsli"
+#include "/Engine/Geometry/TangentFrame.hlsli"
 #include "/Engine/RayTracing/RayTracingHitData.hlsli"
 
 struct RayTracingEvaluatedTriangle
@@ -37,12 +38,12 @@ float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle hitTriangle, fl
 }
 
 float3 EvaluateRayTracingShadingNormal(
-    RayTracingHitTriangle hitTriangle,
-    RayTracingEvaluatedTriangle evaluatedTriangle,
-    MeshInstanceData mesh,
-    float3 outwardGeometricNormal,
-    float3 normalTangent,
-    out float3 tangentWorld)
+	RayTracingHitTriangle hitTriangle,
+	RayTracingEvaluatedTriangle evaluatedTriangle,
+	MeshInstanceData mesh,
+	float3 outwardGeometricNormal,
+	float3 normalTangent,
+	out float3 tangentWorld)
 {
 	const float3 weights = hitTriangle.BarycentricWeights;
 	const float3 localNormal = mul(weights, float3x3(evaluatedTriangle.V0.Normal, evaluatedTriangle.V1.Normal, evaluatedTriangle.V2.Normal));
@@ -50,7 +51,7 @@ float3 EvaluateRayTracingShadingNormal(
 	const float tangentSign = dot(weights, float3(hitTriangle.Vertices[0].Tangent.w, hitTriangle.Vertices[1].Tangent.w, hitTriangle.Vertices[2].Tangent.w));
 
 	const float3 transformedNormal = normalize(mul((float3x3) mesh.WorldInverseMatrix, localNormal));
-	const float3 vertexNormal = dot(transformedNormal, outwardGeometricNormal) < 0.0f ? -transformedNormal : transformedNormal;
+	const float3 vertexNormal = AlignToGeometricNormal(transformedNormal, outwardGeometricNormal);
 	tangentWorld = OrthonormalizeTangent(normalize(mul(localTangent, (float3x3) mesh.WorldMatrix)), vertexNormal);
-	return TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, tangentSign);
+	return TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, TransformTangentSign(tangentSign, mesh));
 }

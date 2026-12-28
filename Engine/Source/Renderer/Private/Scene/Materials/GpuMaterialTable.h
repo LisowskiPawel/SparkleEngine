@@ -31,7 +31,6 @@ struct RenderMaterial final
 	AlphaMode alphaMode = AlphaMode::Opaque;
 	MaterialTransparency transparency = MaterialTransparency::Opaque;
 	bool bDoubleSided = false;
-	bool bEmissive = false;
 	RhiDescriptorTableHandle rasterTextureTable = {};
 };
 

@@ -6,7 +6,6 @@
 
 class FrameGraph;
 class GpuMeshCache;
-struct EmissiveTriangleLightHandles;
 struct GBufferTextures;
 struct RenderFrame;
 struct SceneGraphResources;
@@ -16,6 +15,5 @@ void AddRasterizedTransparencyPass(
 	const RenderFrame& frame,
 	const GpuMeshCache& gpuMeshCache,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer,
 	FrameGraphTextureHandle sceneColor);

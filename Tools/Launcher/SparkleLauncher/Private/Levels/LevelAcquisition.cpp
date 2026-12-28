@@ -74,14 +74,14 @@ static void AcquirePack(const std::filesystem::path& workspace, const ProjectAss
 	RunStep(process, "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.", "Asset pack acquisition failed.");
 }
 
-static void PreparePack(const std::filesystem::path& workspace, const ProjectAssetPack& pack, std::stop_token stop)
+static void PrepareScene(const std::filesystem::path& workspace, const ProjectLevelCatalogEntry& level, std::stop_token stop)
 {
 	const QString python = QStandardPaths::findExecutable("python");
 	Process::ChildProcessRequest process;
 	process.WorkingDirectory = workspace;
 	process.ExecutablePath = python.isEmpty() ? L"python.exe" : python.toStdWString();
 	process.Cancellation = stop;
-	process.Arguments = {"-m", pack.prepareModule};
+	process.Arguments = {"-m", level.prepareModule};
 	RunStep(process, "Install Python 3 to prepare this scene.", "Scene preparation failed.");
 }
 
@@ -95,14 +95,13 @@ void SyncLevel(const std::filesystem::path& workspace, const std::string& levelI
 	const std::filesystem::path showcase = SparkleTools::ShowcaseDirectory(workspace);
 	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(showcase);
 	const ProjectLevelCatalogEntry& level = catalog.GetLevel(levelId);
-	const ProjectAssetPack* joined = catalog.FindPackToPrepare(level);
 	for (const ProjectAssetPack* pack : catalog.FindPacksToAcquire(level))
 	{
 		AcquirePack(workspace, *pack, stop);
 	}
-	if (joined && !stop.stop_requested())
+	if (level.NeedsPreparation() && !stop.stop_requested())
 	{
-		PreparePack(workspace, *joined, stop);
+		PrepareScene(workspace, level, stop);
 	}
 	if (!stop.stop_requested())
 	{

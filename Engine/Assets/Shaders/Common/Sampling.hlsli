@@ -1,3 +1,5 @@
+// Maps uniform random points to directions and positions with a known density.
+
 #pragma once
 
 #include "/Engine/Common/Constants.hlsli"
@@ -5,31 +7,20 @@
 
 namespace CommonSampling
 {
-	// Rows are tangent, bitangent and normal, so mul(local, basis) rotates a local vector into the frame.
-	float3x3 BuildOrthonormalBasis(float3 normal)
-	{
-		const float3 axis = SafeNormalize(normal);
-		const float signValue = axis.z >= 0.0f ? 1.0f : -1.0f;
-		const float basisA = -1.0f / (signValue + axis.z);
-		const float basisB = axis.x * axis.y * basisA;
-
-		const float3 tangent = float3(1.0f + signValue * axis.x * axis.x * basisA, signValue * basisB, -signValue * axis.x);
-		const float3 bitangent = float3(basisB, signValue + axis.y * axis.y * basisA, -axis.y);
-		return float3x3(tangent, bitangent, axis);
-	}
-
 	float3 SphericalDirection(float cosTheta, float phi)
 	{
 		const float sinTheta = sqrt(saturate(1.0f - cosTheta * cosTheta));
 		return float3(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
 	}
 
+	// Uniform over the cone's solid angle, density 1 / (2 pi (1 - cosHalfAngle)) (PBRT-v4 A.5.4).
 	float3 SampleConeDirection(float3 axis, float cosHalfAngle, float2 sample)
 	{
 		const float3 localDirection = SphericalDirection(lerp(1.0f, cosHalfAngle, sample.x), TWO_PI * sample.y);
 		return normalize(mul(localDirection, BuildOrthonormalBasis(axis)));
 	}
 
+	// Uniform over the disk's area (PBRT-v4 A.5.1, polar mapping).
 	float3 SampleDiskPoint(float3 center, float3 normal, float radius, float2 sample)
 	{
 		const float phi = TWO_PI * sample.y;
@@ -37,6 +28,7 @@ namespace CommonSampling
 		return center + mul(localPoint, BuildOrthonormalBasis(normal));
 	}
 
+	// Density cosTheta / pi (PBRT-v4 A.5.3).
 	float3 SampleCosineHemisphereDirection(float3 normal, float2 sample)
 	{
 		const float3 localDirection = SphericalDirection(sqrt(saturate(1.0f - sample.y)), TWO_PI * sample.x);
