@@ -1,10 +1,12 @@
+// Turns the reflection of cooked shaders into the binding layout that their pipeline needs.
+
 #include "Bindings/RhiShaderBindingReflection.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterDesc.h"
 
 #include <cassert>
 #include <format>
@@ -99,13 +101,12 @@ static std::optional<RhiBindingType> ResolveCompiledBindingType(ShaderParameterS
 
 std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayoutDesc& desc, std::size_t maximumLocationsPerParameter)
 {
-	assert(desc.ParameterLayout != nullptr && !desc.Shaders.empty());
-	const auto& parameters = desc.ParameterLayout->GetParameters();
+	assert(!desc.Shaders.empty());
 	std::vector<RhiBindingLayoutItem> bindings;
-	bindings.reserve(parameters.size());
+	bindings.reserve(desc.Parameters.size());
 	std::vector<RhiReflectedBindingLocation> locations;
 	locations.reserve(desc.Shaders.size());
-	for (const auto& parameter : parameters)
+	for (const ShaderParameterDesc& parameter : desc.Parameters)
 	{
 		const auto type = ResolveCompiledBindingType(parameter.Kind);
 		if (!type)
@@ -135,16 +136,14 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 		for (const RhiReflectedBindingLocation& location : locations)
 		{
 			bindings.push_back(
-				{
-					.Name = parameter.Name,
+				{.Name = parameter.Name,
 					.Type = *type,
 					.SemanticKind = parameter.Kind,
 					.BindingIndex = static_cast<std::uint32_t>(bindings.size()),
 					.BindingPoint = location.BindingPoint,
 					.VisibilityMask = location.VisibilityMask,
 					.DescriptorCount = descriptorCount,
-					.Sampler = parameter.Sampler
-				});
+					.Sampler = parameter.Sampler});
 		}
 	}
 	return bindings;

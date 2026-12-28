@@ -1,3 +1,5 @@
+// Decides when a released GPU resource may be destroyed: after recording has let go of it and its last submission has completed.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiQueue.h"
@@ -8,35 +10,20 @@
 class RhiRecordingResourceLifetime final
 {
 public:
-	void SetParent(RhiRecordingResourceLifetime& parent) noexcept
-	{
-		m_parent = &parent;
-	}
-
-	RhiRecordingResourceLifetime* Retain() noexcept
-	{
-		if (m_parent != nullptr)
-		{
-			m_parent->Retain();
-		}
-		m_recordingReferences.fetch_add(1, std::memory_order_relaxed);
-		return this;
-	}
+	void Retain() noexcept { m_recordingReferences.fetch_add(1, std::memory_order_relaxed); }
 
 	void Release(RhiSubmissionToken submission = {}) noexcept
 	{
-		// Workers can release read views without a submission. Queue owners publish submitted use.
+		// Workers can release snapshots without a submission. Queue owners record submitted use.
 		if (submission.Value != 0)
 		{
 			m_lastUse.MarkUsed(submission);
 		}
-		if (m_parent != nullptr)
-		{
-			m_parent->Release(submission);
-		}
-		const auto previous = m_recordingReferences.fetch_sub(1, std::memory_order_release);
+		[[maybe_unused]] const auto previous = m_recordingReferences.fetch_sub(1, std::memory_order_release);
 		assert(previous != 0);
 	}
+
+	void MarkUsed(RhiSubmissionToken submission) noexcept { m_lastUse.MarkUsed(submission); }
 
 	bool CanRetire(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept
 	{
@@ -44,7 +31,6 @@ public:
 	}
 
 private:
-	RhiRecordingResourceLifetime* m_parent = nullptr;
 	RhiSubmissionState m_lastUse;
 	std::atomic<std::uint32_t> m_recordingReferences = 0;
 };

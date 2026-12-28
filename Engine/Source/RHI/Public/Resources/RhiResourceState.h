@@ -1,3 +1,5 @@
+// Names the ways a GPU resource can be used, which barriers move it between.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -14,7 +16,7 @@ enum class RhiResourceState : std::uint8_t
 	ShaderResource,
 	UnorderedAccess,
 	RayTracingAccelerationStructure,
-	RhiRayTracingShaderTable,
+	RayTracingShaderTable,
 	CopySource,
 	CopyDest,
 	Present,

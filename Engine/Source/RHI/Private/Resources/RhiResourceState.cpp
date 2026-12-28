@@ -1,3 +1,5 @@
+// Names the ways a GPU resource can be used, which barriers move it between.
+
 #include "RHI/Public/Resources/RhiResourceState.h"
 
 const char* ResourceStateToString(RhiResourceState state) noexcept
@@ -20,8 +22,8 @@ const char* ResourceStateToString(RhiResourceState state) noexcept
 			return "UnorderedAccess";
 		case RhiResourceState::RayTracingAccelerationStructure:
 			return "RayTracingAccelerationStructure";
-		case RhiResourceState::RhiRayTracingShaderTable:
-			return "RhiRayTracingShaderTable";
+		case RhiResourceState::RayTracingShaderTable:
+			return "RayTracingShaderTable";
 		case RhiResourceState::CopySource:
 			return "CopySource";
 		case RhiResourceState::CopyDest:

@@ -1,15 +1,22 @@
+// Describes how a shader or an attachment sees a part of a resource.
+
 #pragma once
 
-#include "RHI/Public/Core/RhiGenerationalHandle.h"
 #include "RHI/Public/RHIAPI.h"
 #include "RHI/Public/Formats/PixelFormat.h"
+#include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "RHI/Public/Resources/TextureTypes.h"
 
 #include <cstdint>
 
-struct RhiResourceViewHandleTag;
-using RhiResourceViewHandle = RhiGenerationalHandle<RhiResourceViewHandleTag>;
+struct RhiResourceViewHandle
+{
+	std::uint32_t Value = 0;
+
+	constexpr explicit operator bool() const noexcept { return Value != 0; }
+
+	constexpr bool operator==(const RhiResourceViewHandle&) const noexcept = default;
+};
 
 enum class RhiResourceViewKind : std::uint8_t
 {

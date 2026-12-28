@@ -1,17 +1,25 @@
+// Describes ray-tracing pipelines and owns the shader tables that name their entry points for a dispatch.
+
 #pragma once
 
 #include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
+#include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/RHIAPI.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+class GpuMemoryAllocator;
 class RhiBindingLayout;
+struct GpuAllocationRecord;
 struct ResolvedShader;
+struct RhiRayTracingCapabilities;
 
 struct RhiRayTracingShaderExportDesc final
 {
@@ -47,7 +55,7 @@ public:
 		ShaderStage Stage = ShaderStage::Count;
 	};
 
-	explicit RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& desc);
+	RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& desc, const RhiRayTracingCapabilities& capabilities);
 	virtual ~RhiRayTracingPipeline() noexcept;
 	RhiRayTracingPipeline(const RhiRayTracingPipeline&) = delete;
 	RhiRayTracingPipeline& operator=(const RhiRayTracingPipeline&) = delete;
@@ -57,6 +65,8 @@ public:
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
 	const RecordContract* FindRecordContract(std::string_view exportName) const noexcept;
+	// The bytes that name a shader or hit group in a shader table; empty when the pipeline has no such export.
+	virtual std::span<const std::byte> FindShaderIdentifier(std::string_view exportName) const noexcept = 0;
 
 private:
 	std::uint64_t m_generation = 0;
@@ -88,30 +98,29 @@ struct RhiRayTracingShaderTableRegions final
 	RhiRayTracingShaderTableRegion HitGroup;
 };
 
-class SPARKLE_RHI_API RhiRayTracingShaderTable
+class SPARKLE_RHI_API RhiRayTracingShaderTable final
 {
 public:
 	// The pipeline must outlive its shader tables and pending dispatches.
-	explicit RhiRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc);
-	virtual ~RhiRayTracingShaderTable() noexcept;
+	RhiRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc, const RhiRayTracingCapabilities& capabilities, GpuMemoryAllocator& memoryAllocator);
+	~RhiRayTracingShaderTable() noexcept;
 	RhiRayTracingShaderTable(const RhiRayTracingShaderTable&) = delete;
 	RhiRayTracingShaderTable& operator=(const RhiRayTracingShaderTable&) = delete;
 	RhiRayTracingShaderTable(RhiRayTracingShaderTable&&) = delete;
 	RhiRayTracingShaderTable& operator=(RhiRayTracingShaderTable&&) = delete;
 
 	const RhiRayTracingPipeline& GetPipeline() const noexcept { return *m_pipeline; }
-	const RhiRayTracingShaderTableRegions& GetRegions() const noexcept { return m_regions; }
-	std::uint64_t GetSizeInBytes() const noexcept { return m_sizeInBytes; }
-	virtual RhiResourceHandle GetResource() const noexcept = 0;
 
-protected:
-	void SetLayout(const RhiRayTracingShaderTableRegions& regions, std::uint64_t sizeInBytes) noexcept
-	{
-		m_regions = regions;
-		m_sizeInBytes = sizeInBytes;
-	}
+	const RhiRayTracingShaderTableRegions& GetRegions() const noexcept { return m_regions; }
+
+	std::uint64_t GetSizeInBytes() const noexcept { return m_sizeInBytes; }
+
+	RhiResourceHandle GetResource() const noexcept;
+	RhiGpuVirtualAddress GetGpuAddress() const noexcept;
 
 private:
+	GpuMemoryAllocator& m_memoryAllocator;
+	std::unique_ptr<GpuAllocationRecord> m_buffer;
 	RhiRayTracingShaderTableRegions m_regions;
 	std::uint64_t m_sizeInBytes = 0;
 	const RhiRayTracingPipeline* m_pipeline;

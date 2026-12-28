@@ -1,9 +1,10 @@
+// Describes GPU textures and buffers and the memory they live in.
+
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "RHI/Public/Resources/TextureTypes.h"
 
 #include <array>
 #include <cstdint>
@@ -20,7 +21,6 @@ enum class RhiPrimitiveTopology : std::uint8_t
 
 enum class RhiIndexFormat : std::uint8_t
 {
-	UInt16 = 0,
 	UInt32 = 1,
 };
 
@@ -30,6 +30,21 @@ enum class RhiBufferKind : std::uint8_t
 	Vertex,
 	Index,
 	Structured,
+};
+
+enum class RhiTextureDimension : std::uint8_t
+{
+	Texture2D = 0,
+	TextureCube = 1,
+};
+
+enum class RhiMemoryResidencyClass : std::uint8_t
+{
+	DeviceLocal,
+	// Memory that nothing else shares, for resources that a resize replaces: in a shared block each would leave a hole.
+	DeviceLocalDedicated,
+	HostUpload,
+	HostReadback,
 };
 
 struct RhiVertexBufferView
@@ -64,12 +79,37 @@ struct RhiRect
 	std::int32_t Bottom = 0;
 };
 
-enum class RhiTransientAllocationPool : std::uint8_t
+enum class RhiClearValueType : std::uint8_t
 {
-	Texture = 0,
-	RenderTargetTexture = 1,
-	DepthStencilTexture = 2,
-	Buffer = 3,
+	None,
+	Color,
+	DepthStencil
+};
+
+struct RhiOptimizedClearValue
+{
+	RhiClearValueType ValueType = RhiClearValueType::None;
+	PixelFormat Format = PixelFormat::Unknown;
+	std::array<float, RhiClearColorComponentCount> Color = {0.0f, 0.0f, 0.0f, 1.0f};
+	float Depth = 1.0f;
+
+	constexpr bool operator==(const RhiOptimizedClearValue& other) const noexcept
+	{
+		if (ValueType != other.ValueType || Format != other.Format)
+		{
+			return false;
+		}
+		switch (ValueType)
+		{
+			case RhiClearValueType::None:
+				return true;
+			case RhiClearValueType::Color:
+				return Color == other.Color;
+			case RhiClearValueType::DepthStencil:
+				return Depth == other.Depth;
+		}
+		return false;
+	}
 };
 
 struct RhiTextureResourceDesc
@@ -84,6 +124,8 @@ struct RhiTextureResourceDesc
 	bool bAllowRenderTarget = false;
 	bool bAllowDepthStencil = false;
 	bool bAllowUnorderedAccess = false;
+	// The color or depth that a render target is cleared to, which lets the hardware clear it faster.
+	RhiOptimizedClearValue ClearValue = {};
 	bool operator==(const RhiTextureResourceDesc&) const = default;
 };
 
@@ -95,57 +137,4 @@ struct RhiBufferResourceDesc
 	bool bAllowUnorderedAccess = false;
 	bool bAllowRayTracingBuildInput = false;
 	bool operator==(const RhiBufferResourceDesc&) const = default;
-};
-
-struct RhiResourceAllocationInfo
-{
-	std::uint64_t SizeInBytes = 0;
-	std::uint64_t Alignment = 0;
-};
-
-struct RhiOptimizedClearValue
-{
-	enum class Type : std::uint8_t
-	{
-		None = 0,
-		Color = 1,
-		DepthStencil = 2,
-	};
-
-	Type ValueType = Type::None;
-	PixelFormat Format = PixelFormat::Unknown;
-	std::array<float, RhiClearColorComponentCount> Color = {0.0f, 0.0f, 0.0f, 1.0f};
-	float Depth = 1.0f;
-	std::uint8_t Stencil = 0;
-
-	constexpr bool operator==(const RhiOptimizedClearValue& other) const noexcept
-	{
-		if (ValueType != other.ValueType || Format != other.Format)
-		{
-			return false;
-		}
-		switch (ValueType)
-		{
-			case Type::None:
-				return true;
-			case Type::Color:
-				return Color == other.Color;
-			case Type::DepthStencil:
-				return Depth == other.Depth && Stencil == other.Stencil;
-		}
-		return false;
-	}
-};
-
-struct RhiTransientTextureAllocationDesc
-{
-	RhiTextureResourceDesc ResourceDesc = {};
-	RhiOptimizedClearValue ClearValue = {};
-	RhiResourceState InitialState = RhiResourceState::Common;
-};
-
-struct RhiTransientBufferAllocationDesc
-{
-	RhiBufferResourceDesc ResourceDesc = {};
-	RhiResourceState InitialState = RhiResourceState::Common;
 };

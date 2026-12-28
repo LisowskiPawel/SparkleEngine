@@ -1,0 +1,55 @@
+// Settings that control how finished frames reach the screen.
+
+#include "Presentation/RhiPresentationSettings.h"
+
+#include "Core/Public/Diagnostics/Logger.h"
+#include "Core/Public/Diagnostics/Verify.h"
+#include "RHI/Public/Core/RhiCapabilities.h"
+#include "RHI/Public/Device/RhiDeviceDesc.h"
+
+#include <format>
+#include <string>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_presentationSettingsLogger, "RHI.Presentation");
+
+// A DXGI flip-model swap chain needs at least two buffers.
+static constexpr std::uint32_t kMinBackBufferCount = 2u;
+static constexpr std::uint32_t kMaxBackBufferCount = 3u;
+
+ConsoleVariable<bool> CVarVSync("r.VSync", true, "Enable vertical sync during swap chain present.", ConsoleVariableScope::UserSetting);
+
+ConsoleVariable<std::uint32_t> CVarBackBufferCount("r.BackBufferCount", 3u, "Swap chain image count. Supported values are 2 and 3; recreate the renderer to apply.");
+
+ConsoleVariable<std::uint32_t> CVarMaximumFramesInFlight(
+	"r.MaximumFramesInFlight",
+	2u,
+	"Maximum submitted frames awaiting GPU retirement. Supported values are 1 through 3 and cannot exceed r.BackBufferCount; recreate the "
+	"renderer to apply.");
+
+void RequireUsablePresentationSettings(const RhiDeviceDesc& desc) noexcept
+{
+	const std::uint32_t backBufferCount = CVarBackBufferCount.Get();
+	const std::uint32_t maximumFramesInFlight = CVarMaximumFramesInFlight.Get();
+	std::string failureMessage;
+	if (backBufferCount < kMinBackBufferCount || backBufferCount > kMaxBackBufferCount)
+	{
+		failureMessage = std::format("r.BackBufferCount={} is outside the DXGI flip-model and Sparkle presentation range [2, 3].", backBufferCount);
+	}
+	else if (maximumFramesInFlight == 0 || maximumFramesInFlight > kRhiMaxFrameSlotCount)
+	{
+		failureMessage = std::format("r.MaximumFramesInFlight={} is outside the supported range [1, 3].", maximumFramesInFlight);
+	}
+	else if (maximumFramesInFlight > backBufferCount)
+	{
+		failureMessage = std::format("r.MaximumFramesInFlight={} exceeds r.BackBufferCount={}.", maximumFramesInFlight, backBufferCount);
+	}
+	else if (maximumFramesInFlight < desc.MinimumFramesInFlight)
+	{
+		failureMessage = std::format("r.MaximumFramesInFlight={} is below the {} frames in flight the device's client requires.", maximumFramesInFlight, desc.MinimumFramesInFlight);
+	}
+
+	if (!failureMessage.empty())
+	{
+		Diagnostics::Fatal(g_presentationSettingsLogger, __FILE__, __LINE__, failureMessage);
+	}
+}
