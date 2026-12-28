@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <Windows.h>
+#include "Core/Public/CoreAPI.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -16,13 +16,16 @@ namespace Files
 		Write
 	};
 
+	struct DirectoryLockRelease final
+	{
+		SPARKLE_CORE_API void operator()(void* lock) const noexcept;
+	};
+
 	// A marker left by an interrupted writer rejects later owners.
-	class DirectoryLock final
+	class SPARKLE_CORE_API DirectoryLock final
 	{
 	public:
 		DirectoryLock(const std::filesystem::path& root, DirectoryLockAccess access);
-
-		const std::filesystem::path& GetRoot() const noexcept { return m_root; }
 
 		bool Contains(const std::filesystem::path& path) const;
 		void MarkIncomplete() const;
@@ -30,6 +33,6 @@ namespace Files
 
 	private:
 		std::filesystem::path m_root;
-		std::unique_ptr<void, decltype(&CloseHandle)> m_lock;
+		std::unique_ptr<void, DirectoryLockRelease> m_lock;
 	};
 }

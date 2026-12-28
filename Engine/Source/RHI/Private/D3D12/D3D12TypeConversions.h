@@ -1,11 +1,13 @@
+// Translates neutral formats and pipeline states into their D3D12 values.
+
 #pragma once
 
-#include "RHI/Public/Resources/RhiCompareOp.h"
 #include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
-#include "RHI/Public/RayTracing/RhiTlasDesc.h"
+#include "RHI/Public/Pipeline/RhiPipelineDesc.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 

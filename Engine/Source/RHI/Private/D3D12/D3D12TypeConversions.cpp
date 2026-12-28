@@ -1,3 +1,5 @@
+// Translates neutral formats and pipeline states into their D3D12 values.
+
 #include "PCH.h"
 
 #include "D3D12/D3D12TypeConversions.h"
@@ -6,25 +8,11 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12TypeConversionsLogger, "RHI.D3D12.TypeConversions");
 
-namespace D3D12ResourceFormatTranslation
+// A depth texture that shaders also read needs a typeless format, which its views narrow.
+static DXGI_FORMAT ResolveTextureResourceFormat(const RhiTextureResourceDesc& desc) noexcept
 {
-	DXGI_FORMAT ResolveTextureResourceFormat(const RhiTextureResourceDesc& desc) noexcept
-	{
-		if (!desc.bAllowDepthStencil)
-		{
-			return D3D12TypeConversions::ToDxgiFormat(desc.Format);
-		}
-
-		switch (desc.Format)
-		{
-			case PixelFormat::D32_Float:
-				return DXGI_FORMAT_R32_TYPELESS;
-			case PixelFormat::D24_UNorm_S8_UInt:
-				return DXGI_FORMAT_R24G8_TYPELESS;
-			default:
-				return D3D12TypeConversions::ToDxgiFormat(desc.Format);
-		}
-	}
+	const bool bTypelessDepth = desc.bAllowDepthStencil && desc.Format == PixelFormat::D32_Float;
+	return bTypelessDepth ? DXGI_FORMAT_R32_TYPELESS : D3D12TypeConversions::ToDxgiFormat(desc.Format);
 }
 
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32G32B32A32_Float) == DXGI_FORMAT_R32G32B32A32_FLOAT);
@@ -37,7 +25,6 @@ static_assert(static_cast<DXGI_FORMAT>(PixelFormat::B8G8R8A8_UNorm_Srgb) == DXGI
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::D32_Float) == DXGI_FORMAT_D32_FLOAT);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32_Float) == DXGI_FORMAT_R32_FLOAT);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32_UInt) == DXGI_FORMAT_R32_UINT);
-static_assert(static_cast<DXGI_FORMAT>(PixelFormat::D24_UNorm_S8_UInt) == DXGI_FORMAT_D24_UNORM_S8_UINT);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC1_UNorm) == DXGI_FORMAT_BC1_UNORM);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC1_UNorm_Srgb) == DXGI_FORMAT_BC1_UNORM_SRGB);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC2_UNorm) == DXGI_FORMAT_BC2_UNORM);
@@ -61,15 +48,7 @@ DXGI_FORMAT D3D12TypeConversions::ToDxgiFormat(PixelFormat format) noexcept
 
 DXGI_FORMAT D3D12TypeConversions::ToDxgiShaderResourceViewFormat(PixelFormat format) noexcept
 {
-	switch (format)
-	{
-		case PixelFormat::D32_Float:
-			return DXGI_FORMAT_R32_FLOAT;
-		case PixelFormat::D24_UNorm_S8_UInt:
-			return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
-		default:
-			return ToDxgiFormat(format);
-	}
+	return format == PixelFormat::D32_Float ? DXGI_FORMAT_R32_FLOAT : ToDxgiFormat(format);
 }
 
 D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compareOp) noexcept
@@ -136,7 +115,7 @@ D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState st
 			return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		case RhiResourceState::RayTracingAccelerationStructure:
 			return D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
-		case RhiResourceState::RhiRayTracingShaderTable:
+		case RhiResourceState::RayTracingShaderTable:
 			return D3D12_RESOURCE_STATE_GENERIC_READ;
 		case RhiResourceState::CopySource:
 			return D3D12_RESOURCE_STATE_COPY_SOURCE;
@@ -164,8 +143,6 @@ DXGI_FORMAT D3D12TypeConversions::ToIndexFormat(RhiIndexFormat format) noexcept
 {
 	switch (format)
 	{
-		case RhiIndexFormat::UInt16:
-			return DXGI_FORMAT_R16_UINT;
 		case RhiIndexFormat::UInt32:
 			return DXGI_FORMAT_R32_UINT;
 		default:
@@ -182,7 +159,7 @@ D3D12_RESOURCE_DESC D3D12TypeConversions::BuildTextureResourceDesc(const RhiText
 	resourceDesc.Height = desc.Height;
 	resourceDesc.DepthOrArraySize = desc.ArraySize;
 	resourceDesc.MipLevels = desc.MipLevels;
-	resourceDesc.Format = D3D12ResourceFormatTranslation::ResolveTextureResourceFormat(desc);
+	resourceDesc.Format = ResolveTextureResourceFormat(desc);
 	resourceDesc.SampleDesc.Count = desc.SampleCount;
 	resourceDesc.SampleDesc.Quality = 0;
 	resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
@@ -267,10 +244,9 @@ D3D12_CLEAR_VALUE D3D12TypeConversions::BuildClearValue(const RhiOptimizedClearV
 {
 	D3D12_CLEAR_VALUE nativeClearValue{};
 	nativeClearValue.Format = ToDxgiFormat(clearValue.Format);
-	if (clearValue.ValueType == RhiOptimizedClearValue::Type::DepthStencil)
+	if (clearValue.ValueType == RhiClearValueType::DepthStencil)
 	{
 		nativeClearValue.DepthStencil.Depth = clearValue.Depth;
-		nativeClearValue.DepthStencil.Stencil = clearValue.Stencil;
 	}
 	else
 	{

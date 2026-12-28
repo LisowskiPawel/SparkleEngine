@@ -1,84 +1,57 @@
+// The DXGI flip-model swap chain of one window, its render-target views and its frame-latency wait.
+
 #pragma once
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <Windows.h>
+#include "D3D12/Descriptors/D3D12DescriptorHandle.h"
+#include "Presentation/SwapChain.h"
+
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
-#include "RHI/Public/Resources/RhiResourceDesc.h"
-
-#include "D3D12/Descriptors/D3D12DescriptorHandle.h"
-#include "RHI/Public/Presentation/RhiPresentationDefaults.h"
 
 #include <vector>
 
 using Microsoft::WRL::ComPtr;
 
-class Window;
 class D3D12DescriptorHeaps;
 class D3D12Device;
 
-class D3D12SwapChain final
+class D3D12SwapChain final : public SwapChain
 {
 public:
-	D3D12SwapChain(D3D12Device& device, Window& window, D3D12DescriptorHeaps& descriptorHeapManager, const RhiPresentationConfiguration& presentationConfiguration);
+	D3D12SwapChain(D3D12Device& device, Window& window, D3D12DescriptorHeaps& descriptorHeaps);
+	~D3D12SwapChain() noexcept override;
 
-	~D3D12SwapChain() noexcept;
+	void WaitForPresentationSlot() noexcept override;
+	bool AcquireBackBuffer(RhiCommandList& commandList, std::uint32_t frameIndex) noexcept override;
+	void Present() noexcept override;
 
-	D3D12SwapChain(const D3D12SwapChain&) = delete;
-	D3D12SwapChain& operator=(const D3D12SwapChain&) = delete;
-	D3D12SwapChain(D3D12SwapChain&&) = delete;
-	D3D12SwapChain& operator=(D3D12SwapChain&&) = delete;
-
-	void Present();
-	void WaitForPresentationSlot() const noexcept;
-
-	void Resize();
-
-	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(UINT index) const { return m_rtvHandles[index].GetCPU(); }
-
-	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle() const { return m_rtvHandles[m_currentBackBufferIndex].GetCPU(); }
-
-	ID3D12Resource* GetCurrentResource() const noexcept { return m_buffers[m_currentBackBufferIndex].Get(); }
-
-	UINT GetMaximumFramesInFlight() const noexcept { return m_maximumFramesInFlight; }
-
-	void UpdateCurrentBackBufferIndex() { m_currentBackBufferIndex = GetPresentationInterface()->GetCurrentBackBufferIndex(); }
-
-	RhiViewport GetDefaultViewport() const;
-
-	UINT GetAllowTearingFlag() const;
-
-	UINT GetFrameLatencyWaitableFlag() const;
-
-	UINT ComputeSwapChainFlags() const;
+	RhiResourceHandle GetBackBuffer() const noexcept override;
+	RhiCpuDescriptorHandle GetBackBufferView() const noexcept override;
+	RhiViewport GetViewport() const noexcept override;
 
 private:
-	UINT GetWindowWidth() const noexcept;
-	UINT GetWindowHeight() const noexcept;
-	bool HasValidWindowSize() const noexcept;
-	void ResizeBuffersToWindow();
-	void CreateRenderTargetViews();
-	void AllocateHandles();
+	struct BackBuffer final
+	{
+		ComPtr<ID3D12Resource> Resource;
+		D3D12DescriptorHandle RenderTargetView;
+	};
+
+	void ResizeNative() noexcept override;
 	void Create();
-	void ReleaseBuffers();
-	void ReleaseRenderTargetHandles() noexcept;
-	IDXGISwapChain3* GetPresentationInterface() const noexcept;
+	// False when the interposer is inactive or cannot wrap the swap chain.
+	bool TryCreateInterposed(const DXGI_SWAP_CHAIN_DESC1& desc);
+	void LoadBackBuffers();
+	UINT ComputeSwapChainFlags() const noexcept;
+	// What the frame presents to: the interposer's wrapper when there is one.
+	IDXGISwapChain3& GetPresentationInterface() const noexcept;
 
 	D3D12Device& m_device;
+	D3D12DescriptorHeaps& m_descriptorHeaps;
+	const bool m_bAllowsTearing;
+	ComPtr<IDXGISwapChain3> m_swapChain;
+	ComPtr<IDXGISwapChain3> m_externalSwapChain;
+	std::vector<BackBuffer> m_backBuffers;
 	UINT m_currentBackBufferIndex = 0;
-	UINT m_backBufferCount = 0;
-	UINT m_maximumFramesInFlight = 0;
-	ComPtr<IDXGISwapChain3> m_swapChain = nullptr;
-	ComPtr<IDXGISwapChain3> m_externalSwapChain = nullptr;
-	std::vector<ComPtr<ID3D12Resource2>> m_buffers;
-	std::vector<D3D12DescriptorHandle> m_rtvHandles;
 	HANDLE m_waitableObject = nullptr;
-	Window* m_window = nullptr;
-	D3D12DescriptorHeaps* m_descriptorHeaps = nullptr;
 };

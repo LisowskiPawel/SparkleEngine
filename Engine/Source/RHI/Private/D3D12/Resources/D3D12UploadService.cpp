@@ -1,119 +1,83 @@
-#include "PCH.h"
+// Records the D3D12 copies that move staged data into buffers and textures.
+
 #include "D3D12/Resources/D3D12UploadService.h"
 
 #include "D3D12/Commands/D3D12CommandList.h"
 #include "D3D12/D3D12TypeConversions.h"
 #include "D3D12/D3DX12Includes.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
-#include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
-#include "D3D12/Resources/D3D12ResourceService.h"
 
-#include <utility>
 #include <vector>
 
-static D3D12CommandList* GetUploadCommandList(RhiCommandList& commandList) noexcept
+static ID3D12Resource* GetNativeResource(const GpuAllocationRecord& record) noexcept
 {
-	if (commandList.GetBackendApi() != RhiBackendApi::D3D12)
-	{
-		return nullptr;
-	}
-	auto& nativeList = static_cast<D3D12CommandList&>(commandList);
-	return nativeList.IsCoordinatorRecording() && nativeList.GetD3D12CommandList() ? &nativeList : nullptr;
+	return static_cast<const D3D12GpuAllocationRecord&>(record).Resource.Get();
 }
 
-D3D12UploadService::D3D12UploadService(D3D12GpuMemoryAllocator& memoryAllocator, D3D12ResourceService& resources) noexcept :
-	m_memoryAllocator(memoryAllocator),
-	m_resources(resources)
+static ID3D12GraphicsCommandList* GetNativeList(const RhiCommandList& commandList) noexcept
 {
+	return static_cast<const D3D12CommandList&>(commandList).GetD3D12CommandList();
 }
 
-bool D3D12UploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName)
+static void RecordFinalState(ID3D12GraphicsCommandList& commandList, ID3D12Resource* destination, RhiResourceState finalState) noexcept
 {
-	auto* nativeList = GetUploadCommandList(commandList);
-	auto* destinationRecord = GetD3D12GpuAllocationRecord(destination);
-	if (!nativeList || !destinationRecord || !destinationRecord->Resource || data.empty())
-	{
-		return false;
-	}
-	auto* destinationBuffer = destinationRecord->Resource.Get();
-	const auto desc = destinationBuffer->GetDesc();
-	if (desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER || data.size() > desc.Width)
-	{
-		return false;
-	}
-
-	const auto stagingName = debugName.empty() ? L"BufferUpload" : debugName;
-	auto staging = m_memoryAllocator.CreateInitializedUploadBuffer(data, stagingName);
-	if (!staging)
-	{
-		return false;
-	}
-
-	nativeList->GetD3D12CommandList()->CopyBufferRegion(destinationBuffer, 0, staging->Resource.Get(), 0, data.size());
-	FinishUpload(*nativeList, *destinationRecord, std::move(staging), finalState);
-	return true;
-}
-
-bool D3D12UploadService::UploadTexture(
-	RhiCommandList& commandList,
-	RhiOwnedResourceHandle destination,
-	const RhiTextureUploadDesc& textureUpload,
-	RhiResourceState finalState,
-	std::wstring_view debugName)
-{
-	auto* nativeList = GetUploadCommandList(commandList);
-	auto* destinationRecord = GetD3D12GpuAllocationRecord(destination);
-	if (!nativeList || !destinationRecord || !destinationRecord->Resource || !textureUpload.IsValid())
-	{
-		return false;
-	}
-
-	auto* destinationTexture = destinationRecord->Resource.Get();
-	const auto subresourceCount = textureUpload.GetSubresourceCount();
-	const auto uploadBufferSize = GetRequiredIntermediateSize(destinationTexture, 0, subresourceCount);
-	if (uploadBufferSize == 0)
-	{
-		return false;
-	}
-
-	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(uploadBufferSize);
-	const auto stagingName = debugName.empty() ? L"TextureUpload" : debugName;
-	auto staging = m_memoryAllocator.CreateResource(desc, D3D12_RESOURCE_STATE_GENERIC_READ, RhiMemoryResidencyClass::HostUpload, stagingName);
-	if (!staging)
-	{
-		return false;
-	}
-
-	std::vector<D3D12_SUBRESOURCE_DATA> subresources;
-	subresources.reserve(subresourceCount);
-	auto bytes = textureUpload.GetPayload();
-	for (const auto& mip : textureUpload.Subresources)
-	{
-		subresources.push_back({.pData = bytes.data(), .RowPitch = static_cast<LONG_PTR>(mip.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mip.SlicePitch)});
-		bytes = bytes.subspan(mip.SlicePitch);
-	}
-
-	const auto uploadedBytes = UpdateSubresources(nativeList->GetD3D12CommandList(), destinationTexture, staging->Resource.Get(), 0, 0, subresourceCount, subresources.data());
-	if (uploadedBytes == 0)
-	{
-		return false;
-	}
-
-	FinishUpload(*nativeList, *destinationRecord, std::move(staging), finalState);
-	return true;
-}
-
-void D3D12UploadService::FinishUpload(D3D12CommandList& commandList, D3D12GpuAllocationRecord& destination, std::unique_ptr<D3D12GpuAllocationRecord> staging, RhiResourceState finalState)
-{
-	const auto submittedState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
-	const auto nativeState = D3D12TypeConversions::ToResourceStates(submittedState);
+	const D3D12_RESOURCE_STATES nativeState = D3D12TypeConversions::ToResourceStates(finalState);
 	if (nativeState != D3D12_RESOURCE_STATE_COPY_DEST)
 	{
-		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(destination.Resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, nativeState);
-		commandList.GetD3D12CommandList()->ResourceBarrier(1, &barrier);
+		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(destination, D3D12_RESOURCE_STATE_COPY_DEST, nativeState);
+		commandList.ResourceBarrier(1, &barrier);
+	}
+}
+
+std::uint64_t D3D12UploadService::GetBufferCapacity(const GpuAllocationRecord& destination) const noexcept
+{
+	const D3D12_RESOURCE_DESC desc = GetNativeResource(destination)->GetDesc();
+	return desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER ? desc.Width : 0;
+}
+
+// The first copy promotes the buffer from the common state, in which it was created, to the copy destination state.
+void D3D12UploadService::RecordBufferUpload(
+	RhiCommandList& commandList,
+	const GpuAllocationRecord& destination,
+	const GpuAllocationRecord& staging,
+	std::uint64_t sizeInBytes,
+	RhiResourceState finalState) noexcept
+{
+	ID3D12GraphicsCommandList& nativeList = *GetNativeList(commandList);
+	ID3D12Resource* const buffer = GetNativeResource(destination);
+	nativeList.CopyBufferRegion(buffer, 0, GetNativeResource(staging), 0, sizeInBytes);
+	RecordFinalState(nativeList, buffer, finalState);
+}
+
+std::uint64_t D3D12UploadService::GetTextureStagingSize(const GpuAllocationRecord& destination, const RhiTextureUploadDesc& textureUpload) const noexcept
+{
+	ID3D12Resource* const texture = GetNativeResource(destination);
+	const bool bBuffer = texture->GetDesc().Dimension == D3D12_RESOURCE_DIMENSION_BUFFER;
+	return bBuffer ? 0 : GetRequiredIntermediateSize(texture, 0, textureUpload.GetSubresourceCount());
+}
+
+bool D3D12UploadService::RecordTextureUpload(
+	RhiCommandList& commandList,
+	const GpuAllocationRecord& destination,
+	const GpuAllocationRecord& staging,
+	const RhiTextureUploadDesc& textureUpload,
+	RhiResourceState finalState)
+{
+	std::vector<D3D12_SUBRESOURCE_DATA> subresources;
+	subresources.reserve(textureUpload.GetSubresourceCount());
+	std::span<const std::uint8_t> texels = textureUpload.GetPayload();
+	for (const RhiTextureMipUploadData& mip : textureUpload.Subresources)
+	{
+		subresources.push_back({.pData = texels.data(), .RowPitch = static_cast<LONG_PTR>(mip.RowPitch), .SlicePitch = static_cast<LONG_PTR>(mip.SlicePitch)});
+		texels = texels.subspan(mip.SlicePitch);
 	}
 
-	commandList.TrackResource(RhiResourceHandle{destination.Resource.Get()});
-	commandList.TrackResource(RhiResourceHandle{staging->Resource.Get()});
-	m_resources.ReleaseOwnedResource({staging.release()});
+	ID3D12GraphicsCommandList& nativeList = *GetNativeList(commandList);
+	ID3D12Resource* const texture = GetNativeResource(destination);
+	if (UpdateSubresources(&nativeList, texture, GetNativeResource(staging), 0, 0, textureUpload.GetSubresourceCount(), subresources.data()) == 0)
+	{
+		return false;
+	}
+	RecordFinalState(nativeList, texture, finalState);
+	return true;
 }

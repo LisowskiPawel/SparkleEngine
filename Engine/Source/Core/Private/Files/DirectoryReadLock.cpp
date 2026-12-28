@@ -3,8 +3,8 @@
 #include "Core/Public/Files/DirectoryReadLock.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/DirectoryLock.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Files/DirectoryLock.h"
 
 #include <format>
 

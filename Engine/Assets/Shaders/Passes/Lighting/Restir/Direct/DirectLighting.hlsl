@@ -1,9 +1,11 @@
+// Shades every pixel with the light sample its direct reservoir chose.
+
 #include "/Engine/Passes/Lighting/Restir/Direct/RestirDirectReservoir.hlsli"
 
 RWTexture2D<float4> DirectDiffuse;
 RWTexture2D<float4> DirectSpecular;
 RWTexture2D<float4> DirectSubsurface;
-Texture2D<float> ShadowVisibilitySignal;
+Texture2D<float4> ShadowVisibilitySignal;
 Texture2D<float4> CurrentReservoirSample;
 Texture2D<float4> CurrentReservoirWeight;
 
@@ -24,8 +26,8 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 		return;
 	}
 
-	const float visibility = DirectLightingEvaluateShadows != 0u ? ShadowVisibilitySignal.Load(int3(pixelCoord, 0)) : 1.0f;
-	const SurfaceLighting::Contribution lighting = DirectReservoir::EvaluateLighting(surface, reservoir.PackedSample, visibility);
+	const float3 visibility = DirectLightingEvaluateShadows != 0u ? ShadowVisibilitySignal.Load(int3(pixelCoord, 0)).rgb : 1.0f.xxx;
+	const SurfaceBsdf::Lobes lighting = DirectReservoir::EvaluateLighting(surface, reservoir.PackedSample, visibility, false);
 	const float contributionWeight = RestirReservoirs::ContributionWeight(reservoir);
 	DirectDiffuse[pixelCoord] = float4(lighting.Diffuse * contributionWeight, 1.0f);
 	DirectSpecular[pixelCoord] = float4(lighting.Specular * contributionWeight, 1.0f);

@@ -1,3 +1,5 @@
+// Names the textures the engine substitutes when a material or sky supplies none.
+
 #pragma once
 
 #include <array>
@@ -5,12 +7,8 @@
 
 enum class DefaultTexture : std::uint8_t
 {
-	Checkerboard,
 	White,
 	Black,
-	Red,
-	Green,
-	Blue,
 	Normal,
 	Sky,
 
@@ -18,12 +16,8 @@ enum class DefaultTexture : std::uint8_t
 };
 
 inline constexpr std::array DefaultTexturePaths{
-	"Defaults/default_checkerboard.stex",
 	"Defaults/default_white.stex",
 	"Defaults/default_black.stex",
-	"Defaults/default_red.stex",
-	"Defaults/default_green.stex",
-	"Defaults/default_blue.stex",
 	"Defaults/default_normal.stex",
 	"Defaults/default_cubemap.stex",
 };
