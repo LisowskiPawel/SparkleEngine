@@ -96,7 +96,6 @@ namespace RestirReservoirs
 		const bool bSimilarNormal = dot(surface.NormalWorld, other.NormalWorld) >= NormalCosineThreshold;
 
 		// What a solid shows depends on the exact surface, so no other one can stand in for it, for direct light or paths.
-		// The passes that load neighbours rely on it: a G-buffer surface does not know the material slot a solid needs.
 		const bool bWithoutSolid = !surface.Material.bRefractive && !other.Material.bRefractive;
 		const bool bValidNeighbour = other.bValid && bSimilarDistance;
 		const bool bCompatibleSurface = bSimilarNormal && bWithoutSolid;

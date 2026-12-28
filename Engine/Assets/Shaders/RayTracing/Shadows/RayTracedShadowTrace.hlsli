@@ -22,7 +22,7 @@ RayDesc MakeShadowRay(float3 positionWorld, float3 offsetWorld, LightSampling::D
 	return ray;
 }
 
-float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, float3 positionWorld, float3 offsetWorld, LightSampling::DirectLightSample lightSample, RayMedium medium)
+float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, float3 positionWorld, float3 offsetWorld, LightSampling::DirectLightSample lightSample)
 {
 	const bool bCastsShadow = lightSample.bCastsShadow && RayTracedShadowsEnabled != 0u;
 	if (!bCastsShadow)
@@ -33,6 +33,6 @@ float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, flo
 	const RayDesc ray = MakeShadowRay(positionWorld, offsetWorld, lightSample);
 	const uint occlusionRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH;
 	const bool bBlocked = TraceSceneRay(sceneTlas, ray, occlusionRayFlags, RayTracingInstanceMaskOpaque).Hit != 0u;
-	const float3 traceDirectLightVisibility = bBlocked ? 0.0f.xxx : TransparentLayers::TraceTransmittance(sceneTlas, ray, medium);
+	const float3 traceDirectLightVisibility = bBlocked ? 0.0f.xxx : TransparentLayers::TraceTransmittance(sceneTlas, ray);
 	return traceDirectLightVisibility;
 }

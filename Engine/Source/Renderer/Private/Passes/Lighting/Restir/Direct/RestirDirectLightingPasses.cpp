@@ -4,10 +4,10 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "Passes/FrameHistory.h"
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/Lighting/DirectLightingSettings.h"
 #include "Passes/Lighting/Restir/Direct/RestirDirectSettings.h"
+#include "Passes/Lighting/Restir/RestirReservoirResources.h"
 #include "Passes/Lighting/SceneLightParameters.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
@@ -171,7 +171,12 @@ static DirectLightingTextures AddDirectLightingPass(
 	return lighting;
 }
 
-DirectLightingTextures AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const GBufferTextures& gbuffer)
+DirectLightingTextures AddRestirDirectLightingPasses(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	const RayTracingScene& rayTracingScene,
+	const GBufferTextures& gbuffer,
+	RestirReservoirHistory& history)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	const bool bIsDirectLightingEnabled = IsDirectLightingEnabled();
@@ -181,7 +186,6 @@ DirectLightingTextures AddRestirDirectLightingPasses(FrameGraph& graph, const Re
 		return addRestirDirectLightingPasses;
 	}
 
-	RestirReservoirHistory& history = frame.History->RestirLighting.Direct;
 	const RestirReservoirTextures previousReservoir = RegisterRestirReservoirHistory(graph, history, sceneExtent, "PreviousDirectLightReservoir");
 	RestirReservoirTextures reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "DirectLightTemporalReservoir");
 	AddRestirDirectTemporalPass(graph, frame, reservoir, previousReservoir, gbuffer);

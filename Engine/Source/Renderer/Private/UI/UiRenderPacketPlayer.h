@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include <memory>
+#include <span>
 #include <vector>
 
 class RhiCommandList;
@@ -21,18 +22,18 @@ public:
 	UiRenderPacketPlayer& operator=(const UiRenderPacketPlayer&) = delete;
 
 	// Every packet has to pass through here, also one that is not drawn: ImGui reports a change to a texture only once.
-	void ReceiveTextures(const UiRenderPacket& packet);
+	void ReceiveTextures(const UiTextureUpdates& updates);
 	void UpdateTextures(ImGuiRendererBackend& renderer);
 
 	// A command that shows the viewport is left out while there is no texture id for it.
-	void Render(const UiRenderPacket& packet, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList);
+	void Render(const UiDrawData& draw, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList);
 	void ReleaseTextures(ImGuiRendererBackend& renderer) noexcept;
 
 private:
-	void ApplyTextureUpload(const UiRenderPacket& packet, const UiTextureUpload& upload);
+	void ApplyTextureUpload(const UiTextureUpload& upload, std::span<const std::byte> pixels);
 	ImTextureData* FindTexture(UiTextureHandle handle) const noexcept;
-	void PrepareGeometry(const UiRenderPacket& packet);
-	void PrepareCommands(const UiRenderPacket& packet, std::uint64_t viewportTextureId);
+	void PrepareGeometry(const UiDrawData& draw);
+	void PrepareCommands(const UiDrawData& draw, std::uint64_t viewportTextureId);
 
 	ImDrawList m_drawList{nullptr};
 	ImDrawData m_drawData;

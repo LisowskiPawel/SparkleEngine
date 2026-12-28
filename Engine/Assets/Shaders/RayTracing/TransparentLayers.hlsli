@@ -4,56 +4,48 @@
 
 #include "/Engine/BRDF/SurfaceBsdf.hlsli"
 #include "/Engine/RayTracing/RayTracingInstanceMasks.hlsli"
-#include "/Engine/RayTracing/SolidTransport.hlsli"
+#include "/Engine/RayTracing/RayTracingMaterialHit.hlsli"
 
 namespace TransparentLayers
 {
-	// More surfaces than a ray crosses in a row of drinking glasses, where each takes four. It bounds the loops: what
-	// lies behind the last one is seen as if nothing transparent were left.
 	static const uint MaximumCount = 32u;
 
-	// Finds the next surface along the ray, then moves the ray and its solids past it.
-	SolidTransport::Segment TakeNext(RaytracingAccelerationStructure sceneTlas, uint instanceMask, inout RayDesc ray, inout RayMedium medium)
+	bool TakeNext(RaytracingAccelerationStructure sceneTlas, uint instanceMask, inout RayDesc ray, out RayTracingHitSurfaceData layer)
 	{
-		const SolidTransport::Segment layer = SolidTransport::TraceSegment(sceneTlas, ray, instanceMask, medium);
-		if (layer.bFound)
+		const RayTracingTraceResult trace = TraceSceneRay(sceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, instanceMask);
+		const bool bMissed = trace.Hit == 0u;
+		if (bMissed)
 		{
-			SolidTransport::AdvancePastHit(ray, layer.Hit, layer.Distance);
-			medium = layer.TransmittedMedium;
+			layer = (RayTracingHitSurfaceData) 0;
+			return false;
 		}
 
-		return layer;
+		const bool bEvaluatePreviousPosition = false;
+		layer = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
+
+		// Stop at the same light or opaque surface after crossing this layer.
+		const float remainingDistance = ray.TMax - trace.RayT;
+		ray = RayEndpoints::Continuation(layer.PositionWorld, layer.GeometricNormalWorld, layer.PositionError, ray.Direction);
+		ray.TMax = remainingDistance;
+		return true;
 	}
 
-	float3 ShadowTransmittance(SolidTransport::Segment layer, float3 directionWorld)
-	{
-		// Straight shadows approximate refraction (nvpro-samples/vk_gltf_renderer 7d31471ad8, getShadowTransmission).
-		// Sparkle uses the lower-to-higher IOR ratio on both faces to avoid artificial total internal reflection.
-		SurfaceMaterial material = layer.Hit.Surface.Material;
-		const float inverseRelativeIor = rcp(material.RelativeIor);
-		material.RelativeIor = min(material.RelativeIor, inverseRelativeIor);
-		const float NoV = saturate(-dot(layer.NormalWorld, directionWorld));
-		const float3 shadowTransmittance = SurfaceBsdf::StraightTransmittance(material, NoV);
-		return shadowTransmittance;
-	}
-
-	// Share of the light at the far end of the ray that passes every transmissive surface on it, solids included (the shadow
-	// rays of NVIDIA's vk_gltf_renderer). Surface tint colours it. A solid also bends light and gathers it into
-	// caustics, which a straight ray cannot find.
-	float3 TraceTransmittance(RaytracingAccelerationStructure sceneTlas, RayDesc ray, RayMedium medium)
+	// Straight shadows use the outside Fresnel term on both faces, as in NVIDIA's vk_gltf_renderer.
+	float3 TraceTransmittance(RaytracingAccelerationStructure sceneTlas, RayDesc ray)
 	{
 		float3 transmittance = 1.0f.xxx;
 		[loop]
-		for (uint count = 0u; count < MaximumCount; ++count)
+		for (uint count = 0u; count < MaximumCount && any(transmittance > 0.0f); ++count)
 		{
-			const SolidTransport::Segment layer = TakeNext(sceneTlas, RayTracingInstanceMaskTransmissive, ray, medium);
-			const bool bStopTraversal = !layer.bFound || !any(transmittance > 0.0f);
-			if (bStopTraversal)
+			RayTracingHitSurfaceData layer;
+			const bool bFound = TakeNext(sceneTlas, RayTracingInstanceMaskTransmissive, ray, layer);
+			if (!bFound)
 			{
 				break;
 			}
 
-			transmittance *= ShadowTransmittance(layer, ray.Direction);
+			const float NoV = saturate(abs(dot(layer.NormalWorld, ray.Direction)));
+			transmittance *= SurfaceBsdf::StraightTransmittance(layer.Surface.Material, NoV);
 		}
 
 		return transmittance;

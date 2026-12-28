@@ -8,11 +8,11 @@ class FrameGraph;
 struct DirectLightingTextures;
 struct GBufferTextures;
 struct IndirectLightingTextures;
-struct RenderFrame;
+struct RenderView;
 
 void AddSceneVisualizationPasses(
 	FrameGraph& graph,
-	const RenderFrame& frame,
+	const RenderView& view,
 	const GBufferTextures& gbuffer,
 	const DirectLightingTextures& direct,
 	const IndirectLightingTextures& indirect,

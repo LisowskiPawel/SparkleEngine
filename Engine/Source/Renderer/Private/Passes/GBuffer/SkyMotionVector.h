@@ -4,6 +4,7 @@
 
 class FrameGraph;
 struct GBufferTextures;
-struct RenderFrame;
+struct RenderSky;
+struct RenderView;
 
-void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer);
+void AddSkyMotionVectorPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky, const GBufferTextures& gbuffer);

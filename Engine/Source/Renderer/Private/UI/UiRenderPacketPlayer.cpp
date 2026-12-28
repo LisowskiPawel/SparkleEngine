@@ -22,22 +22,20 @@ static void RequestRelease(ImTextureData& texture) noexcept
 	texture.SetStatus(ImTextureStatus_WantDestroy);
 }
 
-void UiRenderPacketPlayer::ReceiveTextures(const UiRenderPacket& packet)
+void UiRenderPacketPlayer::ReceiveTextures(const UiTextureUpdates& updates)
 {
-	for (const UiTextureUpload& upload : packet.TextureUploads)
+	for (const UiTextureUpload& upload : updates.Uploads)
 	{
-		ApplyTextureUpload(packet, upload);
+		ApplyTextureUpload(upload, updates.Pixels);
 	}
 
-	for (const UiTextureHandle handle : packet.TextureReleases)
+	for (const UiTextureHandle handle : updates.Releases)
 	{
+		ImTextureData* const texture = FindTexture(handle);
+		const bool bHasTexture = static_cast<bool>(texture);
+		if (bHasTexture)
 		{
-			ImTextureData* const texture = FindTexture(handle);
-			const bool bHasTexture = static_cast<bool>(texture);
-			if (bHasTexture)
-			{
-				RequestRelease(*texture);
-			}
+			RequestRelease(*texture);
 		}
 	}
 }
@@ -69,7 +67,7 @@ void UiRenderPacketPlayer::UpdateTextures(ImGuiRendererBackend& renderer)
 		});
 }
 
-void UiRenderPacketPlayer::ApplyTextureUpload(const UiRenderPacket& packet, const UiTextureUpload& upload)
+void UiRenderPacketPlayer::ApplyTextureUpload(const UiTextureUpload& upload, std::span<const std::byte> pixels)
 {
 	const int width = static_cast<int>(upload.Width);
 	const int height = static_cast<int>(upload.Height);
@@ -94,7 +92,7 @@ void UiRenderPacketPlayer::ApplyTextureUpload(const UiRenderPacket& packet, cons
 
 	const auto sizeInBytes = texture->GetSizeInBytes();
 	assert(upload.PixelCount == static_cast<std::uint32_t>(sizeInBytes));
-	std::memcpy(texture->Pixels, packet.TexturePixels.data() + upload.PixelOffset, upload.PixelCount);
+	std::memcpy(texture->Pixels, pixels.data() + upload.PixelOffset, upload.PixelCount);
 }
 
 ImTextureData* UiRenderPacketPlayer::FindTexture(UiTextureHandle handle) const noexcept
@@ -110,22 +108,22 @@ ImTextureData* UiRenderPacketPlayer::FindTexture(UiTextureHandle handle) const n
 	return resolvedTexture;
 }
 
-void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList)
+void UiRenderPacketPlayer::Render(const UiDrawData& draw, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList)
 {
-	PrepareGeometry(packet);
-	PrepareCommands(packet, viewportTextureId);
-	m_drawData.DisplayPos = {packet.DisplayPosition[0], packet.DisplayPosition[1]};
-	m_drawData.DisplaySize = {packet.DisplaySize[0], packet.DisplaySize[1]};
-	m_drawData.FramebufferScale = {packet.FramebufferScale[0], packet.FramebufferScale[1]};
+	PrepareGeometry(draw);
+	PrepareCommands(draw, viewportTextureId);
+	m_drawData.DisplayPos = {draw.DisplayPosition[0], draw.DisplayPosition[1]};
+	m_drawData.DisplaySize = {draw.DisplaySize[0], draw.DisplaySize[1]};
+	m_drawData.FramebufferScale = {draw.FramebufferScale[0], draw.FramebufferScale[1]};
 	renderer.RenderDrawData(commandList, &m_drawData);
 }
 
-void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet)
+void UiRenderPacketPlayer::PrepareGeometry(const UiDrawData& draw)
 {
-	m_drawList.VtxBuffer.resize(static_cast<int>(packet.Vertices.size()));
-	m_drawList.IdxBuffer.resize(static_cast<int>(packet.Indices.size()));
+	m_drawList.VtxBuffer.resize(static_cast<int>(draw.Vertices.size()));
+	m_drawList.IdxBuffer.resize(static_cast<int>(draw.Indices.size()));
 	std::ranges::transform(
-		packet.Vertices,
+		draw.Vertices,
 		m_drawList.VtxBuffer.begin(),
 		[](const UiDrawVertex& vertex)
 		{
@@ -133,7 +131,7 @@ void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet)
 			return result;
 		});
 	std::ranges::transform(
-		packet.Indices,
+		draw.Indices,
 		m_drawList.IdxBuffer.begin(),
 		[](std::uint32_t index)
 		{
@@ -144,10 +142,10 @@ void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet)
 	m_drawData.TotalIdxCount = m_drawList.IdxBuffer.Size;
 }
 
-void UiRenderPacketPlayer::PrepareCommands(const UiRenderPacket& packet, std::uint64_t viewportTextureId)
+void UiRenderPacketPlayer::PrepareCommands(const UiDrawData& draw, std::uint64_t viewportTextureId)
 {
 	m_drawList.CmdBuffer.resize(0);
-	for (const UiDrawCommand& source : packet.Commands)
+	for (const UiDrawCommand& source : draw.Commands)
 	{
 		ImTextureData* const texture = FindTexture(source.TextureHandle);
 		const std::uint64_t textureId = source.TextureHandle == kViewportUiTexture ? viewportTextureId : 0u;

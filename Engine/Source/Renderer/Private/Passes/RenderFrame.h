@@ -1,4 +1,4 @@
-// Everything one frame in flight renders from: its scene snapshot, its view and the history of the view's previous frame.
+// The scene and view retained by one frame in flight.
 
 #pragma once
 
@@ -9,8 +9,6 @@
 #include <chrono>
 #include <cstdint>
 
-struct FrameHistory;
-
 struct RenderFrame final
 {
 	std::uint64_t FrameId = 0u;
@@ -18,7 +16,4 @@ struct RenderFrame final
 	RenderSceneFrame Scene = {};
 	RenderView View = {};
 	RhiOwnedResourceHandle SceneTlas = {};
-
-	// The view state owns the history; passes read last frame's entries and queue this frame's to replace them.
-	FrameHistory* History = nullptr;
 };

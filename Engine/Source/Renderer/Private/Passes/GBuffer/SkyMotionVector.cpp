@@ -5,9 +5,10 @@
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "Passes/GBuffer/GBufferResources.h"
-#include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
+#include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/SkySettings.h"
+#include "View/RenderView.h"
 
 class SkyMotionVectorCS final : public GlobalShader<SkyMotionVectorCS>
 {
@@ -24,7 +25,7 @@ public:
 
 IMPLEMENT_GLOBAL_SHADER(SkyMotionVectorCS, "/Engine/Passes/GBuffer/SkyMotionVector.hlsl", "main", Compute);
 
-void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer)
+void AddSkyMotionVectorPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky, const GBufferTextures& gbuffer)
 {
 	const bool bIsSkyRenderingEnabled = IsSkyRenderingEnabled();
 	if (!bIsSkyRenderingEnabled)
@@ -35,11 +36,11 @@ void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, const G
 	auto* parameters = graph.AllocParameters<SkyMotionVectorCS>();
 	parameters->GBufferDeviceZ = gbuffer.DeviceZ;
 	parameters->GBufferMotionVector = gbuffer.MotionVector;
-	parameters->SkyTurnRadians = frame.Scene.Sky.RotationRadians - frame.Scene.Sky.PreviousRotationRadians;
-	parameters->View = frame.View.Uniform;
-	parameters->ViewCamera = frame.View.CameraUniform;
-	parameters->ViewTemporal = frame.View.TemporalUniform;
+	parameters->SkyTurnRadians = sky.RotationRadians - sky.PreviousRotationRadians;
+	parameters->View = view.Uniform;
+	parameters->ViewCamera = view.CameraUniform;
+	parameters->ViewTemporal = view.TemporalUniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(view.RenderExtent, 8u, 8u);
 	graph.Dispatch<SkyMotionVectorCS>(parameters, groupCount, RhiQueueType::Compute);
 }

@@ -22,14 +22,15 @@ namespace IndirectReservoir
 		return pathSeed;
 	}
 
-	// A path that enters glass needs the whole material, which the G-buffer names by its instance.
+	// Match the exit hit's full-precision F0. The G-buffer stores only eight bits of reflectance.
 	GBufferSurface LoadStartingSurface(uint2 pixelCoord)
 	{
 		GBufferSurface surface = LoadGBufferSurface(pixelCoord);
-		if (surface.bValid)
+		if (surface.bValid && surface.Material.bRefractive)
 		{
 			const uint gpuSceneSlot = GBufferInstanceIdentity.Load(int3(pixelCoord, 0)) - 1u;
-			surface.MaterialSlot = MeshInstances[gpuSceneSlot].MaterialSlot;
+			const uint materialSlot = MeshInstances[gpuSceneSlot].MaterialSlot;
+			surface.Material.SetDielectricF0(SceneMaterials[materialSlot].F0);
 		}
 
 		return surface;
@@ -39,7 +40,7 @@ namespace IndirectReservoir
 	{
 		const uint4 words = uint4(packedSample);
 		const PathLighting::Seed seed = {words.xy, words.z | (words.w << 16u), 0u};
-		const PathSurface startingSurface = PathLighting::MakeStartingSurface(surface);
+		const PathSurface startingSurface = MakePathSurface(surface);
 		const PathLighting::Result replayPath = PathLighting::TraceSurfacePath(startingSurface, seed);
 		return replayPath;
 	}

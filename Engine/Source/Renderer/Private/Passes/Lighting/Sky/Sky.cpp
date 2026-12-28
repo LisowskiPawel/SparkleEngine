@@ -4,12 +4,13 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
+#include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/SkySettings.h"
 #include "ShaderData/SkySampler.h"
 #include "ShaderData/SkyUniformData.h"
 #include "Textures/GpuTexture.h"
+#include "View/RenderView.h"
 
 class SkyCS final : public GlobalShader<SkyCS>
 {
@@ -42,7 +43,7 @@ void RegisterSkyTextures(FrameGraph& graph, const RenderSky& sky, FrameGraphText
 	secondary = RegisterSkyTexture(graph, *sky.SecondImage.Texture, "SecondSky");
 }
 
-void AddSkyPass(FrameGraph& graph, const RenderFrame& frame, FrameGraphTextureHandle sceneDepth, FrameGraphTextureHandle sceneColor)
+void AddSkyPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky, FrameGraphTextureHandle sceneDepth, FrameGraphTextureHandle sceneColor)
 {
 	const bool bIsSkyRenderingEnabled = IsSkyRenderingEnabled();
 	if (!bIsSkyRenderingEnabled)
@@ -53,12 +54,12 @@ void AddSkyPass(FrameGraph& graph, const RenderFrame& frame, FrameGraphTextureHa
 	auto* parameters = graph.AllocParameters<SkyCS>();
 	parameters->SceneColor = sceneColor;
 	parameters->SceneDepth = sceneDepth;
-	parameters->Sky = MakeSkyUniformData(frame.Scene.Sky);
-	RegisterSkyTextures(graph, frame.Scene.Sky, parameters->SkyTexture, parameters->SecondSkyTexture);
-	parameters->View = frame.View.Uniform;
-	parameters->ViewCamera = frame.View.CameraUniform;
-	parameters->ViewTemporal = frame.View.TemporalUniform;
+	parameters->Sky = MakeSkyUniformData(sky);
+	RegisterSkyTextures(graph, sky, parameters->SkyTexture, parameters->SecondSkyTexture);
+	parameters->View = view.Uniform;
+	parameters->ViewCamera = view.CameraUniform;
+	parameters->ViewTemporal = view.TemporalUniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(view.RenderExtent, 8u, 8u);
 	graph.Dispatch<SkyCS>(parameters, groupCount);
 }

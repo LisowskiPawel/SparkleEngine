@@ -41,7 +41,15 @@ struct UiTextureUpload final
 	std::uint32_t PixelCount = 0;
 };
 
-struct UiRenderPacket final
+// Texture changes must reach the renderer even if the frame cannot be drawn.
+struct UiTextureUpdates final
+{
+	std::vector<std::byte> Pixels;
+	std::vector<UiTextureUpload> Uploads;
+	std::vector<UiTextureHandle> Releases;
+};
+
+struct UiDrawData final
 {
 	std::array<float, 2> DisplayPosition = {};
 	std::array<float, 2> DisplaySize = {};
@@ -49,9 +57,6 @@ struct UiRenderPacket final
 	std::vector<UiDrawVertex> Vertices;
 	std::vector<std::uint32_t> Indices;
 	std::vector<UiDrawCommand> Commands;
-	std::vector<std::byte> TexturePixels;
-	std::vector<UiTextureUpload> TextureUploads;
-	std::vector<UiTextureHandle> TextureReleases;
 
 	bool HasDrawData() const noexcept
 	{
@@ -59,4 +64,11 @@ struct UiRenderPacket final
 		const bool bDrawData = bHasArea && !Commands.empty();
 		return bDrawData;
 	}
+};
+
+// Both move together across the thread boundary so draws see the matching texture changes.
+struct UiRenderPacket final
+{
+	UiTextureUpdates Textures;
+	UiDrawData Draw;
 };

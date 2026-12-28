@@ -15,7 +15,6 @@ struct RayTracingHitSurfaceData
 	float3 NormalWorld;
 	float3 TangentWorld;
 	MaterialSurfaceSample Surface;
-	uint MaterialSlot;
 	uint GpuSceneSlot;
 };
 
@@ -44,7 +43,6 @@ RayTracingHitSurfaceData ReconstructRayTracingHitSurface(RayTracingTraceResult t
 	surface.PositionWorld = RayEndpoints::TransformPosition(positionObject, mesh.WorldMatrix);
 	surface.PositionError = RayEndpoints::SurfaceErrorBound(evaluatedTriangle, mesh, positionObject, surface.PositionWorld, normalObject);
 	surface.GpuSceneSlot = mesh.GpuSceneSlot;
-	surface.MaterialSlot = mesh.MaterialSlot;
 
 	if (bEvaluatePreviousPosition)
 	{

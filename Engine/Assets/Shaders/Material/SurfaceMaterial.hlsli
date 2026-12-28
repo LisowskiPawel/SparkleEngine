@@ -23,7 +23,7 @@ struct SurfaceMaterial
 	float RelativeIor;
 
 	// Epic's Path Tracer, Basic Glass Material, derives IOR from specular reflectance.
-	// The camera starts in air. A ray crossing between solids supplies its own ratio.
+	// Assume air outside each solid. Only a path leaving a solid reverses this ratio.
 	void SetDielectricF0(float f0)
 	{
 		DielectricF0 = f0;

@@ -3,7 +3,6 @@
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#include "Passes/FrameHistory.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <DirectXMath.h>
@@ -22,14 +21,8 @@ public:
 
 	void Invalidate() noexcept { m_bResetHistory = true; }
 
-	// Empties the history when the frame shows something else than the previous one did.
-	void BeginFrame(const ViewportRenderRequest& request, const RenderViewCameraData& camera) noexcept;
-
-	// Relates the frame's view to the previous frame's and keeps it for the next.
-	void UpdateTemporal(RenderView& view, std::uint64_t frameId);
-
-	// What the render features stored last frame for this view.
-	FrameHistory& GetHistory() noexcept { return m_history; }
+	// Derives jitter and reprojection from the last frame of the same view.
+	void UpdateTemporal(RenderView& view, std::uint64_t viewportId, const RenderViewCameraData& camera, std::uint64_t frameId);
 
 private:
 	// What the previous frame was rendered with: reprojected into the next frame while that frame continues from it.
@@ -41,6 +34,4 @@ private:
 	DirectX::XMFLOAT4X4 m_previousWorldToClipMatrix = {};
 	DirectX::XMFLOAT2 m_previousJitterNdc = {};
 	bool m_bResetHistory = true;
-	bool m_bContinuesPreviousFrame = false;
-	FrameHistory m_history;
 };

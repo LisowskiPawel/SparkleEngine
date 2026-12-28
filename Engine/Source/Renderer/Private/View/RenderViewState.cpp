@@ -67,25 +67,12 @@ static DirectX::XMFLOAT2 GenerateHaltonJitterNdc(const ViewUniformData& view, st
 	return haltonJitterNdc;
 }
 
-void RenderViewState::BeginFrame(const ViewportRenderRequest& request, const RenderViewCameraData& camera) noexcept
+void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t viewportId, const RenderViewCameraData& camera, std::uint64_t frameId)
 {
-	const bool bSameView = request.ViewportId == m_previousViewportId && request.ViewMode == m_previousMode;
+	const bool bSameView = viewportId == m_previousViewportId && view.ViewMode == m_previousMode;
 	const bool bCameraCut = HasDepthEncodingChange(m_previousCamera, camera) || IsLargeCameraMovement(m_previousCamera, camera);
-	const bool bCanReuseView = !m_bResetHistory && bSameView;
-	m_bContinuesPreviousFrame = bCanReuseView && !bCameraCut;
-	if (!m_bContinuesPreviousFrame)
-	{
-		m_history = {};
-	}
+	const bool bContinuesPreviousFrame = !m_bResetHistory && bSameView && !bCameraCut;
 
-	m_bResetHistory = false;
-	m_previousViewportId = request.ViewportId;
-	m_previousMode = request.ViewMode;
-	m_previousCamera = camera;
-}
-
-void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId)
-{
 	ViewTemporalUniformData temporal{.PreviousJitterNdc = m_previousJitterNdc};
 	const bool bUseJitter = UpscalerIntegratesJitter(view.ViewMode) || LightingDenoiserIntegratesJitter(view.ViewMode);
 	if (bUseJitter)
@@ -93,7 +80,7 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId)
 		temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(view.Uniform, frameId);
 	}
 
-	if (m_bContinuesPreviousFrame)
+	if (bContinuesPreviousFrame)
 	{
 		temporal.PreviousWorldToViewMatrix = m_previousWorldToViewMatrix;
 		temporal.PreviousViewToClipMatrix = m_previousViewToClipMatrix;
@@ -102,6 +89,10 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId)
 	}
 
 	view.TemporalUniform = temporal;
+	m_bResetHistory = false;
+	m_previousViewportId = viewportId;
+	m_previousMode = view.ViewMode;
+	m_previousCamera = camera;
 	m_previousWorldToViewMatrix = view.CameraUniform.ViewMTX;
 	m_previousViewToClipMatrix = view.CameraUniform.ProjectionMTX;
 	m_previousWorldToClipMatrix = view.CameraUniform.ViewProjMTX;

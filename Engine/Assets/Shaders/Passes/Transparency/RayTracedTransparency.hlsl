@@ -30,21 +30,21 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	RayDesc ray = MakeTransparencyRay(pixelCoord);
-	RayMedium medium = Air;
 	float3 radiance = 0.0f.xxx;
 	float3 transmittance = 1.0f.xxx;
 	bool bBlended = false;
 
 	[loop]
-	for (uint count = 0u; count < TransparentLayers::MaximumCount; ++count)
+	for (uint count = 0u; count < TransparentLayers::MaximumCount && any(transmittance > 0.0f); ++count)
 	{
-		const SolidTransport::Segment layer = TransparentLayers::TakeNext(SceneTlas, RayTracingInstanceMaskBlended, ray, medium);
-		if (!layer.bFound)
+		RayTracingHitSurfaceData layer;
+		const bool bFound = TransparentLayers::TakeNext(SceneTlas, RayTracingInstanceMaskBlended, ray, layer);
+		if (!bFound)
 		{
 			break;
 		}
 
-		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Hit.Surface, layer.NormalWorld, layer.Hit.PositionWorld, pixelCoord, layer.Hit.GpuSceneSlot);
+		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Surface, layer.NormalWorld, layer.PositionWorld, pixelCoord, layer.GpuSceneSlot);
 		radiance += transmittance * shading.Radiance;
 		transmittance *= shading.Transmittance;
 		bBlended = true;

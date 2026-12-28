@@ -10,7 +10,8 @@ class ImGuiRendererBackend;
 class PooledResource;
 class RhiDeviceResources;
 class UiRenderPacketPlayer;
-struct UiRenderPacket;
+struct UiDrawData;
+struct UiTextureUpdates;
 
 class UiFrameRenderer final
 {
@@ -23,11 +24,11 @@ public:
 	UiFrameRenderer& operator=(const UiFrameRenderer&) = delete;
 
 	// Takes over the packet's texture changes, whether or not a frame is drawn for it.
-	void ReceiveTextures(const UiRenderPacket& packet);
+	void ReceiveTextures(const UiTextureUpdates& updates);
 	void BeginFrame() noexcept;
 
 	// The viewport's texture is null until a frame has rendered it.
-	void Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept;
+	void Render(const UiDrawData& draw, PooledResource* viewportTexture) noexcept;
 
 private:
 	void TransitionViewport(PooledResource& texture, RhiResourceState after) noexcept;

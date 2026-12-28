@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "/Engine/RayTracing/SolidTransport.hlsli"
+#include "/Engine/Material/MaterialSurface.hlsli"
 #include "/Engine/RayTracing/SurfaceBsdfSampling.hlsli"
 
 namespace PathLighting
@@ -94,16 +94,16 @@ namespace PathLighting
 			}
 		}
 
-		void AccumulateSurface(inout Result result, SolidTransport::Segment segment, float3 directLighting)
+		void AccumulateSurface(inout Result result, MaterialSurfaceSample surface, float distance, float3 directLighting)
 		{
-			const SurfaceMaterial material = segment.Hit.Surface.Material;
-			const float3 emission = material.Opacity * segment.Hit.Surface.Emissive;
+			const SurfaceMaterial material = surface.Material;
+			const float3 emission = material.Opacity * surface.Emissive;
 			AccumulateRadiance(result, emission + directLighting);
 
 			// Like RTXPT, the reflection distance continues through smooth glass to the object seen through it.
 			if (bSpecularChain)
 			{
-				result.SpecularHitDistance += segment.Distance;
+				result.SpecularHitDistance += distance;
 				bSpecularChain = material.bRefractive && material.Roughness == 0.0f;
 			}
 		}

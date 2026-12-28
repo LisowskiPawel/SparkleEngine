@@ -3,20 +3,20 @@
 #include "Passes/Visualization/SceneVisualizationPasses.h"
 
 #include "Passes/GBuffer/GBufferResources.h"
-#include "Passes/RenderFrame.h"
 #include "Passes/Visualization/GBufferVisualization.h"
 #include "Passes/Visualization/GpuSceneVisualization.h"
 #include "Passes/Visualization/LightingVisualization.h"
+#include "View/RenderView.h"
 
 void AddSceneVisualizationPasses(
 	FrameGraph& graph,
-	const RenderFrame& frame,
+	const RenderView& view,
 	const GBufferTextures& gbuffer,
 	const DirectLightingTextures& direct,
 	const IndirectLightingTextures& indirect,
 	FrameGraphTextureHandle sceneColor)
 {
-	switch (frame.View.ViewMode)
+	switch (view.ViewMode)
 	{
 		case RenderViewMode::GBufferDiffuse:
 		case RenderViewMode::GBufferWorldNormal:
@@ -27,7 +27,7 @@ void AddSceneVisualizationPasses(
 		case RenderViewMode::GBufferAmbientOcclusion:
 		case RenderViewMode::GBufferSubsurfaceColor:
 		case RenderViewMode::GBufferSubsurfaceStrength:
-			AddGBufferVisualizationPass(graph, frame, gbuffer, sceneColor);
+			AddGBufferVisualizationPass(graph, view, gbuffer, sceneColor);
 			return;
 
 		case RenderViewMode::DirectDiffuse:
@@ -35,11 +35,11 @@ void AddSceneVisualizationPasses(
 		case RenderViewMode::DirectSubsurface:
 		case RenderViewMode::IndirectDiffuse:
 		case RenderViewMode::IndirectSpecular:
-			AddLightingVisualizationPass(graph, frame, direct, indirect, sceneColor);
+			AddLightingVisualizationPass(graph, view, direct, indirect, sceneColor);
 			return;
 
 		case RenderViewMode::GpuSceneInstances:
-			AddGpuSceneVisualizationPass(graph, frame.View.RenderExtent, gbuffer.InstanceIdentity, sceneColor);
+			AddGpuSceneVisualizationPass(graph, view.RenderExtent, gbuffer.InstanceIdentity, sceneColor);
 			return;
 
 		case RenderViewMode::Lit:

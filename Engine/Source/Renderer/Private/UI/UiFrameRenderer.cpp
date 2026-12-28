@@ -31,12 +31,12 @@ UiFrameRenderer::~UiFrameRenderer() noexcept
 	}
 }
 
-void UiFrameRenderer::ReceiveTextures(const UiRenderPacket& packet)
+void UiFrameRenderer::ReceiveTextures(const UiTextureUpdates& updates)
 {
 	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
 	if (bHasPacketPlayer)
 	{
-		m_packetPlayer->ReceiveTextures(packet);
+		m_packetPlayer->ReceiveTextures(updates);
 	}
 }
 
@@ -49,7 +49,7 @@ void UiFrameRenderer::BeginFrame() noexcept
 	}
 }
 
-void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept
+void UiFrameRenderer::Render(const UiDrawData& draw, PooledResource* viewportTexture) noexcept
 {
 	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
 	if (!bHasPacketPlayer)
@@ -59,7 +59,7 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewp
 
 	m_packetPlayer->UpdateTextures(m_backend);
 
-	const bool bHasDrawData = packet.HasDrawData();
+	const bool bHasDrawData = draw.HasDrawData();
 	if (!bHasDrawData)
 	{
 		return;
@@ -78,7 +78,7 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewp
 	RhiPresentationService& presentation = m_deviceResources.GetDynamicRhi().GetPresentationService();
 	RhiCommandList& commandList = m_deviceResources.GetCurrentGraphicsCommandList();
 	presentation.BeginPresentRenderPass(commandList, clearColor);
-	m_packetPlayer->Render(packet, viewportTextureId, m_backend, commandList);
+	m_packetPlayer->Render(draw, viewportTextureId, m_backend, commandList);
 	presentation.EndPresentRenderPass();
 
 	const bool bViewportTexturePresent = viewportTexture != nullptr;

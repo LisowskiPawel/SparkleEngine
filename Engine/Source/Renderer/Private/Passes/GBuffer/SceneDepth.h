@@ -4,6 +4,6 @@
 
 class FrameGraph;
 struct GBufferTextures;
-struct RenderFrame;
+struct RenderView;
 
-void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer);
+void AddSceneDepthPass(FrameGraph& graph, const RenderView& view, const GBufferTextures& gbuffer);

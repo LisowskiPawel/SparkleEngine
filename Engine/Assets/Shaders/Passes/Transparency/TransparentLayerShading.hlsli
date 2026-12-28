@@ -18,7 +18,7 @@ TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, flo
 {
 	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
 	const GBufferSurface layer = BuildGBufferSurface(surface.Material, normalWorld, positionWorld, rayOriginWorld);
-	PathSurface startingSurface = PathLighting::MakeStartingSurface(layer);
+	PathSurface startingSurface = MakePathSurface(layer);
 	startingSurface.bBlendedOverBackground = true;
 
 	const PathLighting::Seed seed = {pixelCoord, FrameIndex, gpuSceneSlot + 1u};
