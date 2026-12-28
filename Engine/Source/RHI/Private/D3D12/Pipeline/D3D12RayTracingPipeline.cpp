@@ -1,12 +1,12 @@
 // Builds the D3D12 ray-tracing state object from shader libraries and hit groups and resolves its shader identifiers.
-#include "PCH.h"
-#include "RHI/Public/Shaders/ResolvedShader.h"
+
 #include "D3D12/Pipeline/D3D12RayTracingPipeline.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "Core/Public/Strings/StringUtils.h"
+#include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include <format>
 #include <string>
@@ -78,8 +78,7 @@ private:
 					.HitGroupExport = m_hitGroupNames.back().c_str(),
 					.Type = D3D12_HIT_GROUP_TYPE_TRIANGLES,
 					.AnyHitShaderImport = hitGroup.AnyHitExport.empty() ? nullptr : m_anyHitNames.back().c_str(),
-					.ClosestHitShaderImport = m_closestHitNames.back().c_str()
-				});
+					.ClosestHitShaderImport = m_closestHitNames.back().c_str()});
 
 			m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_HIT_GROUP, .pDesc = &m_hitGroupDescs.back()});
 		}
@@ -89,12 +88,7 @@ private:
 	{
 		m_shaderConfig = D3D12_RAYTRACING_SHADER_CONFIG{.MaxPayloadSizeInBytes = desc.MaxPayloadSizeInBytes, .MaxAttributeSizeInBytes = desc.MaxAttributeSizeInBytes};
 		m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_RAYTRACING_SHADER_CONFIG, .pDesc = &m_shaderConfig});
-		const auto* bindingLayout = dynamic_cast<const D3D12BindingLayout*>(desc.GlobalBindingLayout);
-		if (bindingLayout == nullptr)
-		{
-			throw Diagnostics::Error("D3D12 ray-tracing pipeline received a foreign global binding layout.");
-		}
-		m_globalRootSignature = bindingLayout->GetRootSignature();
+		m_globalRootSignature = static_cast<const D3D12BindingLayout*>(desc.GlobalBindingLayout)->GetRootSignature();
 		m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE, .pDesc = &m_globalRootSignature});
 		m_pipelineConfig = D3D12_RAYTRACING_PIPELINE_CONFIG{.MaxTraceRecursionDepth = desc.MaxRecursionDepth};
 		m_subobjects.push_back(D3D12_STATE_SUBOBJECT{.Type = D3D12_STATE_SUBOBJECT_TYPE_RAYTRACING_PIPELINE_CONFIG, .pDesc = &m_pipelineConfig});
@@ -113,11 +107,7 @@ private:
 	std::vector<D3D12_STATE_SUBOBJECT> m_subobjects;
 };
 
-static void CreateD3D12RayTracingPipeline(
-	D3D12Device& device,
-	const RhiRayTracingPipelineDesc& desc,
-	Microsoft::WRL::ComPtr<ID3D12StateObject>& stateObject,
-	Microsoft::WRL::ComPtr<ID3D12StateObjectProperties>& properties)
+static void CreateD3D12RayTracingPipeline(D3D12Device& device, const RhiRayTracingPipelineDesc& desc, ComPtr<ID3D12StateObject>& stateObject, ComPtr<ID3D12StateObjectProperties>& properties)
 {
 	D3D12RayTracingPipelineAssembly assembly(desc);
 	const D3D12_STATE_OBJECT_DESC stateObjectDesc = assembly.BuildDesc();
@@ -132,14 +122,8 @@ static void CreateD3D12RayTracingPipeline(
 }
 
 D3D12RayTracingPipeline::D3D12RayTracingPipeline(D3D12Device& device, const RhiRayTracingPipelineDesc& desc) :
-	RhiRayTracingPipeline(desc)
+	RhiRayTracingPipeline(desc, device.GetRayTracingCapabilities())
 {
-	const RhiRayTracingCapabilities capabilities = device.GetRayTracingCapabilities();
-	if (!capabilities.bSupportsRayTracingPipeline || desc.MaxPayloadSizeInBytes > capabilities.MaxRayPayloadSizeInBytes || desc.MaxAttributeSizeInBytes > capabilities.MaxRayAttributeSizeInBytes
-		|| desc.MaxRecursionDepth > capabilities.MaxTraceRecursionDepth)
-	{
-		throw Diagnostics::Error("D3D12 ray-tracing pipeline exceeds device readiness or limits.");
-	}
 	CreateD3D12RayTracingPipeline(device, desc, m_stateObject, m_properties);
 	if (desc.DebugName != nullptr)
 	{
@@ -147,8 +131,9 @@ D3D12RayTracingPipeline::D3D12RayTracingPipeline(D3D12Device& device, const RhiR
 	}
 }
 
-const void* D3D12RayTracingPipeline::FindShaderIdentifier(std::string_view exportName) const noexcept
+std::span<const std::byte> D3D12RayTracingPipeline::FindShaderIdentifier(std::string_view exportName) const noexcept
 {
 	const std::wstring wideName = Strings::ToWide(exportName);
-	return m_properties != nullptr ? m_properties->GetShaderIdentifier(wideName.c_str()) : nullptr;
+	const void* const identifier = m_properties->GetShaderIdentifier(wideName.c_str());
+	return {static_cast<const std::byte*>(identifier), identifier != nullptr ? std::size_t{D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES} : 0};
 }
