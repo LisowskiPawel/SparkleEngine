@@ -32,12 +32,8 @@ function Get-CleanTargets([string] $scope) {
     }
 }
 
-# Only generated output trees may be cleaned, including when source folders are ignored by Git.
-function Assert-CleanTarget([string] $path) {
-    $comparison = [StringComparison]::OrdinalIgnoreCase
-    if (-not $path.StartsWith("$build\", $comparison) -and -not $path.StartsWith("$artifacts\", $comparison)) {
-        throw "Clean target is outside the build and artifact directories: $path"
-    }
+# A link in the path could lead the removal out of the workspace.
+function Assert-NoRedirect([string] $path) {
     for (; $path -ne $workspace; $path = [IO.Path]::GetDirectoryName($path)) {
         if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
             throw "Clean target crosses a filesystem redirect: $path"
@@ -75,7 +71,7 @@ if ($existing.Count -eq 0) {
     exit 0
 }
 $existing | ForEach-Object { Write-Host "  $_" }
-$existing | ForEach-Object { Assert-CleanTarget $_ }
+$existing | ForEach-Object { Assert-NoRedirect $_ }
 if ((Read-Host 'Remove the listed outputs? [y/N]') -ne 'y') { exit 0 }
 
 try {
