@@ -1,3 +1,5 @@
+// Applies exposure and the tone curve to the scene colour.
+
 #include "/Engine/Display/ToneMapping.hlsli"
 
 Texture2D SceneColor;

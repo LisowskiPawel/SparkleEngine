@@ -3,32 +3,25 @@
 #include "Viewport/ViewportCaptureService.h"
 
 #include "Viewport/ViewportFrameProducts.h"
-#include "FrameGraph/FrameGraph.h"
 #include "RHI/Public/Device/RhiDeviceResources.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 
 #include <utility>
 
-static RhiTextureCaptureRequest ResolveSource(const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
+static RhiTextureReadbackRequest ResolveSource(const ViewportFrameProducts& products, std::uint64_t frameId)
 {
-	const FrameGraphTextureHandle texture = products.FinalColorLdr;
-	if (!texture.IsValid())
-	{
-		return {};
-	}
-	const RhiResourceHandle resource = frameGraph.ResolveResource(texture);
-	if (!resource)
+	const PooledResourceRef& texture = products.FinalColorLdr;
+	if (!texture)
 	{
 		return {};
 	}
 	return {
-		.Resource = resource,
+		.Resource = texture->GetResource(),
 		.Width = products.OutputExtent.Width,
 		.Height = products.OutputExtent.Height,
-		.SourceFormat = frameGraph.GetTextureFormat(texture),
-		.SourceState = frameGraph.GetTrackedResourceState(texture),
-		.FrameId = frameId
-	};
+		.SourceFormat = texture->GetDesc().Texture.Format,
+		.SourceState = texture->GetState(),
+		.FrameId = frameId};
 }
 
 ViewportCaptureService::ViewportCaptureService(RhiDeviceResources& deviceResources) noexcept :
@@ -36,11 +29,11 @@ ViewportCaptureService::ViewportCaptureService(RhiDeviceResources& deviceResourc
 {
 }
 
-void ViewportCaptureService::BeginCapture(std::promise<RhiCaptureReadback> completion, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId)
+void ViewportCaptureService::BeginCapture(std::promise<RhiTextureReadbackResult> completion, const ViewportFrameProducts& products, std::uint64_t frameId)
 {
 	const auto fail = [&](const char* reason)
 	{
-		completion.set_value(RhiCaptureReadback{.Result = {.FrameId = frameId, .FailureReason = reason}});
+		completion.set_value(RhiTextureReadbackResult{.FrameId = frameId, .FailureReason = reason});
 	};
 
 	if (m_pendingCapture)
@@ -49,14 +42,14 @@ void ViewportCaptureService::BeginCapture(std::promise<RhiCaptureReadback> compl
 		return;
 	}
 
-	const RhiTextureCaptureRequest source = ResolveSource(products, frameGraph, frameId);
+	const RhiTextureReadbackRequest source = ResolveSource(products, frameId);
 	if (!source.Resource)
 	{
 		fail("Viewport output is not available");
 		return;
 	}
 
-	std::unique_ptr<RhiTextureReadback> readback = m_deviceResources.GetDynamicRhi().GetCaptureService().BeginTextureReadback(source);
+	std::unique_ptr<RhiTextureReadback> readback = m_deviceResources.GetDynamicRhi().GetReadbackService().BeginTextureReadback(source);
 	if (readback)
 	{
 		m_pendingCapture.emplace(std::move(completion), std::move(readback));
@@ -69,7 +62,7 @@ void ViewportCaptureService::BeginCapture(std::promise<RhiCaptureReadback> compl
 
 void ViewportCaptureService::CompleteCapture()
 {
-	RhiCaptureReadback readback;
+	RhiTextureReadbackResult readback;
 	if (m_pendingCapture && m_pendingCapture->Readback->TryTake(readback))
 	{
 		auto completion = std::move(m_pendingCapture->Completion);

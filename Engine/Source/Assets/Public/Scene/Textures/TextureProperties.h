@@ -1,10 +1,31 @@
-// Describes how a texture is encoded, addressed and mapped onto a surface.
+// Describes what a texture stores and how it is encoded, addressed and mapped onto a surface.
 
 #pragma once
 
 #include <DirectXMath.h>
 
 #include <cstdint>
+
+// The group decides how a texture is cooked and which material input it binds to.
+enum class TextureGroup : std::uint8_t
+{
+	Default = 0,
+	Diffuse = 1,
+	NormalMap = 2,
+	Roughness = 3,
+	Metallic = 4,
+	AmbientOcclusion = 5,
+	Emissive = 6,
+	SubsurfaceColor = 7,
+	SubsurfaceStrength = 8,
+	Transmission = 9,
+	HdrColor = 10,
+};
+
+constexpr std::uint32_t GetTextureGroupFlag(TextureGroup textureGroup) noexcept
+{
+	return textureGroup == TextureGroup::Default ? 0u : (1u << static_cast<std::uint8_t>(textureGroup));
+}
 
 enum class TextureColorSpace : std::uint8_t
 {

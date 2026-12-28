@@ -1,3 +1,5 @@
+// An object's placement as authored: translation, Euler rotation in radians and scale.
+
 #include "Assets/Public/Scene/Transform.h"
 
 #include <cmath>

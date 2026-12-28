@@ -41,7 +41,7 @@ static void SaveBitmap(SDL_Surface& surface, const std::filesystem::path& path, 
 			throw Diagnostics::Error("Viewport capture cancelled.");
 		}
 
-		Files::PublishTemporaryFile(temporary, path);
+		Files::MoveReplacing(temporary, path);
 	}
 	catch (...)
 	{
@@ -50,15 +50,21 @@ static void SaveBitmap(SDL_Surface& surface, const std::filesystem::path& path, 
 	}
 }
 
-ConsoleOutputRecord WriteViewportCaptureFile(RhiCaptureReadback readback, std::stop_token stop)
+ConsoleOutputRecord WriteViewportCaptureFile(std::future<RhiTextureReadbackResult> image, std::stop_token stop)
 {
-	if (stop.stop_requested())
+	// An editor that is closing renders no further frame, so the image may never arrive.
+	while (image.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready)
 	{
-		return ConsoleOutputRecord::Error("Viewport capture cancelled.");
+		if (stop.stop_requested())
+		{
+			return ConsoleOutputRecord::Error("Viewport capture cancelled.");
+		}
 	}
-	if (!readback.Result)
+
+	RhiTextureReadbackResult readback = image.get();
+	if (!readback.bSucceeded)
 	{
-		return ConsoleOutputRecord::Error(std::move(readback.Result.FailureReason));
+		return ConsoleOutputRecord::Error(std::move(readback.FailureReason));
 	}
 	if (readback.Format != PixelFormat::R8G8B8A8_UNorm)
 	{

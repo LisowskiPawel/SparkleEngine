@@ -36,12 +36,12 @@ namespace Diagnostics
 			std::fflush(stderr);
 		}
 
-		#if !defined(NDEBUG)
+#if !defined(NDEBUG)
 		if (::IsDebuggerPresent())
 		{
 			::DebugBreak();
 		}
-		#endif
+#endif
 
 		std::abort();
 	}

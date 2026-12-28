@@ -1,43 +1,35 @@
 // The editor viewport: where the user flies through the level and sees what the renderer produced.
 
 #include "Viewport/ViewportPanel.h"
-#include "Viewport/ViewportCameraProperties.h"
-#include "Viewport/ViewportShowMenu.h"
-#include "Viewport/ViewportViewModeMenu.h"
 #include "Icons/EditorGlyphs.h"
 
-#include "EditorWorkspaceLayout.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 #include "Platform/Public/Input/InputSystem.h"
+#include "Renderer/Public/Renderer.h"
+#include "Renderer/Public/UI/UiTextureHandle.h"
+#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 
 #include <algorithm>
-#include <utility>
 
 #include <imgui.h>
 #include "EditorIconAssets.h"
 
-ViewportPanel::ViewportPanel(InputSystem& inputSystem, const CVarControlExecutor& variables, EditorExternalCaptureCommands capture) :
+static ConsoleVariable<int> CVarEditorCaptureFrame("editor.CaptureFrame", 0, "Editor frame at which the attached GPU capture tool captures without a click; 0=off.");
+
+ViewportPanel::ViewportPanel(InputSystem& inputSystem, const ConsoleVariableControlExecutor& variables, Renderer& renderer) :
 	m_inputSystem(inputSystem),
 	m_cameraInput(inputSystem),
 	m_variables(variables),
-	m_externalCapture(std::move(capture))
+	m_renderer(renderer)
 {
 }
 
-void ViewportPanel::SynchronizeWorld(const WorldReadView& world) noexcept
+void ViewportPanel::MoveToLevelCamera(const WorldReadView& world) noexcept
 {
-	const std::uint64_t generation = world.GetGeneration();
-	if (m_worldGeneration == generation)
+	if (const WorldCameraReadData* active = world.GetActiveCamera())
 	{
-		return;
-	}
-
-	m_worldGeneration = generation;
-	const std::span<const WorldCameraReadData> cameras = world.GetCameras();
-	if (!cameras.empty())
-	{
-		const WorldCameraReadData* active = world.GetActiveCamera();
-		const CameraDesc& camera = active ? active->Description : cameras.front().Description;
+		const CameraDesc& camera = active->Description;
 		m_navigation = {camera.position, camera.yawRadians, camera.pitchRadians};
 		m_camera.FovYDegrees = camera.fovYDegrees;
 		m_camera.NearZ = camera.nearZ;
@@ -59,7 +51,6 @@ RenderViewCameraData ViewportPanel::UpdateCamera(const WorldReadView& world, flo
 		return {};
 	}
 
-	SynchronizeWorld(world);
 	if (intent.SpeedStepCount != 0.0f)
 	{
 		EditorViewportSettingsState draft = settings;
@@ -76,8 +67,8 @@ RenderViewCameraData ViewportPanel::UpdateCamera(const WorldReadView& world, flo
 
 void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept
 {
-	const float clampedWidth = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableWidth);
-	const float clampedHeight = (std::max)(EditorWorkspaceLayout::MinimumViewportExtent, availableHeight);
+	const float clampedWidth = (std::max) (MinimumExtent, availableWidth);
+	const float clampedHeight = (std::max) (MinimumExtent, availableHeight);
 	const RenderViewportExtent extent{static_cast<std::uint32_t>(clampedWidth), static_cast<std::uint32_t>(clampedHeight)};
 	if (m_renderRequest.Extent != extent)
 	{
@@ -86,26 +77,38 @@ void ViewportPanel::UpdateRequestedExtent(float availableWidth, float availableH
 	}
 }
 
-static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, EditorIconService& icon, std::uint64_t viewportGeneration, bool bDisableInteraction)
+static const std::array<std::uint8_t, 4096>& GetCaptureIcon(ExternalCaptureProvider provider) noexcept
 {
-	if (!commands.Observe)
+	switch (provider)
 	{
-		return;
+		case ExternalCaptureProvider::Pix:
+			return EditorIconAssets::pix;
+		case ExternalCaptureProvider::Nsight:
+			return EditorIconAssets::nsight;
+		case ExternalCaptureProvider::None:
+		case ExternalCaptureProvider::RenderDoc:
+			break;
 	}
+	return EditorIconAssets::renderdoc;
+}
 
-	const ExternalCaptureSnapshot snapshot = commands.Observe();
+static void DrawGpuCapture(Renderer& renderer, EditorIconButton& icon, std::uint64_t viewportGeneration)
+{
+	const ExternalCaptureSnapshot snapshot = renderer.ObserveExternalCapture();
 	if (snapshot.Provider == ExternalCaptureProvider::None)
 	{
 		return;
 	}
 
 	ImGui::SameLine();
-	ImGui::BeginDisabled(bDisableInteraction || !CanRequestExternalCapture(snapshot.State));
-	const auto& pixels = snapshot.Provider == ExternalCaptureProvider::Pix ? EditorIconAssets::pix : EditorIconAssets::renderdoc;
+	ImGui::BeginDisabled(!CanRequestExternalCapture(snapshot.State));
+	const auto& pixels = GetCaptureIcon(snapshot.Provider);
 	const char* label = DescribeExternalCaptureTool(snapshot.Provider).Label.data();
-	if (icon.DrawButton(label, pixels))
+	const bool bClicked = icon.Draw(label, pixels);
+	const bool bScheduled = ImGui::GetFrameCount() == CVarEditorCaptureFrame.Get();
+	if (bClicked || bScheduled)
 	{
-		commands.Request(viewportGeneration);
+		renderer.RequestExternalCapture(viewportGeneration);
 	}
 	ImGui::EndDisabled();
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -115,7 +118,7 @@ static void DrawGpuCapture(const EditorExternalCaptureCommands& commands, Editor
 	}
 }
 
-void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::uint64_t displayedGeneration, bool bDisableInteraction)
+void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::uint64_t displayedGeneration)
 {
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
 	if (width >= 480.0f * dpiScale)
@@ -125,17 +128,14 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::ui
 		ImGui::TextDisabled("%s", level.c_str());
 		ImGui::SameLine();
 	}
-	DrawViewportCameraProperties(m_settings, m_renderRequest.Extent, bDisableInteraction);
+	DrawCameraProperties();
 	ImGui::SameLine();
-	const RenderViewMode mode = DrawViewportViewModeMenu(m_renderRequest.ViewMode, bDisableInteraction, width < 760.0f * dpiScale);
-	if (m_renderRequest.ViewMode != mode)
-	{
-		m_renderRequest.ViewMode = mode;
-		++m_renderRequest.Generation;
-	}
+	DrawViewModeMenu(width < 760.0f * dpiScale);
 	ImGui::SameLine();
-	DrawViewportShowMenu(m_variables, bDisableInteraction, m_showError);
-	DrawGpuCapture(m_externalCapture, m_captureIcon, displayedGeneration, bDisableInteraction);
+	DrawShowMenu();
+	ImGui::SameLine();
+	DrawTimeOfDaySlider();
+	DrawGpuCapture(m_renderer, m_captureIcon, displayedGeneration);
 
 	if (width >= 760.0f * dpiScale)
 	{
@@ -148,7 +148,7 @@ void ViewportPanel::DrawToolbar(float width, std::string_view levelName, std::ui
 
 static void DrawViewportImage(const ViewportPresentationSnapshot& presentation, ImVec2 origin, ImVec2 available)
 {
-	if (!presentation.Texture || !presentation.Extent.IsValid())
+	if (!presentation.Extent.IsValid())
 	{
 		ImGui::TextDisabled("Waiting for viewport output.");
 		return;
@@ -156,44 +156,46 @@ static void DrawViewportImage(const ViewportPresentationSnapshot& presentation, 
 
 	const float imageWidth = static_cast<float>(presentation.Extent.Width);
 	const float imageHeight = static_cast<float>(presentation.Extent.Height);
-	const float scale = (std::min)(available.x / imageWidth, available.y / imageHeight);
+	const float scale = (std::min) (available.x / imageWidth, available.y / imageHeight);
 	if (scale > 0.0f)
 	{
 		const ImVec2 size(imageWidth * scale, imageHeight * scale);
 		const ImVec2 topLeft(origin.x + (available.x - size.x) * 0.5f, origin.y + (available.y - size.y) * 0.5f);
 		ImGui::SetCursorScreenPos(topLeft);
-		ImGui::Image(static_cast<ImTextureID>(presentation.Texture.Pack()), size);
+		ImGui::Image(static_cast<ImTextureID>(kViewportUiTexture.Value), size);
 	}
 }
 
-void ViewportPanel::DrawViewportSurface(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
+void ViewportPanel::DrawViewportSurface(const ViewportPresentationSnapshot& presentation)
 {
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
 	const ImVec2 surface = ImGui::GetContentRegionAvail();
 	UpdateRequestedExtent(surface.x, surface.y);
-
-	ImGui::BeginDisabled(bDisableInteraction);
 	DrawViewportImage(presentation, origin, surface);
-	ImGui::EndDisabled();
 
 	const bool bDrawable = surface.x > 0.0f && surface.y > 0.0f;
-	if (bDrawable)
+	// A window floating over the viewport, such as the settings, keeps the presses and the wheel aimed at it.
+	const ImVec2 surfaceEnd(origin.x + surface.x, origin.y + surface.y);
+	const bool bCovered = ImGui::IsMouseHoveringRect(origin, surfaceEnd, false) && !ImGui::IsWindowHovered();
+	if (bDrawable && !bCovered)
 	{
-		m_inputSystem.SetViewportInputRegion(origin.x, origin.y, origin.x + surface.x, origin.y + surface.y);
+		m_inputSystem.SetViewportInputRegion(origin.x, origin.y, surfaceEnd.x, surfaceEnd.y);
 	}
 }
 
-void ViewportPanel::Draw(const ImVec2& position, const ImVec2& size, std::string_view levelName, const ViewportPresentationSnapshot& presentation, bool bDisableInteraction)
+void ViewportPanel::Draw(const ImVec2& position, const ImVec2& size, std::string_view levelName, const ViewportPresentationSnapshot& presentation)
 {
 	ImGui::SetNextWindowPos(position);
 	ImGui::SetNextWindowSize(size);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings;
-	if (ImGui::Begin("Viewport", nullptr, flags))
+	const bool bVisible = ImGui::Begin("Viewport", nullptr, flags);
+	// Only this window goes without padding: the menus of its toolbar keep theirs.
+	ImGui::PopStyleVar();
+	if (bVisible)
 	{
-		DrawToolbar(size.x, levelName, presentation.Generation, bDisableInteraction);
-		DrawViewportSurface(presentation, bDisableInteraction);
+		DrawToolbar(size.x, levelName, presentation.Generation);
+		DrawViewportSurface(presentation);
 	}
 	ImGui::End();
-	ImGui::PopStyleVar();
 }

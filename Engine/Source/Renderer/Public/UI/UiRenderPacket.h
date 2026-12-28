@@ -3,7 +3,6 @@
 #pragma once
 
 #include "Renderer/Public/UI/UiTextureHandle.h"
-#include "Renderer/Public/RendererAPI.h"
 
 #include <array>
 #include <cstddef>
@@ -42,10 +41,8 @@ struct UiTextureUpload final
 	std::uint32_t PixelCount = 0;
 };
 
-struct SPARKLE_RENDERER_API UiRenderPacket final
+struct UiRenderPacket final
 {
-	std::uint64_t UiFrameId = 0;
-	std::uint64_t ViewportGeneration = 0;
 	std::array<float, 2> DisplayPosition = {};
 	std::array<float, 2> DisplaySize = {};
 	std::array<float, 2> FramebufferScale = {1.0f, 1.0f};
@@ -56,5 +53,5 @@ struct SPARKLE_RENDERER_API UiRenderPacket final
 	std::vector<UiTextureUpload> TextureUploads;
 	std::vector<UiTextureHandle> TextureReleases;
 
-	bool HasDrawData() const noexcept;
+	bool HasDrawData() const noexcept { return DisplaySize[0] > 0.0f && DisplaySize[1] > 0.0f && !Commands.empty(); }
 };

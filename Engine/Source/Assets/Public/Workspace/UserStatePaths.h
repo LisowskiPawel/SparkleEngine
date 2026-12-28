@@ -5,11 +5,13 @@
 #include "Assets/Public/AssetsAPI.h"
 
 #include <filesystem>
+#include <string_view>
 
 namespace Filesystem
 {
 	// Process-lifetime root for the current workspace and project.
 	SPARKLE_ASSETS_API const std::filesystem::path& GetUserStateRootPath();
 
-	SPARKLE_ASSETS_API std::filesystem::path ResolveLauncherStateRoot(const std::filesystem::path& workspaceRoot);
+	// The root of one product's state for a workspace, for products that run before a project is selected.
+	SPARKLE_ASSETS_API std::filesystem::path ResolveWorkspaceStateRoot(std::string_view product, const std::filesystem::path& workspaceRoot);
 }

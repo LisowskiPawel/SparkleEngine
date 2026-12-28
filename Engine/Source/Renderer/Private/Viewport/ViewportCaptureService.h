@@ -2,13 +2,12 @@
 
 #pragma once
 
-#include "RHI/Public/Capture/RhiCaptureService.h"
+#include "RHI/Public/Readback/RhiReadbackService.h"
 
 #include <cstdint>
 #include <future>
 #include <optional>
 
-class FrameGraph;
 class RhiDeviceResources;
 struct ViewportFrameProducts;
 
@@ -17,13 +16,13 @@ class ViewportCaptureService final
 public:
 	explicit ViewportCaptureService(RhiDeviceResources& deviceResources) noexcept;
 
-	void BeginCapture(std::promise<RhiCaptureReadback> completion, const ViewportFrameProducts& products, FrameGraph& frameGraph, std::uint64_t frameId);
+	void BeginCapture(std::promise<RhiTextureReadbackResult> completion, const ViewportFrameProducts& products, std::uint64_t frameId);
 	void CompleteCapture();
 
 private:
 	struct PendingCapture final
 	{
-		std::promise<RhiCaptureReadback> Completion;
+		std::promise<RhiTextureReadbackResult> Completion;
 		std::unique_ptr<RhiTextureReadback> Readback;
 	};
 

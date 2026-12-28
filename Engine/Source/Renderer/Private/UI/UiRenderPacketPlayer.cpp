@@ -2,244 +2,137 @@
 
 #include "UI/UiRenderPacketPlayer.h"
 
-#include "RHI/Public/Device/RhiImGuiRenderer.h"
-
-#include <imgui.h>
+#include "RHI/Public/UI/ImGuiRendererBackend.h"
 
 #include <algorithm>
+#include <cassert>
+#include <cstring>
 #include <limits>
 
-struct UiRenderPacketPlayer::PlaybackStorage final
+UiRenderPacketPlayer::UiRenderPacketPlayer()
 {
-	struct Texture final
-	{
-		UiTextureHandle Handle;
-		std::unique_ptr<ImTextureData> Data;
-		bool bPendingRelease = false;
-	};
-
-	ImDrawList DrawList{nullptr};
-	std::vector<Texture> Textures;
-	ImVector<ImTextureData*> TextureUpdates;
-	ImDrawData DrawData;
-};
-
-UiRenderPacketPlayer::UiRenderPacketPlayer() :
-	m_storage(std::make_unique<PlaybackStorage>())
-{
-	m_storage->DrawData.CmdLists.push_back(&m_storage->DrawList);
-	m_storage->DrawData.CmdListsCount = 1;
+	m_drawData.CmdLists.push_back(&m_drawList);
+	m_drawData.CmdListsCount = 1;
+	m_drawData.Valid = true;
 }
 
-UiRenderPacketPlayer::~UiRenderPacketPlayer() noexcept = default;
-
-void UiRenderPacketPlayer::SynchronizeTextures(const UiRenderPacket& packet, RhiImGuiRenderer& renderer)
+static void RequestRelease(ImTextureData& texture) noexcept
 {
-	const bool bHasPendingRelease = std::any_of(m_storage->Textures.begin(), m_storage->Textures.end(), [](const PlaybackStorage::Texture& texture) { return texture.bPendingRelease; });
-
-	if (packet.TextureUploads.empty() && packet.TextureReleases.empty() && !bHasPendingRelease)
-	{
-		return;
-	}
-
-	ApplyTextureChanges(packet);
-
-	for (ImTextureData* texture : m_storage->TextureUpdates)
-	{
-		renderer.UpdateTexture(*texture);
-	}
-
-	RetireReleasedTextures();
+	texture.WantDestroyNextFrame = true;
+	texture.SetStatus(ImTextureStatus_WantDestroy);
 }
 
-void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RhiCommandList& commandList)
+void UiRenderPacketPlayer::ReceiveTextures(const UiRenderPacket& packet)
 {
-	if (!packet.HasDrawData())
-	{
-		return;
-	}
-
-	PrepareGeometry(packet, viewportTexture, viewportTextureId);
-	PrepareDrawData(packet);
-	renderer.RenderDrawData(commandList, &m_storage->DrawData);
-}
-
-void UiRenderPacketPlayer::Shutdown(RhiImGuiRenderer& renderer) noexcept
-{
-	for (PlaybackStorage::Texture& texture : m_storage->Textures)
-	{
-		texture.Data->UnusedFrames = (std::numeric_limits<int>::max)();
-		texture.Data->WantDestroyNextFrame = true;
-		texture.Data->SetStatus(ImTextureStatus_WantDestroy);
-		renderer.UpdateTexture(*texture.Data);
-	}
-
-	m_storage->Textures.clear();
-	m_storage->TextureUpdates.resize(0);
-}
-
-void UiRenderPacketPlayer::ApplyTextureChanges(const UiRenderPacket& packet)
-{
-	m_storage->TextureUpdates.resize(0);
-
 	for (const UiTextureUpload& upload : packet.TextureUploads)
 	{
 		ApplyTextureUpload(packet, upload);
 	}
-
-	for (UiTextureHandle handle : packet.TextureReleases)
+	for (const UiTextureHandle handle : packet.TextureReleases)
 	{
-		QueueTextureRelease(handle);
-	}
-
-	for (PlaybackStorage::Texture& texture : m_storage->Textures)
-	{
-		if (!texture.bPendingRelease)
+		if (ImTextureData* const texture = FindTexture(handle))
 		{
-			continue;
-		}
-
-		++texture.Data->UnusedFrames;
-
-		const bool bTextureUpdateMissing = std::find(m_storage->TextureUpdates.begin(), m_storage->TextureUpdates.end(), texture.Data.get()) == m_storage->TextureUpdates.end();
-
-		if (bTextureUpdateMissing)
-		{
-			m_storage->TextureUpdates.push_back(texture.Data.get());
+			RequestRelease(*texture);
 		}
 	}
+}
+
+void UiRenderPacketPlayer::UpdateTextures(ImGuiRendererBackend& renderer)
+{
+	for (const std::unique_ptr<ImTextureData>& texture : m_textures)
+	{
+		if (texture->WantDestroyNextFrame)
+		{
+			// The backend destroys a texture once the frames that may still draw it have passed.
+			++texture->UnusedFrames;
+		}
+		if (texture->Status != ImTextureStatus_OK)
+		{
+			renderer.UpdateTexture(*texture);
+		}
+	}
+	std::erase_if(m_textures, [](const std::unique_ptr<ImTextureData>& texture) { return texture->WantDestroyNextFrame && texture->BackendUserData == nullptr; });
 }
 
 void UiRenderPacketPlayer::ApplyTextureUpload(const UiRenderPacket& packet, const UiTextureUpload& upload)
 {
-	const std::size_t expectedPixelCount = static_cast<std::size_t>(upload.Width) * static_cast<std::size_t>(upload.Height) * 4;
-	const bool bPixelCountMatches = upload.Texture.IsImGuiTexture() && expectedPixelCount == upload.PixelCount;
-	const bool bPixelsInPacket = upload.PixelOffset <= packet.TexturePixels.size() && upload.PixelCount <= packet.TexturePixels.size() - upload.PixelOffset;
-	if (!bPixelCountMatches || !bPixelsInPacket)
-	{
-		return;
-	}
-
-	const int uploadWidth = static_cast<int>(upload.Width);
-	const int uploadHeight = static_cast<int>(upload.Height);
+	const int width = static_cast<int>(upload.Width);
+	const int height = static_cast<int>(upload.Height);
 	ImTextureData* texture = FindTexture(upload.Texture);
-	const bool bIsNewTexture = texture == nullptr;
-	if (bIsNewTexture)
-	{
-		auto data = std::make_unique<ImTextureData>();
-		data->UniqueID = static_cast<int>(upload.Texture.Generation);
-		data->Create(ImTextureFormat_RGBA32, uploadWidth, uploadHeight);
-		texture = data.get();
-		m_storage->Textures.push_back(PlaybackStorage::Texture{.Handle = upload.Texture, .Data = std::move(data)});
-	}
-	else if (texture->WantDestroyNextFrame || texture->Width != uploadWidth || texture->Height != uploadHeight)
-	{
-		return;
-	}
-
-	const std::byte* source = packet.TexturePixels.data() + upload.PixelOffset;
-	std::memcpy(texture->Pixels, source, upload.PixelCount);
-	if (!bIsNewTexture)
-	{
-		texture->UpdateRect = ImTextureRect{.x = 0, .y = 0, .w = static_cast<unsigned short>(upload.Width), .h = static_cast<unsigned short>(upload.Height)};
-		texture->SetStatus(ImTextureStatus_WantUpdates);
-	}
-
-	m_storage->TextureUpdates.push_back(texture);
-}
-
-void UiRenderPacketPlayer::QueueTextureRelease(UiTextureHandle handle) noexcept
-{
-	ImTextureData* texture = FindTexture(handle);
 	if (texture == nullptr)
 	{
-		return;
+		texture = m_textures.emplace_back(std::make_unique<ImTextureData>()).get();
+		texture->UniqueID = static_cast<int>(upload.Texture.Value);
+		texture->Create(ImTextureFormat_RGBA32, width, height);
 	}
-
-	for (PlaybackStorage::Texture& storedTexture : m_storage->Textures)
+	else if (texture->Status != ImTextureStatus_WantCreate)
 	{
-		if (storedTexture.Data.get() != texture)
-		{
-			continue;
-		}
-
-		storedTexture.bPendingRelease = true;
-		texture->WantDestroyNextFrame = true;
-		texture->SetStatus(ImTextureStatus_WantDestroy);
-		return;
+		texture->UpdateRect = ImTextureRect{.x = 0, .y = 0, .w = static_cast<unsigned short>(width), .h = static_cast<unsigned short>(height)};
+		texture->SetStatus(ImTextureStatus_WantUpdates);
 	}
+	assert(upload.PixelCount == static_cast<std::uint32_t>(texture->GetSizeInBytes()));
+	std::memcpy(texture->Pixels, packet.TexturePixels.data() + upload.PixelOffset, upload.PixelCount);
 }
 
 ImTextureData* UiRenderPacketPlayer::FindTexture(UiTextureHandle handle) const noexcept
 {
-	for (const PlaybackStorage::Texture& texture : m_storage->Textures)
-	{
-		if (texture.Handle == handle)
-		{
-			return texture.Data.get();
-		}
-	}
-
-	return nullptr;
+	const auto texture = std::ranges::find_if(m_textures, [handle](const std::unique_ptr<ImTextureData>& candidate) { return static_cast<std::uint64_t>(candidate->UniqueID) == handle.Value; });
+	return texture != m_textures.end() ? texture->get() : nullptr;
 }
 
-void UiRenderPacketPlayer::RetireReleasedTextures() noexcept
+void UiRenderPacketPlayer::Render(const UiRenderPacket& packet, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList)
 {
-	std::erase_if(m_storage->Textures, [](const PlaybackStorage::Texture& texture) { return texture.bPendingRelease && texture.Data->BackendUserData == nullptr; });
-
-	m_storage->TextureUpdates.resize(0);
+	PrepareGeometry(packet);
+	PrepareCommands(packet, viewportTextureId);
+	m_drawData.DisplayPos = {packet.DisplayPosition[0], packet.DisplayPosition[1]};
+	m_drawData.DisplaySize = {packet.DisplaySize[0], packet.DisplaySize[1]};
+	m_drawData.FramebufferScale = {packet.FramebufferScale[0], packet.FramebufferScale[1]};
+	renderer.RenderDrawData(commandList, &m_drawData);
 }
 
-void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId)
+void UiRenderPacketPlayer::PrepareGeometry(const UiRenderPacket& packet)
 {
-	ImDrawList& drawList = m_storage->DrawList;
-	drawList.VtxBuffer.resize(static_cast<int>(packet.Vertices.size()));
-	drawList.IdxBuffer.resize(static_cast<int>(packet.Indices.size()));
-	drawList.CmdBuffer.resize(0);
-	drawList.CmdBuffer.reserve(static_cast<int>(packet.Commands.size()));
+	m_drawList.VtxBuffer.resize(static_cast<int>(packet.Vertices.size()));
+	m_drawList.IdxBuffer.resize(static_cast<int>(packet.Indices.size()));
+	std::ranges::transform(
+		packet.Vertices,
+		m_drawList.VtxBuffer.begin(),
+		[](const UiDrawVertex& vertex) { return ImDrawVert{.pos = {vertex.Position[0], vertex.Position[1]}, .uv = {vertex.Uv[0], vertex.Uv[1]}, .col = vertex.Color}; });
+	std::ranges::transform(packet.Indices, m_drawList.IdxBuffer.begin(), [](std::uint32_t index) { return static_cast<ImDrawIdx>(index); });
+	m_drawData.TotalVtxCount = m_drawList.VtxBuffer.Size;
+	m_drawData.TotalIdxCount = m_drawList.IdxBuffer.Size;
+}
 
-	for (int index = 0; index < drawList.VtxBuffer.Size; ++index)
-	{
-		const UiDrawVertex& source = packet.Vertices[index];
-		drawList.VtxBuffer[index] = ImDrawVert{.pos = {source.Position[0], source.Position[1]}, .uv = {source.Uv[0], source.Uv[1]}, .col = source.Color};
-	}
-	for (int index = 0; index < drawList.IdxBuffer.Size; ++index)
-	{
-		drawList.IdxBuffer[index] = static_cast<ImDrawIdx>(packet.Indices[index]);
-	}
+void UiRenderPacketPlayer::PrepareCommands(const UiRenderPacket& packet, std::uint64_t viewportTextureId)
+{
+	m_drawList.CmdBuffer.resize(0);
 	for (const UiDrawCommand& source : packet.Commands)
 	{
+		ImTextureData* const texture = FindTexture(source.TextureHandle);
+		const std::uint64_t textureId = source.TextureHandle == kViewportUiTexture ? viewportTextureId : 0u;
+		if (texture == nullptr && textureId == 0u && source.Kind == UiDrawCommandKind::Draw)
+		{
+			continue;
+		}
+
 		ImDrawCmd command;
 		command.ClipRect = {source.ClipRect[0], source.ClipRect[1], source.ClipRect[2], source.ClipRect[3]};
+		command.TexRef = texture != nullptr ? texture->GetTexRef() : ImTextureRef(static_cast<ImTextureID>(textureId));
 		command.ElemCount = source.ElementCount;
-		if (ImTextureData* texture = FindTexture(source.TextureHandle))
-		{
-			command.TexRef = texture->GetTexRef();
-		}
-		else
-		{
-			const std::uint64_t textureId = source.TextureHandle == viewportTexture ? viewportTextureId : 0u;
-			command.TexRef = ImTextureRef(static_cast<ImTextureID>(textureId));
-			if (textureId == 0u && source.Kind == UiDrawCommandKind::Draw)
-			{
-				continue;
-			}
-		}
 		command.IdxOffset = source.IndexOffset;
 		command.VtxOffset = static_cast<unsigned int>(source.VertexOffset);
 		command.UserCallback = source.Kind == UiDrawCommandKind::ResetRenderState ? ImDrawCallback_ResetRenderState : nullptr;
-		drawList.CmdBuffer.push_back(command);
+		m_drawList.CmdBuffer.push_back(command);
 	}
 }
 
-void UiRenderPacketPlayer::PrepareDrawData(const UiRenderPacket& packet)
+void UiRenderPacketPlayer::ReleaseTextures(ImGuiRendererBackend& renderer) noexcept
 {
-	ImDrawData& drawData = m_storage->DrawData;
-	drawData.Valid = true;
-	drawData.TotalIdxCount = static_cast<int>(packet.Indices.size());
-	drawData.TotalVtxCount = static_cast<int>(packet.Vertices.size());
-	drawData.DisplayPos = {packet.DisplayPosition[0], packet.DisplayPosition[1]};
-	drawData.DisplaySize = {packet.DisplaySize[0], packet.DisplaySize[1]};
-	drawData.FramebufferScale = {packet.FramebufferScale[0], packet.FramebufferScale[1]};
-	drawData.Textures = nullptr;
+	for (const std::unique_ptr<ImTextureData>& texture : m_textures)
+	{
+		texture->UnusedFrames = (std::numeric_limits<int>::max)();
+		RequestRelease(*texture);
+		renderer.UpdateTexture(*texture);
+	}
+	m_textures.clear();
 }

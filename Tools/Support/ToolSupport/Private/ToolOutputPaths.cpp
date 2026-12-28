@@ -1,3 +1,5 @@
+// Where host tools find and place build products of a workspace.
+
 #include "ToolSupport/Public/ToolOutputPaths.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"

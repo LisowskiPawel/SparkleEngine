@@ -2,121 +2,88 @@
 
 #include "UI/UiFrameRenderer.h"
 
-#include "FrameGraph/FrameGraph.h"
-#include "Renderer/Public/UI/UiRenderPacket.h"
+#include "FrameGraph/Resources/PooledResource.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "RHI/Public/Device/RhiDeviceResources.h"
 #include "RHI/Public/Device/DynamicRhi.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
-#include "RHI/Public/Device/RhiImGuiRenderer.h"
+#include "RHI/Public/UI/ImGuiRendererBackend.h"
 #include "UI/UiRenderPacketPlayer.h"
-#include "Viewport/ViewportFrameProducts.h"
 
-UiFrameRenderer::UiFrameRenderer(RhiDeviceResources& deviceResources, bool bOwnsBackend) :
+UiFrameRenderer::UiFrameRenderer(RhiDeviceResources& deviceResources, bool bUiEnabled) :
 	m_deviceResources(deviceResources),
-	m_packetPlayer(std::make_unique<UiRenderPacketPlayer>()),
-	m_bOwnsBackend(bOwnsBackend)
+	m_backend(deviceResources.GetDynamicRhi().GetImGuiRendererBackend())
 {
-	if (m_bOwnsBackend)
+	if (bUiEnabled)
 	{
-		m_deviceResources.GetDynamicRhi().GetImGuiRenderer().Initialize();
+		m_backend.Initialize();
+		m_packetPlayer = std::make_unique<UiRenderPacketPlayer>();
 	}
 }
 
 UiFrameRenderer::~UiFrameRenderer() noexcept
 {
-	if (m_bOwnsBackend)
+	if (m_packetPlayer)
 	{
-		m_packetPlayer->Shutdown(m_deviceResources.GetDynamicRhi().GetImGuiRenderer());
-		m_deviceResources.GetDynamicRhi().GetImGuiRenderer().Shutdown();
+		m_packetPlayer->ReleaseTextures(m_backend);
+		m_backend.Shutdown();
+	}
+}
+
+void UiFrameRenderer::ReceiveTextures(const UiRenderPacket& packet)
+{
+	if (m_packetPlayer)
+	{
+		m_packetPlayer->ReceiveTextures(packet);
 	}
 }
 
 void UiFrameRenderer::BeginFrame() noexcept
 {
-	if (m_bOwnsBackend)
+	if (m_packetPlayer)
 	{
-		m_deviceResources.GetDynamicRhi().GetImGuiRenderer().BeginFrame();
+		m_backend.BeginFrame();
 	}
 }
 
-void UiFrameRenderer::Render(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
+void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept
 {
-	m_packetPlayer->SynchronizeTextures(packet, m_deviceResources.GetDynamicRhi().GetImGuiRenderer());
-
-	if (packet.UiFrameId == 0)
+	if (!m_packetPlayer)
 	{
-		m_viewportTexture = {};
-		m_viewportTextureId = 0;
 		return;
 	}
-	RenderViewport(packet, frameGraph, viewportProducts);
-}
-
-bool UiFrameRenderer::BeginViewportPresentation(FrameGraph& frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
-{
-	const FrameGraphTextureHandle texture = viewportProducts.FinalColorLdr;
-	if (!texture.IsValid())
-	{
-		return false;
-	}
-
-	TransitionViewportProduct(frameGraph, texture, RhiResourceState::ShaderResource);
-	const RhiGpuDescriptorHandle shaderResourceView = frameGraph.ResolveShaderResourceView(texture);
-	const std::uint64_t textureId = m_deviceResources.GetDynamicRhi().GetImGuiRenderer().ResolveTextureId(shaderResourceView);
-	const UiTextureHandle viewportTexture = UiTextureHandle::Viewport(viewportProducts.Generation);
-	if (textureId == 0u || !viewportTexture)
-	{
-		TransitionViewportProduct(frameGraph, texture, RhiResourceState::Common);
-		return false;
-	}
-
-	m_viewportTexture = viewportTexture;
-	m_viewportTextureId = textureId;
-	return true;
-}
-
-void UiFrameRenderer::RenderViewport(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept
-{
-	const bool bMatchingViewportGeneration = frameGraph != nullptr && packet.ViewportGeneration == viewportProducts.Generation;
-	const bool bPresentingViewport = bMatchingViewportGeneration && (BeginViewportPresentation(*frameGraph, viewportProducts));
-	if (!bPresentingViewport)
-	{
-		m_viewportTexture = {};
-		m_viewportTextureId = 0;
-	}
-
-	if (packet.HasDrawData())
-	{
-		constexpr float clearColor[4] = {0.06f, 0.06f, 0.07f, 1.0f};
-		RhiPresentationService& presentation = m_deviceResources.GetDynamicRhi().GetPresentationService();
-		RhiCommandList& commandList = m_deviceResources.GetCurrentGraphicsCommandList();
-		presentation.BeginPresentRenderPass(commandList, clearColor);
-		m_packetPlayer->Render(packet, m_viewportTexture, m_viewportTextureId, m_deviceResources.GetDynamicRhi().GetImGuiRenderer(), commandList);
-		presentation.EndPresentRenderPass();
-	}
-	if (bPresentingViewport)
-	{
-		TransitionViewportProduct(*frameGraph, viewportProducts.FinalColorLdr, RhiResourceState::Common);
-	}
-}
-
-void UiFrameRenderer::TransitionViewportProduct(FrameGraph& frameGraph, FrameGraphTextureHandle texture, RhiResourceState after) noexcept
-{
-	const RhiResourceHandle resource = frameGraph.ResolveResource(texture);
-	if (!resource)
+	m_packetPlayer->UpdateTextures(m_backend);
+	if (!packet.HasDrawData())
 	{
 		return;
 	}
 
-	const FrameGraphResourceHandle resourceHandle = texture;
-	const RhiResourceState before = frameGraph.GetTrackedResourceState(resourceHandle);
-	if (before == after)
+	std::uint64_t viewportTextureId = 0;
+	if (viewportTexture != nullptr)
 	{
-		return;
+		TransitionViewport(*viewportTexture, RhiResourceState::ShaderResource);
+		viewportTextureId = m_backend.ResolveTextureId(viewportTexture->GetShaderResourceView());
 	}
 
+	constexpr float clearColor[4] = {0.06f, 0.06f, 0.07f, 1.0f};
+	RhiPresentationService& presentation = m_deviceResources.GetDynamicRhi().GetPresentationService();
 	RhiCommandList& commandList = m_deviceResources.GetCurrentGraphicsCommandList();
-	commandList.TransitionResource(resource, before, after);
-	frameGraph.UpdateTrackedResourceState(resourceHandle, after);
+	presentation.BeginPresentRenderPass(commandList, clearColor);
+	m_packetPlayer->Render(packet, viewportTextureId, m_backend, commandList);
+	presentation.EndPresentRenderPass();
+
+	if (viewportTexture != nullptr)
+	{
+		TransitionViewport(*viewportTexture, RhiResourceState::Common);
+	}
+}
+
+void UiFrameRenderer::TransitionViewport(PooledResource& texture, RhiResourceState after) noexcept
+{
+	const RhiResourceState before = texture.GetState();
+	if (before != after)
+	{
+		m_deviceResources.GetCurrentGraphicsCommandList().TransitionResource(texture.GetResource(), before, after);
+		texture.SetState(after);
+	}
 }

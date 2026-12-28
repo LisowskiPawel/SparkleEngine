@@ -1,3 +1,5 @@
+// How host tools report progress and failure to the person or process that started them.
+
 #include "ToolSupport/Public/ToolConsole.h"
 
 #include <iostream>

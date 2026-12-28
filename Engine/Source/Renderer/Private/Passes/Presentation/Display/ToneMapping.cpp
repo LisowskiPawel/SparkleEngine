@@ -1,21 +1,34 @@
+// Turns exposed HDR scene color into display-referred color.
+
 #include "Passes/Presentation/Display/ToneMapping.h"
 
-#include "Passes/RenderFrameGraphFormats.h"
 #include "FrameGraph/FrameGraph.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
-#include "Passes/Presentation/Display/ToneMappingShader.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Passes/Presentation/Display/ToneMappingSettings.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
-FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExtent outputExtent, EngineToneMapper toneMapper, FrameGraphTextureHandle sceneColor, FrameGraphTextureHandle exposure)
+class ToneMappingCS final : public GlobalShader<ToneMappingCS>
 {
-	const FrameGraphTextureDesc toneMappedColorDesc = FrameGraphTextureDesc::CreateColor("ToneMappedSceneColor", outputExtent.Width, outputExtent.Height, RenderFrameGraphFormats::SceneColor);
-	const FrameGraphTextureHandle toneMappedColor = graph.CreateTexture(toneMappedColorDesc);
+public:
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, ToneMappingCS)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ToneMappedColor)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneColor)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, ExposureTexture)
+		SHADER_PARAMETER(std::uint32_t, ToneMapper)
+	END_SHADER_PARAMETER_STRUCT()
+};
 
-	auto& parameters = graph.AllocParameters<ToneMappingCS>();
+IMPLEMENT_GLOBAL_SHADER(ToneMappingCS, "/Engine/Passes/Presentation/Display/ToneMapping.hlsl", "main", Compute);
+
+FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExtent outputExtent, FrameGraphTextureHandle sceneColor, FrameGraphTextureHandle exposure)
+{
+	const FrameGraphTextureHandle toneMappedColor = graph.CreateTexture({.name = "ToneMappedSceneColor", .extent = outputExtent, .format = PixelFormat::R32G32B32A32_Float});
+
+	auto* parameters = graph.AllocParameters<ToneMappingCS>();
 	parameters->SceneColor = sceneColor;
 	parameters->ExposureTexture = exposure;
 	parameters->ToneMappedColor = toneMappedColor;
-
-	parameters->ToneMapper = static_cast<std::uint32_t>(toneMapper);
+	parameters->ToneMapper = static_cast<std::uint32_t>(CVarToneMapper.Get());
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u);
 	graph.Dispatch<ToneMappingCS>(parameters, groupCount);

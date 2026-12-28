@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "FrameGraph/FrameGraphResourceHandle.h"
+#include "FrameGraph/Resources/PooledResource.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <cstdint>
@@ -11,5 +11,6 @@ struct ViewportFrameProducts final
 {
 	std::uint64_t Generation = 0;
 	RenderViewportExtent OutputExtent;
-	FrameGraphTextureHandle FinalColorLdr;
+	// Empty until a frame has rendered the viewport.
+	PooledResourceRef FinalColorLdr;
 };

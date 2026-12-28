@@ -19,12 +19,12 @@ void LoadUserConsoleVariables()
 	LoadConsoleVariableConfig(path);
 }
 
-std::string SaveUserConsoleVariables()
+std::string SaveUserConsoleVariables(std::span<const ConsoleVariableControlValue> edited)
 {
 	try
 	{
 		const std::filesystem::path path = GetConfigPath();
-		SaveConsoleVariableConfig(path);
+		SaveConsoleVariableConfig(path, edited);
 		return {};
 	}
 	catch (const std::exception& error)

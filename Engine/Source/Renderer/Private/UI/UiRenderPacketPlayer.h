@@ -2,39 +2,38 @@
 
 #pragma once
 
-#include "Renderer/Public/UI/UiTextureHandle.h"
-
 #include "Renderer/Public/UI/UiRenderPacket.h"
 
+#include <imgui.h>
+
 #include <memory>
+#include <vector>
 
 class RhiCommandList;
-class RhiImGuiRenderer;
-struct ImTextureData;
+class ImGuiRendererBackend;
 
 class UiRenderPacketPlayer final
 {
 public:
 	UiRenderPacketPlayer();
-	~UiRenderPacketPlayer() noexcept;
 
 	UiRenderPacketPlayer(const UiRenderPacketPlayer&) = delete;
 	UiRenderPacketPlayer& operator=(const UiRenderPacketPlayer&) = delete;
 
-	void SynchronizeTextures(const UiRenderPacket& packet, RhiImGuiRenderer& renderer);
-	void Render(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId, RhiImGuiRenderer& renderer, RhiCommandList& commandList);
-	void Shutdown(RhiImGuiRenderer& renderer) noexcept;
+	// Every packet has to pass through here, also one that is not drawn: ImGui reports a change to a texture only once.
+	void ReceiveTextures(const UiRenderPacket& packet);
+	void UpdateTextures(ImGuiRendererBackend& renderer);
+	// A command that shows the viewport is left out while there is no texture id for it.
+	void Render(const UiRenderPacket& packet, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList);
+	void ReleaseTextures(ImGuiRendererBackend& renderer) noexcept;
 
 private:
-	struct PlaybackStorage;
-
-	void ApplyTextureChanges(const UiRenderPacket& packet);
 	void ApplyTextureUpload(const UiRenderPacket& packet, const UiTextureUpload& upload);
-	void QueueTextureRelease(UiTextureHandle handle) noexcept;
 	ImTextureData* FindTexture(UiTextureHandle handle) const noexcept;
-	void RetireReleasedTextures() noexcept;
-	void PrepareGeometry(const UiRenderPacket& packet, UiTextureHandle viewportTexture, std::uint64_t viewportTextureId);
-	void PrepareDrawData(const UiRenderPacket& packet);
+	void PrepareGeometry(const UiRenderPacket& packet);
+	void PrepareCommands(const UiRenderPacket& packet, std::uint64_t viewportTextureId);
 
-	std::unique_ptr<PlaybackStorage> m_storage;
+	ImDrawList m_drawList{nullptr};
+	ImDrawData m_drawData;
+	std::vector<std::unique_ptr<ImTextureData>> m_textures;
 };

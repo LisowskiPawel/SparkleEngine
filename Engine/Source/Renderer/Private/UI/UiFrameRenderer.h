@@ -2,41 +2,37 @@
 
 #pragma once
 
-#include "Renderer/Public/UI/UiTextureHandle.h"
 #include "RHI/Public/Resources/RhiResourceState.h"
 
-#include <cstdint>
 #include <memory>
 
-class FrameGraph;
+class ImGuiRendererBackend;
+class PooledResource;
 class RhiDeviceResources;
 class UiRenderPacketPlayer;
 struct UiRenderPacket;
-struct FrameGraphTextureHandle;
-struct ViewportFrameProducts;
 
 class UiFrameRenderer final
 {
 public:
-	UiFrameRenderer(RhiDeviceResources& deviceResources, bool bOwnsBackend);
+	// A frontend without UI leaves the backend uninitialized and sends no packets to draw.
+	UiFrameRenderer(RhiDeviceResources& deviceResources, bool bUiEnabled);
 	~UiFrameRenderer() noexcept;
 
 	UiFrameRenderer(const UiFrameRenderer&) = delete;
 	UiFrameRenderer& operator=(const UiFrameRenderer&) = delete;
 
-	UiTextureHandle GetViewportTexture() const noexcept { return m_viewportTexture; }
-
+	// Takes over the packet's texture changes, whether or not a frame is drawn for it.
+	void ReceiveTextures(const UiRenderPacket& packet);
 	void BeginFrame() noexcept;
-	void Render(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept;
+	// The viewport's texture is null until a frame has rendered it.
+	void Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept;
 
 private:
-	bool BeginViewportPresentation(FrameGraph& frameGraph, const ViewportFrameProducts& viewportProducts) noexcept;
-	void RenderViewport(const UiRenderPacket& packet, FrameGraph* frameGraph, const ViewportFrameProducts& viewportProducts) noexcept;
-	void TransitionViewportProduct(FrameGraph& frameGraph, FrameGraphTextureHandle texture, RhiResourceState resourceState) noexcept;
+	void TransitionViewport(PooledResource& texture, RhiResourceState after) noexcept;
 
 	RhiDeviceResources& m_deviceResources;
+	ImGuiRendererBackend& m_backend;
+	// Exists only when the UI is enabled.
 	std::unique_ptr<UiRenderPacketPlayer> m_packetPlayer;
-	UiTextureHandle m_viewportTexture;
-	std::uint64_t m_viewportTextureId = 0;
-	bool m_bOwnsBackend = false;
 };

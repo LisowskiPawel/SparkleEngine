@@ -1,3 +1,5 @@
+// Where host tools find and place build products of a workspace.
+
 #pragma once
 
 #include <filesystem>

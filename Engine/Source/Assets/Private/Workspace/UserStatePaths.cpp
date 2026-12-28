@@ -2,23 +2,22 @@
 
 #include "Assets/Public/Workspace/UserStatePaths.h"
 
-#include "Core/Public/Hash/FnvHash.h"
-#include "Core/Public/Strings/StringUtils.h"
-
 #include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Core/Public/Hash/FnvHash.h"
 #include "Core/Public/Paths/PathUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <cstdint>
 #include <format>
 #include <stdexcept>
+#include <string>
 
 #include <Windows.h>
 #include <ShlObj.h>
-#include <string>
 
 namespace Filesystem
 {
-	static std::filesystem::path ResolveSparkleUserStateRoot()
+	static std::filesystem::path ResolveEngineStateRoot()
 	{
 		PWSTR knownFolderPath = nullptr;
 		const HRESULT folderResult = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &knownFolderPath);
@@ -30,10 +29,11 @@ namespace Filesystem
 		return std::filesystem::path(localAppData.get()) / "SparkleEngine";
 	}
 
+	// Two checkouts with the same folder name keep separate state: the key carries a hash of the whole path.
 	static std::string MakeWorkspaceStateKey(const std::filesystem::path& workspaceRoot)
 	{
 		const std::filesystem::path normalizedRoot = Paths::Normalize(workspaceRoot);
-		const auto pathKey = Strings::ToLowerCopy(Strings::ToNarrow(normalizedRoot.generic_wstring()));
+		const std::string pathKey = Strings::ToLowerCopy(Strings::ToNarrow(normalizedRoot.generic_wstring()));
 		const std::uint64_t hash = Hash::Fnv1a64(pathKey);
 
 		const std::string directoryName = Strings::ToNarrow(normalizedRoot.filename().wstring());
@@ -42,25 +42,17 @@ namespace Filesystem
 		{
 			workspaceName = "Workspace";
 		}
-
 		return std::format("{}-{:016x}", workspaceName, hash);
 	}
 
-	std::filesystem::path ResolveLauncherStateRoot(const std::filesystem::path& workspaceRoot)
+	std::filesystem::path ResolveWorkspaceStateRoot(std::string_view product, const std::filesystem::path& workspaceRoot)
 	{
-		return ResolveSparkleUserStateRoot() / "LauncherState" / MakeWorkspaceStateKey(workspaceRoot);
-	}
-
-	static std::filesystem::path ResolveUserStateRoot()
-	{
-		const std::string workspaceKey = MakeWorkspaceStateKey(GetWorkspaceRootPath());
-		const std::filesystem::path workspaceState = ResolveSparkleUserStateRoot() / "Development" / workspaceKey;
-		return Paths::Normalize(workspaceState / GetProjectPath().filename());
+		return ResolveEngineStateRoot() / product / MakeWorkspaceStateKey(workspaceRoot);
 	}
 
 	const std::filesystem::path& GetUserStateRootPath()
 	{
-		static const std::filesystem::path root = ResolveUserStateRoot();
+		static const std::filesystem::path root = Paths::Normalize(ResolveWorkspaceStateRoot("Development", GetWorkspaceRootPath()) / GetProjectPath().filename());
 		return root;
 	}
 }

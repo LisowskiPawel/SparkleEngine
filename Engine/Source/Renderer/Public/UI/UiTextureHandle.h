@@ -2,20 +2,17 @@
 
 #pragma once
 
-#include "Renderer/Public/RendererAPI.h"
-
 #include <cstdint>
 
-struct SPARKLE_RENDERER_API UiTextureHandle final
+struct UiTextureHandle final
 {
-	std::uint32_t Slot = 0;
-	std::uint32_t Generation = 0;
+	// Zero names no image. The UI's own textures use the unique ids the UI library numbers them with, from one upwards.
+	std::uint64_t Value = 0;
 
-	explicit operator bool() const noexcept;
-	std::uint64_t Pack() const noexcept;
-	static UiTextureHandle Unpack(std::uint64_t value) noexcept;
-	static UiTextureHandle ImGuiTexture(std::uint32_t uniqueId) noexcept;
-	static UiTextureHandle Viewport(std::uint64_t generation) noexcept;
-	bool IsImGuiTexture() const noexcept;
-	bool operator==(const UiTextureHandle& other) const noexcept;
+	constexpr explicit operator bool() const noexcept { return Value != 0; }
+
+	constexpr bool operator==(const UiTextureHandle&) const noexcept = default;
 };
+
+// The viewport's image, whichever texture holds it when the UI is drawn.
+inline constexpr UiTextureHandle kViewportUiTexture{UINT64_MAX};
