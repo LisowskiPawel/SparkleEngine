@@ -1,8 +1,7 @@
 // The compiler invocation policy: how a job's stage, target and cook options translate into compiler flags.
 
-#include "Compiler/Dxc/DxcArguments.h"
-
 #include "Compiler/ShaderCompileJob.h"
+
 #include "Cooking/ShaderCookSettings.h"
 
 #include <format>
@@ -27,8 +26,7 @@ static const DxcTarget& GetDxcTarget(ShaderTarget target) noexcept
 		{"6_7", nullptr},
 		{"6_6", "vulkan1.1spirv1.4"},
 		{"6_6", "vulkan1.2"},
-		{"6_6", "vulkan1.3"}
-	};
+		{"6_6", "vulkan1.3"}};
 	static_assert(std::size(targets) == static_cast<std::uint16_t>(ShaderTarget::SpirV16) + 1);
 	return targets[static_cast<std::uint16_t>(target)];
 }
@@ -74,17 +72,7 @@ std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job)
 	const bool bDxil = IsDxilTarget(job.Target);
 	const std::string profile = std::format("{}_{}", bLibrary ? "lib" : GetShaderStagePrefix(shader.Stage), target.ShaderModel);
 	const std::string entryPoint(shader.EntryPoint);
-	std::vector<std::string> arguments{
-		"-T",
-		profile,
-		"-E",
-		entryPoint,
-		settings.bEnableOptimizations ? "-O3" : "-Od",
-		"-HV",
-		"2021",
-		"-Ges",
-		"-all_resources_bound"
-	};
+	std::vector<std::string> arguments{"-T", profile, "-E", entryPoint, settings.bEnableOptimizations ? "-O3" : "-Od", "-HV", "2021", "-Ges", "-all_resources_bound"};
 	if (settings.bTreatWarningsAsErrors)
 	{
 		arguments.emplace_back("-WX");
@@ -103,7 +91,7 @@ std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job)
 	}
 	if (settings.bEnableDebugInfo)
 	{
-		arguments.insert(arguments.end(), {"-Zi", bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan"});
+		arguments.insert(arguments.end(), {"-Zi", bDxil ? "-Qsource_in_debug_module" : "-fspv-debug=vulkan-with-source"});
 	}
 	return arguments;
 }

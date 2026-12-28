@@ -1,6 +1,6 @@
 // Translates what the D3D12 backend reports about a compiled shader into the cook's backend-neutral reflection.
 
-#include "Compiler/Dxil/DxilReflectionExtractor.h"
+#include "Compiler/ShaderReflection.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
@@ -13,6 +13,8 @@
 #include <format>
 #include <string>
 #include <string_view>
+
+using Microsoft::WRL::ComPtr;
 
 static CookedShaderResourceKind MapDxilResourceKind(D3D_SHADER_INPUT_TYPE type, D3D_SRV_DIMENSION dim)
 {
@@ -89,14 +91,12 @@ template <typename TReflection> static ShaderReflection ReadReflection(TReflecti
 		D3D12_SHADER_INPUT_BIND_DESC binding{};
 		RequireReflection(source.GetResourceBindingDesc(index, &binding), "a resource binding");
 		reflection.Bindings.push_back(
-			{
-				.Name = binding.Name,
+			{.Name = binding.Name,
 				.Kind = MapDxilResourceKind(binding.Type, binding.Dimension),
 				.Dimension = MapDxilDimension(binding.Dimension),
 				.Set = binding.Space,
 				.Slot = binding.BindPoint,
-				.ArrayCount = binding.BindCount
-			});
+				.ArrayCount = binding.BindCount});
 	}
 	return reflection;
 }
@@ -127,17 +127,17 @@ static ShaderReflection ReadLibraryExport(ID3D12LibraryReflection& library, std:
 
 ShaderReflection ExtractDxilReflection(std::span<const std::uint8_t> payload, const ShaderRegistrationDesc& shader)
 {
-	Microsoft::WRL::ComPtr<IDxcUtils> utils;
+	ComPtr<IDxcUtils> utils;
 	RequireReflection(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)), "through the DXC utilities");
 	const DxcBuffer buffer{.Ptr = payload.data(), .Size = payload.size(), .Encoding = 0};
 	if (IsRayTracingShaderStage(shader.Stage))
 	{
-		Microsoft::WRL::ComPtr<ID3D12LibraryReflection> library;
+		ComPtr<ID3D12LibraryReflection> library;
 		RequireReflection(utils->CreateReflection(&buffer, IID_PPV_ARGS(&library)), "a library payload");
 		return ReadLibraryExport(*library.Get(), shader.EntryPoint);
 	}
 
-	Microsoft::WRL::ComPtr<ID3D12ShaderReflection> reflection;
+	ComPtr<ID3D12ShaderReflection> reflection;
 	RequireReflection(utils->CreateReflection(&buffer, IID_PPV_ARGS(&reflection)), "a shader payload");
 	D3D12_SHADER_DESC description{};
 	RequireReflection(reflection->GetDesc(&description), "a shader");

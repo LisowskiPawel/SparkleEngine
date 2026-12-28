@@ -94,10 +94,10 @@ void EditorConsolePanel::ToggleOpen() noexcept
 float EditorConsolePanel::GetDockHeight(float availableHeight) const noexcept
 {
 	const float preferred = 280.0f * ImGui::GetStyle().FontScaleDpi;
-	return m_bIsOpen ? (std::min)(preferred, availableHeight * 0.45f) : 0.0f;
+	return m_bIsOpen ? (std::min) (preferred, availableHeight * 0.45f) : 0.0f;
 }
 
-void EditorConsolePanel::BuildUI(ImVec2 position, ImVec2 size, bool bDisableInteraction)
+void EditorConsolePanel::Draw(ImVec2 position, ImVec2 size)
 {
 	if (!m_bIsOpen || size.y <= 0.0f)
 	{
@@ -109,18 +109,15 @@ void EditorConsolePanel::BuildUI(ImVec2 position, ImVec2 size, bool bDisableInte
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 	if (ImGui::Begin(EditorGlyphs::Label(EditorGlyphs::Console, "Console###Console").c_str(), &m_bIsOpen, flags))
 	{
-		ImGui::BeginDisabled(bDisableInteraction);
 		if (ImGui::SmallButton(EditorGlyphs::Label(EditorGlyphs::Clear, "Clear output").c_str()))
 		{
 			m_scrollback.clear();
 		}
-		ImGui::EndDisabled();
 		DrawScrollback();
-		DrawInputLine(bDisableInteraction);
+		DrawInputLine();
 
 		const bool bFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-		const bool bClose = bFocused && ImGui::IsKeyPressed(ImGuiKey_Escape);
-		if (bClose && !bDisableInteraction)
+		if (bFocused && ImGui::IsKeyPressed(ImGuiKey_Escape))
 		{
 			m_bIsOpen = false;
 		}
@@ -151,14 +148,13 @@ void EditorConsolePanel::DrawScrollback()
 {
 	const ImGuiInputTextFlags flags = ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_NoUndoRedo;
 	const ImVec2 available = ImGui::GetContentRegionAvail();
-	const float scrollbackHeight = (std::max)(32.0f, available.y - ImGui::GetFrameHeightWithSpacing());
+	const float scrollbackHeight = (std::max) (32.0f, available.y - ImGui::GetFrameHeightWithSpacing());
 	const ImVec2 scrollbackSize(available.x, scrollbackHeight);
 	ImGui::InputTextMultiline("##EditorConsoleScrollback", m_scrollback.data(), m_scrollback.size() + 1, scrollbackSize, flags);
 }
 
-void EditorConsolePanel::DrawInputLine(bool bDisableInteraction)
+void EditorConsolePanel::DrawInputLine()
 {
-	ImGui::BeginDisabled(bDisableInteraction);
 	if (m_bFocusInput)
 	{
 		ImGui::SetKeyboardFocusHere();
@@ -173,5 +169,4 @@ void EditorConsolePanel::DrawInputLine(bool bDisableInteraction)
 		m_input.clear();
 		m_bFocusInput = true;
 	}
-	ImGui::EndDisabled();
 }

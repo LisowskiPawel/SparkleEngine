@@ -1,8 +1,10 @@
+// The visibility signal that carries direct-light shadows from the trace to the lighting.
+
 #pragma once
 
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
-struct RenderFrameGraphResources;
 
-void CreateDirectShadowSignalResources(FrameGraph& graph, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
+FrameGraphTextureHandle CreateDirectShadowSignal(FrameGraph& graph, RenderViewportExtent sceneExtent);

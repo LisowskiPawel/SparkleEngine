@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Editor/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutputRecord.h"
 
 #include <future>
 #include <optional>

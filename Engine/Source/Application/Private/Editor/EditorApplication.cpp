@@ -49,48 +49,34 @@ void EditorApplication::Run()
 {
 	while (m_engine.BeginFrame())
 	{
-		PublishJobResults();
-		if (m_ui.ConsumeShaderReloadRequest())
-		{
-			ReloadShaders();
-		}
-
-		const float deltaSeconds = m_engine.GetDeltaSeconds();
-		const RenderViewCameraData viewCamera = m_ui.UpdateViewportCamera(deltaSeconds);
-		m_engine.Simulate(&viewCamera);
-
+		ReportFinishedJobs();
+		SimulateFrame();
 		RenderFrame();
 	}
 }
 
 EditorHostServices EditorApplication::BindHostServices()
 {
-	GameWorld& world = m_engine.GetWorld();
-
 	EditorHostServices services{
 		.Levels = m_engine.GetLevels(),
-		.AcquireWorldReadView = [&world] { return world.AcquireReadView(); },
-		.SubmitWorldEdit = [&world](WorldEditPayload payload, std::uint64_t generation) { return world.SubmitEdit(std::move(payload), generation); },
-		.ConsoleVariables = [this](CVarControlRequest request) { return ExecuteConsoleVariables(std::move(request)); },
+		.World = m_engine.GetWorld(),
+		.ConsoleVariables = [this](ConsoleVariableControlRequest request) { return ExecuteConsoleVariables(std::move(request)); },
 		.RequestRestart = [this] { Restart(); },
-		#if SPARKLE_WITH_EXTERNAL_CAPTURE
-		.ExternalCapture{
-			.Observe = [this] { return m_engine.GetRenderer().ObserveExternalCapture(); },
-			.Request = [this](std::uint64_t generation) { m_engine.GetRenderer().RequestExternalCapture(generation); }
-		},
-		#endif
+		.ViewportRenderer = m_engine.GetRenderer(),
 		.HostWindow = m_engine.GetWindow(),
-		.Input = m_engine.GetInput()
-	};
+		.Input = m_engine.GetInput()};
 
 	if (m_compileShaders)
 	{
-		services.CompileShaders = [this](bool bGenerateSymbols) { return StartShaderCompile(bGenerateSymbols); };
+		services.CompileShaders = [this](bool bGenerateSymbols)
+		{
+			return StartShaderCompile(bGenerateSymbols);
+		};
 	}
 	return services;
 }
 
-void EditorApplication::PublishJobResults()
+void EditorApplication::ReportFinishedJobs()
 {
 	if (std::optional<ConsoleOutputRecord> capture = m_viewportCapture.TakeResult())
 	{
@@ -102,7 +88,7 @@ void EditorApplication::PublishJobResults()
 	{
 		return;
 	}
-	if (compile->IsError())
+	if (compile->bError)
 	{
 		m_ui.AppendConsoleOutput(std::move(*compile), true);
 	}
@@ -111,6 +97,14 @@ void EditorApplication::PublishJobResults()
 		compile->Text += " Cooked shaders reloaded.";
 		m_ui.AppendConsoleOutput(std::move(*compile));
 	}
+}
+
+// The editor looks through its own viewport camera, not the level's.
+void EditorApplication::SimulateFrame()
+{
+	const float deltaSeconds = m_engine.GetDeltaSeconds();
+	const RenderViewCameraData viewCamera = m_ui.UpdateViewportCamera(deltaSeconds);
+	m_engine.Simulate(&viewCamera);
 }
 
 void EditorApplication::RenderFrame()
@@ -127,17 +121,21 @@ void EditorApplication::RenderFrame()
 		StartViewportCapture();
 	}
 	renderer.SubmitViewportRenderRequest(frame.Viewport);
+	if (frame.bReloadShaders)
+	{
+		ReloadShaders();
+	}
 }
 
-CVarControlResult EditorApplication::ExecuteConsoleVariables(CVarControlRequest request)
+ConsoleVariableControlResult EditorApplication::ExecuteConsoleVariables(ConsoleVariableControlRequest request)
 {
-	const bool bSet = request.Operation == CVarControlOperation::Set;
-	CVarControlResult result = m_engine.GetRenderer().ExecuteConsoleVariables(std::move(request));
+	const bool bSet = request.Operation == ConsoleVariableControlOperation::Set;
+	ConsoleVariableControlResult result = m_engine.GetRenderer().ExecuteConsoleVariables(std::move(request));
 
 	// Console variables are the settings: every accepted edit is saved, so the next launch starts from it.
 	if (bSet && result.Error.empty())
 	{
-		const std::string saveError = SaveUserConsoleVariables();
+		const std::string saveError = SaveUserConsoleVariables(result.Values);
 		if (!saveError.empty())
 		{
 			result.Error = "Settings were not saved: " + saveError;
@@ -176,9 +174,12 @@ void EditorApplication::StartViewportCapture()
 
 	try
 	{
-		std::future<RhiCaptureReadback> readback = m_engine.GetRenderer().RequestViewportCapture();
+		std::future<RhiTextureReadbackResult> readback = m_engine.GetRenderer().RequestViewportCapture();
 		const std::stop_token stop = m_viewportCapture.GetStopToken();
-		auto writeFile = [readback = std::move(readback), stop]() mutable { return WriteViewportCaptureFile(readback.get(), stop); };
+		auto writeFile = [readback = std::move(readback), stop]() mutable
+		{
+			return WriteViewportCaptureFile(std::move(readback), stop);
+		};
 
 		std::future<ConsoleOutputRecord> result = std::async(std::launch::async, std::move(writeFile));
 		m_viewportCapture.Track(std::move(result));

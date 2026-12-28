@@ -3,7 +3,7 @@
 #pragma once
 
 #include "Application/Public/ApplicationAPI.h"
-#include "Editor/Public/Console/ConsoleOutput.h"
+#include "Editor/Public/Console/ConsoleOutputRecord.h"
 
 #include <functional>
 #include <stop_token>

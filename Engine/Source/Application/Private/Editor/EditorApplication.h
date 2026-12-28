@@ -3,7 +3,7 @@
 #pragma once
 
 #include "Application/Public/EditorApplicationLaunch.h"
-#include "Core/Public/Console/CVarControl.h"
+#include "Core/Public/Console/ConsoleVariableControl.h"
 #include "Editor/EditorBackgroundJob.h"
 #include "Editor/Public/EditorUi.h"
 
@@ -19,10 +19,11 @@ public:
 
 private:
 	EditorHostServices BindHostServices();
-	void PublishJobResults();
+	void ReportFinishedJobs();
+	void SimulateFrame();
 	void RenderFrame();
 
-	CVarControlResult ExecuteConsoleVariables(CVarControlRequest request);
+	ConsoleVariableControlResult ExecuteConsoleVariables(ConsoleVariableControlRequest request);
 	ConsoleOutputRecord StartShaderCompile(bool bGenerateSymbols);
 	void StartViewportCapture();
 	bool ReloadShaders();

@@ -1,11 +1,22 @@
+// Traces the share of each pixel's selected direct light that reaches it.
+
 #pragma once
 
-struct RenderFrame;
-
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
 class RayTracingScene;
-struct RenderFrameGraphResources;
+struct EmissiveTriangleLightHandles;
+struct GBufferTextures;
+struct RenderFrame;
+struct RestirReservoirTextures;
+struct SceneGraphResources;
 
-void AddDirectShadowSignalPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);
+FrameGraphTextureHandle AddDirectShadowSignalPass(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	const RayTracingScene& rayTracingScene,
+	const RestirReservoirTextures& lightReservoir,
+	const SceneGraphResources& scene,
+	const EmissiveTriangleLightHandles& emissiveTriangles,
+	const GBufferTextures& gbuffer);

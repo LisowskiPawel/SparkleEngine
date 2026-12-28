@@ -1,12 +1,20 @@
+// The visibility signal that carries direct-light shadows from the trace to the lighting.
+
 #include "Passes/Lighting/Shadows/DirectShadowSignalResources.h"
 
-#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
-#include "RHI/Public/Formats/PixelFormat.h"
+#include "Passes/Lighting/Shadows/ShadowSettings.h"
 
-void CreateDirectShadowSignalResources(FrameGraph& graph, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources)
+#include <array>
+
+FrameGraphTextureHandle CreateDirectShadowSignal(FrameGraph& graph, RenderViewportExtent sceneExtent)
 {
-	const FrameGraphTextureDesc visibilityDesc = FrameGraphTextureDesc::CreateColor("ShadowVisibilitySignalRaw", sceneExtent.Width, sceneExtent.Height, PixelFormat::R32_Float);
-	resources.Transient.ShadowVisibilitySignal = graph.CreateTexture(visibilityDesc);
+	const FrameGraphTextureHandle signal = graph.CreateTexture({.name = "ShadowVisibilitySignalRaw", .extent = sceneExtent, .format = PixelFormat::R16G16B16A16_Float});
+
+	// The trace writes every pixel, so only a signal no trace will fill needs defined contents.
+	if (!IsDirectShadowsActive())
+	{
+		graph.ClearColorAttachments("DirectShadowSignalClear", std::array{signal});
+	}
+	return signal;
 }

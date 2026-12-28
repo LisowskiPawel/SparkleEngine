@@ -21,14 +21,14 @@ public:
 	void Append(ConsoleOutputRecord record);
 	void ToggleOpen() noexcept;
 	float GetDockHeight(float availableHeight) const noexcept;
-	void BuildUI(ImVec2 position, ImVec2 size, bool bDisableInteraction);
+	void Draw(ImVec2 position, ImVec2 size);
 	void RequestFocus() noexcept;
 
 private:
 	static int HandleInput(ImGuiInputTextCallbackData* data);
 
 	void DrawScrollback();
-	void DrawInputLine(bool bDisableInteraction);
+	void DrawInputLine();
 	void SubmitLine(std::string_view line);
 	std::optional<std::string_view> NavigateHistory(bool bPrevious, std::string_view currentLine);
 
