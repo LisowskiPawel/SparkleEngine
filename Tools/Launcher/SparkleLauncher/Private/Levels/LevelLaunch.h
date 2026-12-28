@@ -3,7 +3,7 @@
 #pragma once
 
 #include "RHI/Public/Diagnostics/ExternalCaptureProvider.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Workspace/Public/ToolOutputPaths.h"
 
 #include <filesystem>
 #include <stop_token>

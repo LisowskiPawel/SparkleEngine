@@ -23,7 +23,11 @@ public:
 	void Start(std::uint32_t workerIndex);
 
 	// True before Start and once the work has run.
-	bool IsComplete() const noexcept { return m_work.GetIsComplete(); }
+	bool IsComplete() const noexcept
+	{
+		const bool bComplete = m_work.GetIsComplete();
+		return bComplete;
+	}
 
 	// The caller must be the lanes' creator or a thread that is registered on no lane.
 	void Wait() noexcept;

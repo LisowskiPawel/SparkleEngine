@@ -22,7 +22,8 @@ static const std::filesystem::path kLauncherAssets = "Tools/Launcher/SparkleLaun
 static void RequireSafeIdentity(std::string_view id)
 {
 	const bool bInvalidComponent = id.empty() || Paths::MakeSafePathComponent(id) != id;
-	if (bInvalidComponent || id.find('.') != std::string_view::npos)
+	const bool bInvalidId = bInvalidComponent || id.find('.') != std::string_view::npos;
+	if (bInvalidId)
 	{
 		const std::string message = std::format("Catalog entry '{}' needs an identity of letters, digits, '-' and '_'.", id);
 		throw Diagnostics::Error(message);
@@ -38,7 +39,8 @@ static bool HasMissingFiles(const std::filesystem::path& root, const nlohmann::j
 	{
 		const auto size = file.at("bytes").get<std::uintmax_t>();
 		const auto path = root / name;
-		if (std::filesystem::file_size(path, error) != size)
+		const bool bFileSizeDiffers = std::filesystem::file_size(path, error) != size;
+		if (bFileSizeDiffers)
 		{
 			bMissing = true;
 			missingBytes += size;
@@ -49,7 +51,8 @@ static bool HasMissingFiles(const std::filesystem::path& root, const nlohmann::j
 
 static bool ArchiveNeedsRepair(const std::filesystem::path& path)
 {
-	if (!std::filesystem::is_regular_file(path))
+	const bool bIsRegularFile = std::filesystem::is_regular_file(path);
+	if (!bIsRegularFile)
 	{
 		return true;
 	}
@@ -58,7 +61,8 @@ static bool ArchiveNeedsRepair(const std::filesystem::path& path)
 		std::uintmax_t bytes = 0;
 		const std::string pathText = Files::ReadFileText(path);
 		const auto manifest = nlohmann::json::parse(pathText);
-		return HasMissingFiles(path.parent_path(), manifest, bytes);
+		const bool bArchiveNeedsRepair = HasMissingFiles(path.parent_path(), manifest, bytes);
+		return bArchiveNeedsRepair;
 	}
 	catch (const nlohmann::json::exception&)
 	{
@@ -72,7 +76,8 @@ static AssetPack ReadAssetPack(const std::string& id, const LauncherLevel& level
 	AssetPack pack;
 	const auto name = id + ".pack.json";
 	pack.ManifestPath = level.RecipeDirectory / name;
-	if (!std::filesystem::is_regular_file(pack.ManifestPath))
+	const bool bIsRegularFile = std::filesystem::is_regular_file(pack.ManifestPath);
+	if (!bIsRegularFile)
 	{
 		const auto shared = level.RecipeDirectory.parent_path().parent_path() / "Shared";
 		pack.ManifestPath = shared / name;
@@ -82,7 +87,8 @@ static AssetPack ReadAssetPack(const std::string& id, const LauncherLevel& level
 	pack.SourcePageUrl = recipe.at("sourcePageUrl").get<std::string>();
 	pack.bLocal = recipe.at("sourceUrl").get<std::string>().empty();
 	pack.RootPath = level.AssetDirectory;
-	if (recipe.contains("folder"))
+	const bool bHasFolder = recipe.contains("folder");
+	if (bHasFolder)
 	{
 		const auto folder = recipe.at("folder").get<std::string>();
 		RequireSafeIdentity(folder);
@@ -91,12 +97,14 @@ static AssetPack ReadAssetPack(const std::string& id, const LauncherLevel& level
 	const auto relativeScenePath = level.SceneSourcePath.lexically_relative(pack.RootPath);
 	pack.RequiredRelativePath = recipe.value("requiredRelativePath", relativeScenePath);
 	const auto required = pack.RootPath / pack.RequiredRelativePath;
-	if (pack.RequiredRelativePath.empty() || !Paths::IsUnderRoot(required, pack.RootPath))
+	const bool bInvalidPath = pack.RequiredRelativePath.empty() || !Paths::IsUnderRoot(required, pack.RootPath);
+	if (bInvalidPath)
 	{
 		const std::string message = std::format("Pack '{}' needs its required file inside the pack.", id);
 		throw Diagnostics::Error(message);
 	}
-	if (recipe.contains("archive"))
+	const bool bHasArchive = recipe.contains("archive");
+	if (bHasArchive)
 	{
 		pack.bMissing = ArchiveNeedsRepair(pack.RootPath / ".sparkle-files.json");
 		pack.DownloadBytes = recipe.at("archive").at("bytes").get<std::uintmax_t>();
@@ -106,7 +114,8 @@ static AssetPack ReadAssetPack(const std::string& id, const LauncherLevel& level
 		const auto& files = recipe.at("files");
 		pack.bMissing = HasMissingFiles(pack.RootPath, files, pack.DownloadBytes);
 	}
-	if (!std::filesystem::is_regular_file(required))
+	const bool bRegularFileNow = std::filesystem::is_regular_file(required);
+	if (!bRegularFileNow)
 	{
 		pack.bMissing = true;
 	}
@@ -126,7 +135,8 @@ LauncherLevel LoadLauncherLevel(const std::filesystem::path& workspace, const st
 	const auto directory = SparkleTools::ShowcaseDirectory(workspace) / "Levels" / id;
 	level.SourcePath = directory / (id + ".level");
 	level.SceneSourcePath = ReadProjectScene(level.SourcePath).SourcePath;
-	if (level.SceneSourcePath.empty())
+	const bool bSceneSourcePathEmpty = level.SceneSourcePath.empty();
+	if (bSceneSourcePathEmpty)
 	{
 		return level;
 	}
@@ -140,7 +150,8 @@ LauncherLevel LoadLauncherLevel(const std::filesystem::path& workspace, const st
 		// Each pack is replaced as a unit. Siblings must have independent destinations.
 		const bool bSharesRoot = packs.size() > 1 && pack.RootPath == level.AssetDirectory;
 		const auto destination = Paths::MakePathKey(pack.RootPath);
-		if (bSharesRoot || !destinations.insert(destination).second)
+		const bool bDuplicateDestination = bSharesRoot || !destinations.insert(destination).second;
+		if (bDuplicateDestination)
 		{
 			throw Diagnostics::Error("Overlapping asset packs for level: " + id);
 		}
@@ -159,6 +170,12 @@ std::vector<LauncherLevel> ListLauncherLevels(const std::filesystem::path& works
 		levels.push_back(std::move(loadedLevel));
 	}
 	std::ranges::sort(levels, {}, &LauncherLevel::DisplayName);
-	std::ranges::stable_partition(levels, [](const LauncherLevel& level) { return level.SceneSourcePath.empty(); });
+	std::ranges::stable_partition(
+		levels,
+		[](const LauncherLevel& level)
+		{
+			const bool bSceneSourcePathEmpty = level.SceneSourcePath.empty();
+			return bSceneSourcePathEmpty;
+		});
 	return levels;
 }

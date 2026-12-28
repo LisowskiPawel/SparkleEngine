@@ -36,11 +36,13 @@ public:
 	{
 		constexpr const char* statuses[] = {"Ready", "Sync required", "Cook required", "Unavailable"};
 		m_status = QString::fromLatin1(statuses[static_cast<std::size_t>(readiness)]);
-		if (downloadBytes != 0)
+		const bool bHasDownloadBytes = downloadBytes != 0;
+		if (bHasDownloadBytes)
 		{
 			m_status += QStringLiteral("    %1 MiB download").arg(downloadBytes / (1024.0 * 1024.0), 0, 'f', 1);
 		}
-		if (m_art.isNull())
+		const bool bArtNull = m_art.isNull();
+		if (bArtNull)
 		{
 			m_art.load(":/SparkleLauncher/Ui/ScenePlaceholder.png");
 		}
@@ -73,7 +75,8 @@ protected:
 	void mouseReleaseEvent(QMouseEvent* event) override
 	{
 		const QPoint position = event->position().toPoint();
-		if (event->button() == Qt::LeftButton && rect().contains(position))
+		const bool bClicked = event->button() == Qt::LeftButton && rect().contains(position);
+		if (bClicked)
 		{
 			Primary->click();
 		}
@@ -116,14 +119,19 @@ protected:
 	}
 
 private:
-	int ArtworkWidth() const noexcept { return width() * 2 / 5; }
+	int ArtworkWidth() const noexcept
+	{
+		const auto artworkWidth = width() * 2 / 5;
+		return artworkWidth;
+	}
 
 	QRect BodyRect() const
 	{
 		const int artworkWidth = ArtworkWidth();
 		const QRect body = rect().adjusted(artworkWidth, 0, 0, 0);
 		const QMargins margins(14, 11, 14, 11);
-		return body.marginsRemoved(margins);
+		auto bodyRect = body.marginsRemoved(margins);
+		return bodyRect;
 	}
 
 	QString m_title;
@@ -211,13 +219,15 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 
 static QUrl ResolveSourceUrl(const LauncherLevel& level)
 {
-	if (level.AssetPacks.empty())
+	const bool bAssetPacksEmpty = level.AssetPacks.empty();
+	if (bAssetPacksEmpty)
 	{
 		return {};
 	}
 	const AssetPack& source = level.AssetPacks.front();
 	const auto sourceUrlText = QString::fromStdString(source.SourcePageUrl);
-	return QUrl(sourceUrlText);
+	auto sourceUrl = QUrl(sourceUrlText);
+	return sourceUrl;
 }
 
 void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
@@ -244,7 +254,8 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 			m_grid->Cards.push_back(card);
 			card->show();
 			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync, local = status.bNeedsLocalFiles]() { emit LevelRequested(card->Id, bSync, local); });
-			if (card->Id == focusedId)
+			const bool bIdMatches = card->Id == focusedId;
+			if (bIdMatches)
 			{
 				restoreFocus = bSourceFocused && !card->Source->isHidden() ? card->Source : card->Primary;
 			}
@@ -260,7 +271,8 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	m_reload->setVisible(!error.isEmpty());
 	m_grid->LayoutCards();
 	SetBusy(m_bBusy);
-	if (restoreFocus)
+	const bool bHasRestoreFocus = static_cast<bool>(restoreFocus);
+	if (bHasRestoreFocus)
 	{
 		restoreFocus->setFocus(Qt::OtherFocusReason);
 	}

@@ -15,9 +15,11 @@ namespace LevelParsing
 	static Assets::AssetId ParseAssetId(std::string_view text, std::string_view field)
 	{
 		Assets::AssetId id = Assets::InvalidAssetId;
-		if (!Formatting::TryParseHexUInt64(text, id))
+		const bool bTryParseHexUInt64 = Formatting::TryParseHexUInt64(text, id);
+		if (!bTryParseHexUInt64)
 		{
-			throw Diagnostics::Error(std::format("Invalid scene object {} identity.", field));
+			const std::string message = std::format("Invalid scene object {} identity.", field);
+			throw Diagnostics::Error(message);
 		}
 		return id;
 	}
@@ -27,11 +29,13 @@ namespace LevelParsing
 		constexpr std::size_t MaximumLevelObjects = 1u << 20u;
 		const std::vector<std::string_view> key = Strings::Split(identity, ':');
 		const std::vector<std::string_view> values = Strings::Split(fields, '|');
-		if (key.size() != 4 || values.size() != 5)
+		const bool bInvalidObjectFields = key.size() != 4 || values.size() != 5;
+		if (bInvalidObjectFields)
 		{
 			throw Diagnostics::Error("Scene object needs a source instance, node, record and mesh asset, followed by transform, visibility and material.");
 		}
-		if (level.objects.size() == MaximumLevelObjects)
+		const bool bObjectsSizeMatches = level.Objects.size() == MaximumLevelObjects;
+		if (bObjectsSizeMatches)
 		{
 			throw Diagnostics::Error("Level exceeds its scene object override count.");
 		}
@@ -45,30 +49,35 @@ namespace LevelParsing
 			.Material = ParseAssetId(values[4], "material"),
 			.bVisible = ParseBool(values[3], "object visibility"),
 		};
-		if (object.SourceInstance == 0 || object.MeshAssetId == Assets::InvalidAssetId)
+		const bool bInvalidObjectReference = object.SourceInstance == 0 || object.MeshAssetId == Assets::InvalidAssetId;
+		if (bInvalidObjectReference)
 		{
 			throw Diagnostics::Error("Scene object requires nonzero source instance and mesh identities.");
 		}
 
-		const DirectX::XMMATRIX inverse = DirectX::XMMatrixInverse(nullptr, object.LocalTransform.GetWorldMatrix());
-		if (DirectX::XMMatrixIsNaN(inverse) || DirectX::XMMatrixIsInfinite(inverse))
+		const auto& worldMatrix = object.LocalTransform.GetWorldMatrix();
+		const DirectX::XMMATRIX inverse = DirectX::XMMatrixInverse(nullptr, worldMatrix);
+		const bool bInvalidInverse = DirectX::XMMatrixIsNaN(inverse) || DirectX::XMMatrixIsInfinite(inverse);
+		if (bInvalidInverse)
 		{
 			throw Diagnostics::Error("Scene object transform must have a finite inverse.");
 		}
-		level.objects.push_back(object);
+		level.Objects.push_back(object);
 	}
 
 	void ValidateObjects(LevelDesc& level)
 	{
 		const bool bImportsWholeScene = level.bImportSceneCameras && level.bImportSceneLights;
-		const bool bRequiresScene = !bImportsWholeScene || !level.objects.empty();
-		if (bRequiresScene && level.sceneAsset.empty())
+		const bool bRequiresScene = !bImportsWholeScene || !level.Objects.empty();
+		const bool bMissingScene = bRequiresScene && level.SceneAsset.empty();
+		if (bMissingScene)
 		{
 			throw Diagnostics::Error("Scene overrides require a cooked scene asset.");
 		}
 
-		std::ranges::sort(level.objects, {}, &LevelObjectOverride::SourceRecord);
-		if (std::ranges::adjacent_find(level.objects, {}, &LevelObjectOverride::SourceRecord) != level.objects.end())
+		std::ranges::sort(level.Objects, {}, &LevelObjectOverride::SourceRecord);
+		const bool bFoundAdjacentFind = std::ranges::adjacent_find(level.Objects, {}, &LevelObjectOverride::SourceRecord) != level.Objects.end();
+		if (bFoundAdjacentFind)
 		{
 			throw Diagnostics::Error("Duplicate cooked scene object record.");
 		}
@@ -76,7 +85,8 @@ namespace LevelParsing
 
 	void SerializeObjects(LevelArchive& archive, LevelDesc& level)
 	{
-		if (archive.IsLoading())
+		const bool bIsLoading = static_cast<bool>(archive.IsLoading());
+		if (bIsLoading)
 		{
 			const std::string_view identity = archive.GetKey();
 			const std::string_view fields = archive.ReadRecord();
@@ -84,12 +94,19 @@ namespace LevelParsing
 			return;
 		}
 
-		for (const LevelObjectOverride& object : level.objects)
+		for (const LevelObjectOverride& object : level.Objects)
 		{
 			const Transform& transform = object.LocalTransform;
 			const std::string identity = std::format("{:016X}:{}:{}:{:016X}", object.SourceInstance, object.SourceNode, object.SourceRecord, object.MeshAssetId);
-			const std::string placement = std::format("{}|{}|{}", FormatFloat3(transform.GetTranslation()), FormatFloat3(transform.GetRotationEuler()), FormatFloat3(transform.GetScale()));
-			archive.WriteField(identity, std::format("{}|{}|{:016X}", placement, object.bVisible, object.Material));
+			const auto translation = transform.GetTranslation();
+			const auto rotationEuler = transform.GetRotationEuler();
+			const auto scale = transform.GetScale();
+			const std::string translationText = FormatFloat3(translation);
+			const std::string rotationEulerText = FormatFloat3(rotationEuler);
+			const std::string scaleText = FormatFloat3(scale);
+			const std::string placement = std::format("{}|{}|{}", translationText, rotationEulerText, scaleText);
+			const std::string serializedObject = std::format("{}|{}|{:016X}", placement, object.bVisible, object.Material);
+			archive.WriteField(identity, serializedObject);
 		}
 	}
 }

@@ -22,7 +22,8 @@ LaneTask::~LaneTask() noexcept
 
 void LaneTask::Start(std::uint32_t workerIndex)
 {
-	if (!m_lane)
+	const bool bHasLane = static_cast<bool>(m_lane);
+	if (!bHasLane)
 	{
 		m_work.Execute();
 		return;
@@ -36,7 +37,8 @@ void LaneTask::Start(std::uint32_t workerIndex)
 
 void LaneTask::Wait() noexcept
 {
-	if (IsComplete())
+	const bool bIsComplete = IsComplete();
+	if (bIsComplete)
 	{
 		return;
 	}

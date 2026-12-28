@@ -18,7 +18,11 @@ public:
 
 	void Submit() { m_task.Start(0); }
 
-	bool IsSettled() const noexcept { return m_task.IsComplete(); }
+	bool IsSettled() const noexcept
+	{
+		const bool bSettled = m_task.IsComplete();
+		return bSettled;
+	}
 
 	void Accept(LevelDesc& level);
 

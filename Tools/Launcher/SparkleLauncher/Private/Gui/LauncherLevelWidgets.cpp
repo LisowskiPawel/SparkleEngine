@@ -12,7 +12,8 @@
 
 void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source)
 {
-	if (source.isNull() || target.isEmpty())
+	const bool bSkipDraw = source.isNull() || target.isEmpty();
+	if (bSkipDraw)
 	{
 		return;
 	}
@@ -52,7 +53,8 @@ protected:
 	{
 		const auto bannerHeight = qRound(event->size().width() * (320.0 / 1560.0));
 		const int heroHeight = std::max(238, bannerHeight);
-		if (heroHeight != minimumHeight() || heroHeight != maximumHeight())
+		const bool bUpdateHeight = heroHeight != minimumHeight() || heroHeight != maximumHeight();
+		if (bUpdateHeight)
 		{
 			setFixedHeight(heroHeight);
 		}
@@ -92,5 +94,6 @@ private:
 QWidget* CreateLevelHeroCard(QWidget* parent)
 {
 	QPixmap artwork(":/SparkleLauncher/Ui/ShowcaseHero.png");
-	return new LevelHero(std::move(artwork), parent);
+	auto levelHeroCard = new LevelHero(std::move(artwork), parent);
+	return levelHeroCard;
 }

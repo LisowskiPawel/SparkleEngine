@@ -43,13 +43,15 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 		this,
 		[this](Qt::ApplicationState state)
 		{
-			if (state == Qt::ApplicationActive)
+			const bool bIsApplicationActive = state == Qt::ApplicationActive;
+			if (bIsApplicationActive)
 			{
 				RefreshCatalog();
 			}
 		});
 	QFile style(":/SparkleLauncher/Ui/Launcher.qss");
-	if (style.open(QIODevice::ReadOnly))
+	const bool bOpen = static_cast<bool>(style.open(QIODevice::ReadOnly));
+	if (bOpen)
 	{
 		const auto styleBytes = style.readAll();
 		const auto styleSheet = QString::fromUtf8(styleBytes);
@@ -62,7 +64,8 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 
 void LauncherMainWindow::RefreshCatalog()
 {
-	if (m_catalog->IsBusy())
+	const bool bIsBusy = m_catalog->IsBusy();
+	if (bIsBusy)
 	{
 		return;
 	}
@@ -76,16 +79,19 @@ void LauncherMainWindow::RefreshCatalog()
 
 void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocalFiles)
 {
-	if (m_catalog->IsBusy())
+	const bool bIsBusy = m_catalog->IsBusy();
+	if (bIsBusy)
 	{
 		return;
 	}
 
 	std::string localUrl;
-	if (bSync && bLocalFiles)
+	const bool bSyncLocalFiles = bSync && bLocalFiles;
+	if (bSyncLocalFiles)
 	{
 		const auto folder = QFileDialog::getExistingDirectory(this, "Select source files for " + id);
-		if (folder.isEmpty())
+		const bool bFolderEmpty = folder.isEmpty();
+		if (bFolderEmpty)
 		{
 			return;
 		}
@@ -124,7 +130,8 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 			{
 				error = failure.what();
 			}
-			if (stop.stop_requested())
+			const bool bStopRequested = stop.stop_requested();
+			if (bStopRequested)
 			{
 				return;
 			}
@@ -135,7 +142,8 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 				{
 					m_catalog->SetBusy(false);
 					RefreshCatalog();
-					if (!error.isEmpty())
+					const bool bErrorEmpty = error.isEmpty();
+					if (!bErrorEmpty)
 					{
 						QMessageBox dialog(QMessageBox::Information, bSync ? "Could not sync level" : "Could not open level", error, QMessageBox::Ok, this);
 						dialog.setTextFormat(Qt::PlainText);

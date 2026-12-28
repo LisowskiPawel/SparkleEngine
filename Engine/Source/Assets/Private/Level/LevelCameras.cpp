@@ -21,21 +21,28 @@ namespace LevelParsing
 
 	static CameraDesc& ResolveCamera(std::vector<CameraDesc>& cameras, std::uint32_t index)
 	{
-		if (index > cameras.size())
+		const bool bIndexAboveLimit = index > cameras.size();
+		if (bIndexAboveLimit)
 		{
 			throw Diagnostics::Error("Camera indices must be contiguous.");
 		}
-		return index == cameras.size() ? cameras.emplace_back() : cameras[index];
+		auto& camera = index == cameras.size() ? cameras.emplace_back() : cameras[index];
+		return camera;
 	}
 
 	void SerializeCameras(LevelArchive& archive, LevelDesc& level)
 	{
-		if (archive.IsLoading())
+		const bool bIsLoading = static_cast<bool>(archive.IsLoading());
+		if (bIsLoading)
 		{
-			if (const std::optional<std::uint32_t> index = archive.SelectIndexedEntry("Camera"))
 			{
-				CameraDesc& camera = ResolveCamera(level.Cameras, *index);
-				SerializeCamera(archive, camera);
+				const std::optional<std::uint32_t> index = archive.SelectIndexedEntry("Camera");
+				const bool bHasIndex = static_cast<bool>(index);
+				if (bHasIndex)
+				{
+					CameraDesc& camera = ResolveCamera(level.Cameras, *index);
+					SerializeCamera(archive, camera);
+				}
 			}
 			return;
 		}
@@ -53,12 +60,14 @@ namespace LevelParsing
 		for (std::size_t index = 0; index < level.Cameras.size(); ++index)
 		{
 			const CameraDesc& camera = level.Cameras[index];
-			if (camera.FovYDegrees <= 0.0f || camera.FovYDegrees >= 180.0f)
+			const bool bInvalidFieldOfView = camera.FovYDegrees <= 0.0f || camera.FovYDegrees >= 180.0f;
+			if (bInvalidFieldOfView)
 			{
 				const std::string message = std::format("Camera {} needs a field of view between 0 and 180 degrees.", index);
 				throw Diagnostics::Error(message);
 			}
-			if (camera.NearZ <= 0.0f || camera.FarZ <= camera.NearZ)
+			const bool bInvalidClipRange = camera.NearZ <= 0.0f || camera.FarZ <= camera.NearZ;
+			if (bInvalidClipRange)
 			{
 				const std::string message = std::format("Camera {} needs positive and ordered clip planes.", index);
 				throw Diagnostics::Error(message);

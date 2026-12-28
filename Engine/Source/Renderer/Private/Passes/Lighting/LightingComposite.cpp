@@ -36,7 +36,7 @@ FrameGraphTextureHandle AddLightingCompositePass(
 	const IndirectLightingTextures& indirect)
 {
 	// The composite writes only pixels that show a surface; the sky pass fills the rest.
-	const FrameGraphTextureHandle sceneColor = graph.CreateTexture({.name = "SceneColor", .extent = sceneExtent, .format = PixelFormat::R32G32B32A32_Float});
+	const FrameGraphTextureHandle sceneColor = graph.CreateTexture({.Name = "SceneColor", .Extent = sceneExtent, .Format = PixelFormat::R32G32B32A32_Float});
 	graph.ClearColorAttachments("SceneColor.Clear", std::array{sceneColor});
 
 	auto* parameters = graph.AllocParameters<LightingCompositeCS>();

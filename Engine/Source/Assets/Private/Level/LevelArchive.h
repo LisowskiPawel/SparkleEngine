@@ -21,7 +21,11 @@ namespace LevelParsing
 		LevelArchive(std::string_view key, std::string_view text) noexcept;
 		explicit LevelArchive(std::string& output) noexcept;
 
-		bool IsLoading() const noexcept { return m_output == nullptr; }
+		bool IsLoading() const noexcept
+		{
+			const bool bLoading = m_output == nullptr;
+			return bLoading;
+		}
 
 		bool IsFieldRecognized() const noexcept { return m_bRecognized; }
 

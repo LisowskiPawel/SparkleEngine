@@ -2,7 +2,6 @@
 
 #include "GameFramework/Public/Level/LevelSession.h"
 
-#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "GameFramework/Public/World/GameWorld.h"
@@ -20,7 +19,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelSessionLogger, "GameFramework.LevelSes
 
 LevelSession::LevelSession(GameWorld& world, const TaskLanes& tasks) :
 	m_gameWorld(world),
-	m_levels(DiscoverLevels(Filesystem::GetProjectPath())),
+	m_levels(DiscoverProjectLevels()),
 	m_tasks(tasks)
 {
 	std::string startupLevel;
@@ -33,51 +32,63 @@ LevelSession::~LevelSession() noexcept = default;
 std::vector<std::string> LevelSession::GetRegisteredLevelNames() const
 {
 	const auto names = std::views::keys(m_levels);
-	return {names.begin(), names.end()};
+	std::vector<std::string> registeredLevelNames = {names.begin(), names.end()};
+	return registeredLevelNames;
 }
 
 std::string_view LevelSession::GetActiveLevelName() const noexcept
 {
-	return HasActiveLevel() ? std::string_view(m_level->name) : std::string_view{};
+	const auto activeLevelName = HasActiveLevel() ? std::string_view(m_level->Name) : std::string_view{};
+	return activeLevelName;
 }
 
 bool LevelSession::HasActiveLevel() const noexcept
 {
-	return m_level != nullptr && m_load == nullptr;
+	const bool bActiveLevel = m_level != nullptr && m_load == nullptr;
+	return bActiveLevel;
 }
 
 bool LevelSession::IsLevelChangeInProgress() const noexcept
 {
-	return m_load != nullptr;
+	const bool bLevelChangeInProgress = m_load != nullptr;
+	return bLevelChangeInProgress;
 }
 
 void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexcept
 {
-	if (requestedLevelName.empty())
+	const bool bRequestedLevelNameEmpty = requestedLevelName.empty();
+	if (bRequestedLevelNameEmpty)
 	{
 		return;
 	}
 	const auto found = m_levels.find(requestedLevelName);
-	if (found == m_levels.end())
+	const bool bMissingFound = found == m_levels.end();
+	if (bMissingFound)
 	{
 		m_lastLoadDiagnostic = std::format("Requested level '{}' has no valid level document.", requestedLevelName);
 		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "{}", m_lastLoadDiagnostic);
 		return;
 	}
 	LevelDesc* requestedLevel = &found->second;
-	if (requestedLevel == m_level && HasActiveLevel())
+	const bool bAlreadyActive = requestedLevel == m_level && HasActiveLevel();
+	if (bAlreadyActive)
 	{
 		m_pendingLevelChange = nullptr;
 	}
-	else if (requestedLevel != m_level || m_pendingLevelChange)
+	else
 	{
-		m_pendingLevelChange = requestedLevel;
+		const bool bChangeRequested = requestedLevel != m_level || m_pendingLevelChange;
+		if (bChangeRequested)
+		{
+			m_pendingLevelChange = requestedLevel;
+		}
 	}
 }
 
 void LevelSession::RequestLevelReload() noexcept
 {
-	if (!m_pendingLevelChange)
+	const bool bHasPendingLevelChange = static_cast<bool>(m_pendingLevelChange);
+	if (!bHasPendingLevelChange)
 	{
 		m_pendingLevelChange = m_level;
 	}
@@ -85,9 +96,11 @@ void LevelSession::RequestLevelReload() noexcept
 
 void LevelSession::ProcessPendingLevelChange() noexcept
 {
-	if (m_save)
+	const bool bHasSave = static_cast<bool>(m_save);
+	if (bHasSave)
 	{
-		if (!m_save->IsSettled())
+		const bool bIsSettled = m_save->IsSettled();
+		if (!bIsSettled)
 		{
 			return;
 		}
@@ -95,11 +108,13 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 	}
 	try
 	{
-		if (m_load)
+		const bool bHasLoad = static_cast<bool>(m_load);
+		if (bHasLoad)
 		{
 			CompleteLevelChange();
 		}
-		if (m_pendingLevelChange && !m_load)
+		const bool bStartLoading = m_pendingLevelChange && !m_load;
+		if (bStartLoading)
 		{
 			m_level = std::exchange(m_pendingLevelChange, nullptr);
 			m_lastLoadDiagnostic.clear();
@@ -107,7 +122,8 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 
 			m_loadStart = std::chrono::steady_clock::now();
 			const std::uint32_t identity = m_gameWorld.GetNextLevelIdentity();
-			auto load = std::make_unique<SceneLoadRun>(m_tasks.GetBlockingIo(), *m_level, identity);
+			auto* const blockingIo = m_tasks.GetBlockingIo();
+			auto load = std::make_unique<SceneLoadRun>(blockingIo, *m_level, identity);
 			load->Start();
 			m_load = std::move(load);
 			CompleteLevelChange();
@@ -139,7 +155,8 @@ void LevelSession::CompleteLevelChange()
 	{
 		m_load->Cancel();
 	}
-	if (!m_load->IsSettled())
+	const bool bIsSettled = m_load->IsSettled();
+	if (!bIsSettled)
 	{
 		return;
 	}
@@ -154,24 +171,26 @@ void LevelSession::CompleteLevelChange()
 	std::unique_ptr<GameWorldState> world = settled->TakeWorld();
 	m_gameWorld.InstallLevel(std::move(world));
 	const std::chrono::duration<double> loadTime = std::chrono::steady_clock::now() - m_loadStart;
-	SPDLOG_LOGGER_INFO(g_levelSessionLogger, "Level '{}' opened in {:.2f} s.", m_level->name, loadTime.count());
+	SPDLOG_LOGGER_INFO(g_levelSessionLogger, "Level '{}' opened in {:.2f} s.", m_level->Name, loadTime.count());
 	m_lastLoadDiagnostic.clear();
-	m_levelChanged.Broadcast(std::string_view(m_level->name));
+	m_levelChanged.Broadcast(std::string_view(m_level->Name));
 }
 
 bool LevelSession::CanSaveActiveLevel() const
 {
-	const bool bHasSourceDocument = HasActiveLevel() && !m_level->sourcePath.empty();
+	const bool bHasSourceDocument = HasActiveLevel() && !m_level->SourcePath.empty();
 	const bool bSessionAvailable = !m_pendingLevelChange && !m_save;
 	const bool bCanSave = bHasSourceDocument && bSessionAvailable;
-	return bCanSave && CanWriteLevelDocument(m_level->sourcePath);
+	const bool bSaveActiveLevel = bCanSave && CanWriteLevelDocument(m_level->SourcePath);
+	return bSaveActiveLevel;
 }
 
 bool LevelSession::SaveActiveLevel() noexcept
 {
 	try
 	{
-		if (!CanSaveActiveLevel())
+		const bool bCanSaveActiveLevel = CanSaveActiveLevel();
+		if (!bCanSaveActiveLevel)
 		{
 			return false;
 		}
@@ -181,7 +200,8 @@ bool LevelSession::SaveActiveLevel() noexcept
 		m_save = std::make_unique<LevelSaveOperation>(std::move(description), ioLane);
 		m_save->Submit();
 		// Without workers the document is already written.
-		return ioLane ? true : CompleteLevelSave();
+		const bool bSaveActiveLevel = ioLane ? true : CompleteLevelSave();
+		return bSaveActiveLevel;
 	}
 	catch (const std::exception& error)
 	{

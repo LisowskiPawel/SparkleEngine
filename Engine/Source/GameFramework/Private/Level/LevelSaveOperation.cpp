@@ -33,7 +33,8 @@ bool CanWriteLevelDocument(const std::filesystem::path& path)
 	std::error_code error;
 	const std::filesystem::path& project = Filesystem::GetProjectPath();
 	const bool bSourceWorkspace = std::filesystem::is_regular_file(workspace / "CMakeLists.txt", error) && Paths::IsUnderRoot(project, workspace / "Projects");
-	return bSourceWorkspace && Paths::IsUnderRoot(path, project / "Levels");
+	const bool bWriteLevelDocument = bSourceWorkspace && Paths::IsUnderRoot(path, project / "Levels");
+	return bWriteLevelDocument;
 }
 
 LevelSaveOperation::LevelSaveOperation(LevelDesc description, enki::TaskScheduler* ioLane) :
@@ -56,17 +57,20 @@ void LevelSaveOperation::Save() noexcept
 
 void LevelSaveOperation::WriteSourceDocument()
 {
-	if (!CanWriteLevelDocument(m_description.sourcePath))
+	const bool bCanWriteLevelDocument = CanWriteLevelDocument(m_description.SourcePath);
+	if (!bCanWriteLevelDocument)
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
-	LevelParsing::ValidateSkyTexture(m_description.sky);
+	LevelParsing::ValidateSkyTexture(m_description.Sky);
 	// The cooked scene stays locked until the document that refers to it is written.
 	std::optional<Files::DirectoryReadLock> files;
-	if (!m_description.sceneAsset.empty())
+	const bool bSceneAssetEmpty = m_description.SceneAsset.empty();
+	if (!bSceneAssetEmpty)
 	{
-		files.emplace(Filesystem::GetCookedAssetRootPath());
-		const SceneDesc scene = LoadSceneDescription(*files, m_description.sceneAsset);
+		const auto cookedAssetRootPath = Filesystem::GetCookedAssetRootPath();
+		files.emplace(cookedAssetRootPath);
+		const SceneDesc scene = LoadSceneDescription(*files, m_description.SceneAsset);
 		KeepChangedSceneObjects(m_description, scene);
 	}
 	SerializeAndReplace();
@@ -75,8 +79,10 @@ void LevelSaveOperation::WriteSourceDocument()
 static void ReplaceLevelDocument(const std::filesystem::path& path, std::string_view text)
 {
 	const std::filesystem::path lockPath = Files::BuildTemporaryPath(path, ".save-lock");
-	const HANDLE file = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-	if (file == INVALID_HANDLE_VALUE)
+	auto* const lockPathText = lockPath.c_str();
+	const HANDLE file = CreateFileW(lockPathText, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+	const bool bMissingFile = file == INVALID_HANDLE_VALUE;
+	if (bMissingFile)
 	{
 		throw Diagnostics::Error("Could not acquire the source document for saving.");
 	}
@@ -86,7 +92,10 @@ static void ReplaceLevelDocument(const std::filesystem::path& path, std::string_
 	try
 	{
 		Files::WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)), FileWriteMode::CreateDurable);
-		if (!ReplaceFileW(path.c_str(), temporaryPath.c_str(), nullptr, 0, nullptr, nullptr))
+		auto* const pathText = path.c_str();
+		auto* const temporaryPathText = temporaryPath.c_str();
+		const bool bReplaceFileW = ReplaceFileW(pathText, temporaryPathText, nullptr, 0, nullptr, nullptr);
+		if (!bReplaceFileW)
 		{
 			throw Diagnostics::Error("Could not replace the source document.");
 		}
@@ -100,7 +109,7 @@ static void ReplaceLevelDocument(const std::filesystem::path& path, std::string_
 
 void LevelSaveOperation::SerializeAndReplace()
 {
-	const std::filesystem::path path = m_description.sourcePath;
+	const std::filesystem::path path = m_description.SourcePath;
 	const std::string text = LevelParsing::WriteLevelDescription(m_description);
 	LevelDesc accepted = LevelParsing::ReadLevelDescription(text, path);
 
@@ -110,7 +119,8 @@ void LevelSaveOperation::SerializeAndReplace()
 
 void LevelSaveOperation::Accept(LevelDesc& level)
 {
-	if (m_failure)
+	const bool bHasFailure = static_cast<bool>(m_failure);
+	if (bHasFailure)
 	{
 		std::rethrow_exception(m_failure);
 	}

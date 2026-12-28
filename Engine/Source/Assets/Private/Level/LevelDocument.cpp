@@ -26,7 +26,8 @@ namespace LevelParsing
 		for (const auto& entry : std::filesystem::directory_iterator(projectRoot / "Levels"))
 		{
 			const auto path = entry.path() / (entry.path().filename().string() + ".level");
-			if (entry.is_directory() && std::filesystem::is_regular_file(path))
+			const bool bHasLevelDocument = entry.is_directory() && std::filesystem::is_regular_file(path);
+			if (bHasLevelDocument)
 			{
 				documents.push_back(path);
 			}
@@ -39,7 +40,8 @@ namespace LevelParsing
 	{
 		std::string name = sceneAsset.generic_string();
 		archive.Serialize("SceneAsset", name);
-		if (!name.empty() && !Paths::IsSceneAssetName(name))
+		const bool bInvalidName = !name.empty() && !Paths::IsSceneAssetName(name);
+		if (bInvalidName)
 		{
 			throw Diagnostics::Error("SceneAsset must be a single relative asset name without a file extension.");
 		}
@@ -48,14 +50,16 @@ namespace LevelParsing
 
 	static void SerializeLevel(LevelArchive& archive, LevelDesc& level)
 	{
-		archive.Serialize("Name", level.name);
-		SerializeSceneAsset(archive, level.sceneAsset);
-		archive.Serialize("ActiveCamera", level.activeCamera);
-		if (archive.IsLoading() || !level.bImportSceneCameras)
+		archive.Serialize("Name", level.Name);
+		SerializeSceneAsset(archive, level.SceneAsset);
+		archive.Serialize("ActiveCamera", level.ActiveCamera);
+		const bool bSerializeCameraImport = archive.IsLoading() || !level.bImportSceneCameras;
+		if (bSerializeCameraImport)
 		{
 			archive.Serialize("ImportSceneCameras", level.bImportSceneCameras);
 		}
-		if (archive.IsLoading() || !level.bImportSceneLights)
+		const bool bSerializeLightImport = archive.IsLoading() || !level.bImportSceneLights;
+		if (bSerializeLightImport)
 		{
 			archive.Serialize("ImportSceneLights", level.bImportSceneLights);
 		}
@@ -63,18 +67,20 @@ namespace LevelParsing
 
 	static void SerializeSky(LevelArchive& archive, LevelDesc& level)
 	{
-		if (!archive.IsLoading() && !level.sky)
+		const bool bSkipSky = !archive.IsLoading() && !level.Sky;
+		if (bSkipSky)
 		{
 			return;
 		}
 
-		SceneSkyDesc& sky = level.sky ? *level.sky : level.sky.emplace();
+		SceneSkyDesc& sky = level.Sky ? *level.Sky : level.Sky.emplace();
 		archive.Serialize("Enabled", sky.bEnabled);
-		archive.Serialize("Color", sky.color);
-		archive.Serialize("Luminance", sky.image.luminance);
-		archive.Serialize("RotationRadians", sky.rotationRadians);
-		archive.Serialize("Texture", sky.image.texturePath);
-		if (!sky.image.texturePath.empty() && !Filesystem::IsCookedTextureReference(sky.image.texturePath))
+		archive.Serialize("Color", sky.Color);
+		archive.Serialize("Luminance", sky.Image.Luminance);
+		archive.Serialize("RotationRadians", sky.RotationRadians);
+		archive.Serialize("Texture", sky.Image.TexturePath);
+		const bool bInvalidSkyTexture = !sky.Image.TexturePath.empty() && !Filesystem::IsCookedTextureReference(sky.Image.TexturePath);
+		if (bInvalidSkyTexture)
 		{
 			throw Diagnostics::Error("Sky texture must be a relative cooked texture reference.");
 		}
@@ -114,9 +120,11 @@ namespace LevelParsing
 	{
 		const std::string_view name = Strings::TrimAsciiWhitespace(header.substr(1, header.size() - 2));
 		const auto section = std::ranges::find(kSections, name, &LevelSection::Name);
-		if (section == kSections.end() || !m_seenSections.emplace(name).second)
+		const bool bInvalidSection = section == kSections.end() || !m_seenSections.emplace(name).second;
+		if (bInvalidSection)
 		{
-			throw Diagnostics::Error(std::format("Unsupported or duplicate level section '{}'.", name));
+			const std::string message = std::format("Unsupported or duplicate level section '{}'.", name);
+			throw Diagnostics::Error(message);
 		}
 		m_section = &*section;
 		m_seenFields.clear();
@@ -124,27 +132,33 @@ namespace LevelParsing
 
 	void LevelReader::ReadField(std::string_view key, std::string_view value)
 	{
-		if (!m_section)
+		const bool bHasSection = static_cast<bool>(m_section);
+		if (!bHasSection)
 		{
 			throw Diagnostics::Error("Level field appears outside a supported section.");
 		}
-		if (!m_seenFields.emplace(key).second)
+		const bool bEmplace = static_cast<bool>(m_seenFields.emplace(key).second);
+		if (!bEmplace)
 		{
-			throw Diagnostics::Error(std::format("Duplicate level field '{}'.", key));
+			const std::string message = std::format("Duplicate level field '{}'.", key);
+			throw Diagnostics::Error(message);
 		}
 
 		LevelArchive archive(key, value);
 		m_section->Serialize(archive, Level);
-		if (!archive.IsFieldRecognized())
+		const bool bIsFieldRecognized = archive.IsFieldRecognized();
+		if (!bIsFieldRecognized)
 		{
-			throw Diagnostics::Error(std::format("Unsupported field '{}' in level section '{}'.", key, m_section->Name));
+			const std::string message = std::format("Unsupported field '{}' in level section '{}'.", key, m_section->Name);
+			throw Diagnostics::Error(message);
 		}
 	}
 
 	void LevelReader::ReadLine(std::string_view line)
 	{
 		constexpr std::size_t MaximumLineBytes = 64u * 1024u;
-		if (line.size() > MaximumLineBytes || line.find('\0') != std::string_view::npos)
+		const bool bInvalidLine = line.size() > MaximumLineBytes || line.find('\0') != std::string_view::npos;
+		if (bInvalidLine)
 		{
 			throw Diagnostics::Error("Level line exceeds its text limit or contains a NUL byte.");
 		}
@@ -168,7 +182,8 @@ namespace LevelParsing
 
 	static void ValidateLevel(LevelDesc& level)
 	{
-		if (level.name.empty())
+		const bool bNameEmpty = level.Name.empty();
+		if (bNameEmpty)
 		{
 			throw Diagnostics::Error("Level has no name.");
 		}
@@ -183,7 +198,8 @@ namespace LevelParsing
 		std::size_t lineNumber = 0;
 		try
 		{
-			if (text.size() > MaximumLevelBytes)
+			const bool bTextSizeAboveLimit = text.size() > MaximumLevelBytes;
+			if (bTextSizeAboveLimit)
 			{
 				throw Diagnostics::Error("Level document exceeds its text limit.");
 			}
@@ -193,11 +209,15 @@ namespace LevelParsing
 				reader.ReadLine(std::string_view(line.begin(), line.end()));
 			}
 			ValidateLevel(reader.Level);
-			reader.Level.sourcePath = sourcePath;
+			reader.Level.SourcePath = sourcePath;
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			throw Diagnostics::Error(std::format("{} ({}:{})", error.what(), Strings::ToNarrow(sourcePath.native()), lineNumber));
+			const auto& nativeSourcePath = sourcePath.native();
+			const std::string sourcePathText = Strings::ToNarrow(nativeSourcePath);
+			const char* reason = error.what();
+			const std::string message = std::format("{} ({}:{})", reason, sourcePathText, lineNumber);
+			throw Diagnostics::Error(message);
 		}
 		return std::move(reader.Level);
 	}
@@ -205,7 +225,8 @@ namespace LevelParsing
 	LevelDesc ReadLevelDescription(const std::filesystem::path& sourcePath)
 	{
 		const std::string text = Files::ReadFileText(sourcePath, MaximumLevelBytes);
-		return ReadLevelDescription(text, sourcePath);
+		auto levelDescription = ReadLevelDescription(text, sourcePath);
+		return levelDescription;
 	}
 
 	std::string WriteLevelDescription(LevelDesc level)
@@ -216,7 +237,8 @@ namespace LevelParsing
 			std::string fields;
 			LevelArchive archive(fields);
 			section.Serialize(archive, level);
-			if (!fields.empty())
+			const bool bFieldsEmpty = fields.empty();
+			if (!bFieldsEmpty)
 			{
 				output += std::format("[{}]\n{}\n", section.Name, fields);
 			}
@@ -226,10 +248,11 @@ namespace LevelParsing
 
 	void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky)
 	{
-		const bool bHasReference = sky && !sky->image.texturePath.empty();
-		if (bHasReference && !Filesystem::ResolveCookedTexturePath(sky->image.texturePath))
+		const bool bHasReference = sky && !sky->Image.TexturePath.empty();
+		const bool bMissingSkyTexture = bHasReference && !Filesystem::ResolveCookedTexturePath(sky->Image.TexturePath);
+		if (bMissingSkyTexture)
 		{
-			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->image.texturePath);
+			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->Image.TexturePath);
 		}
 	}
 }

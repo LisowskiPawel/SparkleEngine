@@ -21,15 +21,18 @@ static void LoadLevelFile(const std::filesystem::path& path, LevelSession::Level
 		const auto stem = path.stem();
 		const auto& nativeStem = stem.native();
 		const std::string fileLevelName = Strings::ToNarrow(nativeStem);
-		if (description.Name != fileLevelName)
+		const bool bNameDiffers = description.Name != fileLevelName;
+		if (bNameDiffers)
 		{
 			SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.Name);
 			return;
 		}
-		if (!description.SceneAsset.empty())
+		const bool bSceneAssetEmpty = description.SceneAsset.empty();
+		if (!bSceneAssetEmpty)
 		{
 			const auto scenePath = Paths::CookedSceneAsset(description.SceneAsset);
-			if (!std::filesystem::is_regular_file(scenePath))
+			const bool bIsRegularFile = std::filesystem::is_regular_file(scenePath);
+			if (!bIsRegularFile)
 			{
 				return;
 			}

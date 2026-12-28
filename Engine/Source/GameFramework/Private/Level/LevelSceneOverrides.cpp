@@ -10,14 +10,16 @@
 
 static const SceneInstanceDesc& ResolveSourceObject(const SceneDesc& scene, const LevelObjectOverride& object)
 {
-	if (object.SourceRecord >= scene.instances.size())
+	const bool bSourceRecordAtOrAboveLimit = object.SourceRecord >= scene.Instances.size();
+	if (bSourceRecordAtOrAboveLimit)
 	{
 		throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 	}
-	const SceneInstanceDesc& instance = scene.instances[object.SourceRecord];
-	const SceneMeshReference& mesh = scene.meshAssetReferences[instance.meshAssetIndex];
-	const bool bSourceMatches = object.SourceInstance == instance.sourceInstanceId && object.SourceNode == instance.sourceNodeIndex;
-	if (!bSourceMatches || object.MeshAssetId != mesh.meshAssetId)
+	const SceneInstanceDesc& instance = scene.Instances[object.SourceRecord];
+	const SceneMeshReference& mesh = scene.MeshAssetReferences[instance.MeshAssetIndex];
+	const bool bSourceMatches = object.SourceInstance == instance.SourceInstanceId && object.SourceNode == instance.SourceNodeIndex;
+	const bool bMeshMismatch = !bSourceMatches || object.MeshAssetId != mesh.MeshAssetId;
+	if (bMeshMismatch)
 	{
 		throw Diagnostics::Error("Saved scene object does not match its cooked source or mesh.");
 	}
@@ -26,46 +28,70 @@ static const SceneInstanceDesc& ResolveSourceObject(const SceneDesc& scene, cons
 
 static MaterialHandle ResolveSavedMaterial(const SceneDesc& scene, Assets::AssetId material)
 {
-	if (material == Assets::InvalidAssetId)
+	const bool bIsInvalidAssetId = material == Assets::InvalidAssetId;
+	if (bIsInvalidAssetId)
 	{
 		return {};
 	}
-	const auto found = std::ranges::find(scene.materialAssetReferences, material);
-	if (found == scene.materialAssetReferences.end())
+	const auto found = std::ranges::find(scene.MaterialAssetReferences, material);
+	const bool bMissingFound = found == scene.MaterialAssetReferences.end();
+	if (bMissingFound)
 	{
 		throw Diagnostics::Error("Saved material is unavailable in the cooked scene.");
 	}
-	return MaterialHandle(static_cast<std::uint32_t>(found - scene.materialAssetReferences.begin()));
+	auto savedMaterial = MaterialHandle(static_cast<std::uint32_t>(found - scene.MaterialAssetReferences.begin()));
+	return savedMaterial;
 }
 
 MaterialHandle ResolveSceneObjectMaterial(const SceneDesc& scene, const LevelObjectOverride& object)
 {
 	ResolveSourceObject(scene, object);
-	return ResolveSavedMaterial(scene, object.Material);
+	auto sceneObjectMaterial = ResolveSavedMaterial(scene, object.Material);
+	return sceneObjectMaterial;
 }
 
 static bool SameVector(const DirectX::XMFLOAT3& left, const DirectX::XMFLOAT3& right) noexcept
 {
 	const DirectX::XMVECTOR epsilon = DirectX::XMVectorReplicate(0.000001f);
-	return DirectX::XMVector3NearEqual(DirectX::XMLoadFloat3(&left), DirectX::XMLoadFloat3(&right), epsilon);
+	const auto leftVector = DirectX::XMLoadFloat3(&left);
+	const auto rightVector = DirectX::XMLoadFloat3(&right);
+	const bool bSameVector = DirectX::XMVector3NearEqual(leftVector, rightVector, epsilon);
+	return bSameVector;
 }
 
 void KeepChangedSceneObjects(LevelDesc& level, const SceneDesc& scene)
 {
 	std::erase_if(
-		level.objects,
+		level.Objects,
 		[&](const LevelObjectOverride& object)
 		{
 			const SceneInstanceDesc& instance = ResolveSourceObject(scene, object);
 			const MaterialHandle material = ResolveSavedMaterial(scene, object.Material);
-			if (!object.bVisible || material.GetIndex() != instance.materialAssetIndex)
+			const bool bSkipInstance = !object.bVisible || material.GetIndex() != instance.MaterialAssetIndex;
+			if (bSkipInstance)
 			{
 				return false;
 			}
-			const Transform baked(DirectX::XMLoadFloat4x4(&instance.worldTransform));
+			const Transform baked(DirectX::XMLoadFloat4x4(&instance.WorldTransform));
 			const Transform& local = object.LocalTransform;
-			const bool bSamePose = SameVector(local.GetTranslation(), baked.GetTranslation()) && SameVector(local.GetRotationEuler(), baked.GetRotationEuler());
-			return bSamePose && SameVector(local.GetScale(), baked.GetScale());
+			const auto translation = local.GetTranslation();
+			const auto bakedTranslation = baked.GetTranslation();
+			const bool bSameVector = SameVector(translation, bakedTranslation);
+			if (!bSameVector)
+			{
+				return false;
+			}
+			const auto rotation = local.GetRotationEuler();
+			const auto bakedRotation = baked.GetRotationEuler();
+			const bool bIsSameVector = SameVector(rotation, bakedRotation);
+			if (!bIsSameVector)
+			{
+				return false;
+			}
+			const auto scale = local.GetScale();
+			const auto bakedScale = baked.GetScale();
+			const bool bMatches = SameVector(scale, bakedScale);
+			return bMatches;
 		});
-	std::ranges::sort(level.objects, {}, &LevelObjectOverride::SourceRecord);
+	std::ranges::sort(level.Objects, {}, &LevelObjectOverride::SourceRecord);
 }

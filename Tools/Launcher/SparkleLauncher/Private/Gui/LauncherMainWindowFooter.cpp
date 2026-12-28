@@ -106,7 +106,8 @@ void LauncherMainWindow::RefreshCaptureSelector()
 	}
 
 	const auto selectedIndex = m_capture->currentIndex();
-	if (!model->item(selectedIndex)->isEnabled())
+	const bool bItem = model->item(selectedIndex)->isEnabled();
+	if (!bItem)
 	{
 		m_capture->setCurrentIndex(0);
 	}
