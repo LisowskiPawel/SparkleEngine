@@ -2,4 +2,4 @@
 
 #include "Scene/Materials/MaterialEmissionSettings.h"
 
-ConsoleVariable<bool> CVarEmissiveEnabled("r.Lighting.Emissive", true, "Evaluate visible material emission and emissive lighting.");
+ConsoleVariable<bool> CVarEmissiveEnabled("r.Lighting.Emissive", true, "Evaluate material emission on visible surfaces and ray hits.");
