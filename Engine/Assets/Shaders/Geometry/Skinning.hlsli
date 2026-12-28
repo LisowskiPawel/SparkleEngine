@@ -6,14 +6,14 @@
 
 struct SkinnedVertexAttributes
 {
-	float3 Position;
-	float3 Normal;
-	float3 Tangent;
+	float3 ObjectPosition;
+	float3 ObjectVertexNormal;
+	float4 ObjectTangent;
 };
 
 // Normals transform by the cofactor matrix, which stays valid under non-uniform scale and needs no inverse
 // (Lengyel 2016, "Foundations of Game Engine Development", volume 1, section 3.5).
-float3 TransformSkinnedNormal(const float3 normal, const float4x4 skinningMatrix)
+float3 SkinObjectVertexNormal(const float3 objectVertexNormal, const float4x4 skinningMatrix)
 {
 	const float3x3 linearTransform = (float3x3) skinningMatrix;
 	const float3 cofactor0 = cross(linearTransform[1], linearTransform[2]);
@@ -25,13 +25,13 @@ float3 TransformSkinnedNormal(const float3 normal, const float4x4 skinningMatrix
 	const bool bSingularTransform = abs(determinant) <= 1.0e-8f;
 	if (bSingularTransform)
 	{
-		const float3 transformedNormal = mul(normal, linearTransform);
-		const float3 transformSkinnedNormal = normalize(transformedNormal);
-		return transformSkinnedNormal;
+		const float3 transformedObjectVertexNormal = mul(objectVertexNormal, linearTransform);
+		const float3 skinnedObjectVertexNormal = normalize(transformedObjectVertexNormal);
+		return skinnedObjectVertexNormal;
 	}
 
-	const float3 transformSkinnedNormal = normalize(mul(normal, cofactorMatrix) * (determinant < 0.0f ? -1.0f : 1.0f));
-	return transformSkinnedNormal;
+	const float3 skinnedObjectVertexNormal = normalize(mul(objectVertexNormal, cofactorMatrix) * (determinant < 0.0f ? -1.0f : 1.0f));
+	return skinnedObjectVertexNormal;
 }
 
 bool IsSkinnedMeshInstance(const MeshInstanceData meshInstance)
@@ -66,10 +66,10 @@ SkinnedVertexAttributes ApplySkinning(
 	if (IsSkinnedMeshInstance(meshInstance))
 	{
 		const float4x4 skinningMatrix = LoadSkinningMatrix(meshInstance, influences[vertexIndex], joints);
-		attributes.Position = mul(float4(attributes.Position, 1.0f), skinningMatrix).xyz;
-		attributes.Normal = TransformSkinnedNormal(attributes.Normal, skinningMatrix);
-		const float3 transformedTangent = mul(attributes.Tangent, (float3x3) skinningMatrix);
-		attributes.Tangent = normalize(transformedTangent);
+		attributes.ObjectPosition = mul(float4(attributes.ObjectPosition, 1.0f), skinningMatrix).xyz;
+		attributes.ObjectVertexNormal = SkinObjectVertexNormal(attributes.ObjectVertexNormal, skinningMatrix);
+		const float3 skinnedObjectTangent = mul(attributes.ObjectTangent.xyz, (float3x3) skinningMatrix);
+		attributes.ObjectTangent.xyz = normalize(skinnedObjectTangent);
 	}
 
 	return attributes;

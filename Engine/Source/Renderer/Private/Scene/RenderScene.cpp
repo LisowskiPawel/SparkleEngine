@@ -206,12 +206,12 @@ void RenderScene::RecordRenderedTransforms(const RenderSceneFrame& frame)
 {
 	for (RenderPrimitive& primitive : m_primitives)
 	{
-		primitive.RenderedWorldMatrix.reset();
+		primitive.RenderedObjectToWorldMatrix.reset();
 	}
 
 	for (const MeshInstance& instance : frame.MeshInstances)
 	{
-		m_primitives[instance.Object.GetValue()].RenderedWorldMatrix = instance.WorldMatrix;
+		m_primitives[instance.Object.GetValue()].RenderedObjectToWorldMatrix = instance.ObjectToWorldMatrix;
 	}
 
 	m_bJointMatricesRendered = true;
@@ -220,8 +220,8 @@ void RenderScene::RecordRenderedTransforms(const RenderSceneFrame& frame)
 
 std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept
 {
-	const bool bRenderedWorldMatrix = static_cast<bool>(m_primitives[range.Object.GetValue()].RenderedWorldMatrix);
-	if (!bRenderedWorldMatrix)
+	const bool bHasRenderedTransform = static_cast<bool>(m_primitives[range.Object.GetValue()].RenderedObjectToWorldMatrix);
+	if (!bHasRenderedTransform)
 	{
 		return {};
 	}

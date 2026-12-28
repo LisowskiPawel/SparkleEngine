@@ -9,19 +9,15 @@
 #include "Passes/Lighting/PathTracing/PathLightingSettings.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectSettings.h"
 #include "Passes/Lighting/Restir/RestirReservoirResources.h"
+#include "Passes/Lighting/Restir/RestirSurfaceParameters.h"
 #include "Passes/RayTracing/RayTracingMaterialPipeline.h"
 #include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "ShaderData/FrameUniformData.h"
 
-// The surfaces of the G-buffer are where the paths start.
-BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(RestirIndirectParameters, , PathLightingParameters)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldPixelNormal)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldVertexNormal)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferSubsurface)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
+BEGIN_SHADER_PARAMETER_STRUCT(RestirIndirectParameters, )
+	SHADER_PARAMETER_STRUCT_INCLUDE(PathLightingParameters, Lighting)
+	SHADER_PARAMETER_STRUCT_INCLUDE(RestirSurfaceParameters, Surface)
 END_SHADER_PARAMETER_STRUCT()
 
 class RestirIndirectTemporalCS final : public GlobalShader<RestirIndirectTemporalCS>
@@ -29,19 +25,14 @@ class RestirIndirectTemporalCS final : public GlobalShader<RestirIndirectTempora
 public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = kInlineSceneTracingShaderFeatures;
 
-	BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectTemporalCS, RestirIndirectParameters)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectTemporalCS)
+		SHADER_PARAMETER_STRUCT_INCLUDE(RestirIndirectParameters, Inputs)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferInstanceIdentity)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirSampleTexture)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, TemporalReservoirWeightTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSampleTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirWeightTexture)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferBaseColor)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldPixelNormal)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldVertexNormal)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferMaterial)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferSubsurface)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousSceneDepth)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMotionVector)
+		SHADER_PARAMETER_STRUCT_INCLUDE(RestirReprojectionParameters, Reprojection)
 		SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
 	END_SHADER_PARAMETER_STRUCT()
 };
@@ -51,7 +42,8 @@ class RestirIndirectSpatialCS final : public GlobalShader<RestirIndirectSpatialC
 public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = kInlineSceneTracingShaderFeatures;
 
-	BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectSpatialCS, RestirIndirectParameters)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectSpatialCS)
+		SHADER_PARAMETER_STRUCT_INCLUDE(RestirIndirectParameters, Inputs)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirSampleTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, TemporalReservoirWeightTexture)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, CurrentReservoirSampleTexture)
@@ -65,7 +57,8 @@ class RestirIndirectResolveCS final : public GlobalShader<RestirIndirectResolveC
 public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = kInlineSceneTracingShaderFeatures;
 
-	BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectResolveCS, RestirIndirectParameters)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RestirIndirectResolveCS)
+		SHADER_PARAMETER_STRUCT_INCLUDE(RestirIndirectParameters, Inputs)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferInstanceIdentity)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirSampleTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, CurrentReservoirWeightTexture)
@@ -78,15 +71,10 @@ IMPLEMENT_GLOBAL_SHADER(RestirIndirectTemporalCS, "/Engine/Passes/Lighting/Resti
 IMPLEMENT_GLOBAL_SHADER(RestirIndirectSpatialCS, "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectSpatial.hlsl", "main", Compute);
 IMPLEMENT_GLOBAL_SHADER(RestirIndirectResolveCS, "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectResolve.hlsl", "main", Compute);
 
-static void BindRestirIndirect(FrameGraph& graph, RestirIndirectParameters& parameters, const RenderFrame& frame, const GBufferTextures& gbuffer)
+static void SetRestirIndirectInputs(FrameGraph& graph, RestirIndirectParameters& inputs, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
-	BindPathLighting(graph, parameters, frame);
-	parameters.GBufferBaseColor = gbuffer.BaseColor;
-	parameters.GBufferWorldPixelNormal = gbuffer.WorldPixelNormal;
-	parameters.GBufferWorldVertexNormal = gbuffer.WorldVertexNormal;
-	parameters.GBufferMaterial = gbuffer.Material;
-	parameters.GBufferSubsurface = gbuffer.Subsurface;
-	parameters.SceneDepth = gbuffer.SceneDepth;
+	BindPathLighting(graph, inputs.Lighting, frame);
+	inputs.Surface = BuildRestirSurfaceParameters(gbuffer);
 }
 
 static void AddRestirIndirectTemporalPass(
@@ -101,22 +89,11 @@ static void AddRestirIndirectTemporalPass(
 	parameters->TemporalReservoirWeightTexture = temporalReservoir.Weight;
 	parameters->PreviousReservoirSampleTexture = previousReservoir.Sample;
 	parameters->PreviousReservoirWeightTexture = previousReservoir.Weight;
-	parameters->PreviousGBufferBaseColor = gbuffer.Previous.BaseColor;
-	parameters->PreviousGBufferWorldPixelNormal = gbuffer.Previous.WorldPixelNormal;
-	parameters->PreviousGBufferWorldVertexNormal = gbuffer.Previous.WorldVertexNormal;
-	parameters->PreviousGBufferMaterial = gbuffer.Previous.Material;
-	parameters->PreviousGBufferSubsurface = gbuffer.Previous.Subsurface;
-	parameters->PreviousSceneDepth = gbuffer.Previous.SceneDepth;
-	parameters->GBufferMotionVector = gbuffer.MotionVector;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindRestirIndirect(graph, *parameters, frame, gbuffer);
+	SetRestirIndirectInputs(graph, parameters->Inputs, frame, gbuffer);
 	parameters->GBufferInstanceIdentity = gbuffer.InstanceIdentity;
-
-	const bool bMissingHistory = !previousReservoir.bValid || !gbuffer.Previous.bValid;
-	if (bMissingHistory)
-	{
-		parameters->ViewTemporal->HistoryValid = 0u;
-	}
+	parameters->Reprojection = BuildRestirReprojectionParameters(gbuffer);
+	RestrictRestirHistory(*parameters->Inputs.Lighting.Camera.ViewTemporal, gbuffer, previousReservoir);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RestirIndirectTemporalCS>(parameters, groupCount);
@@ -135,7 +112,7 @@ static void AddRestirIndirectSpatialPass(
 	parameters->CurrentReservoirSampleTexture = currentReservoir.Sample;
 	parameters->CurrentReservoirWeightTexture = currentReservoir.Weight;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindRestirIndirect(graph, *parameters, frame, gbuffer);
+	SetRestirIndirectInputs(graph, parameters->Inputs, frame, gbuffer);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RestirIndirectSpatialCS>(parameters, groupCount);
@@ -153,7 +130,7 @@ static void AddRestirIndirectResolvePass(
 	parameters->CurrentReservoirWeightTexture = currentReservoir.Weight;
 	parameters->IndirectDiffuse = lighting.Diffuse;
 	parameters->IndirectSpecular = lighting.Specular;
-	BindRestirIndirect(graph, *parameters, frame, gbuffer);
+	SetRestirIndirectInputs(graph, parameters->Inputs, frame, gbuffer);
 	parameters->GBufferInstanceIdentity = gbuffer.InstanceIdentity;
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
@@ -174,16 +151,14 @@ IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, cons
 	RestirReservoirTextures reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "RestirIndirectTemporalReservoir");
 	AddRestirIndirectTemporalPass(graph, frame, reservoir, previousReservoir, gbuffer);
 
-	const bool bCVarRestirIndirectSpatialReuse = static_cast<bool>(CVarRestirIndirectSpatialReuse.Get());
-	if (bCVarRestirIndirectSpatialReuse)
+	if (CVarRestirIndirectSpatialReuse.Get())
 	{
 		const RestirReservoirTextures temporalReservoir = reservoir;
 		reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "RestirIndirectReservoir");
 		AddRestirIndirectSpatialPass(graph, frame, temporalReservoir, reservoir, gbuffer);
 	}
 
-	const bool bCVarRestirIndirectTemporalReuse = static_cast<bool>(CVarRestirIndirectTemporalReuse.Get());
-	if (bCVarRestirIndirectTemporalReuse)
+	if (CVarRestirIndirectTemporalReuse.Get())
 	{
 		QueueRestirReservoirExtraction(graph, reservoir, history);
 	}

@@ -77,7 +77,7 @@ namespace DirectLightSampling
 		return local;
 	}
 
-	LightSampling::DirectLightSample SampleLight(LightId light, float3 positionWorld, float2 shapeSample)
+	LightSampling::DirectLightSample SampleLight(LightId light, float3 worldPosition, float2 shapeSample)
 	{
 		switch (light.Type)
 		{
@@ -89,19 +89,19 @@ namespace DirectLightSampling
 
 			case LightSampling::LightTypePoint:
 			{
-				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SamplePointLight(positionWorld, light.Index, shapeSample);
+				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SamplePointLight(worldPosition, light.Index, shapeSample);
 				return computedResolvedLight;
 			}
 
 			case LightSampling::LightTypeSpot:
 			{
-				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SampleSpotLight(positionWorld, light.Index, shapeSample);
+				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SampleSpotLight(worldPosition, light.Index, shapeSample);
 				return computedResolvedLight;
 			}
 
 			case LightSampling::LightTypeRect:
 			{
-				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SampleRectLight(positionWorld, light.Index, shapeSample);
+				const LightSampling::DirectLightSample computedResolvedLight = AnalyticLights::SampleRectLight(worldPosition, light.Index, shapeSample);
 				return computedResolvedLight;
 			}
 
@@ -122,7 +122,7 @@ namespace DirectLightSampling
 
 	// The light as it is now, or as it was in the last frame, like RTXDI's RAB_LoadLightInfo. Each table keeps the rows of the
 	// last frame behind those of this one. Light lists can shrink between frames, so a reused index may no longer exist.
-	LightSampling::DirectLightSample EvaluatePackedSample(float4 packedSample, float3 positionWorld, bool bPreviousFrame)
+	LightSampling::DirectLightSample EvaluatePackedSample(float4 packedSample, float3 worldPosition, bool bPreviousFrame)
 	{
 		LightId light = {uint(packedSample.x), uint(packedSample.y)};
 		const uint lightCount = GetLightCount(light.Type);
@@ -138,7 +138,7 @@ namespace DirectLightSampling
 			light.Index += lightCount;
 		}
 
-		const LightSampling::DirectLightSample computedResolvedPackedSample = SampleLight(light, positionWorld, packedSample.zw);
+		const LightSampling::DirectLightSample computedResolvedPackedSample = SampleLight(light, worldPosition, packedSample.zw);
 		return computedResolvedPackedSample;
 	}
 }

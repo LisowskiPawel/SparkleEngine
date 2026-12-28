@@ -18,18 +18,18 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	// The sky is infinitely distant, so it moves only when the camera or the sky itself turns.
-	const float3 offsetView = PixelToViewPosition(pixelCoord, FarZ, CurrentJitterNdc);
-	const float3 offsetWorld = mul(offsetView, (float3x3) InvViewMTX);
+	const float3 viewOffset = PixelToViewPosition(pixelCoord, FarZ, CurrentNdcJitter);
+	const float3 worldOffset = mul(viewOffset, (float3x3) ViewToWorldMatrix);
 
 	// SkyTurnRadians is the angle about the up axis since the previous frame, from +X toward +Z.
 	const float cosTurn = cos(SkyTurnRadians);
 	const float sinTurn = sin(SkyTurnRadians);
 	const float2 turn = float2(cosTurn, sinTurn);
-	const float rotatedX = dot(offsetWorld.xz, turn);
-	const float rotatedZ = dot(offsetWorld.zx, float2(turn.x, -turn.y));
-	const float3 previousOffsetWorld = float3(rotatedX, offsetWorld.y, rotatedZ);
+	const float rotatedX = dot(worldOffset.xz, turn);
+	const float rotatedZ = dot(worldOffset.zx, float2(turn.x, -turn.y));
+	const float3 previousWorldOffset = float3(rotatedX, worldOffset.y, rotatedZ);
 
-	const float3 previousPositionView = mul(previousOffsetWorld, (float3x3) PreviousWorldToViewMatrix);
-	const float4 previousClipPosition = mul(float4(previousPositionView, 1.0f), PreviousViewToClipMatrix);
+	const float3 previousViewPosition = mul(previousWorldOffset, (float3x3) PreviousWorldToViewMatrix);
+	const float4 previousClipPosition = mul(float4(previousViewPosition, 1.0f), PreviousViewToClipMatrix);
 	GBufferMotionVector[pixelCoord] = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
 }

@@ -19,15 +19,9 @@ RaytracingAccelerationStructure SceneTlas;
 
 namespace PathLighting
 {
-	PathSurface MakeHitSurface(RayTracingHitSurfaceData hit, float3 directionWorld, bool bFrontFace)
+	PathSurface MakeHitSurface(RayTracingHitSurfaceData hit, float3 worldDirection, bool bFrontFace)
 	{
-		PathSurface surface = (PathSurface) 0;
-		surface.PositionWorld = hit.PositionWorld;
-		surface.PositionError = hit.PositionError;
-		surface.WorldGeometricNormal = hit.Frame.WorldGeometricNormal;
-		surface.ViewDirectionWorld = -directionWorld;
-		surface.WorldPixelNormal = FaceShadingNormalToViewer(hit.Frame.WorldPixelNormal, surface.ViewDirectionWorld);
-		surface.Material = hit.Surface.Material;
+		PathSurface surface = MakePathSurface(hit.Surface.Material, hit.Frame, hit.WorldPosition, hit.WorldPositionError, -worldDirection);
 
 		// As in OptiX rtigo3, triangle facing selects the IOR ratio before sampling reflection or refraction.
 		if (surface.Material.bRefractive && !bFrontFace)
@@ -54,19 +48,19 @@ namespace PathLighting
 				break;
 			}
 
-			const RayDesc ray = RayEndpoints::Continuation(surface.PositionWorld, surface.WorldGeometricNormal, surface.PositionError, scatter.DirectionWorld);
+			const RayDesc ray = RayEndpoints::Continuation(surface.WorldPosition, surface.WorldTriangleNormal, surface.WorldPositionError, scatter.WorldDirection);
 			const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, RayTracingInstanceMaskAll);
 			const bool bMissed = trace.Hit == 0u;
 			if (bMissed)
 			{
-				const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SecondSkyTexture, SamplerLinearNoMipWrapClampClamp, scatter.DirectionWorld);
+				const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SecondSkyTexture, SamplerLinearNoMipWrapClampClamp, scatter.WorldDirection);
 				throughput.AccumulateSky(result, skyRadiance);
 				break;
 			}
 
 			const bool bEvaluatePreviousPosition = false;
 			const RayTracingHitSurfaceData hit = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
-			surface = MakeHitSurface(hit, scatter.DirectionWorld, trace.FrontFace != 0u);
+			surface = MakeHitSurface(hit, scatter.WorldDirection, trace.FrontFace != 0u);
 
 			const float3 directLighting = SampleDirectLighting(SceneTlas, surface, seed, bounceIndex);
 			throughput.AccumulateSurface(result, hit.Surface, trace.RayT, directLighting);

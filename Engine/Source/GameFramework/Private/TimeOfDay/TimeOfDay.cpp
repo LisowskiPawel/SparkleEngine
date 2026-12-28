@@ -130,7 +130,7 @@ static WorldEditPayload MakeLightEdit(const GameWorld& world, const Daylight& da
 	light.Common.Color = daylight.LightColor;
 	light.Common.TemperatureKelvin = 0.0f;
 	DirectionalLightDesc& directional = std::get<DirectionalLightDesc>(light.Payload);
-	directional.Direction = daylight.LightDirection;
+	directional.WorldDirection = daylight.WorldLightDirection;
 	directional.Illuminance = daylight.LightIlluminance;
 
 	const auto lightEdit = bExists ? WorldEditPayload(SetLightDescriptionCommand{current->Entity, std::move(light)}) : WorldEditPayload(AddLightCommand{std::move(light)});

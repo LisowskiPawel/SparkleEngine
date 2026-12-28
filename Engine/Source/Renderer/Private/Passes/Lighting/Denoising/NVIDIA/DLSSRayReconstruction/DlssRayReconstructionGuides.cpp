@@ -8,15 +8,13 @@
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingResources.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
-#include "View/RenderView.h"
+#include "View/ViewShaderParameters.h"
 
 class DlssRayReconstructionGuidesCS final : public GlobalShader<DlssRayReconstructionGuidesCS>
 {
 public:
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
-		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
-		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
-		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
+		SHADER_PARAMETER_STRUCT_INCLUDE(ViewShaderParameters, Camera)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldPixelNormal)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial)
@@ -53,9 +51,7 @@ DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph
 	parameters->DiffuseAlbedoGuide = guides.DiffuseAlbedo;
 	parameters->SpecularAlbedoGuide = guides.SpecularAlbedo;
 	parameters->SpecularHitDistanceGuide = guides.SpecularHitDistance;
-	parameters->View = view.Uniform;
-	parameters->ViewCamera = view.CameraUniform;
-	parameters->ViewTemporal = view.TemporalUniform;
+	parameters->Camera = BuildViewShaderParameters(view);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(extent, 8u, 8u);
 	graph.Dispatch<DlssRayReconstructionGuidesCS>(parameters, groupCount);

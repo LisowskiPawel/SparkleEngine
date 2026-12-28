@@ -8,7 +8,7 @@
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/SkySettings.h"
-#include "View/RenderView.h"
+#include "View/ViewShaderParameters.h"
 
 class SkyMotionVectorCS final : public GlobalShader<SkyMotionVectorCS>
 {
@@ -17,9 +17,7 @@ public:
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferDeviceZ)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferMotionVector)
 		SHADER_PARAMETER(float, SkyTurnRadians)
-		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
-		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
-		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
+		SHADER_PARAMETER_STRUCT_INCLUDE(ViewShaderParameters, Camera)
 	END_SHADER_PARAMETER_STRUCT()
 };
 
@@ -37,9 +35,7 @@ void AddSkyMotionVectorPass(FrameGraph& graph, const RenderView& view, const Ren
 	parameters->GBufferDeviceZ = gbuffer.DeviceZ;
 	parameters->GBufferMotionVector = gbuffer.MotionVector;
 	parameters->SkyTurnRadians = sky.RotationRadians - sky.PreviousRotationRadians;
-	parameters->View = view.Uniform;
-	parameters->ViewCamera = view.CameraUniform;
-	parameters->ViewTemporal = view.TemporalUniform;
+	parameters->Camera = BuildViewShaderParameters(view);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(view.RenderExtent, 8u, 8u);
 	graph.Dispatch<SkyMotionVectorCS>(parameters, groupCount, RhiQueueType::Compute);

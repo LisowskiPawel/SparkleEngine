@@ -67,7 +67,7 @@ FrameGraphTextureHandle AddUpscalingPasses(FrameGraph& graph, const RenderFrame&
 		case UpscalerKind::NvidiaDlss:
 			// Ray Reconstruction may have already resolved both size and jitter.
 			{
-				const bool bCanBypass = bAtOutputResolution && !sceneColor.JitterNdc;
+				const bool bCanBypass = bAtOutputResolution && !sceneColor.NdcJitter;
 				if (bCanBypass)
 				{
 					return sceneColor.Texture;

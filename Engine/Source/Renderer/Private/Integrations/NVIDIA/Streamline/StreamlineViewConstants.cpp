@@ -35,7 +35,7 @@ static sl::float3 GetMatrixRow(const DirectX::XMFLOAT4X4& matrix, std::size_t ro
 
 static DirectX::XMMATRIX InvertProjection(const ViewCameraUniformData& camera)
 {
-	const auto projectionMatrix = DirectX::XMLoadFloat4x4(&camera.ProjectionMTX);
+	const auto projectionMatrix = DirectX::XMLoadFloat4x4(&camera.ViewToClipMatrix);
 	auto invertProjection = DirectX::XMMatrixInverse(nullptr, projectionMatrix);
 	return invertProjection;
 }
@@ -47,7 +47,7 @@ static void SetReprojection(sl::Constants& constants, const ViewCameraUniformDat
 	if (bHasHistoryValid)
 	{
 		const DirectX::XMMATRIX clipToView = InvertProjection(camera);
-		const DirectX::XMMATRIX viewToWorld = DirectX::XMLoadFloat4x4(&camera.InvViewMTX);
+		const DirectX::XMMATRIX viewToWorld = DirectX::XMLoadFloat4x4(&camera.ViewToWorldMatrix);
 		const DirectX::XMMATRIX previousWorldToClip = DirectX::XMLoadFloat4x4(&temporal.PreviousWorldToClipMatrix);
 		const auto product = DirectX::XMMatrixMultiply(clipToView, viewToWorld);
 		clipToPrevClip = DirectX::XMMatrixMultiply(product, previousWorldToClip);
@@ -62,7 +62,7 @@ static void SetReprojection(sl::Constants& constants, const ViewCameraUniformDat
 
 static void SetCamera(sl::Constants& constants, const ViewCameraUniformData& camera)
 {
-	const DirectX::XMFLOAT4X4& projection = camera.ProjectionMTX;
+	const DirectX::XMFLOAT4X4& projection = camera.ViewToClipMatrix;
 	constants.cameraViewToClip = ToStreamlineMatrix(projection);
 
 	const auto inverseProjection = InvertProjection(camera);
@@ -71,10 +71,10 @@ static void SetCamera(sl::Constants& constants, const ViewCameraUniformData& cam
 	const auto identity = DirectX::XMMatrixIdentity();
 	constants.clipToLensClip = StoreMatrix(identity);
 	constants.cameraPinholeOffset = sl::float2{0.0f, 0.0f};
-	constants.cameraRight = GetMatrixRow(camera.InvViewMTX, 0u);
-	constants.cameraUp = GetMatrixRow(camera.InvViewMTX, 1u);
-	constants.cameraFwd = GetMatrixRow(camera.InvViewMTX, 2u);
-	constants.cameraPos = GetMatrixRow(camera.InvViewMTX, 3u);
+	constants.cameraRight = GetMatrixRow(camera.ViewToWorldMatrix, 0u);
+	constants.cameraUp = GetMatrixRow(camera.ViewToWorldMatrix, 1u);
+	constants.cameraFwd = GetMatrixRow(camera.ViewToWorldMatrix, 2u);
+	constants.cameraPos = GetMatrixRow(camera.ViewToWorldMatrix, 3u);
 	constants.cameraNear = camera.NearZ;
 	constants.cameraFar = camera.FarZ;
 	constants.cameraFOV = 2.0f * std::atan(1.0f / projection._22);
@@ -85,7 +85,7 @@ static void SetCamera(sl::Constants& constants, const ViewCameraUniformData& cam
 	constants.depthInverted = sl::Boolean::eTrue;
 }
 
-sl::Constants BuildStreamlineViewConstants(const RenderView& view, DirectX::XMFLOAT2 jitterNdc)
+sl::Constants BuildStreamlineViewConstants(const RenderView& view, DirectX::XMFLOAT2 ndcJitter)
 {
 	const auto width = static_cast<float>(view.RenderExtent.Width);
 	const auto height = static_cast<float>(view.RenderExtent.Height);
@@ -95,7 +95,7 @@ sl::Constants BuildStreamlineViewConstants(const RenderView& view, DirectX::XMFL
 	SetReprojection(constants, view.CameraUniform, view.TemporalUniform);
 
 	// Streamline takes the jitter in pixels with y pointing down.
-	constants.jitterOffset = sl::float2{jitterNdc.x * width * 0.5f, -jitterNdc.y * height * 0.5f};
+	constants.jitterOffset = sl::float2{ndcJitter.x * width * 0.5f, -ndcJitter.y * height * 0.5f};
 
 	// The renderer stores motion vectors as current minus previous, in pixels.
 	constants.mvecScale = sl::float2{-1.0f / width, -1.0f / height};

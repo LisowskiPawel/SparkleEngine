@@ -29,20 +29,20 @@ static ViewCameraUniformData BuildCameraUniform(const RenderViewCameraData& came
 	const float projectionWidth = static_cast<float>(projectionExtent.Width);
 	const float projectionHeight = static_cast<float>(projectionExtent.Height);
 
-	const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&camera.Position);
-	const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&camera.Direction);
-	const DirectX::XMVECTOR target = DirectX::XMVectorAdd(position, direction);
+	const DirectX::XMVECTOR worldPosition = DirectX::XMLoadFloat3(&camera.WorldPosition);
+	const DirectX::XMVECTOR worldDirection = DirectX::XMLoadFloat3(&camera.WorldDirection);
+	const DirectX::XMVECTOR worldTarget = DirectX::XMVectorAdd(worldPosition, worldDirection);
 	const DirectX::XMVECTOR worldUp = DirectX::XMLoadFloat3(&WorldCoordinates::kUp);
-	const DirectX::XMMATRIX worldToView = DirectX::XMMatrixLookAtLH(position, target, worldUp);
+	const DirectX::XMMATRIX worldToView = DirectX::XMMatrixLookAtLH(worldPosition, worldTarget, worldUp);
 	const DirectX::XMMATRIX viewToClip = BuildViewToClipMatrix(camera, projectionWidth / projectionHeight);
 	const DirectX::XMMATRIX worldToClip = DirectX::XMMatrixMultiply(worldToView, viewToClip);
 	const DirectX::XMMATRIX viewToWorld = DirectX::XMMatrixInverse(nullptr, worldToView);
 
 	ViewCameraUniformData uniform{.NearZ = camera.NearZ, .FarZ = camera.FarZ};
-	DirectX::XMStoreFloat4x4(&uniform.ViewMTX, worldToView);
-	DirectX::XMStoreFloat4x4(&uniform.ProjectionMTX, viewToClip);
-	DirectX::XMStoreFloat4x4(&uniform.ViewProjMTX, worldToClip);
-	DirectX::XMStoreFloat4x4(&uniform.InvViewMTX, viewToWorld);
+	DirectX::XMStoreFloat4x4(&uniform.WorldToViewMatrix, worldToView);
+	DirectX::XMStoreFloat4x4(&uniform.ViewToClipMatrix, viewToClip);
+	DirectX::XMStoreFloat4x4(&uniform.WorldToClipMatrix, worldToClip);
+	DirectX::XMStoreFloat4x4(&uniform.ViewToWorldMatrix, viewToWorld);
 	return uniform;
 }
 

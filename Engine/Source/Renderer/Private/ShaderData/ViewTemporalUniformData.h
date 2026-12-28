@@ -12,8 +12,8 @@ struct alignas(256) ViewTemporalUniformData
 	DirectX::XMFLOAT4X4 PreviousWorldToViewMatrix = {};
 	DirectX::XMFLOAT4X4 PreviousViewToClipMatrix = {};
 	DirectX::XMFLOAT4X4 PreviousWorldToClipMatrix = {};
-	DirectX::XMFLOAT2 CurrentJitterNdc = {0.0f, 0.0f};
-	DirectX::XMFLOAT2 PreviousJitterNdc = {0.0f, 0.0f};
+	DirectX::XMFLOAT2 CurrentNdcJitter = {0.0f, 0.0f};
+	DirectX::XMFLOAT2 PreviousNdcJitter = {0.0f, 0.0f};
 	std::uint32_t HistoryValid = 0u;
 };
 

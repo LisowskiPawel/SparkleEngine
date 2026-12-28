@@ -3,12 +3,15 @@
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
+#include "RHI/Public/Formats/PixelFormat.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
 struct DirectLightingTextures;
 struct GBufferTextures;
 struct IndirectLightingTextures;
+
+inline constexpr PixelFormat kSceneColorFormat = PixelFormat::R32G32B32A32_Float;
 
 // Returns the scene color it creates.
 FrameGraphTextureHandle AddLightingCompositePass(

@@ -32,6 +32,6 @@ private:
 	DirectX::XMFLOAT4X4 m_previousWorldToViewMatrix = {};
 	DirectX::XMFLOAT4X4 m_previousViewToClipMatrix = {};
 	DirectX::XMFLOAT4X4 m_previousWorldToClipMatrix = {};
-	DirectX::XMFLOAT2 m_previousJitterNdc = {};
+	DirectX::XMFLOAT2 m_previousNdcJitter = {};
 	bool m_bResetHistory = true;
 };

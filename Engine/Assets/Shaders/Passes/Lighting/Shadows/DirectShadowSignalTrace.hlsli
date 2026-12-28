@@ -19,14 +19,14 @@ void TraceAndStoreDirectShadowSignal(uint2 pixelCoord)
 	const bool bTraceShadow = !SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ) && RestirReservoirs::HasSample(reservoir);
 	if (bTraceShadow)
 	{
-		const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
-		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(reservoir.PackedSample, positionWorld, false);
+		const float3 worldPosition = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
+		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(reservoir.PackedSample, worldPosition, false);
 
-		const float2 encodedNormal = GBufferWorldVertexNormal.Load(int3(pixelCoord, 0)).zw;
-		const float3 worldGeometricNormal = GBufferDirections::Decode(encodedNormal);
-		const float positionError = GBufferPositionError(positionWorld, worldGeometricNormal);
-		const float3 shadowOffset = worldGeometricNormal * positionError;
-		visibility = TraceDirectLightVisibility(SceneTlas, positionWorld, shadowOffset, lightSample);
+		const float4 encodedWorldNormals = GBufferWorldVertexNormal.Load(int3(pixelCoord, 0));
+		const float3 worldTriangleNormal = GBufferDirections::UnpackWorldTriangleNormal(encodedWorldNormals);
+		const float worldPositionError = GBufferWorldPositionError(worldPosition, worldTriangleNormal);
+		const float3 shadowOffset = worldTriangleNormal * worldPositionError;
+		visibility = TraceDirectLightVisibility(SceneTlas, worldPosition, shadowOffset, lightSample);
 	}
 
 	ShadowVisibilitySignal[pixelCoord] = float4(visibility, 1.0f);

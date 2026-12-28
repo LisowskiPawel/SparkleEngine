@@ -18,27 +18,31 @@ namespace SurfaceBsdf
 
 	struct BxDFContext
 	{
-		float3 Normal;
-		float3 HalfVector;
+		float3 WorldPixelNormal;
+		float3 WorldHalfVector;
 		float NoL;
 		float NoV;
 		float VoH;
 	};
 
-	// All directions are unit length and point away from the surface.
-	BxDFContext BuildContext(float3 normal, float3 viewDirection, float3 lightDirection)
+	// RTXDI rejects light behind the triangle. The pixel normal defines the BSDF cosines for the remaining directions.
+	bool TryBuildReflectionContext(float3 worldPixelNormal, float3 worldTriangleNormal, float3 worldViewDirection, float3 worldLightDirection, out BxDFContext context)
 	{
-		BxDFContext context;
-		context.Normal = normal;
-		context.HalfVector = normalize(viewDirection + lightDirection);
+		context = (BxDFContext) 0;
+		const float NoL = dot(worldPixelNormal, worldLightDirection);
+		const float NoV = dot(worldPixelNormal, worldViewDirection);
+		const bool bThroughTriangle = dot(worldTriangleNormal, worldLightDirection) <= 0.0f;
+		if (bThroughTriangle || NoL <= 0.0f || NoV <= 0.0f)
+		{
+			return false;
+		}
 
-		const float normalDotLight = dot(normal, lightDirection);
-		context.NoL = saturate(normalDotLight);
-		const float normalDotView = dot(normal, viewDirection);
-		context.NoV = saturate(normalDotView);
-		const float viewDotHalf = dot(viewDirection, context.HalfVector);
-		context.VoH = saturate(viewDotHalf);
-		return context;
+		context.WorldPixelNormal = worldPixelNormal;
+		context.WorldHalfVector = normalize(worldViewDirection + worldLightDirection);
+		context.NoL = saturate(NoL);
+		context.NoV = saturate(NoV);
+		context.VoH = saturate(dot(worldViewDirection, context.WorldHalfVector));
+		return true;
 	}
 
 	// Schlick's approximation with F90 = 1 (glTF 2.0 appendix B.3, Fresnel). The boundary of a solid takes the exact term,
@@ -67,7 +71,9 @@ namespace SurfaceBsdf
 
 		Lobes bsdf;
 		bsdf.Diffuse = material.Opacity * diffuse * (1.0f - material.SubsurfaceStrength);
-		bsdf.Specular = material.Opacity * fresnel * (Microfacet::Distribution(context.Normal, context.HalfVector, alpha) * Microfacet::Visibility(context.NoV, context.NoL, alpha));
+		const float distribution = Microfacet::Distribution(context.WorldPixelNormal, context.WorldHalfVector, alpha);
+		const float visibility = Microfacet::Visibility(context.NoV, context.NoL, alpha);
+		bsdf.Specular = material.Opacity * fresnel * (distribution * visibility);
 		bsdf.Subsurface = material.Opacity * diffuse * material.SubsurfaceColor * (wrappedCosine * material.SubsurfaceStrength);
 		return bsdf;
 	}

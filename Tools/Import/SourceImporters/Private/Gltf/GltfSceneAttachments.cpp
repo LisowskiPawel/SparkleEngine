@@ -41,13 +41,13 @@ static CameraDesc ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex)
 	return resolvedCamera;
 }
 
-static SceneLightPayload BuildLightPayload(const cgltf_light& source, const DirectX::XMFLOAT3& direction, std::uint32_t nodeIndex)
+static SceneLightPayload BuildLightPayload(const cgltf_light& source, const DirectX::XMFLOAT3& worldDirection, std::uint32_t nodeIndex)
 {
 	switch (source.type)
 	{
 		case cgltf_light_type_directional:
 		{
-			auto lightPayload = DirectionalLightDesc{.Direction = direction, .Illuminance = source.intensity};
+			auto lightPayload = DirectionalLightDesc{.WorldDirection = worldDirection, .Illuminance = source.intensity};
 			return lightPayload;
 		}
 
@@ -60,7 +60,7 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 		case cgltf_light_type_spot:
 		{
 			auto lightPayload = SpotLightDesc{
-				.Direction = direction,
+				.WorldDirection = worldDirection,
 				.Intensity = source.intensity,
 				.AttenuationRange = source.range,
 				.InnerAngleRadians = source.spot_inner_cone_angle,
@@ -79,17 +79,17 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 static SceneLightDesc ReadLight(const cgltf_node& node, std::uint32_t nodeIndex, DirectX::FXMMATRIX worldTransform)
 {
 	const cgltf_light& source = *node.light;
-	DirectX::XMFLOAT3 direction;
+	DirectX::XMFLOAT3 worldDirection;
 	const auto forwardVector = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
 	const auto worldForward = DirectX::XMVector3TransformNormal(forwardVector, worldTransform);
-	const auto normalizedVector = DirectX::XMVector3Normalize(worldForward);
-	DirectX::XMStoreFloat3(&direction, normalizedVector);
+	const auto unitWorldForward = DirectX::XMVector3Normalize(worldForward);
+	DirectX::XMStoreFloat3(&worldDirection, unitWorldForward);
 
 	SceneLightDesc light;
 	light.Common.Name = ResolveAttachmentName(node.name, source.name);
 	light.Common.Color = DirectX::XMFLOAT3(source.color);
 	DirectX::XMStoreFloat4x4(&light.Common.WorldTransform, worldTransform);
-	light.Payload = BuildLightPayload(source, direction, nodeIndex);
+	light.Payload = BuildLightPayload(source, worldDirection, nodeIndex);
 	return light;
 }
 

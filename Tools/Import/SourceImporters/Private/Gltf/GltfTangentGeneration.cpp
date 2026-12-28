@@ -63,13 +63,13 @@ namespace GltfTangentGeneration
 			const bool bHasAssigned = static_cast<bool>(assigned[index]);
 			if (!bHasAssigned)
 			{
-				vertex.Tangent = tangent;
+				vertex.ObjectTangent = tangent;
 				assigned[index] = true;
 			}
 			else
 			{
-				const auto previousTangent = DirectX::XMLoadFloat4(&vertex.Tangent);
-				const bool bXMVector4NearEqual = DirectX::XMVector4NearEqual(previousTangent, direction, tolerance);
+				const auto previousObjectTangent = DirectX::XMLoadFloat4(&vertex.ObjectTangent);
+				const bool bXMVector4NearEqual = DirectX::XMVector4NearEqual(previousObjectTangent, direction, tolerance);
 				if (!bXMVector4NearEqual)
 				{
 					throw Diagnostics::Error("normal mapping requires a tangent seam that would split an authored vertex");
@@ -106,8 +106,8 @@ namespace GltfTangentGeneration
 				auto convertedValue = static_cast<int>(VerticesPerTriangle);
 				return convertedValue;
 			},
-			.m_getPosition = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Position.x, 3, output); },
-			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Normal.x, 3, output); },
+			.m_getPosition = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).ObjectPosition.x, 3, output); },
+			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).ObjectVertexNormal.x, 3, output); },
 			.m_getTexCoord = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Uv.x, 2, output); },
 			.m_setTSpaceBasic =
 				[](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)

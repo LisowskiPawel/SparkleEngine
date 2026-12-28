@@ -23,14 +23,14 @@ void RequireStreamlineSuccess(sl::Result result, std::string_view step)
 	}
 }
 
-static const sl::FrameToken& SetFrameConstants(const RenderFrame& frame, DirectX::XMFLOAT2 jitterNdc)
+static const sl::FrameToken& SetFrameConstants(const RenderFrame& frame, DirectX::XMFLOAT2 ndcJitter)
 {
 	const auto frameIndex = static_cast<std::uint32_t>(frame.FrameId);
 	sl::FrameToken* token = nullptr;
 	const sl::Result acquired = slGetNewFrameToken(token, &frameIndex);
 	RequireStreamlineSuccess(acquired, "the frame token");
 
-	const sl::Constants constants = BuildStreamlineViewConstants(frame.View, jitterNdc);
+	const sl::Constants constants = BuildStreamlineViewConstants(frame.View, ndcJitter);
 	const sl::Result constantsSet = slSetConstants(constants, *token, kStreamlineViewport);
 	RequireStreamlineSuccess(constantsSet, "the view constants");
 	return *token;
@@ -50,7 +50,7 @@ static void EvaluateFeature(PassCommandContext& context, const StreamlineFeature
 
 void AddStreamlineFeaturePass(FrameGraph& graph, const RenderFrame& frame, StreamlineFeaturePassDesc pass)
 {
-	const sl::FrameToken& token = SetFrameConstants(frame, pass.JitterNdc);
+	const sl::FrameToken& token = SetFrameConstants(frame, pass.NdcJitter);
 	std::vector<PassResourceDeclaration> declarations = DescribeStreamlineTextureUsages(pass.Textures);
 	const char* const name = pass.Name;
 	graph.AddPass(name, FrameGraphPassKind::ExternalProvider, std::move(declarations), [pass = std::move(pass), &token](PassCommandContext& context) { EvaluateFeature(context, pass, token); });

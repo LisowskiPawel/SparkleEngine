@@ -19,7 +19,7 @@ struct GBufferHistory final
 	PooledResourceRef SceneDepth;
 };
 
-struct PreviousGBufferTextures final
+struct GBufferSurfaceTextures
 {
 	FrameGraphTextureHandle BaseColor = {};
 	FrameGraphTextureHandle WorldPixelNormal = {};
@@ -27,28 +27,23 @@ struct PreviousGBufferTextures final
 	FrameGraphTextureHandle Material = {};
 	FrameGraphTextureHandle Subsurface = {};
 	FrameGraphTextureHandle SceneDepth = {};
+};
 
+struct PreviousGBufferTextures final : GBufferSurfaceTextures
+{
 	// False when no previous frame fits and the textures are stand-ins of undefined contents.
 	bool bValid = true;
 };
 
-struct GBufferTextures final
+struct GBufferTextures final : GBufferSurfaceTextures
 {
-	// Instance identity: slot + 1; zero denotes background or disabled writes.
+	// Instance identity is the scene slot plus one. Zero denotes the background.
 	FrameGraphTextureHandle InstanceIdentity = {};
-	FrameGraphTextureHandle BaseColor = {};
-	FrameGraphTextureHandle WorldPixelNormal = {};
-	FrameGraphTextureHandle WorldVertexNormal = {};
-	FrameGraphTextureHandle Material = {};
 	FrameGraphTextureHandle Emissive = {};
-	FrameGraphTextureHandle Subsurface = {};
 	FrameGraphTextureHandle MotionVector = {};
 	FrameGraphTextureHandle DeviceZ = {};
-
-	// Linear view depth, derived from DeviceZ once the surfaces are written.
-	FrameGraphTextureHandle SceneDepth = {};
 	PreviousGBufferTextures Previous;
 };
 
 GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sceneExtent, const GBufferHistory& history);
-void QueueGBufferExtraction(FrameGraph& graph, const GBufferTextures& gbuffer, GBufferHistory& history);
+void QueueGBufferExtraction(FrameGraph& graph, const GBufferSurfaceTextures& surface, GBufferHistory& history);

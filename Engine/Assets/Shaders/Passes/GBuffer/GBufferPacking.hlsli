@@ -30,17 +30,13 @@ namespace GBufferPacking
 		GBufferPixel pixel;
 		pixel.BaseColor = float4(material.BaseColor, material.Transmission);
 
-		// DLSS reads the mapped normal and roughness directly. XY and ZW of the next target hold the
-		// interpolated vertex normal and the triangle normal respectively, including in history.
+		// DLSS reads the pixel normal and roughness directly.
 		pixel.WorldPixelNormal = float4(frame.WorldPixelNormal, material.Roughness);
-		const float2 vertex = GBufferDirections::Encode(frame.WorldVertexNormal);
-		const float2 geometric = GBufferDirections::Encode(frame.WorldGeometricNormal);
-		pixel.WorldVertexNormal = float4(vertex, geometric);
-
+		pixel.WorldVertexNormal = GBufferDirections::PackWorldNormals(frame.WorldVertexNormal, frame.WorldTriangleNormal);
 		pixel.Material = float4(material.Metallic, surface.AmbientOcclusion, material.DielectricF0, 0.0f);
-		const bool bShowTangent = RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldTangent;
-		const float tangent = bShowTangent ? GBufferDirections::PackTangent(frame.WorldTangent) : 0.0f;
-		pixel.Emissive = float4(surface.Emissive, tangent);
+		const bool bShowWorldTangent = RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldTangent;
+		const float packedWorldTangent = bShowWorldTangent ? GBufferDirections::PackWorldTangent(frame.WorldTangent) : 0.0f;
+		pixel.Emissive = float4(surface.Emissive, packedWorldTangent);
 		pixel.Subsurface = float4(material.SubsurfaceColor, material.SubsurfaceStrength);
 		pixel.MotionVector = motionVector;
 		pixel.InstanceIdentity = gpuSceneSlot + 1u;

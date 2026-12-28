@@ -16,7 +16,7 @@ namespace DirectReservoir
 	// The sample lives in primary sample space, so the lighting already holds the division by the shape density.
 	SurfaceBsdf::Lobes EvaluateLighting(GBufferSurface surface, float4 packedSample, float3 visibility, bool bPreviousFrame)
 	{
-		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(packedSample, surface.PositionWorld, bPreviousFrame);
+		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(packedSample, surface.WorldPosition, bPreviousFrame);
 		const PathSurface pathSurface = MakePathSurface(surface);
 		const bool bPrimarySurface = true;
 		return SurfaceLighting::EvaluateDirectLightSample(pathSurface, lightSample, visibility, bPrimarySurface);

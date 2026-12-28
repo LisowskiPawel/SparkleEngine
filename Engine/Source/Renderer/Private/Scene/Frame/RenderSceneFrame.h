@@ -26,8 +26,8 @@ struct MeshInstance final
 	std::uint32_t MaterialSlot = 0;
 	std::uint64_t SkeletonAssetId = 0;
 	std::uint32_t JointMatrixOffset = kInvalidMeshInstanceJointMatrixOffset;
-	DirectX::XMFLOAT4X4 WorldMatrix = {};
-	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
+	DirectX::XMFLOAT4X4 ObjectToWorldMatrix = {};
+	DirectX::XMFLOAT4X4 PreviousObjectToWorldMatrix = {};
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
 

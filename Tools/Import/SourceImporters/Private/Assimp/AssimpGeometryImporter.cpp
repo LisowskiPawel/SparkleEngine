@@ -16,8 +16,8 @@ static void PopulateVertices(const aiMesh& mesh, bool bNormalMapYDown, MeshData&
 	for (unsigned int index = 0; index < mesh.mNumVertices; ++index)
 	{
 		VertexData& vertex = geometry.Vertices[index];
-		vertex.Position = {mesh.mVertices[index].x, mesh.mVertices[index].y, mesh.mVertices[index].z};
-		vertex.Normal = {mesh.mNormals[index].x, mesh.mNormals[index].y, mesh.mNormals[index].z};
+		vertex.ObjectPosition = {mesh.mVertices[index].x, mesh.mVertices[index].y, mesh.mVertices[index].z};
+		vertex.ObjectVertexNormal = {mesh.mNormals[index].x, mesh.mNormals[index].y, mesh.mNormals[index].z};
 
 		const bool bHasTextureCoords = mesh.HasTextureCoords(0);
 		if (bHasTextureCoords)
@@ -30,7 +30,7 @@ static void PopulateVertices(const aiMesh& mesh, bool bNormalMapYDown, MeshData&
 		{
 			const aiVector3D& tangent = mesh.mTangents[index];
 			const float handedness = (mesh.mNormals[index] ^ tangent) * mesh.mBitangents[index] < 0.0f ? -1.0f : 1.0f;
-			vertex.Tangent = {tangent.x, tangent.y, tangent.z, bNormalMapYDown ? -handedness : handedness};
+			vertex.ObjectTangent = {tangent.x, tangent.y, tangent.z, bNormalMapYDown ? -handedness : handedness};
 		}
 
 		const bool bHasVertexColors = mesh.HasVertexColors(0);

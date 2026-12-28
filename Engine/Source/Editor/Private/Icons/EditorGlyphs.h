@@ -38,7 +38,7 @@ namespace EditorGlyphs
 	inline constexpr char ViewLit[] = "\xef\x86\x85";
 	inline constexpr char ViewMetallic[] = "\xef\x81\xb6";
 	inline constexpr char ViewMode[] = "\xef\x97\xbd";
-	inline constexpr char ViewNormal[] = "\xef\x81\x87";
+	inline constexpr char ViewWorldDirection[] = "\xef\x81\x87";
 	inline constexpr char ViewRoughness[] = "\xef\x9b\xbc";
 	inline constexpr char ViewSubsurfaceColor[] = "\xef\x81\x83";
 	inline constexpr char ViewSubsurfaceStrength[] = "\xef\x9d\xb3";

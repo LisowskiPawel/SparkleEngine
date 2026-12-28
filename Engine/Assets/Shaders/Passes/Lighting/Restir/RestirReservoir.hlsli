@@ -27,11 +27,11 @@ namespace RestirReservoirs
 {
 	// Bitterli et al. 2020, section 5: neighbours are random points within 30 pixels, because fixed offsets show as
 	// artifacts; history counts for at most 20 frames; and a surface is similar when its distance to the camera is
-	// within 10 percent and its normal within 25 degrees.
+	// within 10 percent and its vertex normal within 25 degrees.
 	static const float SpatialRadiusPixels = 30.0f;
 	static const float MaxTemporalM = 20.0f;
 	static const float RelativeDistanceThreshold = 0.10f;
-	static const float NormalCosineThreshold = 0.9063f;
+	static const float WorldVertexNormalCosineThreshold = 0.9063f;
 
 	RestirReservoir Load(Texture2D<float4> samples, Texture2D<float4> weights, int2 pixelCoord)
 	{
@@ -94,12 +94,12 @@ namespace RestirReservoirs
 	{
 		const bool bSimilarDistance = abs(surface.ViewDistance - other.ViewDistance) <= RelativeDistanceThreshold * surface.ViewDistance;
 		// Compare the underlying surfaces. Each target PDF still evaluates its own mapped normal.
-		const bool bSimilarNormal = dot(surface.WorldVertexNormal, other.WorldVertexNormal) >= NormalCosineThreshold;
+		const bool bSimilarWorldVertexNormal = dot(surface.WorldVertexNormal, other.WorldVertexNormal) >= WorldVertexNormalCosineThreshold;
 
 		// What a solid shows depends on the exact surface, so no other one can stand in for it, for direct light or paths.
 		const bool bWithoutSolid = !surface.Material.bRefractive && !other.Material.bRefractive;
 		const bool bValidNeighbour = other.bValid && bSimilarDistance;
-		const bool bCompatibleSurface = bSimilarNormal && bWithoutSolid;
+		const bool bCompatibleSurface = bSimilarWorldVertexNormal && bWithoutSolid;
 		const bool bSurfacesCompatible = bValidNeighbour && bCompatibleSurface;
 		return bSurfacesCompatible;
 	}

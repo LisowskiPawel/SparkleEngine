@@ -36,10 +36,10 @@ namespace AnalyticLights
 	}
 
 	// KHR_lights_punctual, "Inner and Outer Cone Angles".
-	float ComputeSpotAngularAttenuation(float3 lightToSurface, float3 spotDirection, float innerAngleCosine, float outerAngleCosine)
+	float ComputeSpotAngularAttenuation(float3 lightToSurface, float3 worldSpotDirection, float innerAngleCosine, float outerAngleCosine)
 	{
-		const float3 lightDirection = normalize(lightToSurface);
-		const float coneCosine = dot(lightDirection, spotDirection);
+		const float3 worldLightDirection = normalize(lightToSurface);
+		const float coneCosine = dot(worldLightDirection, worldSpotDirection);
 		const float angularTransition = max(innerAngleCosine - outerAngleCosine, 0.0001f);
 		const float angularAttenuation = saturate((coneCosine - outerAngleCosine) / angularTransition);
 		const float spotAngularAttenuation = angularAttenuation * angularAttenuation;
@@ -50,7 +50,7 @@ namespace AnalyticLights
 	LightSampling::DirectLightSample SampleDirectionalLight(uint lightIndex, float2 sample)
 	{
 		const DirectionalLightGpuData light = DirectionalLights[lightIndex];
-		const float3 centerDirectionWorld = normalize(-light.Direction);
+		const float3 worldCenterDirection = normalize(-light.WorldDirection);
 		const float3 illuminance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Illuminance);
 		const float cosHalfAngle = cos(light.AngularSizeRadians * 0.5f);
 		const float projectedSolidAngle = PI * (1.0f - cosHalfAngle * cosHalfAngle);
@@ -58,22 +58,22 @@ namespace AnalyticLights
 		const bool bNegligibleSolidAngle = projectedSolidAngle <= 1.0e-6f;
 		if (bNegligibleSolidAngle)
 		{
-			const LightSampling::DirectLightSample directionalLight = LightSampling::PunctualDirectLightSample(centerDirectionWorld, illuminance, FLT_MAX, true, light.CastShadow);
+			const LightSampling::DirectLightSample directionalLight = LightSampling::PunctualDirectLightSample(worldCenterDirection, illuminance, FLT_MAX, true, light.CastShadow);
 			return directionalLight;
 		}
 
-		const float3 sampledDirectionWorld = CommonSampling::SampleConeDirection(centerDirectionWorld, cosHalfAngle, sample);
+		const float3 sampledWorldDirection = CommonSampling::SampleConeDirection(worldCenterDirection, cosHalfAngle, sample);
 		const float3 radiance = illuminance / projectedSolidAngle;
 		const float pdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
-		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledDirectionWorld, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u};
+		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledWorldDirection, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u};
 		return result;
 	}
 
-	LightSampling::DirectLightSample SamplePointLight(float3 positionWorld, uint lightIndex, float2 sample)
+	LightSampling::DirectLightSample SamplePointLight(float3 worldPosition, uint lightIndex, float2 sample)
 	{
 		const PointLightGpuData light = PointLights[lightIndex];
 		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity);
-		const float3 surfaceToCenter = light.Position - positionWorld;
+		const float3 surfaceToCenter = light.WorldPosition - worldPosition;
 		const float centerDistance2 = dot(surfaceToCenter, surfaceToCenter);
 		const float radius2 = light.Radius * light.Radius;
 
@@ -97,8 +97,8 @@ namespace AnalyticLights
 		// luminous intensity I has radiance I / (pi r^2).
 		const float sinHalfAngle2 = radius2 / centerDistance2;
 		const float cosHalfAngle = sqrt(1.0f - sinHalfAngle2);
-		const float3 directionWorld = CommonSampling::SampleConeDirection(surfaceToCenter, cosHalfAngle, sample);
-		const float axisDistance = dot(directionWorld, surfaceToCenter);
+		const float3 worldDirection = CommonSampling::SampleConeDirection(surfaceToCenter, cosHalfAngle, sample);
+		const float axisDistance = dot(worldDirection, surfaceToCenter);
 		const float chordHalfLengthSquared = max(radius2 - (centerDistance2 - axisDistance * axisDistance), 0.0f);
 		const float chordHalfLength = sqrt(chordHalfLengthSquared);
 		const float distanceToLight = axisDistance - chordHalfLength;
@@ -110,21 +110,21 @@ namespace AnalyticLights
 		// sin^2 / (1 + cos) is 1 - cos without the cancellation a distant sphere causes.
 		const float solidAngle = TWO_PI * sinHalfAngle2 / (1.0f + cosHalfAngle);
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
+		const LightSampling::DirectLightSample result = {bEmitting, worldDirection, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
 		return result;
 	}
 
 	// A spot with a radius is a one-sided disk of radiance I / area, so it also falls off with the emitter cosine.
-	LightSampling::DirectLightSample SampleSpotLight(float3 positionWorld, uint lightIndex, float2 sample)
+	LightSampling::DirectLightSample SampleSpotLight(float3 worldPosition, uint lightIndex, float2 sample)
 	{
 		const SpotLightGpuData light = SpotLights[lightIndex];
-		const float3 lightDirectionWorld = normalize(light.Direction);
+		const float3 worldLightDirection = normalize(light.WorldDirection);
 		const bool bPunctual = light.Radius <= MinimumEmitterRadius;
-		const float3 samplePositionWorld = bPunctual ? light.Position : CommonSampling::SampleDiskPoint(light.Position, lightDirectionWorld, light.Radius, sample);
-		const float3 lightToSurface = positionWorld - samplePositionWorld;
+		const float3 worldSamplePosition = bPunctual ? light.WorldPosition : CommonSampling::SampleDiskPoint(light.WorldPosition, worldLightDirection, light.Radius, sample);
+		const float3 lightToSurface = worldPosition - worldSamplePosition;
 		const float distanceToLight = length(lightToSurface);
 
-		const float angularAttenuation = ComputeSpotAngularAttenuation(lightToSurface, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
+		const float angularAttenuation = ComputeSpotAngularAttenuation(lightToSurface, worldLightDirection, light.InnerAngleCosine, light.OuterAngleCosine);
 		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity) * angularAttenuation;
 
 		if (bPunctual)
@@ -138,23 +138,24 @@ namespace AnalyticLights
 		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
 		const float diskPdf = rcp(diskArea);
 		const LightSampling::DirectLightSample
-			spotLight = LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, lightDirectionWorld, intensity * attenuation / diskArea, diskPdf, light.CastShadow);
+			spotLight = LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldLightDirection, intensity * attenuation / diskArea, diskPdf, light.CastShadow);
 		return spotLight;
 	}
 
-	LightSampling::DirectLightSample SampleRectLight(float3 positionWorld, uint lightIndex, float2 sample)
+	LightSampling::DirectLightSample SampleRectLight(float3 worldPosition, uint lightIndex, float2 sample)
 	{
 		const RectLightGpuData light = RectLights[lightIndex];
-		const float3 normalWorld = normalize(light.Direction);
-		const float3 tangentWorld = normalize(light.Tangent - normalWorld * dot(light.Tangent, normalWorld));
-		const float3 bitangentWorld = cross(normalWorld, tangentWorld);
+		const float3 worldEmitterNormal = normalize(light.WorldDirection);
+		const float3 worldTangent = normalize(light.WorldTangent - worldEmitterNormal * dot(light.WorldTangent, worldEmitterNormal));
+		const float3 worldBitangent = cross(worldEmitterNormal, worldTangent);
 
 		const float2 offset = (sample - 0.5f) * float2(light.Width, light.Height);
-		const float3 samplePositionWorld = light.Position + tangentWorld * offset.x + bitangentWorld * offset.y;
+		const float3 worldSamplePosition = light.WorldPosition + worldTangent * offset.x + worldBitangent * offset.y;
 
 		const float3 emittedRadiance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Luminance);
 		const float rectanglePdf = rcp(light.Width * light.Height);
-		const LightSampling::DirectLightSample rectLight = LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, rectanglePdf, light.CastShadow);
+		const LightSampling::DirectLightSample
+			rectLight = LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldEmitterNormal, emittedRadiance, rectanglePdf, light.CastShadow);
 		return rectLight;
 	}
 }

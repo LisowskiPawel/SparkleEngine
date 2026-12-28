@@ -11,10 +11,10 @@ StructuredBuffer<VertexSkinInfluenceData> RasterSkinInfluences;
 
 struct GBufferVertexInput
 {
-	float3 Position : POSITION;
-	float2 TexCoord : TEXCOORD;
-	float3 Normal : NORMAL;
-	float4 Tangent : TANGENT;
+	float3 ObjectPosition : POSITION;
+	float2 Uv : TEXCOORD;
+	float3 ObjectVertexNormal : NORMAL;
+	float4 ObjectTangent : TANGENT;
 	float4 Color : COLOR;
 	uint VertexId : SV_VertexID;
 	uint InstanceId : SV_InstanceID;
@@ -27,27 +27,22 @@ void main(in GBufferVertexInput input, out GBufferVertexOutput output)
 	const uint gpuSceneSlot = MeshInstanceSlots[FirstInstance + input.InstanceId];
 	const MeshInstanceData meshInstance = MeshInstances[gpuSceneSlot];
 
-	const SkinnedVertexAttributes bindVertex = {input.Position, input.Normal, input.Tangent.xyz};
-	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, JointMatrices);
-	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, PreviousJointMatrices);
+	const SkinnedVertexAttributes bindVertex = {input.ObjectPosition, input.ObjectVertexNormal, input.ObjectTangent};
+	const SkinnedVertexAttributes objectVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, JointMatrices);
+	const SkinnedVertexAttributes previousObjectVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, PreviousJointMatrices);
 
-	const float4 positionWorld = mul(float4(localVertex.Position, 1.0f), meshInstance.WorldMatrix);
-	const float4 previousPositionWorld = mul(float4(previousLocalVertex.Position, 1.0f), meshInstance.PreviousWorldMatrix);
-	const float4 positionClip = mul(positionWorld, ViewProjMTX);
+	const float4 worldPosition = mul(float4(objectVertex.ObjectPosition, 1.0f), meshInstance.ObjectToWorldMatrix);
+	const float4 previousWorldPosition = mul(float4(previousObjectVertex.ObjectPosition, 1.0f), meshInstance.PreviousObjectToWorldMatrix);
+	const float4 clipPosition = mul(worldPosition, WorldToClipMatrix);
 
 	// Rasterized samples are jittered for temporal reconstruction; the previous position stays unjittered because
 	// motion vectors exclude jitter.
-	output.Position = positionClip + float4(CurrentJitterNdc * positionClip.w, 0.0f, 0.0f);
+	output.SystemPosition = clipPosition + float4(CurrentNdcJitter * clipPosition.w, 0.0f, 0.0f);
 
-	// The tangent frame is interpolated as it is and normalized per pixel, as MikkTSpace asks and ray hits do.
-	output.WorldVertexNormal = mul((float3x3) meshInstance.WorldInverseMatrix, localVertex.Normal);
-	const float tangentSign = TransformTangentSign(input.Tangent.w, meshInstance);
-	const float3 tangentWorld = mul(localVertex.Tangent, (float3x3) meshInstance.WorldMatrix);
-	output.WorldTangent = float4(tangentWorld, tangentSign);
-
-	output.TexCoord = input.TexCoord;
+	TransformVertexFrame(meshInstance, objectVertex.ObjectVertexNormal, objectVertex.ObjectTangent, output.WorldVertexNormal, output.WorldTangent);
+	output.Uv = input.Uv;
 	output.Color = input.Color;
-	output.PrevClipPosition = mul(previousPositionWorld, PreviousWorldToClipMatrix);
-	output.PositionWorld = positionWorld.xyz;
+	output.PreviousClipPosition = mul(previousWorldPosition, PreviousWorldToClipMatrix);
+	output.WorldPosition = worldPosition.xyz;
 	output.GpuSceneSlot = meshInstance.GpuSceneSlot;
 }

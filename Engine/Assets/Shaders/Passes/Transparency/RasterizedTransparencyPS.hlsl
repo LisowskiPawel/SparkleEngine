@@ -22,9 +22,9 @@ TransparencyOutput main(in GBufferVertexOutput input, bool bIsFrontFace : SV_IsF
 	MaterialSurfaceSample surface;
 	const SurfaceFrame frame = EvaluateRasterSurface(input, bIsFrontFace, surface);
 
-	const uint2 pixelCoord = uint2(input.Position.xy);
-	const float positionError = GBufferPositionError(input.PositionWorld, frame.WorldGeometricNormal);
-	const TransparentLayerShading shading = ShadeTransparentLayer(surface, frame, input.PositionWorld, positionError, pixelCoord, input.GpuSceneSlot);
+	const uint2 pixelCoord = uint2(input.SystemPosition.xy);
+	const float worldPositionError = GBufferWorldPositionError(input.WorldPosition, frame.WorldTriangleNormal);
+	const TransparentLayerShading shading = ShadeTransparentLayer(surface, frame, input.WorldPosition, worldPositionError, pixelCoord, input.GpuSceneSlot);
 
 	TransparencyOutput output;
 	output.Radiance = float4(shading.Radiance, 1.0f);

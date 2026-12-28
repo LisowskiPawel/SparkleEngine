@@ -77,7 +77,7 @@ namespace LevelParsing
 			if (bHasDirectional)
 			{
 				archive.Serialize("IlluminanceLux", directional->Illuminance);
-				archive.Serialize("Direction", directional->Direction);
+				archive.Serialize("Direction", directional->WorldDirection);
 				archive.Serialize("AngularSizeRadians", directional->AngularSizeRadians);
 			}
 			else
@@ -102,7 +102,7 @@ namespace LevelParsing
 						archive.Serialize("Range", spot->AttenuationRange);
 						archive.Serialize("Radius", spot->SourceRadius);
 
-						archive.Serialize("Direction", spot->Direction);
+						archive.Serialize("Direction", spot->WorldDirection);
 						archive.Serialize("InnerAngleRadians", spot->InnerAngleRadians);
 						archive.Serialize("OuterAngleRadians", spot->OuterAngleRadians);
 					}
@@ -115,8 +115,8 @@ namespace LevelParsing
 							archive.Serialize("Intensity", rect->Intensity);
 							SerializeUnit(archive, rect->Unit);
 
-							archive.Serialize("Direction", rect->Direction);
-							archive.Serialize("Tangent", rect->Tangent);
+							archive.Serialize("Direction", rect->WorldDirection);
+							archive.Serialize("Tangent", rect->WorldTangent);
 							archive.Serialize("Width", rect->Width);
 							archive.Serialize("Height", rect->Height);
 						}
@@ -213,12 +213,12 @@ namespace LevelParsing
 				const bool bHasRect = static_cast<bool>(rect);
 				if (bHasRect)
 				{
-					const auto directionVector = DirectX::XMLoadFloat3(&rect->Direction);
-					const auto tangentVector = DirectX::XMLoadFloat3(&rect->Tangent);
-					const DirectX::XMVECTOR normal = DirectX::XMVector3Cross(directionVector, tangentVector);
-					const auto lengthSquared = DirectX::XMVector3LengthSq(normal);
-					const bool bXMVectorGetXAtOrBelowLimit = DirectX::XMVectorGetX(lengthSquared) <= 1.0e-8f;
-					if (bXMVectorGetXAtOrBelowLimit)
+					const auto worldDirection = DirectX::XMLoadFloat3(&rect->WorldDirection);
+					const auto worldTangent = DirectX::XMLoadFloat3(&rect->WorldTangent);
+					const DirectX::XMVECTOR worldBitangent = DirectX::XMVector3Cross(worldDirection, worldTangent);
+					const auto lengthSquared = DirectX::XMVector3LengthSq(worldBitangent);
+					const bool bParallelAxes = DirectX::XMVectorGetX(lengthSquared) <= 1.0e-8f;
+					if (bParallelAxes)
 					{
 						const std::string message = std::format("Rect light {} has parallel direction and tangent vectors.", index);
 						throw Diagnostics::Error(message);

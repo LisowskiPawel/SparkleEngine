@@ -8,11 +8,11 @@
 PathSurface MakePathSurface(GBufferSurface surface)
 {
 	PathSurface pathSurface = (PathSurface) 0;
-	pathSurface.PositionWorld = surface.PositionWorld;
-	pathSurface.PositionError = GBufferPositionError(surface.PositionWorld, surface.WorldGeometricNormal);
-	pathSurface.WorldGeometricNormal = surface.WorldGeometricNormal;
+	pathSurface.WorldPosition = surface.WorldPosition;
+	pathSurface.WorldPositionError = GBufferWorldPositionError(surface.WorldPosition, surface.WorldTriangleNormal);
+	pathSurface.WorldTriangleNormal = surface.WorldTriangleNormal;
 	pathSurface.WorldPixelNormal = surface.WorldPixelNormal;
-	pathSurface.ViewDirectionWorld = surface.ViewDirectionWorld;
+	pathSurface.WorldViewDirection = surface.WorldViewDirection;
 	pathSurface.Material = surface.Material;
 	return pathSurface;
 }

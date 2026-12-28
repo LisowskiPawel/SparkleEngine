@@ -4,7 +4,7 @@
 
 struct DirectionalLightGpuData
 {
-	float3 Direction;
+	float3 WorldDirection;
 	// Illuminance in lux.
 	float Illuminance;
 	float3 Color;
@@ -15,7 +15,7 @@ struct DirectionalLightGpuData
 
 struct PointLightGpuData
 {
-	float3 Position;
+	float3 WorldPosition;
 	float Range;
 	float3 Color;
 	// Luminous intensity in candela.
@@ -27,9 +27,9 @@ struct PointLightGpuData
 
 struct SpotLightGpuData
 {
-	float3 Position;
+	float3 WorldPosition;
 	float Range;
-	float3 Direction;
+	float3 WorldDirection;
 	float InnerAngleCosine;
 	float3 Color;
 	// Luminous intensity in candela.
@@ -42,11 +42,11 @@ struct SpotLightGpuData
 
 struct RectLightGpuData
 {
-	float3 Position;
+	float3 WorldPosition;
 	float Width;
-	float3 Direction;
+	float3 WorldDirection;
 	float Height;
-	float3 Tangent;
+	float3 WorldTangent;
 	// Luminance in candela per square meter.
 	float Luminance;
 	float3 Color;

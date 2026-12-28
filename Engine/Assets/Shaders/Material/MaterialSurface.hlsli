@@ -13,7 +13,7 @@ struct MaterialSurfaceSample
 	SurfaceMaterial Material;
 	// Radiance the surface emits.
 	float3 Emissive;
-	float3 NormalTangent;
+	float3 TangentPixelNormal;
 	float AmbientOcclusion;
 };
 
@@ -21,20 +21,20 @@ namespace MaterialTextures
 {
 	// Two-channel normal maps store X and Y; Z follows from unit length. The scale applies to X and Y only
 	// (glTF 2.0, normalTextureInfo.scale).
-	float3 DecodeTangentNormal(float3 encodedNormal, float normalScale, uint textureFlags)
+	float3 DecodeTangentPixelNormal(float3 encodedTangentPixelNormal, float normalScale, uint textureFlags)
 	{
-		const float2 decodedNormalXY = encodedNormal.xy * 2.0f - 1.0f;
+		const float2 tangentPixelNormalXY = encodedTangentPixelNormal.xy * 2.0f - 1.0f;
 		const bool bRgbNormal = (textureFlags & MaterialTextureFlags::RgbNormal) != 0u;
-		float normalZ = encodedNormal.z * 2.0f - 1.0f;
+		float tangentPixelNormalZ = encodedTangentPixelNormal.z * 2.0f - 1.0f;
 		if (!bRgbNormal)
 		{
-			const float lengthSquared = dot(decodedNormalXY, decodedNormalXY);
+			const float lengthSquared = dot(tangentPixelNormalXY, tangentPixelNormalXY);
 			const float remaining = saturate(1.0f - lengthSquared);
-			normalZ = sqrt(remaining);
+			tangentPixelNormalZ = sqrt(remaining);
 		}
 
-		const float3 decodeTangentNormal = SafeNormalize(float3(decodedNormalXY * normalScale, normalZ));
-		return decodeTangentNormal;
+		const float3 tangentPixelNormal = SafeNormalize(float3(tangentPixelNormalXY * normalScale, tangentPixelNormalZ));
+		return tangentPixelNormal;
 	}
 
 	float EvaluateOpacity(MaterialShaderData material, float alpha)
@@ -67,7 +67,7 @@ namespace MaterialTextures
 		surface.Material.bRefractive = (material.Flags & MaterialShaderFlags::Refractive) != 0u;
 
 		surface.Emissive = bEvaluateEmissive ? EvaluateEmission(material, texels[TextureSlotEmissive].rgb) : 0.0f.xxx;
-		surface.NormalTangent = bNormalMapped ? DecodeTangentNormal(texels[TextureSlotNormal].rgb, normalScale, material.TextureFlags) : float3(0.0f, 0.0f, 1.0f);
+		surface.TangentPixelNormal = bNormalMapped ? DecodeTangentPixelNormal(texels[TextureSlotNormal].rgb, normalScale, material.TextureFlags) : float3(0.0f, 0.0f, 1.0f);
 		surface.AmbientOcclusion = lerp(1.0f, texels[TextureSlotOcclusion].r, occlusionStrength);
 		return surface;
 	}

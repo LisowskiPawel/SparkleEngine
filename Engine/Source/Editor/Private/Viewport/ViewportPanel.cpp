@@ -65,8 +65,8 @@ RenderViewCameraData ViewportPanel::UpdateCamera(const WorldReadView& world, flo
 	}
 
 	CameraNavigation::Apply(intent, settings.Navigation, deltaSeconds, m_navigation);
-	m_camera.Position = m_navigation.Position;
-	m_camera.Direction = CameraNavigation::BuildDirection(m_navigation);
+	m_camera.WorldPosition = m_navigation.Position;
+	m_camera.WorldDirection = CameraNavigation::BuildDirection(m_navigation);
 	m_camera.ProjectionKind = settings.ProjectionKind;
 	m_camera.OrthographicHeightMeters = settings.OrthographicHeightMeters;
 	return m_camera;

@@ -7,6 +7,7 @@
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h" // IWYU pragma: keep
 #include "RHI/Public/Shaders/Parameters/ShaderParameterStruct.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional> // IWYU pragma: keep
 
@@ -29,9 +30,6 @@ ShaderParameterStructFieldDesc DescribeShaderStaticSampler(const char* name, con
 ShaderParameterValueDesc DescribeShaderValue(const char* name, float, ShaderParameterMemberAccessor member);
 ShaderParameterValueDesc DescribeShaderValue(const char* name, std::uint32_t, ShaderParameterMemberAccessor member);
 
-// The parameters of a struct that inherits another's. The base must be its only one, so both start at the same address.
-ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStructDesc& base, const ShaderParameterStructDesc& extension);
-
 #define BEGIN_SHADER_PARAMETER_STRUCT(StructName, Prefix)                                                                                            \
 	struct StructName                                                                                                                                \
 	{                                                                                                                                                \
@@ -47,21 +45,14 @@ ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStruc
 			return descriptor;                                                                                                                       \
 		}
 
-// A parameter struct that starts with the parameters several shaders share.
-#define BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(StructName, Prefix, BaseStruct)                                                                                                                     \
-	struct StructName : BaseStruct                                                                                                                                                                \
-	{                                                                                                                                                                                             \
-		using ThisShaderParameterStruct = StructName;                                                                                                                                             \
-		static ::ShaderParameterMembers& GetShaderParameterMembers()                                                                                                                              \
-		{                                                                                                                                                                                         \
-			static ::ShaderParameterMembers members;                                                                                                                                              \
-			return members;                                                                                                                                                                       \
-		}                                                                                                                                                                                         \
-		static const ::ShaderParameterStructDesc& GetShaderParameterStructDescriptor()                                                                                                            \
-		{                                                                                                                                                                                         \
-			static const ::ShaderParameterStructDesc descriptor = ::ExtendShaderParameterStruct(BaseStruct::GetShaderParameterStructDescriptor(), GetShaderParameterMembers().Describe(#Prefix)); \
-			return descriptor;                                                                                                                                                                    \
-		}
+// The member groups C++ bindings. Its shader fields keep their original names.
+#define SHADER_PARAMETER_STRUCT_INCLUDE(Type, Name)       \
+	Type Name;                                            \
+	static std::size_t OffsetOf##Name()                   \
+	{                                                     \
+		return offsetof(ThisShaderParameterStruct, Name); \
+	}                                                     \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Include(Type::GetShaderParameterMembers(), OffsetOf##Name());
 
 #define END_SHADER_PARAMETER_STRUCT() \
 	}                                 \
@@ -69,12 +60,15 @@ ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStruc
 
 // Every member macro adds the member, a way to find it in a struct of unknown type, and its description.
 
-#define SHADER_PARAMETER(ValueType, Name)                                        \
-	ValueType Name{};                                                            \
+#define SHADER_PARAMETER_MEMBER(Type, Name)                                      \
+	Type Name{};                                                                 \
 	static const void* Find##Name(const void* parameters)                        \
 	{                                                                            \
 		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
+	}
+
+#define SHADER_PARAMETER(ValueType, Name)    \
+	SHADER_PARAMETER_MEMBER(ValueType, Name) \
 	inline static const bool bAdded##Name = GetShaderParameterMembers().AddValue(::DescribeShaderValue(#Name, ValueType{}, &Find##Name));
 
 // An unset uniform is not found, which binding reports.
@@ -87,69 +81,41 @@ ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStruc
 	}                                                                                                              \
 	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(::DescribeShaderUniform(#Name, &Find##Name, sizeof(UniformType), alignof(UniformType)));
 
-#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)                         \
-	::FrameGraphTextureHandle Name{};                                            \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_TEXTURE_SRV(ResourceType, Name)                     \
+	SHADER_PARAMETER_MEMBER(::FrameGraphTextureHandle, Name)                 \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GraphResource, ::CookedShaderResourceKind::Texture, ::ResourceType, &Find##Name));
 
-#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)                         \
-	::FrameGraphTextureHandle Name{};                                            \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_TEXTURE_UAV(ResourceType, Name)                     \
+	SHADER_PARAMETER_MEMBER(::FrameGraphTextureHandle, Name)                 \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GraphResource, ::CookedShaderResourceKind::RWTexture, ::ResourceType, &Find##Name));
 
 // A table of textures the pass binds itself, such as the material textures of one draw.
-#define SHADER_PARAMETER_TEXTURE_SRV_ARRAY(ResourceType, Name, Count)            \
-	::RhiDescriptorTableHandle Name{};                                           \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_TEXTURE_SRV_ARRAY(ResourceType, Name, Count)        \
+	SHADER_PARAMETER_MEMBER(::RhiDescriptorTableHandle, Name)                \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::DescriptorTable, ::CookedShaderResourceKind::Texture, ::ResourceType, &Find##Name, Count));
 
-#define SHADER_PARAMETER_BUFFER_SRV(ValueType, Name)                             \
-	::FrameGraphBufferHandle Name{};                                             \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_BUFFER_SRV(ValueType, Name)                         \
+	SHADER_PARAMETER_MEMBER(::FrameGraphBufferHandle, Name)                  \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GraphResource, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, &Find##Name));
 
-#define SHADER_PARAMETER_BUFFER_UAV(ValueType, Name)                             \
-	::FrameGraphBufferHandle Name{};                                             \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_BUFFER_UAV(ValueType, Name)                         \
+	SHADER_PARAMETER_MEMBER(::FrameGraphBufferHandle, Name)                  \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GraphResource, ::CookedShaderResourceKind::RWStructuredBuffer, ::CookedShaderResourceDimension::Buffer, &Find##Name));
 
 // A buffer view the pass binds itself, outside the graph's resource tracking.
-#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(Name)                               \
-	::RhiGpuDescriptorHandle Name{};                                             \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(Name)                           \
+	SHADER_PARAMETER_MEMBER(::RhiGpuDescriptorHandle, Name)                  \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GpuDescriptor, ::CookedShaderResourceKind::StructuredBuffer, ::CookedShaderResourceDimension::Buffer, &Find##Name));
 
-#define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name)                            \
-	::FrameGraphAccelerationStructureHandle Name{};                              \
-	static const void* Find##Name(const void* parameters)                        \
-	{                                                                            \
-		return &static_cast<const ThisShaderParameterStruct*>(parameters)->Name; \
-	}                                                                            \
-	inline static const bool bAdded##Name = GetShaderParameterMembers().Add(     \
+#define SHADER_PARAMETER_ACCELERATION_STRUCTURE(Name)                        \
+	SHADER_PARAMETER_MEMBER(::FrameGraphAccelerationStructureHandle, Name)   \
+	inline static const bool bAdded##Name = GetShaderParameterMembers().Add( \
 		::DescribeShaderResource(#Name, ::ShaderParameterMemberKind::GraphResource, ::CookedShaderResourceKind::AccelerationStructure, ::CookedShaderResourceDimension::Unknown, &Find##Name));
 
 // The sampler is part of the shader's layout, so the struct holds no member for it.

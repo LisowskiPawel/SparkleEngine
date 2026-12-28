@@ -31,12 +31,12 @@ void TraceAndStoreGBuffer(uint2 pixelCoord)
 		const bool bEvaluatePreviousPosition = true;
 		const RayTracingHitSurfaceData hit = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
 
-		const float4 positionClip = mul(float4(hit.PositionWorld, 1.0f), ViewProjMTX);
-		const float4 previousClipPosition = mul(float4(hit.PreviousPositionWorld, 1.0f), PreviousWorldToClipMatrix);
+		const float4 clipPosition = mul(float4(hit.WorldPosition, 1.0f), WorldToClipMatrix);
+		const float4 previousClipPosition = mul(float4(hit.PreviousWorldPosition, 1.0f), PreviousWorldToClipMatrix);
 		const float2 motionVector = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
 
 		pixel = GBufferPacking::EncodeSurface(hit.Surface, hit.Frame, motionVector, hit.GpuSceneSlot);
-		deviceZ = positionClip.z / max(positionClip.w, 1.0e-6f);
+		deviceZ = clipPosition.z / max(clipPosition.w, 1.0e-6f);
 	}
 
 	GBufferBaseColor[pixelCoord] = pixel.BaseColor;

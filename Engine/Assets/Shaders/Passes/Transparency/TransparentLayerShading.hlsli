@@ -14,7 +14,7 @@ struct TransparentLayerShading
 };
 
 // Direct light, one path for everything indirect, and emission: the light an opaque pixel receives, without reuse.
-TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, SurfaceFrame frame, float3 positionWorld, float positionError, uint2 pixelCoord, uint gpuSceneSlot)
+TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, SurfaceFrame frame, float3 worldPosition, float worldPositionError, uint2 pixelCoord, uint gpuSceneSlot)
 {
 	if (surface.Material.Opacity == 0.0f)
 	{
@@ -22,21 +22,16 @@ TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, Sur
 		return uncovered;
 	}
 
-	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
-	PathSurface startingSurface = (PathSurface) 0;
-	startingSurface.Material = surface.Material;
-	startingSurface.PositionWorld = positionWorld;
-	startingSurface.PositionError = positionError;
-	startingSurface.WorldGeometricNormal = frame.WorldGeometricNormal;
-	startingSurface.ViewDirectionWorld = normalize(rayOriginWorld - positionWorld);
-	startingSurface.WorldPixelNormal = FaceShadingNormalToViewer(frame.WorldPixelNormal, startingSurface.ViewDirectionWorld);
+	const float3 worldRayOrigin = ComputeWorldPixelRayOrigin(pixelCoord);
+	const float3 worldViewDirection = normalize(worldRayOrigin - worldPosition);
+	PathSurface startingSurface = MakePathSurface(surface.Material, frame, worldPosition, worldPositionError, worldViewDirection);
 	startingSurface.bBlendedOverBackground = true;
 
 	const PathLighting::Seed seed = {pixelCoord, FrameIndex, gpuSceneSlot + 1u};
 	const PathLighting::Result path = PathLighting::TraceSurfacePath(startingSurface, seed);
 	const float3 directLighting = PathLighting::SampleDirectLighting(SceneTlas, startingSurface, seed, PathLighting::StartingSurface);
 
-	const float NoV = saturate(dot(startingSurface.WorldPixelNormal, startingSurface.ViewDirectionWorld));
+	const float NoV = saturate(dot(startingSurface.WorldPixelNormal, startingSurface.WorldViewDirection));
 
 	TransparentLayerShading shading;
 	shading.Radiance = surface.Material.Opacity * surface.Emissive + directLighting + path.DiffuseContribution + path.SpecularContribution;

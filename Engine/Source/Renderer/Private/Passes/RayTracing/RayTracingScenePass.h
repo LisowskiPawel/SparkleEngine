@@ -2,21 +2,25 @@
 
 #pragma once
 
-#include "FrameGraph/FrameGraphResourceHandle.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
 
 class FrameGraph;
 class RayTracingScene;
-struct GpuSceneHitGeometryBufferViews;
 struct RenderFrame;
 
-struct RayTracingHitBuffers final
-{
-	FrameGraphBufferHandle Vertices;
-	FrameGraphBufferHandle Indices;
-	FrameGraphBufferHandle Instances;
-	FrameGraphBufferHandle SkinInfluences;
-};
+// Every shader that traces material hits reads this same geometry and material table.
+BEGIN_SHADER_PARAMETER_STRUCT(RayTracingSceneParameters, )
+	SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
+	SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices)
+	SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
+	SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
+	SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
+	SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
+	SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
+	SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
+	SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
+END_SHADER_PARAMETER_STRUCT()
 
-FrameGraphAccelerationStructureHandle RegisterSceneTlas(FrameGraph& graph, const RenderFrame& frame);
-RayTracingHitBuffers RegisterRayTracingHitBuffers(FrameGraph& graph, const GpuSceneHitGeometryBufferViews& hits);
+void BindRayTracingScene(FrameGraph& graph, RayTracingSceneParameters& parameters, const RenderFrame& frame);
 void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene);

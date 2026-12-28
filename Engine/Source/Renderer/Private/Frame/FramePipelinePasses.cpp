@@ -35,7 +35,7 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 	AddSkyPass(graph, frame.View, frame.Scene.Sky, gbuffer.SceneDepth, sceneColor);
 	const FrameGraphTextureHandle opaqueSceneColor = AddTransparencyPass(graph, frame, m_gpuMeshCache, gbuffer, sceneColor);
 
-	const LitSceneColor noisyColor{.Texture = sceneColor, .Extent = sceneExtent, .JitterNdc = frame.View.TemporalUniform.CurrentJitterNdc};
+	const LitSceneColor noisyColor{.Texture = sceneColor, .Extent = sceneExtent, .NdcJitter = frame.View.TemporalUniform.CurrentNdcJitter};
 	const LitSceneColor litColor = AddLightingDenoisingPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirectLighting);
 
 	// Post-processing: the exposure the image is shown with, then the output resolution.

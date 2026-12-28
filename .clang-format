@@ -108,7 +108,7 @@ SeparateDefinitionBlocks: Always
 
 # Keep the formatter non-semantic and deterministic.
 SkipMacroDefinitionBody: false
-MacroBlockBegin: "^BEGIN_(DERIVED_)?SHADER_PARAMETER_STRUCT$"
+MacroBlockBegin: "^BEGIN_SHADER_PARAMETER_STRUCT$"
 MacroBlockEnd: "^END_SHADER_PARAMETER_STRUCT$"
 RemoveParentheses: Leave
 LineEnding: LF

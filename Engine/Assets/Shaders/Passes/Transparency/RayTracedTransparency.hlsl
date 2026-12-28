@@ -43,7 +43,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			break;
 		}
 
-		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Surface, layer.Frame, layer.PositionWorld, layer.PositionError, pixelCoord, layer.GpuSceneSlot);
+		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Surface, layer.Frame, layer.WorldPosition, layer.WorldPositionError, pixelCoord, layer.GpuSceneSlot);
 		radiance += transmittance * shading.Radiance;
 		transmittance *= shading.Transmittance;
 		bBlended = true;

@@ -8,7 +8,7 @@ void main(in GBufferVertexOutput input, bool bIsFrontFace : SV_IsFrontFace, out 
 {
 	MaterialSurfaceSample surface;
 	const SurfaceFrame frame = EvaluateRasterSurface(input, bIsFrontFace, surface);
-	const float2 motionVector = MotionVectors::Compute(input.Position.xy, input.PrevClipPosition);
+	const float2 motionVector = MotionVectors::Compute(input.SystemPosition.xy, input.PreviousClipPosition);
 
 	output = GBufferPacking::EncodeSurface(surface, frame, motionVector, input.GpuSceneSlot);
 }

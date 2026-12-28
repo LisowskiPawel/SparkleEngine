@@ -26,17 +26,17 @@ VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& i
 
 static void BuildLocalBounds(const MeshData& meshData, GpuMeshPreparedData& output)
 {
-	output.LocalBoundsMin = meshData.Vertices.front().Position;
+	output.LocalBoundsMin = meshData.Vertices.front().ObjectPosition;
 	output.LocalBoundsMax = output.LocalBoundsMin;
 
 	for (const VertexData& vertex : std::span(meshData.Vertices).subspan(1))
 	{
-		output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.Position.x);
-		output.LocalBoundsMin.y = (std::min) (output.LocalBoundsMin.y, vertex.Position.y);
-		output.LocalBoundsMin.z = (std::min) (output.LocalBoundsMin.z, vertex.Position.z);
-		output.LocalBoundsMax.x = (std::max) (output.LocalBoundsMax.x, vertex.Position.x);
-		output.LocalBoundsMax.y = (std::max) (output.LocalBoundsMax.y, vertex.Position.y);
-		output.LocalBoundsMax.z = (std::max) (output.LocalBoundsMax.z, vertex.Position.z);
+		output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.ObjectPosition.x);
+		output.LocalBoundsMin.y = (std::min) (output.LocalBoundsMin.y, vertex.ObjectPosition.y);
+		output.LocalBoundsMin.z = (std::min) (output.LocalBoundsMin.z, vertex.ObjectPosition.z);
+		output.LocalBoundsMax.x = (std::max) (output.LocalBoundsMax.x, vertex.ObjectPosition.x);
+		output.LocalBoundsMax.y = (std::max) (output.LocalBoundsMax.y, vertex.ObjectPosition.y);
+		output.LocalBoundsMax.z = (std::max) (output.LocalBoundsMax.z, vertex.ObjectPosition.z);
 	}
 }
 

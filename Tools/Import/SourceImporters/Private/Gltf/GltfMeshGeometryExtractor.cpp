@@ -118,16 +118,16 @@ static void PopulateVertices(const GltfPrimitiveAttributes& attributes, Imported
 	for (std::size_t index = 0; index < vertices.size(); ++index)
 	{
 		VertexData& vertex = vertices[index];
-		const auto sourcePosition = GltfAccessorReader::ReadFloat3(*attributes.Positions, index);
-		vertex.Position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
-		const auto sourceNormal = GltfAccessorReader::ReadFloat3(*attributes.Normals, index);
-		vertex.Normal = GltfCoordinateConverter::ConvertSpatialVector(sourceNormal);
+		const auto sourceObjectPosition = GltfAccessorReader::ReadFloat3(*attributes.Positions, index);
+		vertex.ObjectPosition = GltfCoordinateConverter::ConvertSpatialVector(sourceObjectPosition);
+		const auto sourceObjectVertexNormal = GltfAccessorReader::ReadFloat3(*attributes.Normals, index);
+		vertex.ObjectVertexNormal = GltfCoordinateConverter::ConvertSpatialVector(sourceObjectVertexNormal);
 
 		const bool bHasTangents = static_cast<bool>(attributes.Tangents);
 		if (bHasTangents)
 		{
-			const auto sourceTangent = GltfAccessorReader::ReadFloat4(*attributes.Tangents, index);
-			vertex.Tangent = GltfCoordinateConverter::ConvertTangentFrame(sourceTangent);
+			const auto sourceObjectTangent = GltfAccessorReader::ReadFloat4(*attributes.Tangents, index);
+			vertex.ObjectTangent = GltfCoordinateConverter::ConvertTangentFrame(sourceObjectTangent);
 		}
 
 		const bool bHasTextureCoordinates = static_cast<bool>(attributes.TextureCoordinates);

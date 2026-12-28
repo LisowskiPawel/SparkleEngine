@@ -7,24 +7,17 @@
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/SkySettings.h"
-#include "ShaderData/SkySampler.h"
-#include "ShaderData/SkyUniformData.h"
 #include "Textures/GpuTexture.h"
-#include "View/RenderView.h"
+#include "View/ViewShaderParameters.h"
 
 class SkyCS final : public GlobalShader<SkyCS>
 {
 public:
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, SceneColor)
-		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
-		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
-		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
-		SHADER_PARAMETER_CBUFFER(SkyUniformData, Sky)
+		SHADER_PARAMETER_STRUCT_INCLUDE(ViewShaderParameters, Camera)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SkyTexture)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SecondSkyTexture)
-		SHADER_PARAMETER_STATIC_SAMPLER(SamplerLinearNoMipWrapClampClamp, kLinearSkySampler)
+		SHADER_PARAMETER_STRUCT_INCLUDE(SkyParameters, Environment)
 	END_SHADER_PARAMETER_STRUCT()
 };
 
@@ -37,10 +30,11 @@ static FrameGraphTextureHandle RegisterSkyTexture(FrameGraph& graph, const GpuTe
 	return handle;
 }
 
-void RegisterSkyTextures(FrameGraph& graph, const RenderSky& sky, FrameGraphTextureHandle& primary, FrameGraphTextureHandle& secondary)
+void BindSky(FrameGraph& graph, SkyParameters& parameters, const RenderSky& sky)
 {
-	primary = RegisterSkyTexture(graph, *sky.Image.Texture, "Sky");
-	secondary = RegisterSkyTexture(graph, *sky.SecondImage.Texture, "SecondSky");
+	parameters.Sky = MakeSkyUniformData(sky);
+	parameters.SkyTexture = RegisterSkyTexture(graph, *sky.Image.Texture, "Sky");
+	parameters.SecondSkyTexture = RegisterSkyTexture(graph, *sky.SecondImage.Texture, "SecondSky");
 }
 
 void AddSkyPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky, FrameGraphTextureHandle sceneDepth, FrameGraphTextureHandle sceneColor)
@@ -54,11 +48,8 @@ void AddSkyPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky,
 	auto* parameters = graph.AllocParameters<SkyCS>();
 	parameters->SceneColor = sceneColor;
 	parameters->SceneDepth = sceneDepth;
-	parameters->Sky = MakeSkyUniformData(sky);
-	RegisterSkyTextures(graph, sky, parameters->SkyTexture, parameters->SecondSkyTexture);
-	parameters->View = view.Uniform;
-	parameters->ViewCamera = view.CameraUniform;
-	parameters->ViewTemporal = view.TemporalUniform;
+	BindSky(graph, parameters->Environment, sky);
+	parameters->Camera = BuildViewShaderParameters(view);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(view.RenderExtent, 8u, 8u);
 	graph.Dispatch<SkyCS>(parameters, groupCount);

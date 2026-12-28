@@ -61,7 +61,7 @@ struct RenderSceneDelta final
 struct RenderObjectDynamicData final
 {
 	RenderObjectId Object;
-	DirectX::XMFLOAT4X4 WorldMatrix{};
+	DirectX::XMFLOAT4X4 ObjectToWorldMatrix{};
 	bool bVisible = true;
 };
 

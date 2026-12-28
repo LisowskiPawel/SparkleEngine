@@ -29,7 +29,7 @@ struct RenderPrimitive final
 	GpuMeshHandle GpuMesh;
 
 	// Where the last frame drew this primitive; empty when that frame did not draw it.
-	std::optional<DirectX::XMFLOAT4X4> RenderedWorldMatrix;
+	std::optional<DirectX::XMFLOAT4X4> RenderedObjectToWorldMatrix;
 };
 
 class RenderScene final

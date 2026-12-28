@@ -20,9 +20,9 @@ struct GBufferSurface
 	SurfaceMaterial Material;
 	float3 WorldPixelNormal;
 	float3 WorldVertexNormal;
-	float3 WorldGeometricNormal;
-	float3 PositionWorld;
-	float3 ViewDirectionWorld;
+	float3 WorldTriangleNormal;
+	float3 WorldPosition;
+	float3 WorldViewDirection;
 	float ViewDistance;
 	bool bValid;
 };
@@ -35,17 +35,23 @@ float LoadSceneDepth(uint2 pixelCoord)
 
 float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth)
 {
-	const float3 positionView = PixelToViewPosition(pixelCoord, sceneDepth, CurrentJitterNdc);
-	const float3 reconstructGBufferWorldPosition = mul(float4(positionView, 1.0f), InvViewMTX).xyz;
-	return reconstructGBufferWorldPosition;
+	const float3 viewPosition = PixelToViewPosition(pixelCoord, sceneDepth, CurrentNdcJitter);
+	const float3 worldPosition = mul(float4(viewPosition, 1.0f), ViewToWorldMatrix).xyz;
+	return worldPosition;
 }
 
-SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, float4 materialSample, float4 subsurface)
+float3 DecodeGBufferWorldPixelNormal(float4 worldPixelNormalRoughness, float3 worldViewDirection)
+{
+	const float3 worldPixelNormal = SafeNormalize(worldPixelNormalRoughness.xyz);
+	return FaceWorldPixelNormalToViewer(worldPixelNormal, worldViewDirection);
+}
+
+SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 worldPixelNormalRoughness, float4 materialSample, float4 subsurface)
 {
 	SurfaceMaterial material;
 	material.BaseColor = baseColor.rgb;
 	material.Metallic = materialSample.r;
-	material.Roughness = normalRoughness.a;
+	material.Roughness = worldPixelNormalRoughness.a;
 	material.SetDielectricF0(materialSample.b);
 	material.SubsurfaceColor = subsurface.rgb;
 	material.SubsurfaceStrength = subsurface.a;
@@ -57,19 +63,34 @@ SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, 
 	return material;
 }
 
-GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 worldPixelNormal, float4 encodedNormals, float3 positionWorld, float3 rayOriginWorld)
+// Current and previous surfaces share one layout. Only the camera reconstruction differs (RTXDI RAB_Surface).
+GBufferSurface LoadSurfaceAt(
+	uint2 pixelCoord,
+	float3 worldPosition,
+	float3 worldRayOrigin,
+	Texture2D baseColorTexture,
+	Texture2D worldPixelNormalTexture,
+	Texture2D worldVertexNormalTexture,
+	Texture2D materialTexture,
+	Texture2D subsurfaceTexture)
 {
-	const float3 surfaceToViewer = rayOriginWorld - positionWorld;
-	GBufferSurface surface = (GBufferSurface) 0;
-	surface.Material = material;
-	surface.PositionWorld = positionWorld;
-	surface.ViewDistance = length(surfaceToViewer);
-	surface.ViewDirectionWorld = surfaceToViewer / surface.ViewDistance;
+	const int3 pixel = int3(pixelCoord, 0);
+	const float4 baseColor = baseColorTexture.Load(pixel);
+	const float4 worldPixelNormalRoughness = worldPixelNormalTexture.Load(pixel);
+	const float4 encodedWorldNormals = worldVertexNormalTexture.Load(pixel);
+	const float4 materialSample = materialTexture.Load(pixel);
+	const float4 subsurface = subsurfaceTexture.Load(pixel);
 
-	const float3 unitNormal = SafeNormalize(worldPixelNormal);
-	surface.WorldPixelNormal = FaceShadingNormalToViewer(unitNormal, surface.ViewDirectionWorld);
-	surface.WorldVertexNormal = GBufferDirections::Decode(encodedNormals.xy);
-	surface.WorldGeometricNormal = GBufferDirections::Decode(encodedNormals.zw);
+	const float3 surfaceToViewer = worldRayOrigin - worldPosition;
+	GBufferSurface surface;
+	surface.Material = DecodeGBufferMaterial(baseColor, worldPixelNormalRoughness, materialSample, subsurface);
+	surface.WorldPosition = worldPosition;
+	surface.ViewDistance = length(surfaceToViewer);
+	surface.WorldViewDirection = surfaceToViewer / surface.ViewDistance;
+
+	surface.WorldPixelNormal = DecodeGBufferWorldPixelNormal(worldPixelNormalRoughness, surface.WorldViewDirection);
+	surface.WorldVertexNormal = GBufferDirections::UnpackWorldVertexNormal(encodedWorldNormals);
+	surface.WorldTriangleNormal = GBufferDirections::UnpackWorldTriangleNormal(encodedWorldNormals);
 	surface.bValid = true;
 	return surface;
 }
@@ -78,14 +99,14 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 worldPixelNo
 // traced hit point, so it takes the magnitudes of Waechter and Binder 2019, "A Fast and Robust Method for Avoiding
 // Self-Intersection" (Ray Tracing Gems, chapter 6): 2^-16 near the origin, growing with the coordinate along the normal. The
 // rasterizer also moves vertices to a grid of 1/256 pixel (Direct3D 11.3 functional specification, section 3.4.1).
-float GBufferPositionError(float3 positionWorld, float3 worldGeometricNormal)
+float GBufferWorldPositionError(float3 worldPosition, float3 worldTriangleNormal)
 {
-	const float3 normalMagnitude = abs(worldGeometricNormal);
-	const float3 positionMagnitude = abs(positionWorld);
-	const float projectedMagnitude = dot(normalMagnitude, positionMagnitude);
+	const float3 worldTriangleNormalMagnitude = abs(worldTriangleNormal);
+	const float3 worldPositionMagnitude = abs(worldPosition);
+	const float projectedMagnitude = dot(worldTriangleNormalMagnitude, worldPositionMagnitude);
 	const float depthError = 0x1.0p-16f * max(1.0f, projectedMagnitude);
-	const float gBufferPositionError = depthError + ComputePixelSizeWorld(positionWorld) / 256.0f;
-	return gBufferPositionError;
+	const float worldPositionError = depthError + ComputeWorldPixelSize(worldPosition) / 256.0f;
+	return worldPositionError;
 }
 
 GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
@@ -98,16 +119,7 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 		return gBufferSurface;
 	}
 
-	const int3 pixel = int3(pixelCoord, 0);
-	const float4 normalRoughness = GBufferWorldPixelNormal.Load(pixel);
-	const float4 encodedNormals = GBufferWorldVertexNormal.Load(pixel);
-	const float4 materialSample = GBufferMaterial.Load(pixel);
-	const float4 baseColor = GBufferBaseColor.Load(pixel);
-	const float4 subsurface = GBufferSubsurface.Load(pixel);
-
-	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
-	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
-	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
-	const GBufferSurface resolvedGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, encodedNormals, positionWorld, rayOriginWorld);
-	return resolvedGBufferSurface;
+	const float3 worldPosition = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
+	const float3 worldRayOrigin = ComputeWorldPixelRayOrigin(pixelCoord);
+	return LoadSurfaceAt(pixelCoord, worldPosition, worldRayOrigin, GBufferBaseColor, GBufferWorldPixelNormal, GBufferWorldVertexNormal, GBufferMaterial, GBufferSubsurface);
 }

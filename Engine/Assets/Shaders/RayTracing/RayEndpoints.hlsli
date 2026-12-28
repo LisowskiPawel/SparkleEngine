@@ -13,67 +13,67 @@ namespace RayEndpoints
 	static const float TriangleIntersectionError = 0x1.800006p-23f;
 	static const float TransformError = 0x1.000004p-23f;
 
-	float3 TransformPosition(float3 position, row_major float4x4 transform)
+	float3 TransformObjectToWorldPosition(float3 objectPosition, row_major float4x4 objectToWorldMatrix)
 	{
 		precise float3 yzContribution;
-		yzContribution.x = mad(position.y, transform._21, position.z * transform._31);
-		yzContribution.y = mad(position.y, transform._22, position.z * transform._32);
-		yzContribution.z = mad(position.y, transform._23, position.z * transform._33);
+		yzContribution.x = mad(objectPosition.y, objectToWorldMatrix._21, objectPosition.z * objectToWorldMatrix._31);
+		yzContribution.y = mad(objectPosition.y, objectToWorldMatrix._22, objectPosition.z * objectToWorldMatrix._32);
+		yzContribution.z = mad(objectPosition.y, objectToWorldMatrix._23, objectPosition.z * objectToWorldMatrix._33);
 
 		precise float3 result;
-		result.x = transform._41 + mad(position.x, transform._11, yzContribution.x);
-		result.y = transform._42 + mad(position.x, transform._12, yzContribution.y);
-		result.z = transform._43 + mad(position.x, transform._13, yzContribution.z);
+		result.x = objectToWorldMatrix._41 + mad(objectPosition.x, objectToWorldMatrix._11, yzContribution.x);
+		result.y = objectToWorldMatrix._42 + mad(objectPosition.x, objectToWorldMatrix._12, yzContribution.y);
+		result.z = objectToWorldMatrix._43 + mad(objectPosition.x, objectToWorldMatrix._13, yzContribution.z);
 		return result;
 	}
 
-	float3 TransformGeometricNormal(float3 normalObject, MeshInstanceData mesh)
+	// The triangle plane determines both the side of a hit and the projection of its position error.
+	void EvaluateTrianglePlane(
+		RayTracingEvaluatedTriangle evaluatedTriangle,
+		MeshInstanceData mesh,
+		float3 objectPosition,
+		float3 worldPosition,
+		out float3 worldTriangleNormal,
+		out float worldPositionError)
 	{
-		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
-		const float3 transformGeometricNormal = transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
-		return transformGeometricNormal;
-	}
-
-	float SurfaceErrorBound(RayTracingEvaluatedTriangle evaluatedTriangle, MeshInstanceData mesh, float3 positionObject, float3 positionWorld, float3 normalObject)
-	{
-		const float3 edge1 = evaluatedTriangle.V1.Position - evaluatedTriangle.V0.Position;
-		const float3 edge2 = evaluatedTriangle.V2.Position - evaluatedTriangle.V0.Position;
+		const float3 edge1 = evaluatedTriangle.V1.ObjectPosition - evaluatedTriangle.V0.ObjectPosition;
+		const float3 edge2 = evaluatedTriangle.V2.ObjectPosition - evaluatedTriangle.V0.ObjectPosition;
 		const float3 extent3 = abs(edge1) + abs(edge2) + abs(abs(edge1) - abs(edge2));
 		const float extent = max(extent3.x, max(extent3.y, extent3.z));
-		const float3 objectError = ReconstructionError * abs(evaluatedTriangle.V0.Position) + TriangleIntersectionError * extent;
+		const float3 objectError = ReconstructionError * abs(evaluatedTriangle.V0.ObjectPosition) + TriangleIntersectionError * extent;
 
-		const float3x3 worldLinear = (float3x3) mesh.WorldMatrix;
-		const float3 worldTranslation = float3(mesh.WorldMatrix._41, mesh.WorldMatrix._42, mesh.WorldMatrix._43);
+		const float3x3 worldLinear = (float3x3) mesh.ObjectToWorldMatrix;
+		const float3 worldTranslation = float3(mesh.ObjectToWorldMatrix._41, mesh.ObjectToWorldMatrix._42, mesh.ObjectToWorldMatrix._43);
 
-		const float3 worldError = TriangleIntersectionError * mul(abs(positionObject), abs(worldLinear)) + TransformError * abs(worldTranslation);
+		const float3 worldError = TriangleIntersectionError * mul(abs(objectPosition), abs(worldLinear)) + TransformError * abs(worldTranslation);
 
-		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
-		const float inverseNormalLength = rsqrt(dot(transformedNormal, transformedNormal));
-		const float3 normalWorld = transformedNormal * inverseNormalLength;
+		const float3 objectTriangleNormal = cross(edge1, edge2);
+		const float3 unnormalizedWorldTriangleNormal = mul((float3x3) mesh.WorldToObjectMatrix, objectTriangleNormal);
+		const float inverseNormalLength = rsqrt(dot(unnormalizedWorldTriangleNormal, unnormalizedWorldTriangleNormal));
+		worldTriangleNormal = unnormalizedWorldTriangleNormal * inverseNormalLength;
 
-		const float worldOffset = dot(abs(normalWorld), worldError);
-		const float objectOffset = inverseNormalLength * dot(abs(normalObject), objectError);
-		const float4 objectNormalMagnitude = float4(abs(normalObject), 0.0f);
-		const float4 traversalProjection = mul(abs(mesh.WorldInverseMatrix), objectNormalMagnitude);
+		const float worldOffset = dot(abs(worldTriangleNormal), worldError);
+		const float objectOffset = inverseNormalLength * dot(abs(objectTriangleNormal), objectError);
+		const float4 objectTriangleNormalMagnitude = float4(abs(objectTriangleNormal), 0.0f);
+		const float4 traversalProjection = mul(abs(mesh.WorldToObjectMatrix), objectTriangleNormalMagnitude);
 
 		const float baseOffset = worldOffset + objectOffset;
 		const float4 traversalSensitivity = TransformError * inverseNormalLength * traversalProjection;
-		const float surfaceErrorBound = baseOffset + dot(float4(abs(positionWorld), 1.0f), traversalSensitivity);
-		return surfaceErrorBound;
+		worldPositionError = baseOffset + dot(float4(abs(worldPosition), 1.0f), traversalSensitivity);
 	}
 
-	float3 OffsetSurface(float3 position, float3 geometricNormal, float errorBound, float3 direction)
+	float3 OffsetSurface(float3 worldPosition, float3 worldTriangleNormal, float worldPositionError, float3 worldDirection)
 	{
-		const float side = dot(direction, geometricNormal) >= 0.0f ? 1.0f : -1.0f;
-		precise float3 result = mad(side * errorBound, geometricNormal, position);
+		const float side = dot(worldDirection, worldTriangleNormal) >= 0.0f ? 1.0f : -1.0f;
+		precise float3 result = mad(side * worldPositionError, worldTriangleNormal, worldPosition);
 		return result;
 	}
 
-	RayDesc Continuation(float3 position, float3 geometricNormal, float errorBound, float3 direction)
+	RayDesc Continuation(float3 worldPosition, float3 worldTriangleNormal, float worldPositionError, float3 worldDirection)
 	{
 		RayDesc ray;
-		ray.Origin = OffsetSurface(position, geometricNormal, errorBound, direction);
-		ray.Direction = direction;
+		ray.Origin = OffsetSurface(worldPosition, worldTriangleNormal, worldPositionError, worldDirection);
+		ray.Direction = worldDirection;
 		ray.TMin = 0.0f;
 		ray.TMax = FLT_MAX;
 		return ray;

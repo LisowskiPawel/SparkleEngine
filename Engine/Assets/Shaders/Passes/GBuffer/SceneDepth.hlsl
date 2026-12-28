@@ -10,5 +10,5 @@ RWTexture2D<float> SceneDepth;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	SceneDepth[pixelCoord] = SceneDepthEncoding::LinearizeDeviceZ(GBufferDeviceZ[pixelCoord], ProjectionMTX);
+	SceneDepth[pixelCoord] = SceneDepthEncoding::LinearizeDeviceZ(GBufferDeviceZ[pixelCoord], ViewToClipMatrix);
 }

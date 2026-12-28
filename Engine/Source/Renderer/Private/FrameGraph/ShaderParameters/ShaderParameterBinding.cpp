@@ -41,7 +41,7 @@ static ResourceUsage GetResourceUsage(CookedShaderResourceKind kind) noexcept
 // Every graph handle derives from the untyped one and adds nothing to it.
 static FrameGraphResourceHandle ReadGraphHandle(const ShaderParameterStructFieldDesc& field, const void* parameters) noexcept
 {
-	const auto member = field.Member(parameters);
+	const auto member = field.Member.Get(parameters);
 	auto graphHandle = *static_cast<const FrameGraphResourceHandle*>(member);
 	return graphHandle;
 }
@@ -96,7 +96,7 @@ static void BindLooseValues(RhiCommandList& commandList, const RhiBindingLayoutI
 	std::vector<std::byte> values(block.Parameter.ValueSizeInBytes);
 	for (const ShaderParameterValueDesc& value : view.Desc.Values)
 	{
-		const auto member = value.Member(view.Parameters);
+		const auto member = value.Member.Get(view.Parameters);
 		std::memcpy(values.data() + value.OffsetInBytes, member, value.SizeInBytes);
 	}
 
@@ -124,7 +124,7 @@ static void BindParameter(
 
 		case ShaderParameterMemberKind::DescriptorTable:
 		{
-			const auto member = field.Member(view.Parameters);
+			const auto member = field.Member.Get(view.Parameters);
 			const auto table = *static_cast<const RhiDescriptorTableHandle*>(member);
 			RequireParameter(static_cast<bool>(table), view.Desc, binding.Name, "has no descriptor table");
 			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, table);
@@ -133,7 +133,7 @@ static void BindParameter(
 
 		case ShaderParameterMemberKind::GpuDescriptor:
 		{
-			const auto member = field.Member(view.Parameters);
+			const auto member = field.Member.Get(view.Parameters);
 			const auto descriptor = *static_cast<const RhiGpuDescriptorHandle*>(member);
 			RequireParameter(static_cast<bool>(descriptor), view.Desc, binding.Name, "has no descriptor");
 			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, descriptor);
@@ -142,7 +142,7 @@ static void BindParameter(
 
 		case ShaderParameterMemberKind::UniformValue:
 		{
-			const void* const data = field.Member(view.Parameters);
+			const void* const data = field.Member.Get(view.Parameters);
 			const bool bBound = commandList.BindConstantBuffer(bindPoint, binding.BindingIndex, data, field.Parameter.ValueSizeInBytes);
 			RequireParameter(bBound, view.Desc, binding.Name, "has no uniform data");
 			break;

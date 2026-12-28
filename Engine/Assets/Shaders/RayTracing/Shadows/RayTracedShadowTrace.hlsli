@@ -5,15 +5,15 @@
 #include "/Engine/Lighting/LightSampling.hlsli"
 #include "/Engine/RayTracing/TransparentLayers.hlsli"
 
-RayDesc MakeShadowRay(float3 positionWorld, float3 offsetWorld, LightSampling::DirectLightSample lightSample)
+RayDesc MakeShadowRay(float3 worldPosition, float3 worldOffset, LightSampling::DirectLightSample lightSample)
 {
-	RayDesc ray = {positionWorld + offsetWorld, 0.0f, lightSample.DirectionWorld, RayTracedShadowMaxDistance};
+	RayDesc ray = {worldPosition + worldOffset, 0.0f, lightSample.WorldDirection, RayTracedShadowMaxDistance};
 	if (!lightSample.bIsDirectional)
 	{
 		// The moved start aims at the same light point again and ends just before the lamp's own surface, by the share of the
 		// distance that PBRT-v4 takes (ray.h, SpawnRayTo; util/math.h, ShadowEpsilon).
 		const float shadowEpsilon = 0.0001f;
-		const float3 toLight = lightSample.DirectionWorld * lightSample.Distance - offsetWorld;
+		const float3 toLight = lightSample.WorldDirection * lightSample.Distance - worldOffset;
 		const float distanceToLight = length(toLight);
 		ray.Direction = toLight / distanceToLight;
 		ray.TMax = distanceToLight * (1.0f - shadowEpsilon);
@@ -22,7 +22,7 @@ RayDesc MakeShadowRay(float3 positionWorld, float3 offsetWorld, LightSampling::D
 	return ray;
 }
 
-float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, float3 positionWorld, float3 offsetWorld, LightSampling::DirectLightSample lightSample)
+float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, float3 worldPosition, float3 worldOffset, LightSampling::DirectLightSample lightSample)
 {
 	const bool bCastsShadow = lightSample.bCastsShadow && RayTracedShadowsEnabled != 0u;
 	if (!bCastsShadow)
@@ -30,7 +30,7 @@ float3 TraceDirectLightVisibility(RaytracingAccelerationStructure sceneTlas, flo
 		return 1.0f.xxx;
 	}
 
-	const RayDesc ray = MakeShadowRay(positionWorld, offsetWorld, lightSample);
+	const RayDesc ray = MakeShadowRay(worldPosition, worldOffset, lightSample);
 	const uint occlusionRayFlags = RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH;
 	const bool bBlocked = TraceSceneRay(sceneTlas, ray, occlusionRayFlags, RayTracingInstanceMaskOpaque).Hit != 0u;
 	const float3 traceDirectLightVisibility = bBlocked ? 0.0f.xxx : TransparentLayers::TraceTransmittance(sceneTlas, ray);

@@ -44,7 +44,7 @@ FrameGraphTextureHandle AddDlssUpscalingPass(FrameGraph& graph, const RenderFram
 	StreamlineFeaturePassDesc pass{
 		.Name = "NvidiaDlssUpscaling",
 		.Feature = sl::kFeatureDLSS,
-		.JitterNdc = sceneColor.JitterNdc.value_or(DirectX::XMFLOAT2{}),
+		.NdcJitter = sceneColor.NdcJitter.value_or(DirectX::XMFLOAT2{}),
 		.Textures = {
 			{sceneColor.Texture, sl::kBufferTypeScalingInputColor, renderExtent},
 			{upscaledColor, sl::kBufferTypeScalingOutputColor, outputExtent},

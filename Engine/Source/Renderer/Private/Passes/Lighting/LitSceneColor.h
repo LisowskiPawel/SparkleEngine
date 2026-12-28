@@ -15,5 +15,5 @@ struct LitSceneColor final
 	RenderViewportExtent Extent;
 
 	// The sub-pixel offset the image was sampled with; empty once a denoiser has integrated it into anti-aliasing.
-	std::optional<DirectX::XMFLOAT2> JitterNdc;
+	std::optional<DirectX::XMFLOAT2> NdcJitter;
 };

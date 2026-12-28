@@ -9,11 +9,11 @@
 
 // The structured buffer in RayTracingHitData.hlsli reads cooked mesh vertices directly.
 static_assert(sizeof(VertexData) == 64);
-static_assert(offsetof(VertexData, Position) == 0);
+static_assert(offsetof(VertexData, ObjectPosition) == 0);
 static_assert(offsetof(VertexData, Uv) == 12);
 static_assert(offsetof(VertexData, Color) == 20);
-static_assert(offsetof(VertexData, Normal) == 36);
-static_assert(offsetof(VertexData, Tangent) == 48);
+static_assert(offsetof(VertexData, ObjectVertexNormal) == 36);
+static_assert(offsetof(VertexData, ObjectTangent) == 48);
 
 struct RayTracingHitInstance
 {

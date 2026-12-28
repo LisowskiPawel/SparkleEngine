@@ -15,7 +15,8 @@ class RayTracedTransparencyCS final : public GlobalShader<RayTracedTransparencyC
 public:
 	static constexpr ShaderFeatureFlags kShaderFeatures = kInlineSceneTracingShaderFeatures;
 
-	BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(Parameters, RayTracedTransparencyCS, PathLightingParameters)
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, RayTracedTransparencyCS)
+		SHADER_PARAMETER_STRUCT_INCLUDE(PathLightingParameters, Lighting)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, SceneColor)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
 		SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
@@ -30,7 +31,7 @@ void AddRayTracedTransparencyPass(FrameGraph& graph, const RenderFrame& frame, c
 	parameters->SceneColor = sceneColor;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 	parameters->SceneDepth = gbuffer.SceneDepth;
-	BindPathLighting(graph, *parameters, frame);
+	BindPathLighting(graph, parameters->Lighting, frame);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RayTracedTransparencyCS>(parameters, groupCount);

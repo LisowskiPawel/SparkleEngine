@@ -6,12 +6,40 @@
 
 #include <utility>
 
-ShaderParameterStructDesc ShaderParameterStructDesc::Build(std::string_view name, std::span<const ShaderParameterStructFieldDesc> fields, std::span<const ShaderParameterValueDesc> values)
+bool ShaderParameterMembers::Add(ShaderParameterStructFieldDesc field)
+{
+	m_fields.push_back(std::move(field));
+	return true;
+}
+
+bool ShaderParameterMembers::AddValue(ShaderParameterValueDesc value)
+{
+	m_values.push_back(std::move(value));
+	return true;
+}
+
+// Flatten nested fields once. Each accessor remains relative to the struct that declared it.
+bool ShaderParameterMembers::Include(const ShaderParameterMembers& members, std::size_t offset)
+{
+	for (auto field : members.m_fields)
+	{
+		field.Member.StructOffset += offset;
+		m_fields.push_back(std::move(field));
+	}
+	for (auto value : members.m_values)
+	{
+		value.Member.StructOffset += offset;
+		m_values.push_back(std::move(value));
+	}
+	return true;
+}
+
+ShaderParameterStructDesc ShaderParameterMembers::Describe(std::string_view name) const
 {
 	ShaderParameterStructDesc descriptor;
 	descriptor.Name.assign(name);
-	descriptor.Fields.assign(fields.begin(), fields.end());
-	descriptor.Values.assign(values.begin(), values.end());
+	descriptor.Fields = m_fields;
+	descriptor.Values = m_values;
 	const bool bValuesEmpty = descriptor.Values.empty();
 	if (!bValuesEmpty)
 	{
@@ -51,22 +79,4 @@ ShaderParameterStructDesc ShaderParameterStructDesc::Build(std::string_view name
 	}
 
 	return descriptor;
-}
-
-bool ShaderParameterMembers::Add(ShaderParameterStructFieldDesc field)
-{
-	m_fields.push_back(std::move(field));
-	return true;
-}
-
-bool ShaderParameterMembers::AddValue(ShaderParameterValueDesc value)
-{
-	m_values.push_back(std::move(value));
-	return true;
-}
-
-ShaderParameterStructDesc ShaderParameterMembers::Describe(std::string_view name) const
-{
-	auto shaderParameterStructDesc = ShaderParameterStructDesc::Build(name, m_fields, m_values);
-	return shaderParameterStructDesc;
 }

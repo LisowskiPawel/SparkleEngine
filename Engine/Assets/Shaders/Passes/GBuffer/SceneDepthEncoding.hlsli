@@ -12,9 +12,9 @@ namespace SceneDepthEncoding
 	}
 
 	// Solves the projection's own division, deviceZ = (depth m22 + m32) / (depth m23 + m33), for the depth.
-	float LinearizeDeviceZ(float deviceZ, float4x4 projection)
+	float LinearizeDeviceZ(float deviceZ, float4x4 viewToClipMatrix)
 	{
-		const float linearizeDeviceZ = (projection[3][2] - deviceZ * projection[3][3]) / (deviceZ * projection[2][3] - projection[2][2]);
+		const float linearizeDeviceZ = (viewToClipMatrix[3][2] - deviceZ * viewToClipMatrix[3][3]) / (deviceZ * viewToClipMatrix[2][3] - viewToClipMatrix[2][2]);
 		return linearizeDeviceZ;
 	}
 

@@ -105,8 +105,8 @@ static DirectX::XMFLOAT3 SkinPosition(
 	std::span<const DirectX::XMFLOAT4X4> jointMatrices,
 	std::uint32_t jointMatrixOffset) noexcept
 {
-	const DirectX::XMVECTOR sourcePosition = DirectX::XMLoadFloat3(&position);
-	DirectX::XMVECTOR skinnedPosition = DirectX::XMVectorZero();
+	const DirectX::XMVECTOR sourceObjectPosition = DirectX::XMLoadFloat3(&position);
+	DirectX::XMVECTOR skinnedObjectPosition = DirectX::XMVectorZero();
 	float totalWeight = 0.0f;
 	for (std::size_t influenceIndex = 0u; influenceIndex < std::size(influence.JointWeights); ++influenceIndex)
 	{
@@ -125,9 +125,9 @@ static DirectX::XMFLOAT3 SkinPosition(
 		}
 
 		const DirectX::XMMATRIX jointMatrix = DirectX::XMLoadFloat4x4(&jointMatrices[jointMatrixIndex]);
-		const DirectX::XMVECTOR transformedPosition = DirectX::XMVector3Transform(sourcePosition, jointMatrix);
+		const DirectX::XMVECTOR transformedPosition = DirectX::XMVector3Transform(sourceObjectPosition, jointMatrix);
 		const DirectX::XMVECTOR weightedPosition = DirectX::XMVectorScale(transformedPosition, weight);
-		skinnedPosition = DirectX::XMVectorAdd(skinnedPosition, weightedPosition);
+		skinnedObjectPosition = DirectX::XMVectorAdd(skinnedObjectPosition, weightedPosition);
 		totalWeight += weight;
 	}
 
@@ -138,7 +138,7 @@ static DirectX::XMFLOAT3 SkinPosition(
 	}
 
 	DirectX::XMFLOAT3 result;
-	DirectX::XMStoreFloat3(&result, skinnedPosition);
+	DirectX::XMStoreFloat3(&result, skinnedObjectPosition);
 	return result;
 }
 
@@ -159,8 +159,8 @@ static void ComputeSkinnedPositions(const GpuMesh& mesh, std::span<const DirectX
 	positions.reserve(vertexCount);
 	for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
 	{
-		const DirectX::XMFLOAT3 skinnedPosition = SkinPosition(vertices[vertexIndex].Position, skinInfluences[vertexIndex], jointMatrices, jointMatrixOffset);
-		positions.push_back(skinnedPosition);
+		const DirectX::XMFLOAT3 skinnedObjectPosition = SkinPosition(vertices[vertexIndex].ObjectPosition, skinInfluences[vertexIndex], jointMatrices, jointMatrixOffset);
+		positions.push_back(skinnedObjectPosition);
 	}
 }
 

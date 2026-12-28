@@ -47,11 +47,11 @@ static bool IntersectsFrustum(const FrustumPlanes& frustum, const MeshInstance& 
 {
 	const DirectX::XMVECTOR localMin = DirectX::XMLoadFloat3(&instance.LocalBoundsMin);
 	const DirectX::XMVECTOR localMax = DirectX::XMLoadFloat3(&instance.LocalBoundsMax);
-	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
+	const DirectX::XMMATRIX objectToWorld = DirectX::XMLoadFloat4x4(&instance.ObjectToWorldMatrix);
 	DirectX::BoundingBox localBounds;
 	DirectX::BoundingBox::CreateFromPoints(localBounds, localMin, localMax);
 	DirectX::BoundingBox worldBounds;
-	localBounds.Transform(worldBounds, world);
+	localBounds.Transform(worldBounds, objectToWorld);
 
 	const DirectX::XMVECTOR center = DirectX::XMLoadFloat3(&worldBounds.Center);
 	const DirectX::XMVECTOR extents = DirectX::XMLoadFloat3(&worldBounds.Extents);

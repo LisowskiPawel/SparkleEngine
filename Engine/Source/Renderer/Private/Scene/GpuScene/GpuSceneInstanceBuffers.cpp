@@ -12,18 +12,18 @@ GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceService& resources) 
 
 static MeshInstanceData BuildMeshInstanceRow(const MeshInstance& instance) noexcept
 {
-	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
-	const DirectX::XMMATRIX inverseWorld = DirectX::XMMatrixInverse(nullptr, world);
-	DirectX::XMFLOAT4X4 worldInverseMatrix;
-	DirectX::XMStoreFloat4x4(&worldInverseMatrix, inverseWorld);
+	const DirectX::XMMATRIX objectToWorld = DirectX::XMLoadFloat4x4(&instance.ObjectToWorldMatrix);
+	const DirectX::XMMATRIX worldToObject = DirectX::XMMatrixInverse(nullptr, objectToWorld);
+	DirectX::XMFLOAT4X4 worldToObjectMatrix;
+	DirectX::XMStoreFloat4x4(&worldToObjectMatrix, worldToObject);
 
 	const bool bSkinned = instance.MeshKind == SceneMeshKind::Skeletal && instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 	const std::uint32_t skinnedFlag = bSkinned ? MeshInstanceFlag_Skinned : 0u;
 	const std::uint32_t mirroredFlag = instance.bMirrored ? MeshInstanceFlag_Mirrored : 0u;
 	MeshInstanceData meshInstanceRow = {
-		.WorldMatrix = instance.WorldMatrix,
-		.PreviousWorldMatrix = instance.PreviousWorldMatrix,
-		.WorldInverseMatrix = worldInverseMatrix,
+		.ObjectToWorldMatrix = instance.ObjectToWorldMatrix,
+		.PreviousObjectToWorldMatrix = instance.PreviousObjectToWorldMatrix,
+		.WorldToObjectMatrix = worldToObjectMatrix,
 		.MaterialSlot = instance.MaterialSlot,
 		.Flags = skinnedFlag | mirroredFlag,
 		.JointMatrixOffset = instance.JointMatrixOffset,

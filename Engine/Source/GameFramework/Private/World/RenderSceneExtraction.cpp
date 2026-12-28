@@ -7,7 +7,8 @@
 static RenderViewCameraData BuildViewCamera(const CameraDesc& camera) noexcept
 {
 	const CameraNavigationState pose{camera.Position, camera.YawRadians, camera.PitchRadians};
-	RenderViewCameraData viewCamera = {.Position = camera.Position, .Direction = CameraNavigation::BuildDirection(pose), .FovYDegrees = camera.FovYDegrees, .NearZ = camera.NearZ, .FarZ = camera.FarZ};
+	RenderViewCameraData viewCamera =
+		{.WorldPosition = camera.Position, .WorldDirection = CameraNavigation::BuildDirection(pose), .FovYDegrees = camera.FovYDegrees, .NearZ = camera.NearZ, .FarZ = camera.FarZ};
 	return viewCamera;
 }
 
@@ -81,8 +82,8 @@ void GameWorldState::ExtractMeshes(RenderSceneUpdate& scene)
 		if (bUpdateMesh)
 		{
 			RenderObjectDynamicData& dynamic = scene.Dynamic.Objects.emplace_back(RenderObjectDynamicData{.Object = object, .bVisible = mesh.bVisible});
-			const auto& worldMatrix = mesh.LocalTransform.GetWorldMatrix();
-			DirectX::XMStoreFloat4x4(&dynamic.WorldMatrix, worldMatrix);
+			const auto& objectToWorldMatrix = mesh.LocalTransform.GetWorldMatrix();
+			DirectX::XMStoreFloat4x4(&dynamic.ObjectToWorldMatrix, objectToWorldMatrix);
 			m_meshChanged[index] = false;
 		}
 	}

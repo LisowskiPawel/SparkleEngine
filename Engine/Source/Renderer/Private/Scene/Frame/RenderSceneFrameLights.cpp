@@ -21,17 +21,17 @@ static bool IsShown(const SceneLightDesc& light) noexcept
 	return bShown;
 }
 
-static DirectX::XMFLOAT3 GetPosition(const SceneLightDesc& light) noexcept
+static DirectX::XMFLOAT3 GetWorldPosition(const SceneLightDesc& light) noexcept
 {
 	const DirectX::XMFLOAT4X4& transform = light.Common.WorldTransform;
-	DirectX::XMFLOAT3 position = {transform._41, transform._42, transform._43};
-	return position;
+	DirectX::XMFLOAT3 worldPosition = {transform._41, transform._42, transform._43};
+	return worldPosition;
 }
 
 static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& directional, RenderSceneFrame& frame)
 {
 	frame.DirectionalLights.push_back(
-		{.Direction = directional.Direction,
+		{.WorldDirection = directional.WorldDirection,
 			.Illuminance = directional.Illuminance,
 			.Color = GetEmittedColor(light.Common),
 			.AngularSizeRadians = directional.AngularSizeRadians,
@@ -41,7 +41,7 @@ static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& d
 static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, RenderSceneFrame& frame)
 {
 	frame.PointLights.push_back(
-		{.Position = GetPosition(light),
+		{.WorldPosition = GetWorldPosition(light),
 			.Range = point.AttenuationRange,
 			.Color = GetEmittedColor(light.Common),
 			.LuminousIntensity = point.Intensity * GetCandelaPerUnit(point),
@@ -52,9 +52,9 @@ static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, 
 static void AppendRow(const SceneLightDesc& light, const SpotLightDesc& spot, RenderSceneFrame& frame)
 {
 	frame.SpotLights.push_back(
-		{.Position = GetPosition(light),
+		{.WorldPosition = GetWorldPosition(light),
 			.Range = spot.AttenuationRange,
-			.Direction = spot.Direction,
+			.WorldDirection = spot.WorldDirection,
 			.InnerAngleCosine = std::cos(spot.InnerAngleRadians),
 			.Color = GetEmittedColor(light.Common),
 			.LuminousIntensity = spot.Intensity * GetCandelaPerUnit(spot),
@@ -68,11 +68,11 @@ static void AppendRow(const SceneLightDesc& light, const RectLightDesc& rect, Re
 	const float area = rect.Width * rect.Height;
 	const float luminousIntensity = rect.Intensity * GetCandelaPerUnit(rect);
 	frame.RectLights.push_back(
-		{.Position = GetPosition(light),
+		{.WorldPosition = GetWorldPosition(light),
 			.Width = rect.Width,
-			.Direction = rect.Direction,
+			.WorldDirection = rect.WorldDirection,
 			.Height = rect.Height,
-			.Tangent = rect.Tangent,
+			.WorldTangent = rect.WorldTangent,
 			.Luminance = luminousIntensity / area,
 			.Color = GetEmittedColor(light.Common),
 			.CastShadow = light.Common.bCastShadow ? 1u : 0u});

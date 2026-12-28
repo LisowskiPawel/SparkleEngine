@@ -7,5 +7,5 @@
 
 struct RenderView;
 
-sl::Constants BuildStreamlineViewConstants(const RenderView& view, DirectX::XMFLOAT2 jitterNdc);
+sl::Constants BuildStreamlineViewConstants(const RenderView& view, DirectX::XMFLOAT2 ndcJitter);
 sl::float4x4 ToStreamlineMatrix(const DirectX::XMFLOAT4X4& source);

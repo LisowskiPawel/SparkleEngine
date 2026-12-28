@@ -8,7 +8,7 @@
 
 struct DirectionalLightGpuData
 {
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	// Illuminance in lux.
 	float Illuminance = 1.0f;
 
@@ -22,7 +22,7 @@ struct DirectionalLightGpuData
 
 struct PointLightGpuData
 {
-	DirectX::XMFLOAT3 Position = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldPosition = {0.0f, 0.0f, 0.0f};
 	float Range = 0.0f;
 
 	DirectX::XMFLOAT3 Color = {1.0f, 1.0f, 1.0f};
@@ -36,10 +36,10 @@ struct PointLightGpuData
 
 struct SpotLightGpuData
 {
-	DirectX::XMFLOAT3 Position = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldPosition = {0.0f, 0.0f, 0.0f};
 	float Range = 0.0f;
 
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	float InnerAngleCosine = 1.0f;
 
 	DirectX::XMFLOAT3 Color = {1.0f, 1.0f, 1.0f};
@@ -54,13 +54,13 @@ struct SpotLightGpuData
 
 struct RectLightGpuData
 {
-	DirectX::XMFLOAT3 Position = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldPosition = {0.0f, 0.0f, 0.0f};
 	float Width = 1.0f;
 
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	float Height = 1.0f;
 
-	DirectX::XMFLOAT3 Tangent = {1.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldTangent = {1.0f, 0.0f, 0.0f};
 	// Luminance in candela per square meter.
 	float Luminance = 1.0f;
 

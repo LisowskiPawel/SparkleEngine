@@ -24,15 +24,9 @@ namespace SurfaceLighting
 			return result;
 		}
 
-		// RTXDI RAB_EvaluateBrdf rejects light behind the primitive before evaluating the shading frame.
-		if (dot(surface.WorldGeometricNormal, lightSample.DirectionWorld) <= 0.0f)
-		{
-			return result;
-		}
-
-		const SurfaceBsdf::BxDFContext context = SurfaceBsdf::BuildContext(surface.WorldPixelNormal, surface.ViewDirectionWorld, lightSample.DirectionWorld);
-		const bool bInvalidHemisphere = context.NoL <= 0.0f || context.NoV <= 0.0f;
-		if (bInvalidHemisphere)
+		SurfaceBsdf::BxDFContext context;
+		const bool bReflects = SurfaceBsdf::TryBuildReflectionContext(surface.WorldPixelNormal, surface.WorldTriangleNormal, surface.WorldViewDirection, lightSample.WorldDirection, context);
+		if (!bReflects)
 		{
 			return result;
 		}

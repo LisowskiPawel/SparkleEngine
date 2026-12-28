@@ -43,7 +43,7 @@ struct SceneLightCommonDesc
 // The kinds below are stored in scene files exactly as laid out here. Lengths are metres and directions are unit vectors.
 struct DirectionalLightDesc
 {
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	// Lux on a surface facing the light.
 	float Illuminance = 1.0f;
 	float AngularSizeRadians = 0.009308f;
@@ -61,7 +61,7 @@ struct PointLightDesc
 
 struct SpotLightDesc
 {
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	float Intensity = 1.0f;
 	LocalLightUnit Unit = LocalLightUnit::Candela;
 	float AttenuationRange = 0.0f;
@@ -72,11 +72,11 @@ struct SpotLightDesc
 
 struct RectLightDesc
 {
-	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldDirection = {0.0f, -1.0f, 0.0f};
 	float Intensity = 1.0f;
 	LocalLightUnit Unit = LocalLightUnit::Nit;
 	float Width = 1.0f;
-	DirectX::XMFLOAT3 Tangent = {1.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 WorldTangent = {1.0f, 0.0f, 0.0f};
 	float Height = 1.0f;
 };
 

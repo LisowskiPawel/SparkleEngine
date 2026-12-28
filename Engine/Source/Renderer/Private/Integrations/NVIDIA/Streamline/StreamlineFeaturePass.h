@@ -22,7 +22,7 @@ struct StreamlineFeaturePassDesc final
 	sl::Feature Feature = 0u;
 
 	// The sub-pixel offset the input color was sampled with.
-	DirectX::XMFLOAT2 JitterNdc = {};
+	DirectX::XMFLOAT2 NdcJitter = {};
 	std::vector<StreamlineTextureBinding> Textures;
 };
 

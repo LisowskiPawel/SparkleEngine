@@ -12,7 +12,7 @@ struct Daylight final
 	float SkyIlluminance;
 
 	// The sun or the moon, whichever is brighter: the way its light travels, the lux on a surface facing it, and its color.
-	DirectX::XMFLOAT3 LightDirection;
+	DirectX::XMFLOAT3 WorldLightDirection;
 	float LightIlluminance;
 	DirectX::XMFLOAT3 LightColor;
 };

@@ -12,20 +12,25 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingScenePassLogger, "Renderer.RayTracingSceneFrameGraph");
 
-FrameGraphAccelerationStructureHandle RegisterSceneTlas(FrameGraph& graph, const RenderFrame& frame)
+static FrameGraphAccelerationStructureHandle RegisterSceneTlas(FrameGraph& graph, const RenderFrame& frame)
 {
 	const auto tlas = graph.RegisterExternalAccelerationStructure("SceneTlas", frame.SceneTlas);
 	return tlas;
 }
 
-RayTracingHitBuffers RegisterRayTracingHitBuffers(FrameGraph& graph, const GpuSceneHitGeometryBufferViews& hits)
+void BindRayTracingScene(FrameGraph& graph, RayTracingSceneParameters& parameters, const RenderFrame& frame)
 {
-	const RayTracingHitBuffers buffers{
-		.Vertices = graph.RegisterExternalBuffer(hits.Vertices, "RayTracingHitVertices"),
-		.Indices = graph.RegisterExternalBuffer(hits.Indices, "RayTracingHitIndices"),
-		.Instances = graph.RegisterExternalBuffer(hits.Instances, "RayTracingHitInstances"),
-		.SkinInfluences = graph.RegisterExternalBuffer(hits.SkinInfluences, "RayTracingHitSkinInfluences")};
-	return buffers;
+	const auto& buffers = frame.Scene.GpuBuffers;
+	const auto& hits = buffers.RayTracing;
+	parameters.SceneTlas = RegisterSceneTlas(graph, frame);
+	parameters.RayTracingHitVertices = graph.RegisterExternalBuffer(hits.Vertices, "RayTracingHitVertices");
+	parameters.RayTracingHitIndices = graph.RegisterExternalBuffer(hits.Indices, "RayTracingHitIndices");
+	parameters.RayTracingHitInstances = graph.RegisterExternalBuffer(hits.Instances, "RayTracingHitInstances");
+	parameters.SkinInfluences = graph.RegisterExternalBuffer(hits.SkinInfluences, "RayTracingHitSkinInfluences");
+	parameters.MeshInstances = graph.RegisterExternalBuffer(buffers.Geometry.MeshInstances, "MeshInstances");
+	parameters.JointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.JointMatrices, "JointMatrices");
+	parameters.SceneMaterials = graph.RegisterExternalBuffer(buffers.Materials, "SceneMaterials");
+	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
 }
 
 void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene)

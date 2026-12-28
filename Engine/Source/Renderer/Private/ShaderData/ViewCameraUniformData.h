@@ -8,10 +8,10 @@
 
 struct alignas(256) ViewCameraUniformData
 {
-	DirectX::XMFLOAT4X4 ViewMTX = {};
-	DirectX::XMFLOAT4X4 ProjectionMTX = {};
-	DirectX::XMFLOAT4X4 ViewProjMTX = {};
-	DirectX::XMFLOAT4X4 InvViewMTX = {};
+	DirectX::XMFLOAT4X4 WorldToViewMatrix = {};
+	DirectX::XMFLOAT4X4 ViewToClipMatrix = {};
+	DirectX::XMFLOAT4X4 WorldToClipMatrix = {};
+	DirectX::XMFLOAT4X4 ViewToWorldMatrix = {};
 	float NearZ = 0.0f;
 	float FarZ = 0.0f;
 };

@@ -17,8 +17,8 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(SceneDepth[pixelCoord].r, FarZ);
 	if (bIsSkyDepth)
 	{
-		const float3 directionWorld = ComputePixelRayDirectionWorld(pixelCoord);
-		const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SecondSkyTexture, SamplerLinearNoMipWrapClampClamp, directionWorld);
+		const float3 worldDirection = ComputeWorldPixelRayDirection(pixelCoord);
+		const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SecondSkyTexture, SamplerLinearNoMipWrapClampClamp, worldDirection);
 		SceneColor[pixelCoord] = float4(skyRadiance, 1.0f);
 	}
 }

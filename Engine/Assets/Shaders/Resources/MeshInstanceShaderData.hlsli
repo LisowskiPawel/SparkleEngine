@@ -4,9 +4,9 @@
 
 struct MeshInstanceData
 {
-	row_major float4x4 WorldMatrix;
-	row_major float4x4 PreviousWorldMatrix;
-	row_major float4x4 WorldInverseMatrix;
+	row_major float4x4 ObjectToWorldMatrix;
+	row_major float4x4 PreviousObjectToWorldMatrix;
+	row_major float4x4 WorldToObjectMatrix;
 
 	uint MaterialSlot;
 	uint Flags;

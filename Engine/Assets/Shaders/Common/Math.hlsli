@@ -11,9 +11,9 @@ float3 SafeNormalize(float3 v)
 
 // Rows are tangent, bitangent and normal, so mul(local, basis) rotates a local vector into the frame
 // (Duff et al. 2017, "Building an Orthonormal Basis, Revisited", JCGT 6(1)).
-float3x3 BuildOrthonormalBasis(float3 normal)
+float3x3 BuildOrthonormalBasis(float3 basisAxis)
 {
-	const float3 axis = SafeNormalize(normal);
+	const float3 axis = SafeNormalize(basisAxis);
 	const float signValue = axis.z >= 0.0f ? 1.0f : -1.0f;
 	const float basisA = -1.0f / (signValue + axis.z);
 	const float basisB = axis.x * axis.y * basisA;

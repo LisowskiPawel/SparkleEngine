@@ -39,7 +39,7 @@ LitSceneColor AddDlssRayReconstructionPasses(
 	StreamlineFeaturePassDesc pass{
 		.Name = "NvidiaDlssRayReconstruction",
 		.Feature = sl::kFeatureDLSS_RR,
-		.JitterNdc = noisyColor.JitterNdc.value_or(DirectX::XMFLOAT2{}),
+		.NdcJitter = noisyColor.NdcJitter.value_or(DirectX::XMFLOAT2{}),
 		.Textures = {
 			{noisyColor.Texture, sl::kBufferTypeScalingInputColor, renderExtent},
 			{denoisedColor, sl::kBufferTypeScalingOutputColor, denoisedExtent},

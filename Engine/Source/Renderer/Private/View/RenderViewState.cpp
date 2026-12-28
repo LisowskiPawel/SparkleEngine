@@ -25,17 +25,17 @@ static bool IsLargeCameraMovement(const RenderViewCameraData& previous, const Re
 	constexpr float cutPositionDeltaMeters = 5.0f;
 	constexpr float cutDirectionCosine = 0.8660254f;
 
-	const DirectX::XMVECTOR previousPosition = DirectX::XMLoadFloat3(&previous.Position);
-	const DirectX::XMVECTOR currentPosition = DirectX::XMLoadFloat3(&current.Position);
-	const DirectX::XMVECTOR positionDelta = DirectX::XMVectorSubtract(currentPosition, previousPosition);
+	const DirectX::XMVECTOR previousWorldPosition = DirectX::XMLoadFloat3(&previous.WorldPosition);
+	const DirectX::XMVECTOR currentWorldPosition = DirectX::XMLoadFloat3(&current.WorldPosition);
+	const DirectX::XMVECTOR positionDelta = DirectX::XMVectorSubtract(currentWorldPosition, previousWorldPosition);
 	const auto vectorLength = DirectX::XMVector3Length(positionDelta);
 	const float positionDeltaMeters = DirectX::XMVectorGetX(vectorLength);
 
-	const auto directionVector = DirectX::XMLoadFloat3(&previous.Direction);
-	const DirectX::XMVECTOR previousDirection = DirectX::XMVector3Normalize(directionVector);
-	const auto currentDirectionVector = DirectX::XMLoadFloat3(&current.Direction);
-	const DirectX::XMVECTOR currentDirection = DirectX::XMVector3Normalize(currentDirectionVector);
-	const auto dotProduct = DirectX::XMVector3Dot(previousDirection, currentDirection);
+	const auto previousWorldDirectionVector = DirectX::XMLoadFloat3(&previous.WorldDirection);
+	const DirectX::XMVECTOR previousWorldDirection = DirectX::XMVector3Normalize(previousWorldDirectionVector);
+	const auto currentWorldDirectionVector = DirectX::XMLoadFloat3(&current.WorldDirection);
+	const DirectX::XMVECTOR currentWorldDirection = DirectX::XMVector3Normalize(currentWorldDirectionVector);
+	const auto dotProduct = DirectX::XMVector3Dot(previousWorldDirection, currentWorldDirection);
 	const float directionCosine = DirectX::XMVectorGetX(dotProduct);
 	const bool bLargeCameraMovement = positionDeltaMeters > cutPositionDeltaMeters || directionCosine < cutDirectionCosine;
 	return bLargeCameraMovement;
@@ -58,13 +58,13 @@ static float RadicalInverse(std::uint32_t index, std::uint32_t base) noexcept
 // The sub-pixel offset a frame is rendered with, so a temporal resolve can accumulate detail finer than a pixel. DLSS asks
 // for the Halton sequence with a minimum length (DLSS Programming Guide, section 3.7.1); one that never repeats also lets
 // an average of the frames converge.
-static DirectX::XMFLOAT2 GenerateHaltonJitterNdc(const ViewUniformData& view, std::uint64_t frameId) noexcept
+static DirectX::XMFLOAT2 GenerateHaltonNdcJitter(const ViewUniformData& view, std::uint64_t frameId) noexcept
 {
 	const std::uint32_t sample = static_cast<std::uint32_t>(frameId) + 1u;
 	const float x = RadicalInverse(sample, 2u) - 0.5f;
 	const float y = RadicalInverse(sample, 3u) - 0.5f;
-	DirectX::XMFLOAT2 haltonJitterNdc = {2.0f * x * view.ViewportSizeInv.x, -2.0f * y * view.ViewportSizeInv.y};
-	return haltonJitterNdc;
+	DirectX::XMFLOAT2 haltonNdcJitter = {2.0f * x * view.ViewportSizeInv.x, -2.0f * y * view.ViewportSizeInv.y};
+	return haltonNdcJitter;
 }
 
 void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t viewportId, const RenderViewCameraData& camera, std::uint64_t frameId)
@@ -74,11 +74,11 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t viewportId,
 	const bool bCanReuseView = !m_bResetHistory && bSameView;
 	const bool bContinuesPreviousFrame = bCanReuseView && !bCameraCut;
 
-	ViewTemporalUniformData temporal{.PreviousJitterNdc = m_previousJitterNdc};
+	ViewTemporalUniformData temporal{.PreviousNdcJitter = m_previousNdcJitter};
 	const bool bUseJitter = UpscalerIntegratesJitter(view.ViewMode) || LightingDenoiserIntegratesJitter(view.ViewMode);
 	if (bUseJitter)
 	{
-		temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(view.Uniform, frameId);
+		temporal.CurrentNdcJitter = GenerateHaltonNdcJitter(view.Uniform, frameId);
 	}
 
 	if (bContinuesPreviousFrame)
@@ -94,8 +94,8 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t viewportId,
 	m_previousViewportId = viewportId;
 	m_previousMode = view.ViewMode;
 	m_previousCamera = camera;
-	m_previousWorldToViewMatrix = view.CameraUniform.ViewMTX;
-	m_previousViewToClipMatrix = view.CameraUniform.ProjectionMTX;
-	m_previousWorldToClipMatrix = view.CameraUniform.ViewProjMTX;
-	m_previousJitterNdc = temporal.CurrentJitterNdc;
+	m_previousWorldToViewMatrix = view.CameraUniform.WorldToViewMatrix;
+	m_previousViewToClipMatrix = view.CameraUniform.ViewToClipMatrix;
+	m_previousWorldToClipMatrix = view.CameraUniform.WorldToClipMatrix;
+	m_previousNdcJitter = temporal.CurrentNdcJitter;
 }

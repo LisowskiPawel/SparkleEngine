@@ -15,10 +15,10 @@ Texture2D GBufferEmissive;
 Texture2D GBufferSubsurface;
 
 // Zero is a valid octahedral coordinate. The cleared pixel normal distinguishes sky from a surface.
-float3 VisualizeWorldDirection(uint2 pixelCoord, float3 direction)
+float3 VisualizeWorldDirection(uint2 pixelCoord, float3 worldDirection)
 {
 	const bool bSurface = any(GBufferWorldPixelNormal[pixelCoord].xyz != 0.0f);
-	const float3 color = bSurface ? direction * 0.5f + 0.5f : 0.0f.xxx;
+	const float3 color = bSurface ? worldDirection * 0.5f + 0.5f : 0.0f.xxx;
 	return color;
 }
 
@@ -50,21 +50,21 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			break;
 		case (uint) RenderViewMode::GBufferWorldPixelNormal:
 		{
-			const float3 normal = SafeNormalize(GBufferWorldPixelNormal[pixelCoord].xyz);
-			outputColor = VisualizeWorldDirection(pixelCoord, normal);
+			const float3 worldPixelNormal = SafeNormalize(GBufferWorldPixelNormal[pixelCoord].xyz);
+			outputColor = VisualizeWorldDirection(pixelCoord, worldPixelNormal);
 		}
 		break;
 		case (uint) RenderViewMode::GBufferWorldVertexNormal:
 		{
-			const float3 normal = GBufferDirections::Decode(GBufferWorldVertexNormal[pixelCoord].xy);
-			outputColor = VisualizeWorldDirection(pixelCoord, normal);
+			const float3 worldVertexNormal = GBufferDirections::UnpackWorldVertexNormal(GBufferWorldVertexNormal[pixelCoord]);
+			outputColor = VisualizeWorldDirection(pixelCoord, worldVertexNormal);
 		}
 		break;
 		case (uint) RenderViewMode::GBufferWorldTangent:
 		{
 			const uint packed = uint(GBufferEmissive[pixelCoord].a);
-			const float3 tangent = GBufferDirections::UnpackTangent(packed);
-			outputColor = VisualizeWorldDirection(pixelCoord, tangent);
+			const float3 worldTangent = GBufferDirections::UnpackWorldTangent(packed);
+			outputColor = VisualizeWorldDirection(pixelCoord, worldTangent);
 		}
 		break;
 		case (uint) RenderViewMode::GBufferRoughness:

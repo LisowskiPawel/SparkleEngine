@@ -9,9 +9,9 @@
 
 struct MeshInstanceData
 {
-	DirectX::XMFLOAT4X4 WorldMatrix;
-	DirectX::XMFLOAT4X4 PreviousWorldMatrix;
-	DirectX::XMFLOAT4X4 WorldInverseMatrix;
+	DirectX::XMFLOAT4X4 ObjectToWorldMatrix;
+	DirectX::XMFLOAT4X4 PreviousObjectToWorldMatrix;
+	DirectX::XMFLOAT4X4 WorldToObjectMatrix;
 	uint32_t MaterialSlot = 0;
 	uint32_t Flags = 0;
 	uint32_t JointMatrixOffset = 0;

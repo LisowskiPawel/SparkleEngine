@@ -106,23 +106,23 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 {
 	using namespace DirectX;
 
-	XMFLOAT3 direction;
-	XMFLOAT3 tangent;
+	XMFLOAT3 worldDirection;
+	XMFLOAT3 worldTangent;
 	const auto forwardVector = XMLoadFloat3(&WorldCoordinates::kForward);
 	const auto worldForward = XMVector3TransformNormal(forwardVector, worldTransform);
 	const auto rightVector = XMLoadFloat3(&WorldCoordinates::kRight);
 	const auto worldRight = XMVector3TransformNormal(rightVector, worldTransform);
 
-	const auto normalizedVector = XMVector3Normalize(worldForward);
-	XMStoreFloat3(&direction, normalizedVector);
-	const auto unitRight = XMVector3Normalize(worldRight);
-	XMStoreFloat3(&tangent, unitRight);
+	const auto unitWorldForward = XMVector3Normalize(worldForward);
+	XMStoreFloat3(&worldDirection, unitWorldForward);
+	const auto unitWorldRight = XMVector3Normalize(worldRight);
+	XMStoreFloat3(&worldTangent, unitWorldRight);
 
 	switch (source.mType)
 	{
 		case aiLightSource_DIRECTIONAL:
 		{
-			auto lightPayload = DirectionalLightDesc{.Direction = direction, .Illuminance = peak};
+			auto lightPayload = DirectionalLightDesc{.WorldDirection = worldDirection, .Illuminance = peak};
 			return lightPayload;
 		}
 
@@ -135,13 +135,22 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 		case aiLightSource_SPOT:
 			// FBX stores full cone angles; the scene stores the angle from the axis.
 			{
-				auto lightPayload = SpotLightDesc{.Direction = direction, .Intensity = peak, .InnerAngleRadians = source.mAngleInnerCone * 0.5f, .OuterAngleRadians = source.mAngleOuterCone * 0.5f};
+				auto lightPayload = SpotLightDesc{
+					.WorldDirection = worldDirection,
+					.Intensity = peak,
+					.InnerAngleRadians = source.mAngleInnerCone * 0.5f,
+					.OuterAngleRadians = source.mAngleOuterCone * 0.5f};
 				return lightPayload;
 			}
 
 		case aiLightSource_AREA:
 		{
-			auto lightPayload = RectLightDesc{.Direction = direction, .Intensity = peak, .Width = source.mSize.x * metersPerUnit, .Tangent = tangent, .Height = source.mSize.y * metersPerUnit};
+			auto lightPayload = RectLightDesc{
+				.WorldDirection = worldDirection,
+				.Intensity = peak,
+				.Width = source.mSize.x * metersPerUnit,
+				.WorldTangent = worldTangent,
+				.Height = source.mSize.y * metersPerUnit};
 			return lightPayload;
 		}
 

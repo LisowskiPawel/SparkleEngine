@@ -19,8 +19,8 @@ static void SetRayReconstructionOptions(const RenderView& view, const sl::DLSSOp
 	options.outputHeight = dlssOptions.outputHeight;
 	options.colorBuffersHDR = sl::Boolean::eTrue;
 	options.normalRoughnessMode = sl::DLSSDNormalRoughnessMode::ePacked;
-	options.worldToCameraView = ToStreamlineMatrix(view.CameraUniform.ViewMTX);
-	options.cameraViewToWorld = ToStreamlineMatrix(view.CameraUniform.InvViewMTX);
+	options.worldToCameraView = ToStreamlineMatrix(view.CameraUniform.WorldToViewMatrix);
+	options.cameraViewToWorld = ToStreamlineMatrix(view.CameraUniform.ViewToWorldMatrix);
 
 	// The latest transformer model of this SDK (sl_dlss_d.h). The default is the one before it.
 	constexpr sl::DLSSDPreset latestModel = sl::DLSSDPreset::ePresetE;

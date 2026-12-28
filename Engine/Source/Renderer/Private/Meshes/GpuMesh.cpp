@@ -85,13 +85,13 @@ void GpuMesh::Bind(RhiCommandList& commandList) const noexcept
 const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noexcept
 {
 	static const RhiVertexInputDeclaration declaration{
-		.Bindings = {RhiVertexInputBinding{.Binding = 0, .StrideInBytes = sizeof(VertexData)}},
+		.Bindings = {RhiVertexInputBinding{.StrideInBytes = sizeof(VertexData)}},
 		.Elements =
-			{RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, Position)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, Uv)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, Normal)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, Tangent)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Color, .Location = 4, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, Color)}},
+			{RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, ObjectPosition)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, Uv)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, ObjectVertexNormal)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, ObjectTangent)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Color, .Location = 4, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, Color)}},
 		.BindingCount = 1,
 		.ElementCount = 5};
 

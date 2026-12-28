@@ -23,7 +23,7 @@ namespace PathLighting
 		{
 			const LightSamples random = GenerateLightSamples(seed, bounceIndex, candidateIndex);
 			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, random.Candidate);
-			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleLight(candidate.Light, surface.PositionWorld, random.Shape);
+			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleLight(candidate.Light, surface.WorldPosition, random.Shape);
 
 			const SurfaceBsdf::Lobes lobes = SurfaceLighting::EvaluateDirectLightSample(surface, sample, 1.0f.xxx, bPrimarySurface);
 			const float3 reflection = (lobes.Diffuse + lobes.Specular + lobes.Subsurface) * candidate.InverseProbability;
@@ -61,8 +61,8 @@ namespace PathLighting
 			return reflection;
 		}
 
-		const float3 offset = surface.WorldGeometricNormal * surface.PositionError;
-		const float3 visibility = TraceDirectLightVisibility(sceneTlas, surface.PositionWorld, offset, light);
+		const float3 offset = surface.WorldTriangleNormal * surface.WorldPositionError;
+		const float3 visibility = TraceDirectLightVisibility(sceneTlas, surface.WorldPosition, offset, light);
 		return reflection * visibility;
 	}
 }

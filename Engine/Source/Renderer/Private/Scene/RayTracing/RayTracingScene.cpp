@@ -20,21 +20,21 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingSceneLogger, "Renderer.RayTracing
 
 // D3D12 and Vulkan acceleration-structure instances take a row-major 3x4 transform for column vectors.
 // World matrices here multiply row vectors, so the instance transform is their affine transpose.
-static std::array<float, 12> PackInstanceTransform(const DirectX::XMFLOAT4X4& worldMatrix) noexcept
+static std::array<float, 12> PackInstanceTransform(const DirectX::XMFLOAT4X4& objectToWorldMatrix) noexcept
 {
 	std::array<float, 12> instanceTransform = {
-		worldMatrix._11,
-		worldMatrix._21,
-		worldMatrix._31,
-		worldMatrix._41,
-		worldMatrix._12,
-		worldMatrix._22,
-		worldMatrix._32,
-		worldMatrix._42,
-		worldMatrix._13,
-		worldMatrix._23,
-		worldMatrix._33,
-		worldMatrix._43};
+		objectToWorldMatrix._11,
+		objectToWorldMatrix._21,
+		objectToWorldMatrix._31,
+		objectToWorldMatrix._41,
+		objectToWorldMatrix._12,
+		objectToWorldMatrix._22,
+		objectToWorldMatrix._32,
+		objectToWorldMatrix._42,
+		objectToWorldMatrix._13,
+		objectToWorldMatrix._23,
+		objectToWorldMatrix._33,
+		objectToWorldMatrix._43};
 	return instanceTransform;
 }
 
@@ -169,7 +169,7 @@ std::vector<RhiRayTracingInstanceDesc> RayTracingScene::CollectInstances(RhiComm
 		const RayTracingMaterialHitGroup hitGroup = material.AlphaMode == AlphaMode::Mask ? RayTracingMaterialHitGroup::AlphaTested : RayTracingMaterialHitGroup::Opaque;
 		const RhiRayTracingInstanceFlags flags = ResolveInstanceFlags(material);
 		instances.push_back(
-			{.Transform = PackInstanceTransform(instance.WorldMatrix),
+			{.Transform = PackInstanceTransform(instance.ObjectToWorldMatrix),
 				.InstanceID = slot,
 				.InstanceMask = ResolveInstanceMask(material),
 				.InstanceContributionToHitGroupIndex = static_cast<std::uint32_t>(hitGroup),

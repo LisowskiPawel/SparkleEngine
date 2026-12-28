@@ -87,8 +87,8 @@ static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& me
 
 		const auto& sceneMaterials = scene.GetMaterials();
 		const std::uint32_t materialSlot = ResolveMaterialSlot(primitive.Static.Material, sceneMaterials);
-		const DirectX::XMMATRIX localToWorld = DirectX::XMLoadFloat4x4(&primitive.Dynamic.WorldMatrix);
-		const auto determinant = DirectX::XMMatrixDeterminant(localToWorld);
+		const DirectX::XMMATRIX objectToWorld = DirectX::XMLoadFloat4x4(&primitive.Dynamic.ObjectToWorldMatrix);
+		const auto determinant = DirectX::XMMatrixDeterminant(objectToWorld);
 		const float volumeScale = DirectX::XMVectorGetX(determinant);
 		instances.push_back(
 			{.Object = primitive.Object,
@@ -96,8 +96,8 @@ static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& me
 				.MeshKind = primitive.Static.MeshKind,
 				.MaterialSlot = materialSlot,
 				.SkeletonAssetId = primitive.Static.SkeletonAssetId,
-				.WorldMatrix = primitive.Dynamic.WorldMatrix,
-				.PreviousWorldMatrix = primitive.RenderedWorldMatrix.value_or(primitive.Dynamic.WorldMatrix),
+				.ObjectToWorldMatrix = primitive.Dynamic.ObjectToWorldMatrix,
+				.PreviousObjectToWorldMatrix = primitive.RenderedObjectToWorldMatrix.value_or(primitive.Dynamic.ObjectToWorldMatrix),
 				.LocalBoundsMin = mesh->GetLocalBounds().Min,
 				.LocalBoundsMax = mesh->GetLocalBounds().Max,
 				.bMirrored = volumeScale < 0.0f});

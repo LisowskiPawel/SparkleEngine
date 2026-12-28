@@ -4,10 +4,10 @@
 
 cbuffer ViewCamera
 {
-	row_major float4x4 ViewMTX;
-	row_major float4x4 ProjectionMTX;
-	row_major float4x4 ViewProjMTX;
-	row_major float4x4 InvViewMTX;
+	row_major float4x4 WorldToViewMatrix;
+	row_major float4x4 ViewToClipMatrix;
+	row_major float4x4 WorldToClipMatrix;
+	row_major float4x4 ViewToWorldMatrix;
 
 	float NearZ;
 	float FarZ;

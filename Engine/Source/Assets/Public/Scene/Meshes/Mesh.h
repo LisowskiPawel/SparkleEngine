@@ -15,11 +15,11 @@ enum class SceneMeshKind : std::uint32_t
 
 struct VertexData
 {
-	DirectX::XMFLOAT3 Position = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT3 ObjectPosition = {0.0f, 0.0f, 0.0f};
 	DirectX::XMFLOAT2 Uv = {0.0f, 0.0f};
 	DirectX::XMFLOAT4 Color = {1.0f, 1.0f, 1.0f, 1.0f};
-	DirectX::XMFLOAT3 Normal = {0.0f, 1.0f, 0.0f};
-	DirectX::XMFLOAT4 Tangent = {1.0f, 0.0f, 0.0f, 1.0f};
+	DirectX::XMFLOAT3 ObjectVertexNormal = {0.0f, 1.0f, 0.0f};
+	DirectX::XMFLOAT4 ObjectTangent = {1.0f, 0.0f, 0.0f, 1.0f};
 };
 
 struct VertexSkinInfluence

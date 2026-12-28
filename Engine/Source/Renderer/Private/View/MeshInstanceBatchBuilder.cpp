@@ -62,8 +62,8 @@ static float MeasureViewDepth(const MeshInstance& instance, const DirectX::XMFLO
 	const DirectX::XMVECTOR localMax = DirectX::XMLoadFloat3(&instance.LocalBoundsMax);
 	const auto sum = DirectX::XMVectorAdd(localMin, localMax);
 	const DirectX::XMVECTOR localCenter = DirectX::XMVectorScale(sum, 0.5f);
-	const DirectX::XMMATRIX localToWorld = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
-	const DirectX::XMVECTOR worldCenter = DirectX::XMVector3Transform(localCenter, localToWorld);
+	const DirectX::XMMATRIX objectToWorld = DirectX::XMLoadFloat4x4(&instance.ObjectToWorldMatrix);
+	const DirectX::XMVECTOR worldCenter = DirectX::XMVector3Transform(localCenter, objectToWorld);
 	const DirectX::XMMATRIX view = DirectX::XMLoadFloat4x4(&worldToView);
 	const DirectX::XMVECTOR viewCenter = DirectX::XMVector3Transform(worldCenter, view);
 	const float measureViewDepth = DirectX::XMVectorGetZ(viewCenter);
@@ -80,7 +80,7 @@ void MeshInstanceBatchBuilder::BuildBlendedBatches(std::span<const MeshInstance>
 		const bool bIsBlended = m_relevance[index] == MeshInstanceViewRelevance::Blended;
 		if (bIsBlended)
 		{
-			const auto viewDepth = MeasureViewDepth(instances[index], view.CameraUniform.ViewMTX);
+			const auto viewDepth = MeasureViewDepth(instances[index], view.CameraUniform.WorldToViewMatrix);
 			depthOrder.emplace_back(viewDepth, index);
 		}
 	}
@@ -99,7 +99,7 @@ void MeshInstanceBatchBuilder::BuildBlendedBatches(std::span<const MeshInstance>
 void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& view)
 {
 	const std::span<const MeshInstance> instances = scene.MeshInstances;
-	EvaluateMeshInstanceVisibility(m_tasks, view.CameraUniform.ViewProjMTX, scene, m_relevance);
+	EvaluateMeshInstanceVisibility(m_tasks, view.CameraUniform.WorldToClipMatrix, scene, m_relevance);
 
 	m_opaqueInstances.clear();
 	for (std::size_t index = 0; index < instances.size(); ++index)

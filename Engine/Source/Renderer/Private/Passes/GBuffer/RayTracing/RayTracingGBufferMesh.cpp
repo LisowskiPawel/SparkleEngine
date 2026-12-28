@@ -12,7 +12,7 @@
 #include "Scene/Materials/MaterialEmissionSettings.h"
 #include "Scene/RayTracing/RayTracingScene.h"
 #include "ShaderData/RayTracingMaterialPayload.h"
-#include "Shaders/Material/MaterialTextureTableCapacity.hlsli"
+#include "View/ViewShaderParameters.h"
 
 class RayTracingGBufferRGS final : public GlobalShader<RayTracingGBufferRGS>
 {
@@ -27,20 +27,10 @@ public:
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferDeviceZ)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferMotionVector)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferInstanceIdentity)
-		SHADER_PARAMETER_ACCELERATION_STRUCTURE(SceneTlas)
-		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
-		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
-		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
-		SHADER_PARAMETER_BUFFER_SRV(VertexData, RayTracingHitVertices)
-		SHADER_PARAMETER_BUFFER_SRV(uint32_t, RayTracingHitIndices)
-		SHADER_PARAMETER_BUFFER_SRV(RayTracingHitInstance, RayTracingHitInstances)
+		SHADER_PARAMETER_STRUCT_INCLUDE(ViewShaderParameters, Camera)
+		SHADER_PARAMETER_STRUCT_INCLUDE(RayTracingSceneParameters, Tracing)
 		SHADER_PARAMETER(std::uint32_t, EmissiveEnabled)
-		SHADER_PARAMETER_BUFFER_SRV(MaterialShaderData, SceneMaterials)
-		SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
-		SHADER_PARAMETER_BUFFER_SRV(VertexSkinInfluenceData, SkinInfluences)
-		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
 		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, PreviousJointMatrices)
-		SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
 	END_SHADER_PARAMETER_STRUCT()
 
 	static constexpr ShaderFeatureFlags kShaderFeatures = kSceneTracingShaderFeatures;
@@ -70,22 +60,10 @@ static void BindRayTracingGBufferParameters(FrameGraph& graph, RayTracingGBuffer
 	parameters.GBufferMotionVector = gbuffer.MotionVector;
 	parameters.GBufferInstanceIdentity = gbuffer.InstanceIdentity;
 
-	parameters.View = frame.View.Uniform;
-	parameters.ViewCamera = frame.View.CameraUniform;
-	parameters.ViewTemporal = frame.View.TemporalUniform;
+	parameters.Camera = BuildViewShaderParameters(frame.View);
 
-	const auto& buffers = frame.Scene.GpuBuffers;
-	const auto hits = RegisterRayTracingHitBuffers(graph, buffers.RayTracing);
-	parameters.SceneTlas = RegisterSceneTlas(graph, frame);
-	parameters.RayTracingHitVertices = hits.Vertices;
-	parameters.RayTracingHitIndices = hits.Indices;
-	parameters.RayTracingHitInstances = hits.Instances;
-	parameters.SkinInfluences = hits.SkinInfluences;
-	parameters.MeshInstances = graph.RegisterExternalBuffer(buffers.Geometry.MeshInstances, "MeshInstances");
-	parameters.JointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.JointMatrices, "JointMatrices");
-	parameters.SceneMaterials = graph.RegisterExternalBuffer(buffers.Materials, "SceneMaterials");
-	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
-	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
+	BindRayTracingScene(graph, parameters.Tracing, frame);
+	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 }
 

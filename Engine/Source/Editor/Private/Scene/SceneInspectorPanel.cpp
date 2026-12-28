@@ -144,7 +144,7 @@ static bool EditExtent(float& attenuationRange, float& sourceRadius)
 static bool EditDirectional(DirectionalLightDesc& light, bool& bCastShadow)
 {
 	bool bChanged = ImGui::DragFloat("Illuminance (lux)", &light.Illuminance, 100.0f);
-	bChanged |= EditDirection("Direction", light.Direction);
+	bChanged |= EditDirection("Direction", light.WorldDirection);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
 	bChanged |= EditAngle("Angular Size (deg)", light.AngularSizeRadians, "%.3f");
 	return bChanged;
@@ -167,7 +167,7 @@ static bool EditSpot(SpotLightDesc& light)
 	const auto candelaPerUnit = GetCandelaPerUnit(light);
 	light.Intensity = RescaleIntensity(light.Intensity, previousCandelaPerUnit, candelaPerUnit);
 	bChanged |= EditExtent(light.AttenuationRange, light.SourceRadius);
-	bChanged |= EditDirection("Direction", light.Direction);
+	bChanged |= EditDirection("Direction", light.WorldDirection);
 	bChanged |= EditAngle("Inner Angle (deg)", light.InnerAngleRadians, "%.2f");
 	bChanged |= EditAngle("Outer Angle (deg)", light.OuterAngleRadians, "%.2f");
 	return bChanged;
@@ -179,8 +179,8 @@ static bool EditRect(RectLightDesc& light, bool& bCastShadow)
 	bool bChanged = EditIntensity(light.Intensity, light.Unit);
 	const auto candelaPerUnit = GetCandelaPerUnit(light);
 	light.Intensity = RescaleIntensity(light.Intensity, previousCandelaPerUnit, candelaPerUnit);
-	bChanged |= EditDirection("Direction", light.Direction);
-	bChanged |= EditDirection("Tangent", light.Tangent);
+	bChanged |= EditDirection("Direction", light.WorldDirection);
+	bChanged |= EditDirection("Tangent", light.WorldTangent);
 	bChanged |= ImGui::DragFloat("Width (m)", &light.Width, 0.05f);
 	bChanged |= ImGui::DragFloat("Height (m)", &light.Height, 0.05f);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
@@ -240,7 +240,7 @@ static void DrawLightProperties(const SceneLightDesc& current, EntityId entity, 
 	const bool bShowTransform = directional && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen);
 	if (bShowTransform)
 	{
-		bChanged |= EditRotation(directional->Direction);
+		bChanged |= EditRotation(directional->WorldDirection);
 	}
 
 	const bool bShowLight = current.GetKind() != SceneLightKind::Unknown && ImGui::CollapsingHeader(kindLabel, ImGuiTreeNodeFlags_DefaultOpen);

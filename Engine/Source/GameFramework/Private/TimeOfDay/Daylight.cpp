@@ -76,7 +76,7 @@ static DirectX::XMFLOAT3 ComputeTransmittedColor(float elevation) noexcept
 	return transmittedColor;
 }
 
-static DirectX::XMFLOAT3 GetLightDirection(const SkyPosition& position) noexcept
+static DirectX::XMFLOAT3 GetWorldLightDirection(const SkyPosition& position) noexcept
 {
 	const float horizontal = std::cos(position.ElevationRadians);
 	DirectX::XMFLOAT3 lightDirection = {-std::cos(position.AzimuthRadians) * horizontal, -std::sin(position.ElevationRadians), -std::sin(position.AzimuthRadians) * horizontal};
@@ -99,7 +99,7 @@ Daylight ComputeDaylight(float solarHour) noexcept
 	Daylight daylight = {
 		.SunAzimuthRadians = sun.AzimuthRadians,
 		.SkyIlluminance = daySky + nightSky,
-		.LightDirection = GetLightDirection(light),
+		.WorldLightDirection = GetWorldLightDirection(light),
 		.LightIlluminance = std::max(sunlight, moonlight),
 		.LightColor = ComputeTransmittedColor(light.ElevationRadians)};
 	return daylight;

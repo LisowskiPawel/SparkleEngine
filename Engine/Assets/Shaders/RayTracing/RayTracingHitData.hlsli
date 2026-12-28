@@ -8,11 +8,11 @@
 // Matches the byte layout of VertexData used by cooked meshes and raster input.
 struct RayTracingHitVertex
 {
-	float3 Position;
-	float2 TexCoord0;
+	float3 ObjectPosition;
+	float2 Uv;
 	float4 Color;
-	float3 Normal;
-	float4 Tangent;
+	float3 ObjectVertexNormal;
+	float4 ObjectTangent;
 };
 
 struct RayTracingHitInstance
@@ -31,7 +31,7 @@ struct RayTracingHitTriangle
 	float3 BarycentricWeights;
 	uint3 VertexIndices;
 	RayTracingHitVertex Vertices[3];
-	float2 TexCoord0;
+	float2 Uv;
 	float4 Color;
 };
 
@@ -41,7 +41,7 @@ RayTracingHitTriangle LoadRayTracingHitTriangle(uint instanceId, uint primitiveI
 	const RayTracingHitInstance instance = RayTracingHitInstances[instanceId];
 	hitTriangle.Material = SceneMaterials[MeshInstances[instanceId].MaterialSlot];
 	hitTriangle.BarycentricWeights = float3(1.0f - barycentrics.x - barycentrics.y, barycentrics);
-	hitTriangle.TexCoord0 = 0.0f.xx;
+	hitTriangle.Uv = 0.0f.xx;
 	hitTriangle.Color = 0.0f.xxxx;
 
 	[unroll]
@@ -51,7 +51,7 @@ RayTracingHitTriangle LoadRayTracingHitTriangle(uint instanceId, uint primitiveI
 		const RayTracingHitVertex vertex = RayTracingHitVertices[vertexIndex];
 		hitTriangle.VertexIndices[corner] = vertexIndex;
 		hitTriangle.Vertices[corner] = vertex;
-		hitTriangle.TexCoord0 += vertex.TexCoord0 * hitTriangle.BarycentricWeights[corner];
+		hitTriangle.Uv += vertex.Uv * hitTriangle.BarycentricWeights[corner];
 		hitTriangle.Color += vertex.Color * hitTriangle.BarycentricWeights[corner];
 	}
 

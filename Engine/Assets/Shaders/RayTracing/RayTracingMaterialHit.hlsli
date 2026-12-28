@@ -8,9 +8,9 @@
 
 struct RayTracingHitSurfaceData
 {
-	float3 PositionWorld;
-	float3 PreviousPositionWorld;
-	float PositionError;
+	float3 WorldPosition;
+	float3 PreviousWorldPosition;
+	float WorldPositionError;
 	SurfaceFrame Frame;
 	MaterialSurfaceSample Surface;
 	uint GpuSceneSlot;
@@ -21,25 +21,23 @@ RayTracingHitSurfaceData ReconstructRayTracingHitSurface(RayTracingTraceResult t
 	const RayTracingHitTriangle hitTriangle = LoadRayTracingHitTriangle(trace.InstanceId, trace.PrimitiveIndex, trace.Barycentrics);
 	const MeshInstanceData mesh = MeshInstances[trace.InstanceId];
 	const RayTracingEvaluatedTriangle evaluatedTriangle = EvaluateRayTracingTriangle(hitTriangle, mesh, JointMatrices);
-	const float3 positionObject = InterpolateRayTracingPosition(evaluatedTriangle, hitTriangle.BarycentricWeights);
-
-	const float3 normalObject = cross(evaluatedTriangle.V1.Position - evaluatedTriangle.V0.Position, evaluatedTriangle.V2.Position - evaluatedTriangle.V0.Position);
-	const float3 outwardGeometricNormal = RayEndpoints::TransformGeometricNormal(normalObject, mesh);
-	const float faceSign = trace.FrontFace != 0u ? 1.0f : -1.0f;
+	const float3 objectPosition = InterpolateObjectPosition(evaluatedTriangle, hitTriangle.BarycentricWeights);
 
 	RayTracingHitSurfaceData surface = (RayTracingHitSurfaceData) 0;
-	surface.Surface = SampleRayTracingMaterial(hitTriangle, EmissiveEnabled != 0u);
-	surface.Frame = EvaluateRayTracingFrame(hitTriangle, evaluatedTriangle, mesh, outwardGeometricNormal, surface.Surface.NormalTangent, faceSign);
+	surface.WorldPosition = RayEndpoints::TransformObjectToWorldPosition(objectPosition, mesh.ObjectToWorldMatrix);
+	float3 outwardWorldTriangleNormal;
+	RayEndpoints::EvaluateTrianglePlane(evaluatedTriangle, mesh, objectPosition, surface.WorldPosition, outwardWorldTriangleNormal, surface.WorldPositionError);
 
-	surface.PositionWorld = RayEndpoints::TransformPosition(positionObject, mesh.WorldMatrix);
-	surface.PositionError = RayEndpoints::SurfaceErrorBound(evaluatedTriangle, mesh, positionObject, surface.PositionWorld, normalObject);
+	surface.Surface = SampleRayTracingMaterial(hitTriangle, EmissiveEnabled != 0u);
+	const float faceSign = trace.FrontFace != 0u ? 1.0f : -1.0f;
+	surface.Frame = EvaluateRayTracingFrame(evaluatedTriangle, hitTriangle.BarycentricWeights, mesh, outwardWorldTriangleNormal, surface.Surface.TangentPixelNormal, faceSign);
 	surface.GpuSceneSlot = mesh.GpuSceneSlot;
 
 	if (bEvaluatePreviousPosition)
 	{
 		const RayTracingEvaluatedTriangle previousTriangle = EvaluateRayTracingTriangle(hitTriangle, mesh, PreviousJointMatrices);
-		const float3 previousPositionObject = InterpolateRayTracingPosition(previousTriangle, hitTriangle.BarycentricWeights);
-		surface.PreviousPositionWorld = RayEndpoints::TransformPosition(previousPositionObject, mesh.PreviousWorldMatrix);
+		const float3 previousObjectPosition = InterpolateObjectPosition(previousTriangle, hitTriangle.BarycentricWeights);
+		surface.PreviousWorldPosition = RayEndpoints::TransformObjectToWorldPosition(previousObjectPosition, mesh.PreviousObjectToWorldMatrix);
 	}
 
 	return surface;

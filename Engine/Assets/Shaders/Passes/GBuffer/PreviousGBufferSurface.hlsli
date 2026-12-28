@@ -23,20 +23,21 @@ GBufferSurface LoadPreviousGBufferSurface(uint2 pixelCoord)
 		return previousGBufferSurface;
 	}
 
-	const float4 normalRoughness = PreviousGBufferWorldPixelNormal.Load(pixel);
-	const float4 encodedNormals = PreviousGBufferWorldVertexNormal.Load(pixel);
-	const float4 materialSample = PreviousGBufferMaterial.Load(pixel);
-	const float4 baseColor = PreviousGBufferBaseColor.Load(pixel);
-	const float4 subsurface = PreviousGBufferSubsurface.Load(pixel);
-	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
-
 	// The view transform is rigid, so its transposed rotation undoes it.
 	const float3x3 viewToWorldRotation = transpose((float3x3) PreviousWorldToViewMatrix);
-	const float3 worldOriginView = PreviousWorldToViewMatrix[3].xyz;
-	const float3 positionView = PixelToViewPosition(pixelCoord, sceneDepth, PreviousJitterNdc, PreviousViewToClipMatrix);
-	const float3 rayOriginView = PixelToViewPosition(pixelCoord, 0.0f, PreviousJitterNdc, PreviousViewToClipMatrix);
-	const float3 positionWorld = mul(positionView - worldOriginView, viewToWorldRotation);
-	const float3 rayOriginWorld = mul(rayOriginView - worldOriginView, viewToWorldRotation);
-	const GBufferSurface resolvedPreviousGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, encodedNormals, positionWorld, rayOriginWorld);
-	return resolvedPreviousGBufferSurface;
+	const float3 viewSpaceWorldOrigin = PreviousWorldToViewMatrix[3].xyz;
+	const float3 viewPosition = PixelToViewPosition(pixelCoord, sceneDepth, PreviousNdcJitter, PreviousViewToClipMatrix);
+	const float3 viewRayOrigin = PixelToViewPosition(pixelCoord, 0.0f, PreviousNdcJitter, PreviousViewToClipMatrix);
+	const float3 worldPosition = mul(viewPosition - viewSpaceWorldOrigin, viewToWorldRotation);
+	const float3 worldRayOrigin = mul(viewRayOrigin - viewSpaceWorldOrigin, viewToWorldRotation);
+
+	return LoadSurfaceAt(
+		pixelCoord,
+		worldPosition,
+		worldRayOrigin,
+		PreviousGBufferBaseColor,
+		PreviousGBufferWorldPixelNormal,
+		PreviousGBufferWorldVertexNormal,
+		PreviousGBufferMaterial,
+		PreviousGBufferSubsurface);
 }

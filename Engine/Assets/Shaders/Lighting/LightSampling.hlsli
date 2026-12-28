@@ -16,7 +16,7 @@ namespace LightSampling
 	struct DirectLightSample
 	{
 		bool bValid;
-		float3 DirectionWorld;
+		float3 WorldDirection;
 		float Distance;
 		// Radiance for an area sample; irradiance on a surface facing the light for a punctual one, whose PdfW is one.
 		float3 IncidentRadiance;
@@ -35,17 +35,17 @@ namespace LightSampling
 	// Converts the area density of a point on a one-sided emitter to solid angle at the surface, dw = dA cos / d^2
 	// (PBRT-v4 4.2.3). The floor on that density drops points closer than about a centimetre times the square root
 	// of the emitter area, where the estimate would be unbounded: a declared bias.
-	DirectLightSample AreaDirectLightSample(float3 positionWorld, float3 samplePositionWorld, float3 emitterNormalWorld, float3 emittedRadiance, float pdfA, uint castShadow)
+	DirectLightSample AreaDirectLightSample(float3 worldPosition, float3 worldSamplePosition, float3 worldEmitterNormal, float3 emittedRadiance, float pdfA, uint castShadow)
 	{
-		const float3 surfaceToLight = samplePositionWorld - positionWorld;
+		const float3 surfaceToLight = worldSamplePosition - worldPosition;
 		const float distanceToLight = length(surfaceToLight);
-		const float3 directionWorld = surfaceToLight / max(distanceToLight, 1.0e-4f);
+		const float3 worldDirection = surfaceToLight / max(distanceToLight, 1.0e-4f);
 
-		const float cosLight = -dot(emitterNormalWorld, directionWorld);
+		const float cosLight = -dot(worldEmitterNormal, worldDirection);
 		const float pdfW = pdfA * distanceToLight * distanceToLight / max(cosLight, 1.0e-4f);
 		const bool bFacingSurface = cosLight > 1.0e-4f && pdfW > 1.0e-4f;
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const DirectLightSample sample = {bFacingSurface && bEmitting, directionWorld, distanceToLight, emittedRadiance, pdfW, false, castShadow != 0u};
+		const DirectLightSample sample = {bFacingSurface && bEmitting, worldDirection, distanceToLight, emittedRadiance, pdfW, false, castShadow != 0u};
 		return sample;
 	}
 
