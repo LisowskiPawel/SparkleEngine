@@ -2,7 +2,7 @@
 
 #include "PCH.h"
 
-#include "Core/Public/Console/CVar.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogCoreConsole, "Core.Console");
 

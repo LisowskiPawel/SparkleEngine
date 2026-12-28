@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVarControl.h"
+#include "Core/Public/Console/ConsoleVariableControl.h"
 
 #include <span>
 
@@ -19,6 +19,6 @@ bool ReadConsoleVariableBool(const char* name);
 int ReadConsoleVariableInt(const char* name);
 float ReadConsoleVariableFloat(const char* name);
 
-void DrawConsoleVariableCheckbox(const char* label, const char* name, CVarControlRequest& edits);
-void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, CVarControlRequest& edits);
-void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, CVarControlRequest& edits);
+void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVariableControlRequest& edits);
+void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits);
+void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, ConsoleVariableControlRequest& edits);

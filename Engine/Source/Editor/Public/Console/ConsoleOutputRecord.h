@@ -10,8 +10,6 @@ struct ConsoleOutputRecord final
 	bool bError = false;
 	std::string Text;
 
-	bool IsError() const noexcept { return bError; }
-
 	static ConsoleOutputRecord Success(std::string text = {}) { return {false, std::move(text)}; }
 
 	static ConsoleOutputRecord Error(std::string text) { return {true, std::move(text)}; }

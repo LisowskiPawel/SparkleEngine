@@ -1,18 +1,21 @@
+// The reusable command lists of every frame in flight, from the lease of a recording to the retirement of its submission.
+
 #include "Commands/CommandRecordingContext.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <algorithm>
-#include <cassert>
 #include <format>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_commandRecordingLogger, "RHI.Commands");
 
-CommandRecordingSlot::CommandRecordingSlot(std::size_t ordinal) noexcept :
+CommandRecordingSlot::CommandRecordingSlot(std::size_t ordinal, GpuMemoryAllocator& memoryAllocator, std::uint64_t constantBufferAlignment) :
 	m_frameSlot(static_cast<std::uint32_t>(ordinal / CommandRecordingContext::SlotsPerFrame)),
-	m_contextIndex(static_cast<std::uint32_t>(ordinal % CommandRecordingContext::SlotsPerFrameQueue)),
-	m_queueType(static_cast<RhiQueueType>(ordinal % CommandRecordingContext::SlotsPerFrame / CommandRecordingContext::SlotsPerFrameQueue))
+	m_contextIndex(static_cast<std::uint32_t>(ordinal % RhiRecordingLeasesPerFrameQueue)),
+	m_queueType(static_cast<RhiQueueType>(ordinal % CommandRecordingContext::SlotsPerFrame / RhiRecordingLeasesPerFrameQueue)),
+	m_uploads(memoryAllocator, constantBufferAlignment, Strings::ToWide(MakeDebugName("Recording Upload")))
 {
 }
 
@@ -20,7 +23,7 @@ CommandRecordingSlot::~CommandRecordingSlot() noexcept = default;
 
 RhiCommandList& CommandRecordingSlot::BeginRecording() noexcept
 {
-	if (m_status != Status::Recording)
+	if (m_status != CommandRecordingStatus::Recording)
 	{
 		Fail("begin outside its recording lease");
 	}
@@ -40,13 +43,13 @@ RhiCommandList& CommandRecordingSlot::BeginRecording() noexcept
 
 void CommandRecordingSlot::Close() noexcept
 {
-	if (m_status == Status::Closed)
+	if (m_status == CommandRecordingStatus::Closed)
 	{
 		return;
 	}
-	(void) BeginRecording();
+	BeginRecording();
 	CloseNative();
-	m_status = Status::Closed;
+	m_status = CommandRecordingStatus::Closed;
 }
 
 void CommandRecordingSlot::Release() noexcept
@@ -65,10 +68,11 @@ void CommandRecordingSlot::Reset() noexcept
 	{
 		m_commandList->ResetTrackedResources();
 		m_commandList->ResetBoundState();
+		m_uploads.Reset();
 		ResetNative();
 	}
 	m_recordingThread = {};
-	m_status = Status::Available;
+	m_status = CommandRecordingStatus::Available;
 }
 
 std::string CommandRecordingSlot::MakeDebugName(std::string_view object) const
@@ -81,13 +85,21 @@ std::string CommandRecordingSlot::MakeDebugName(std::string_view object) const
 	Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, std::format("{} cannot {}.", MakeDebugName("Command List"), operation));
 }
 
-CommandRecordingContext::CommandRecordingContext(std::uint32_t maximumFramesInFlight) :
+CommandRecordingContext::CommandRecordingContext(const CommandQueues& queues, std::uint32_t maximumFramesInFlight) :
+	m_queues(queues),
 	m_frameRetirements(maximumFramesInFlight)
 {
 	m_slots.reserve(maximumFramesInFlight * SlotsPerFrame);
 }
 
-CommandRecordingContext::~CommandRecordingContext() noexcept = default;
+CommandRecordingContext::~CommandRecordingContext() noexcept
+{
+	m_owner.AssertAccess();
+	for (RhiSubmissionState& frame : m_frameRetirements)
+	{
+		WaitForFrame(frame);
+	}
+}
 
 void CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 {
@@ -96,11 +108,11 @@ void CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 	WaitForFrame(m_frameRetirements[frameSlot]);
 	for (const auto& slot : std::span(m_slots).subspan(frameSlot * SlotsPerFrame, SlotsPerFrame))
 	{
-		if (slot->m_status == CommandRecordingSlot::Status::Submitted)
+		if (slot->m_status == CommandRecordingStatus::Submitted)
 		{
 			slot->Reset();
 		}
-		else if (slot->m_status != CommandRecordingSlot::Status::Available)
+		else if (slot->m_status != CommandRecordingStatus::Available)
 		{
 			slot->Fail("begin a frame while its recording lease is active");
 		}
@@ -110,25 +122,25 @@ void CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 RhiCommandRecordingLease CommandRecordingContext::Acquire(RhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept
 {
 	m_owner.AssertAccess();
-	const auto offset = frameIndex % m_frameRetirements.size() * SlotsPerFrame + RhiQueueTypeToIndex(queueType) * SlotsPerFrameQueue;
-	const auto slots = std::span(m_slots).subspan(offset, SlotsPerFrameQueue);
-	const auto available = std::ranges::find_if(slots, [](const auto& slot) { return slot->m_status == CommandRecordingSlot::Status::Available; });
+	const auto offset = frameIndex % m_frameRetirements.size() * SlotsPerFrame + RhiQueueTypeToIndex(queueType) * RhiRecordingLeasesPerFrameQueue;
+	const auto slots = std::span(m_slots).subspan(offset, RhiRecordingLeasesPerFrameQueue);
+	const auto available = std::ranges::find_if(slots, [](const auto& slot) { return slot->m_status == CommandRecordingStatus::Available; });
 	if (available == slots.end())
 	{
 		slots.back()->Fail("be acquired because every recording context is in use");
 	}
 
 	CommandRecordingSlot& slot = **available;
-	slot.m_status = CommandRecordingSlot::Status::Recording;
+	slot.m_status = CommandRecordingStatus::Recording;
 	slot.m_commandList->m_recordingOwner = owner;
 	return RhiCommandRecordingLease(slot);
 }
 
-std::optional<RhiQueueType> CommandRecordingContext::AdmitBatch(std::span<const RhiCommandRecordingLease> leases) const noexcept
+bool CommandRecordingContext::CanSubmit(std::span<const RhiCommandRecordingLease> leases) const noexcept
 {
-	if (leases.empty() || leases.size() > SlotsPerFrameQueue)
+	if (leases.empty() || leases.size() > RhiRecordingLeasesPerFrameQueue)
 	{
-		return std::nullopt;
+		return false;
 	}
 
 	const auto* const first = leases.front().m_slot;
@@ -137,51 +149,51 @@ std::optional<RhiQueueType> CommandRecordingContext::AdmitBatch(std::span<const 
 		const bool bOwned = std::ranges::any_of(m_slots, [&lease](const auto& slot) { return slot.get() == lease.m_slot; });
 		return bOwned && lease.m_slot->m_queueType == first->m_queueType;
 	};
-	return std::ranges::all_of(leases, matches) ? std::optional{first->m_queueType} : std::nullopt;
+	return std::ranges::all_of(leases, matches);
 }
 
-CommandRecordingContext::SlotBatch CommandRecordingContext::CloseBatch(std::span<RhiCommandRecordingLease> leases) noexcept
+RhiSubmissionToken CommandRecordingContext::Submit(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
 {
 	m_owner.AssertAccess();
-	SlotBatch slots{};
+	RequireSubmitted(waits);
+	const RhiQueueType queueType = leases.front().GetQueueType();
+	std::array<NativeGraphicsCommandListHandle, RhiRecordingLeasesPerFrameQueue> commandLists{};
 	for (std::size_t index = 0; index < leases.size(); ++index)
 	{
 		leases[index].Close();
-		slots[index] = std::exchange(leases[index].m_slot, nullptr);
+		commandLists[index] = leases[index].m_slot->m_commandList->GetNativeHandle();
 	}
-	return slots;
+
+	const auto closedLists = std::span(commandLists).first(leases.size());
+	const RhiSubmissionToken token = m_queues[RhiQueueTypeToIndex(queueType)]->Submit(closedLists, waits);
+	for (RhiCommandRecordingLease& lease : leases)
+	{
+		CommandRecordingSlot& slot = *std::exchange(lease.m_slot, nullptr);
+		slot.m_commandList->ResolveTrackedResources(token);
+		slot.m_status = CommandRecordingStatus::Submitted;
+		m_frameRetirements[slot.m_frameSlot].MarkUsed(token);
+	}
+	return token;
 }
 
-void CommandRecordingContext::CompleteBatch(std::span<CommandRecordingSlot* const> slots, RhiSubmissionToken token) noexcept
+void CommandRecordingContext::RequireSubmitted(const RhiSubmissionState& waits) const noexcept
 {
-	for (CommandRecordingSlot* const slot : slots)
+	for (const CommandQueue* const producer : m_queues)
 	{
-		assert(!token.IsValid() || token.Queue == slot->m_queueType);
-		slot->m_commandList->ResolveTrackedResources(token);
-		slot->m_status = CommandRecordingSlot::Status::Submitted;
-		m_frameRetirements[slot->m_frameSlot].MarkUsed(token);
+		const RhiSubmissionToken token = waits.GetToken(producer->GetQueueType());
+		if (token.IsValid() && !producer->HasSubmitted(token.Value))
+		{
+			Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, "A submission waits for a queue value that was never submitted.");
+		}
 	}
 }
 
 void CommandRecordingContext::WaitForFrame(RhiSubmissionState& frame) noexcept
 {
-	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
+	for (CommandQueue* const queue : m_queues)
 	{
-		const RhiSubmissionToken token = frame.GetToken(static_cast<RhiQueueType>(queueIndex));
-		if (token.IsValid())
-		{
-			WaitForSubmission(token);
-		}
+		const RhiSubmissionToken token = frame.GetToken(queue->GetQueueType());
+		queue->WaitForSubmission(token.Value);
 	}
 	frame.Clear();
-}
-
-void CommandRecordingContext::DestroySlots() noexcept
-{
-	m_owner.AssertAccess();
-	for (RhiSubmissionState& frame : m_frameRetirements)
-	{
-		WaitForFrame(frame);
-	}
-	m_slots.clear();
 }

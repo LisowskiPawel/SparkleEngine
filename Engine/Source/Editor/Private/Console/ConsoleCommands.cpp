@@ -25,16 +25,16 @@ static std::pair<std::string_view, std::string_view> SplitFirstToken(std::string
 	return {token, Strings::TrimAsciiWhitespace(text.substr(token.size()))};
 }
 
-static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions, CVarControlRequest request)
+static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions, ConsoleVariableControlRequest request)
 {
-	CVarControlResult result = actions.Variables(std::move(request));
+	ConsoleVariableControlResult result = actions.Variables(std::move(request));
 	if (!result.Error.empty())
 	{
 		return ConsoleOutputRecord::Error(std::move(result.Error));
 	}
 
 	std::string text;
-	for (const CVarControlValue& value : result.Values)
+	for (const ConsoleVariableControlValue& value : result.Values)
 	{
 		const std::string_view separator = value.Description.empty() ? "" : " - ";
 		text += std::format("{} = {} ({}){}{}\n", value.Name, value.Value, value.Type, separator, value.Description);
@@ -44,7 +44,7 @@ static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions
 
 static std::optional<ConsoleOutputRecord> ListVariables(const ConsoleCommandActions& actions, std::string_view filter)
 {
-	return ExecuteVariables(actions, {.Operation = CVarControlOperation::List, .Filter = Strings::UnquoteCopy(filter)});
+	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::List, .Filter = Strings::UnquoteCopy(filter)});
 }
 
 static std::optional<ConsoleOutputRecord> GetVariable(const ConsoleCommandActions& actions, std::string_view name)
@@ -53,7 +53,7 @@ static std::optional<ConsoleOutputRecord> GetVariable(const ConsoleCommandAction
 	{
 		return std::nullopt;
 	}
-	return ExecuteVariables(actions, {.Operation = CVarControlOperation::Query, .Entries = {{Strings::UnquoteCopy(name), {}}}});
+	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Query, .Entries = {{Strings::UnquoteCopy(name), {}}}});
 }
 
 static std::optional<ConsoleOutputRecord> SetVariable(const ConsoleCommandActions& actions, std::string_view argument)
@@ -63,7 +63,7 @@ static std::optional<ConsoleOutputRecord> SetVariable(const ConsoleCommandAction
 	{
 		return std::nullopt;
 	}
-	return ExecuteVariables(actions, {.Operation = CVarControlOperation::Set, .Entries = {{Strings::UnquoteCopy(name), Strings::UnquoteCopy(value)}}});
+	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Set, .Entries = {{Strings::UnquoteCopy(name), Strings::UnquoteCopy(value)}}});
 }
 
 static std::optional<ConsoleOutputRecord> CompileShaders(const ConsoleCommandActions& actions, std::string_view option)
@@ -85,8 +85,7 @@ static constexpr ConsoleCommand commands[] = {
 	{"GetCVar", "GetCVar <name>", "Read a console variable.", GetVariable},
 	{"SetCVar", "SetCVar <name> <value>", "Set a console variable.", SetVariable},
 	{"CompileShaders", "CompileShaders [symbols]", "Recompile and reload. Symbols exports private debug data.", CompileShaders},
-	{"ReloadShaders", "ReloadShaders", "Reload cooked shaders.", ReloadShaders}
-};
+	{"ReloadShaders", "ReloadShaders", "Reload cooked shaders.", ReloadShaders}};
 
 static std::optional<ConsoleOutputRecord> PrintHelp(const ConsoleCommandActions&, std::string_view filter)
 {

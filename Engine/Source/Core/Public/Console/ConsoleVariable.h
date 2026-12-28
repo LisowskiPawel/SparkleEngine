@@ -1,4 +1,4 @@
-// Declares typed console variables, each registered once by name for the console, the command line and saved user settings.
+// Console variables: named, typed engine settings that the console, the command line and saved user settings read and change.
 
 #pragma once
 
@@ -7,13 +7,14 @@
 
 #include <atomic>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 
-template <typename T> concept CVarValueType = std::is_arithmetic_v<T> || std::is_enum_v<T>;
+template <typename T> concept ConsoleVariableValueType = std::is_arithmetic_v<T> || std::is_enum_v<T>;
 
 enum class ConsoleVariableScope : std::uint8_t
 {
@@ -55,7 +56,7 @@ private:
 	ConsoleVariableScope m_scope;
 };
 
-template <CVarValueType T> class ConsoleVariable final : public ConsoleVariableBase
+template <ConsoleVariableValueType T> class ConsoleVariable final : public ConsoleVariableBase
 {
 public:
 	ConsoleVariable(std::string_view name, T defaultValue, std::string_view description = {}, ConsoleVariableScope scope = ConsoleVariableScope::Session) noexcept :
@@ -113,6 +114,11 @@ public:
 		}
 	}
 
+private:
+	static constexpr bool bBool = std::is_same_v<T, bool>;
+	static constexpr bool bEnum = std::is_enum_v<T>;
+	using Scalar = typename std::conditional_t<bEnum, std::underlying_type<T>, std::type_identity<T>>::type;
+
 	static const char* ParseValue(std::string_view text, T& value)
 	{
 		if constexpr (bBool)
@@ -122,12 +128,20 @@ public:
 		else
 		{
 			text = Strings::TrimAsciiWhitespace(text);
-			const auto* end = text.data() + text.size();
+			const char* end = text.data() + text.size();
 			Scalar scalar{};
-			const auto parsed = std::from_chars(text.data(), end, scalar);
+			const std::from_chars_result parsed = std::from_chars(text.data(), end, scalar);
 			if (parsed.ec != std::errc{} || parsed.ptr != end)
 			{
 				return std::is_floating_point_v<T> ? "expected floating-point value" : "expected integer value";
+			}
+			if constexpr (std::is_floating_point_v<T>)
+			{
+				// The text forms of infinity and NaN parse as numbers.
+				if (!std::isfinite(scalar))
+				{
+					return "expected finite floating-point value";
+				}
 			}
 			value = static_cast<T>(scalar);
 			if constexpr (requires { IsValidConsoleVariableValue(value); })
@@ -137,11 +151,6 @@ public:
 			return nullptr;
 		}
 	}
-
-private:
-	static constexpr bool bBool = std::is_same_v<T, bool>;
-	static constexpr bool bEnum = std::is_enum_v<T>;
-	using Scalar = typename std::conditional_t<bEnum, std::underlying_type<T>, std::type_identity<T>>::type;
 
 	const T m_default;
 	// Atomic values protect incidental readers; batches still require the execution owner.

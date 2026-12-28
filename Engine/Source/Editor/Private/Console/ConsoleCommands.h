@@ -2,8 +2,8 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVarControl.h"
-#include "Editor/Public/Console/ConsoleOutput.h"
+#include "Core/Public/Console/ConsoleVariableControl.h"
+#include "Editor/Public/Console/ConsoleOutputRecord.h"
 
 #include <functional>
 #include <string_view>
@@ -11,7 +11,7 @@
 struct ConsoleCommandActions final
 {
 	// The executor outlives the actions.
-	const CVarControlExecutor& Variables;
+	const ConsoleVariableControlExecutor& Variables;
 	std::function<ConsoleOutputRecord(bool)> CompileShaders;
 	std::function<ConsoleOutputRecord()> ReloadShaders;
 

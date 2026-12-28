@@ -134,7 +134,7 @@ A feature keeps what it declares in its own files: console variables in `<Featur
 
 Describe sibling kinds of object the same way: one `Desc` per kind that carries its own name and identity, not a description for one kind and a wrapping entry for another. One type represents a piece of data through loading and use; a second representation needs a different invariant, layout or lifetime.
 
-A structural pattern (entry sequence, loop, registry, dispatcher, command queue, render graph, device interface) is adopted from a repository in [References](References.md) and keeps that repository's shape and vocabulary. An algorithm, formula or constant cites its paper, specification or reference implementation beside it. Code that cannot name its source is replaced by the established shape.
+A structural pattern (entry sequence, loop, registry, dispatcher, command queue, render graph, device interface) is adopted from a repository in [References](References.md) and keeps that repository's shape and vocabulary. An algorithm, formula or constant cites its paper, specification or reference implementation beside it. The repository implements and integrates established techniques and develops none of its own: prefer a paper or code published by NVIDIA, AMD or Epic Games, and read the source instead of recalling it. Code that cannot name its source is replaced by the established shape.
 
 A system is separate from the clients that drive it. The system is the reusable mechanism and names none of its users; a client (a feature, a pass, a panel, a tool command) lives in its own file and does not re-implement part of the system. Structure repeated across clients becomes one operation of the system.
 

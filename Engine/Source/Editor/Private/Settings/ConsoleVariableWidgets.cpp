@@ -2,7 +2,7 @@
 
 #include "Settings/ConsoleVariableWidgets.h"
 
-#include "Core/Public/Console/CVar.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 
 #include <imgui.h>
 
@@ -61,7 +61,7 @@ bool SelectOption(const char* label, int& value, std::span<const ComboOption> op
 	return bChanged;
 }
 
-void DrawConsoleVariableCheckbox(const char* label, const char* name, CVarControlRequest& edits)
+void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVariableControlRequest& edits)
 {
 	bool bValue = ReadConsoleVariableBool(name);
 	if (ImGui::Checkbox(label, &bValue))
@@ -70,7 +70,7 @@ void DrawConsoleVariableCheckbox(const char* label, const char* name, CVarContro
 	}
 }
 
-void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, CVarControlRequest& edits)
+void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits)
 {
 	int value = ReadConsoleVariableInt(name);
 	if (SelectOption(label, value, options))
@@ -79,7 +79,7 @@ void DrawConsoleVariableCombo(const char* label, const char* name, std::span<con
 	}
 }
 
-void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, CVarControlRequest& edits)
+void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, ConsoleVariableControlRequest& edits)
 {
 	float value = ReadConsoleVariableFloat(name);
 	if (ImGui::InputFloat(label, &value, step, fastStep, format))

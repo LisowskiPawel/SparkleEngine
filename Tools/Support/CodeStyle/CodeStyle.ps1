@@ -1,39 +1,77 @@
+# Checks or applies the repository code style on the C++ and shader sources the repository owns.
 [CmdletBinding()]
 param(
     [ValidateSet("Check", "Format")]
     [string] $Mode = "Check",
-    [ValidateSet("All", "Cpp", "Shaders")]
-    [string] $SourceFamily = "All",
-    [switch] $Staged,
-    [string] $Path = "",
-    [string] $ClangFormatPath = ""
+    [string] $Path = ""
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-. (Join-Path $PSScriptRoot 'SourceSelection.ps1')
-. (Join-Path $PSScriptRoot 'ClangTools.ps1')
-. (Join-Path $PSScriptRoot 'SourceFormatting.ps1')
+. (Join-Path $PSScriptRoot 'CanonicalText.ps1')
 
-$repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
-$requiredClangFormatVersion = '22.1.3'
-$selection = @{ RepositoryRoot = $repositoryRoot; SourceFamily = $SourceFamily; Staged = $Staged; Path = $Path }
-$ownedSourcePaths = @(Get-SelectedSourcePaths @selection)
+$requiredVersion = '22.1.3'
+$sourcePattern = '^((CMake|Engine|Tools|Projects)/|ThirdParty/[^/]+/Bindings/).*\.(c|cpp|h|hpp|hlsl|hlsli)$'
 
-if (![string]::IsNullOrWhiteSpace($Path) -and $ownedSourcePaths.Count -ne 1)
+function Resolve-ClangFormat
 {
-    throw "-Path must identify an existing owned source file matching -SourceFamily."
+    $executable = if ($env:SPARKLE_CLANG_FORMAT) { $env:SPARKLE_CLANG_FORMAT } else { 'clang-format' }
+    if (-not (Get-Command $executable -CommandType Application -ErrorAction SilentlyContinue))
+    {
+        throw "clang-format $requiredVersion was not found. Put it on PATH or set SPARKLE_CLANG_FORMAT."
+    }
+
+    $version = (& $executable --version | Out-String).Trim()
+    if ($version -notmatch "version $([regex]::Escape($requiredVersion))(\s|$)")
+    {
+        throw "Expected clang-format $requiredVersion, got '$version'."
+    }
+    return $executable
 }
 
-if ($ownedSourcePaths.Count -eq 0)
+function Get-OwnedSourcePaths
 {
-    if ($Staged) { return }
-    throw "No owned source files match the selection."
+    $listed = & git -c core.quotepath=false ls-files --cached --others --exclude-standard
+    if ($LASTEXITCODE -ne 0) { throw "Failed to enumerate repository source files." }
+    return $listed | Sort-Object -Unique | Where-Object { $_ -match $sourcePattern -and (Test-Path -LiteralPath $_ -PathType Leaf) }
 }
 
-$clangFormat = Resolve-ClangFormat -ConfiguredPath $ClangFormatPath -RequiredVersion $requiredClangFormatVersion
-if (Invoke-SourceFormatting -RepositoryRoot $repositoryRoot -Mode $Mode -Paths $ownedSourcePaths -ClangFormat $clangFormat)
+Push-Location -LiteralPath (Join-Path $PSScriptRoot '../../..')
+try
 {
-    throw "Code-style $($Mode.ToLowerInvariant()) failed."
+    [IO.Directory]::SetCurrentDirectory((Get-Location).Path)
+    # clang-format writes UTF-8, which the console's own code page would garble.
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $sourcePaths = @(Get-OwnedSourcePaths)
+    if ($Path)
+    {
+        $selectedPath = $Path.Replace('\', '/')
+        $sourcePaths = @($sourcePaths | Where-Object { $_ -eq $selectedPath })
+        if ($sourcePaths.Count -eq 0) { throw "-Path must be the repository-relative path of an owned source file." }
+    }
+
+    $clangFormat = Resolve-ClangFormat
+    $failed = $false
+    foreach ($sourcePath in $sourcePaths)
+    {
+        $canonicalText = Get-CanonicalText -ClangFormat $clangFormat -Path $sourcePath
+        $currentText = [IO.File]::ReadAllText($sourcePath).Replace("`r`n", "`n")
+        if ($currentText -ceq $canonicalText) { continue }
+
+        if ($Mode -eq 'Format')
+        {
+            [IO.File]::WriteAllText($sourcePath, $canonicalText, [Text.UTF8Encoding]::new($false))
+        }
+        else
+        {
+            [Console]::Error.WriteLine("${sourcePath}: code should be formatted")
+            $failed = $true
+        }
+    }
+    if ($failed) { throw "Code-style check failed." }
+}
+finally
+{
+    Pop-Location
 }
