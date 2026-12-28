@@ -18,7 +18,8 @@ namespace Hash
 	template <typename TValue> uint64_t ContinueFnv1a64Value(uint64_t hash, const TValue& value) noexcept
 	{
 		static_assert(std::is_trivially_copyable_v<TValue>, "FNV value hashing requires trivially-copyable values");
-		return ContinueFnv1a64(hash, &value, sizeof(TValue));
+		auto continueFnv1a64Value = ContinueFnv1a64(hash, &value, sizeof(TValue));
+		return continueFnv1a64Value;
 	}
 
 	SPARKLE_CORE_API uint64_t Fnv1a64(std::string_view str) noexcept;

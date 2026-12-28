@@ -41,7 +41,11 @@ public:
 
 	void Bind(RhiCommandList& commandList) const noexcept;
 
-	std::uint32_t GetIndexCount() const noexcept { return static_cast<std::uint32_t>(GetRayTracingHitIndices().size()); }
+	std::uint32_t GetIndexCount() const noexcept
+	{
+		const std::uint32_t indexCount = static_cast<std::uint32_t>(GetRayTracingHitIndices().size());
+		return indexCount;
+	}
 
 	const RhiVertexInputDeclaration& GetVertexInputDeclaration() const noexcept;
 
@@ -55,7 +59,11 @@ public:
 
 	std::span<const std::uint32_t> GetRayTracingHitIndices() const noexcept;
 
-	bool HasSkinInfluences() const noexcept { return !GetSkinInfluences().empty(); }
+	bool HasSkinInfluences() const noexcept
+	{
+		const bool bSkinInfluences = !GetSkinInfluences().empty();
+		return bSkinInfluences;
+	}
 
 	std::span<const VertexSkinInfluence> GetSkinInfluences() const noexcept;
 

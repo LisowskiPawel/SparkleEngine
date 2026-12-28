@@ -17,7 +17,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrashFiles, "RHI.GpuCrash.Files");
 
 static void CheckDirectoryPath(const std::filesystem::path& directory)
 {
-	if (!directory.is_absolute())
+	const bool bIsAbsolute = directory.is_absolute();
+	if (!bIsAbsolute)
 	{
 		throw Diagnostics::Error("GPU crash storage requires an absolute product user-state path.");
 	}
@@ -28,7 +29,8 @@ static void CheckDirectoryPath(const std::filesystem::path& directory)
 		current /= component;
 		auto* const currentText = current.c_str();
 		const DWORD attributes = GetFileAttributesW(currentText);
-		if (attributes == INVALID_FILE_ATTRIBUTES)
+		const bool bAttributesMatches = attributes == INVALID_FILE_ATTRIBUTES;
+		if (bAttributesMatches)
 		{
 			const DWORD errorCode = GetLastError();
 			const bool bMissing = errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND;
@@ -41,7 +43,8 @@ static void CheckDirectoryPath(const std::filesystem::path& directory)
 
 		const bool bReparsePoint = (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
 		const bool bDirectory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-		if (bReparsePoint || !bDirectory)
+		const bool bInvalidDirectory = bReparsePoint || !bDirectory;
+		if (bInvalidDirectory)
 		{
 			throw Diagnostics::Error("GPU crash storage cannot traverse a reparse point or a non-directory.");
 		}
@@ -59,12 +62,14 @@ void GpuCrashIncidentSink::ReserveSlot(const std::filesystem::path& root)
 		const std::string slotName = std::format("slot-{}.partial", index);
 		const auto slot = root / slotName;
 		auto* const slotText = slot.c_str();
-		if (CreateDirectoryW(slotText, nullptr))
+		const bool bCreateDirectoryW = static_cast<bool>(CreateDirectoryW(slotText, nullptr));
+		if (bCreateDirectoryW)
 		{
 			m_directory = slot;
 			return;
 		}
-		if (GetLastError() != ERROR_ALREADY_EXISTS)
+		const bool bGetLastErrorDiffers = GetLastError() != ERROR_ALREADY_EXISTS;
+		if (bGetLastErrorDiffers)
 		{
 			throw Diagnostics::Error("Cannot reserve private GPU crash storage.");
 		}
@@ -78,10 +83,12 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload) noexcept
 	{
 		const auto path = m_directory / payload.FileName;
 		CheckDirectoryPath(m_directory);
-		if (std::filesystem::exists(path))
+		const bool bExists = std::filesystem::exists(path);
+		if (bExists)
 		{
 			const auto expected = Hash::Sha256Hex(payload.Bytes);
-			if (Hash::Sha256Hex(path) != expected)
+			const bool bSha256HexDiffers = Hash::Sha256Hex(path) != expected;
+			if (bSha256HexDiffers)
 			{
 				MarkIncomplete();
 			}
@@ -89,7 +96,8 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload) noexcept
 		}
 
 		constexpr auto maximumBytes = 960u * 1024u * 1024u;
-		if (m_fileCount == 65'534 || payload.Bytes.size() > maximumBytes - m_writtenBytes)
+		const bool bArchiveFull = m_fileCount == 65'534 || payload.Bytes.size() > maximumBytes - m_writtenBytes;
+		if (bArchiveFull)
 		{
 			MarkIncomplete();
 			return;
@@ -140,7 +148,8 @@ void GpuCrashIncidentSink::WriteManifest(const CollectionResult& result) noexcep
 void GpuCrashIncidentSink::RemoveUnusedSlot() noexcept
 {
 	// An unused slot is empty. A foreign file or a partial write keeps the directory intact.
-	if (!m_directory.empty())
+	const bool bDirectoryEmpty = m_directory.empty();
+	if (!bDirectoryEmpty)
 	{
 		auto* const directoryText = m_directory.c_str();
 		RemoveDirectoryW(directoryText);

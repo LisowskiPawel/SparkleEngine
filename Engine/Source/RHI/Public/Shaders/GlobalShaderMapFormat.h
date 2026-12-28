@@ -57,10 +57,11 @@ template <typename TPayload, typename TAttributes> consteval RayTracingShaderMet
 	static_assert(std::is_standard_layout_v<TPayload> && std::is_trivially_copyable_v<TPayload>);
 	static_assert(std::is_standard_layout_v<TAttributes> && std::is_trivially_copyable_v<TAttributes>);
 
-	return RayTracingShaderMetadata{
+	auto rayTracingShaderMetadata = RayTracingShaderMetadata{
 		.PayloadSizeInBytes = static_cast<std::uint32_t>(sizeof(TPayload)),
 		.AttributeSizeInBytes = static_cast<std::uint32_t>(sizeof(TAttributes)),
 		.MinimumRecursionDepth = minimumRecursionDepth};
+	return rayTracingShaderMetadata;
 }
 
 SPARKLE_RHI_API ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept;
@@ -72,7 +73,11 @@ struct ShaderMapStringRef
 	std::uint32_t OffsetInBytes = 0;
 	std::uint32_t SizeInBytes = 0;
 
-	constexpr bool IsValid() const noexcept { return SizeInBytes > 0; }
+	constexpr bool IsValid() const noexcept
+	{
+		const bool bValid = SizeInBytes > 0;
+		return bValid;
+	}
 };
 
 struct ShaderCodeBlobRef
@@ -80,7 +85,11 @@ struct ShaderCodeBlobRef
 	std::uint32_t OffsetInBytes = 0;
 	std::uint32_t SizeInBytes = 0;
 
-	constexpr bool IsValid() const noexcept { return SizeInBytes > 0; }
+	constexpr bool IsValid() const noexcept
+	{
+		const bool bValid = SizeInBytes > 0;
+		return bValid;
+	}
 };
 
 struct GlobalShaderMapHeader
@@ -100,12 +109,14 @@ struct GlobalShaderMapHeader
 	{
 		for (const std::uint32_t count : ReservedReflectionCounts)
 		{
-			if (count != 0)
+			const bool bHasCount = count != 0;
+			if (bHasCount)
 			{
 				return false;
 			}
 		}
-		return Magic == kGlobalShaderMapMagic && ReservedBindingCount == 0;
+		const bool bExpectedLayout = Magic == kGlobalShaderMapMagic && ReservedBindingCount == 0;
+		return bExpectedLayout;
 	}
 };
 
@@ -133,7 +144,11 @@ struct GlobalShaderMapEntry
 	std::uint32_t ReservedRayTracingFields[2] = {};
 	std::uint64_t ReservedRayTracingSignature = 0;
 
-	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept { return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth}; }
+	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept
+	{
+		RayTracingShaderMetadata rayTracingMetadata = {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth};
+		return rayTracingMetadata;
+	}
 };
 
 struct CookedShaderLibraryHeader
@@ -156,13 +171,15 @@ constexpr std::uint64_t MeasureGlobalShaderMap(const GlobalShaderMapHeader& head
 	const auto entryBytes = sizeof(GlobalShaderMapEntry) * static_cast<std::uint64_t>(header.EntryCount);
 	const auto reflectionBytes = sizeof(CookedShaderReflectionRecord) * static_cast<std::uint64_t>(header.ReflectionRecordCount);
 	const auto bindingBytes = sizeof(CookedShaderResourceBindingRecord) * static_cast<std::uint64_t>(header.ResourceBindingRecordCount);
-	return sizeof(header) + entryBytes + reflectionBytes + bindingBytes + header.StringTableSizeInBytes;
+	const auto measureGlobalShaderMap = sizeof(header) + entryBytes + reflectionBytes + bindingBytes + header.StringTableSizeInBytes;
+	return measureGlobalShaderMap;
 }
 
 constexpr std::uint64_t MeasureCookedShaderLibrary(const CookedShaderLibraryHeader& header) noexcept
 {
 	const auto recordBytes = sizeof(CookedShaderCodeRecord) * static_cast<std::uint64_t>(header.RecordCount);
-	return sizeof(header) + recordBytes + header.CodeBlobSizeInBytes;
+	const auto measureCookedShaderLibrary = sizeof(header) + recordBytes + header.CodeBlobSizeInBytes;
+	return measureCookedShaderLibrary;
 }
 
 static_assert(std::is_trivially_copyable_v<GlobalShaderMapHeader>);

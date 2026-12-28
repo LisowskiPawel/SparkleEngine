@@ -31,7 +31,8 @@ private:
 	std::uint64_t GetUploadBytes() const noexcept override
 	{
 		const MeshData& geometry = m_source.GetResource()->Geometry;
-		return GetReservedBytes() + geometry.GetVertexBufferSize() + geometry.GetIndexBufferSize();
+		const auto uploadBytes = GetReservedBytes() + geometry.GetVertexBufferSize() + geometry.GetIndexBufferSize();
+		return uploadBytes;
 	}
 
 	void Upload(RhiCommandList& commandList) override
@@ -44,7 +45,8 @@ private:
 	void Activate() override
 	{
 		m_cache.m_residentBytes += GetUploadBytes();
-		if (!m_cache.m_uploadedMeshes.emplace(m_handle.Value, std::move(m_uploaded)).second)
+		const bool bEmplace = static_cast<bool>(m_cache.m_uploadedMeshes.emplace(m_handle.Value, std::move(m_uploaded)).second);
+		if (!bEmplace)
 		{
 			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "A GPU mesh handle was activated twice.");
 		}
@@ -53,7 +55,8 @@ private:
 	std::string Describe() const override
 	{
 		const auto assetId = m_source.GetAssetId();
-		return std::format("Mesh asset {}", assetId);
+		auto text = std::format("Mesh asset {}", assetId);
+		return text;
 	}
 
 	GpuMeshCache& m_cache;
@@ -71,18 +74,21 @@ GpuMeshCache::GpuMeshCache(DynamicRhi& dynamicRhi, const RhiCommandListExecutor&
 
 GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 {
-	if (!mesh.IsValid())
+	const bool bMeshValid = mesh.IsValid();
+	if (!bMeshValid)
 	{
 		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh cache received an invalid mesh handle.");
 	}
 
 	const MeshKey key{mesh.GetAssetId(), mesh.GetGeneration()};
 	const auto requested = m_requestedMeshes.find(key);
-	if (requested != m_requestedMeshes.end())
+	const bool bFoundRequested = requested != m_requestedMeshes.end();
+	if (bFoundRequested)
 	{
 		return requested->second;
 	}
-	if (!m_streaming.HasRequestCapacity())
+	const bool bHasRequestCapacity = m_streaming.HasRequestCapacity();
+	if (!bHasRequestCapacity)
 	{
 		return {};
 	}
@@ -96,7 +102,8 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 
 void GpuMeshCache::UploadReadyMeshes(RhiCommandList& commandList)
 {
-	if (!m_staticSkinInfluences.GetResource())
+	const bool bGetResource = static_cast<bool>(m_staticSkinInfluences.GetResource());
+	if (!bGetResource)
 	{
 		const std::array<VertexSkinInfluenceData, 1> noInfluence{};
 		m_staticSkinInfluences.Upload(m_dynamicRhi, commandList, std::as_bytes(std::span(noInfluence)), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_StaticSkinInfluences");
@@ -111,7 +118,8 @@ void GpuMeshCache::UploadReadyMeshes(RhiCommandList& commandList)
 // at least doubles the resident meshes, so the work grows with the size of the scene and not with its square.
 void GpuMeshCache::AdmitUploadedMeshes()
 {
-	if (m_streaming.IsIdle() || m_uploadedMeshes.size() >= m_residentMeshes.size())
+	const bool bSkipStreaming = m_streaming.IsIdle() || m_uploadedMeshes.size() >= m_residentMeshes.size();
+	if (bSkipStreaming)
 	{
 		m_residentMeshes.merge(m_uploadedMeshes);
 	}
@@ -120,7 +128,8 @@ void GpuMeshCache::AdmitUploadedMeshes()
 const GpuMesh* GpuMeshCache::Resolve(GpuMeshHandle handle) const noexcept
 {
 	const auto mesh = m_residentMeshes.find(handle.Value);
-	return mesh != m_residentMeshes.end() ? mesh->second.get() : nullptr;
+	const auto gpuMesh = mesh != m_residentMeshes.end() ? mesh->second.get() : nullptr;
+	return gpuMesh;
 }
 
 void GpuMeshCache::RetireSceneMeshes() noexcept

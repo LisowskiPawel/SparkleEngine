@@ -8,5 +8,6 @@ int main()
 {
 	const auto workspaceRoot = Filesystem::ResolveWorkspaceRootPath();
 	SparkleTools::InitializeShowcasePaths(workspaceRoot);
-	return RunGameApplication();
+	const int resolvedMain = RunGameApplication();
+	return resolvedMain;
 }

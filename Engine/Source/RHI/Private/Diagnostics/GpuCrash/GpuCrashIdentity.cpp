@@ -24,7 +24,8 @@ static nlohmann::json ReadMatchingReceipt(
 	std::initializer_list<std::pair<std::string_view, std::string_view>> expected)
 {
 	std::error_code error;
-	if (!std::filesystem::exists(path, error))
+	const bool bExists = std::filesystem::exists(path, error);
+	if (!bExists)
 	{
 		return {};
 	}
@@ -36,14 +37,16 @@ static nlohmann::json ReadMatchingReceipt(
 		nlohmann::json receipt;
 		for (const std::string_view field : fields)
 		{
-			if (document.contains(field))
+			const bool bContains = document.contains(field);
+			if (bContains)
 			{
 				receipt[std::string(field)] = document.at(std::string(field));
 			}
 		}
 		for (const auto& [key, hash] : expected)
 		{
-			if (receipt.at(std::string(key)) != hash)
+			const bool bAtDiffers = receipt.at(std::string(key)) != hash;
+			if (bAtDiffers)
 			{
 				return {};
 			}
@@ -68,13 +71,15 @@ static bool AddMatchingShaderExport(nlohmann::json& identity, const RhiGpuCrashP
 	for (const auto& cook : std::filesystem::directory_iterator(symbols))
 	{
 		const auto path = cook.path() / "shader-export.json";
-		if (!symbolsLock.Contains(path))
+		const bool bContains = static_cast<bool>(symbolsLock.Contains(path));
+		if (!bContains)
 		{
 			continue;
 		}
 
 		const auto receipt = ReadMatchingReceipt(path, {"globalShaderMapSha256", "cookedShaderLibrarySha256"}, {{"globalShaderMapSha256", mapHash}, {"cookedShaderLibrarySha256", libraryHash}});
-		if (!receipt.is_null())
+		const bool bReceiptNull = receipt.is_null();
+		if (!bReceiptNull)
 		{
 			const auto& nativePath = path.native();
 			identity["shaderExportPath"] = Strings::ToNarrow(nativePath);
@@ -96,7 +101,8 @@ nlohmann::json ResolveGpuCrashLaunchIdentity(RhiBackendApi api, const RhiGpuCras
 		path,
 		{"product", "profile", "revision", "sourceInputsSha256", "executableSha256", "cpuPdbPath", "cpuPdbSha256", "cpuPdbGuid", "cpuPdbAge"},
 		{{"executableSha256", executableHash}});
-	if (identity.is_null())
+	const bool bIdentityNull = identity.is_null();
+	if (bIdentityNull)
 	{
 		identity = {{"executableSha256", executableHash}, {"product", Strings::ToNarrow(executable.stem().native())}};
 	}
@@ -106,10 +112,12 @@ nlohmann::json ResolveGpuCrashLaunchIdentity(RhiBackendApi api, const RhiGpuCras
 
 	try
 	{
-		if (std::filesystem::is_directory(paths.CookedShaderSymbolsRoot))
+		const bool bIsDirectory = std::filesystem::is_directory(paths.CookedShaderSymbolsRoot);
+		if (bIsDirectory)
 		{
 			auto cookedShadersLock = std::make_unique<Files::DirectoryReadLock>(paths.CookedShaderRoot);
-			if (AddMatchingShaderExport(identity, paths))
+			const bool bAddMatchingShaderExport = AddMatchingShaderExport(identity, paths);
+			if (bAddMatchingShaderExport)
 			{
 				shaderFilesLock = std::move(cookedShadersLock);
 			}

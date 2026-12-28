@@ -7,7 +7,8 @@
 
 static std::uintptr_t HandleValue(const GpuAllocationRecord* record) noexcept
 {
-	return reinterpret_cast<std::uintptr_t>(record->Handle.Value);
+	auto handleValue = reinterpret_cast<std::uintptr_t>(record->Handle.Value);
+	return handleValue;
 }
 
 // The records that recording threads may use, sorted by handle. Each stays retained until the view is replaced.
@@ -24,7 +25,8 @@ struct GpuMemoryAllocator::RecordingSnapshot final
 	GpuAllocationRecord* Find(RhiResourceHandle handle) const noexcept
 	{
 		const auto found = std::ranges::lower_bound(Records, reinterpret_cast<std::uintptr_t>(handle.Value), {}, HandleValue);
-		return found != Records.end() && (*found)->Handle.Value == handle.Value ? *found : nullptr;
+		const auto gpuAllocationRecord = found != Records.end() && (*found)->Handle.Value == handle.Value ? *found : nullptr;
+		return gpuAllocationRecord;
 	}
 
 	std::vector<GpuAllocationRecord*> Records;
@@ -32,7 +34,8 @@ struct GpuMemoryAllocator::RecordingSnapshot final
 
 GpuAllocationRecord::~GpuAllocationRecord() noexcept
 {
-	if (Owner != nullptr)
+	const bool bHasOwner = Owner != nullptr;
+	if (bHasOwner)
 	{
 		Owner->UnregisterRecord(*this);
 	}
@@ -75,7 +78,8 @@ void GpuMemoryAllocator::UnregisterRecord(GpuAllocationRecord& record) noexcept
 bool GpuMemoryAllocator::WriteBuffer(const GpuAllocationRecord& buffer, std::uint64_t offsetInBytes, std::span<const std::byte> bytes) noexcept
 {
 	const std::span<std::byte> memory = buffer.CpuMemory;
-	if (offsetInBytes > memory.size() || bytes.size() > memory.size() - offsetInBytes)
+	const bool bRangeOverflow = offsetInBytes > memory.size() || bytes.size() > memory.size() - offsetInBytes;
+	if (bRangeOverflow)
 	{
 		return false;
 	}
@@ -83,18 +87,21 @@ bool GpuMemoryAllocator::WriteBuffer(const GpuAllocationRecord& buffer, std::uin
 	auto* const bytesData = bytes.data();
 	const auto byteCount = bytes.size();
 	std::memcpy(memory.data() + offsetInBytes, bytesData, byteCount);
-	return FlushMappedRange(buffer, offsetInBytes, bytes.size());
+	const bool bWriteBuffer = FlushMappedRange(buffer, offsetInBytes, bytes.size());
+	return bWriteBuffer;
 }
 
 std::span<const std::byte> GpuMemoryAllocator::ReadBuffer(const GpuAllocationRecord& buffer) noexcept
 {
-	return InvalidateMappedRange(buffer) ? buffer.CpuMemory : std::span<std::byte>{};
+	const auto resolvedBuffer = InvalidateMappedRange(buffer) ? buffer.CpuMemory : std::span<std::byte>{};
+	return resolvedBuffer;
 }
 
 void GpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<GpuAllocationRecord> record) noexcept
 {
 	AssertOwner();
-	if (record == nullptr)
+	const bool bMissingRecord = record == nullptr;
+	if (bMissingRecord)
 	{
 		return;
 	}
@@ -113,7 +120,8 @@ void GpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<GpuAllocationRecor
 void GpuMemoryAllocator::DrainCompletedReleases() noexcept
 {
 	AssertOwner();
-	if (m_pendingReleases.empty())
+	const bool bPendingReleasesEmpty = m_pendingReleases.empty();
+	if (bPendingReleasesEmpty)
 	{
 		return;
 	}
@@ -137,7 +145,13 @@ void GpuMemoryAllocator::FlushPendingReleases() noexcept
 
 void GpuMemoryAllocator::DrainReleases(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) noexcept
 {
-	std::erase_if(m_pendingReleases, [&completedValues](const auto& record) { return record->RecordingLifetime.CanRetire(completedValues); });
+	std::erase_if(
+		m_pendingReleases,
+		[&completedValues](const auto& record)
+		{
+			const bool bCanRetire = record->RecordingLifetime.CanRetire(completedValues);
+			return bCanRetire;
+		});
 }
 
 void GpuMemoryAllocator::DestroyPendingRecords() noexcept
@@ -157,7 +171,8 @@ void GpuMemoryAllocator::RefreshRecordingSnapshot() noexcept
 		snapshot->Records.reserve(liveRecordCount);
 		for (GpuAllocationRecord* record : m_liveRecords)
 		{
-			if (record->IsExposed())
+			const bool bIsExposed = record->IsExposed();
+			if (bIsExposed)
 			{
 				record->RecordingLifetime.Retain();
 				snapshot->Records.push_back(record);
@@ -171,7 +186,8 @@ void GpuMemoryAllocator::RefreshRecordingSnapshot() noexcept
 RhiRecordingResourceLifetime* GpuMemoryAllocator::RetainRecordingResource(RhiResourceHandle resource, bool bCoordinatorRecording) const noexcept
 {
 	GpuAllocationRecord* const record = RetainRecordingRecord(resource, bCoordinatorRecording);
-	return record != nullptr ? &record->RecordingLifetime : nullptr;
+	const auto retainRecordingResource = record != nullptr ? &record->RecordingLifetime : nullptr;
+	return retainRecordingResource;
 }
 
 GpuAllocationRecord* GpuMemoryAllocator::RetainRecordingRecord(RhiResourceHandle resource, bool bCoordinatorRecording) const noexcept
@@ -179,11 +195,13 @@ GpuAllocationRecord* GpuMemoryAllocator::RetainRecordingRecord(RhiResourceHandle
 	// The loaded view keeps its records alive until this function has taken its own reference.
 	const auto snapshot = m_recordingSnapshot.load(std::memory_order_acquire);
 	GpuAllocationRecord* record = snapshot ? snapshot->Find(resource) : nullptr;
-	if (record == nullptr && bCoordinatorRecording)
+	const bool bMissingRecord = record == nullptr && bCoordinatorRecording;
+	if (bMissingRecord)
 	{
 		record = FindLiveRecord(resource);
 	}
-	if (record != nullptr)
+	const bool bHasRecord = record != nullptr;
+	if (bHasRecord)
 	{
 		record->RecordingLifetime.Retain();
 	}
@@ -194,6 +212,13 @@ GpuAllocationRecord* GpuMemoryAllocator::FindLiveRecord(RhiResourceHandle resour
 {
 	AssertOwner();
 	std::scoped_lock lock(m_recordsMutex);
-	const auto record = std::ranges::find_if(m_liveRecords, [resource](const GpuAllocationRecord* candidate) { return candidate->IsExposed() && candidate->Handle.Value == resource.Value; });
-	return record != m_liveRecords.end() ? *record : nullptr;
+	const auto record = std::ranges::find_if(
+		m_liveRecords,
+		[resource](const GpuAllocationRecord* candidate)
+		{
+			const bool bMatches = candidate->IsExposed() && candidate->Handle.Value == resource.Value;
+			return bMatches;
+		});
+	const auto liveRecord = record != m_liveRecords.end() ? *record : nullptr;
+	return liveRecord;
 }

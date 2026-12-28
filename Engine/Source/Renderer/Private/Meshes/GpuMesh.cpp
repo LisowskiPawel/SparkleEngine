@@ -24,7 +24,8 @@ GpuMesh::GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableR
 	CreateIndexBuffer(commandList, geometry);
 
 	const std::span<const VertexSkinInfluenceData> influences{preparedData.GpuSkinInfluences};
-	if (!influences.empty())
+	const bool bInfluencesEmpty = influences.empty();
+	if (!bInfluencesEmpty)
 	{
 		m_skinInfluences.Upload(m_dynamicRhi, commandList, std::as_bytes(influences), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_SkinInfluences");
 		m_skinInfluencesView = m_skinInfluences.GetShaderResourceView();
@@ -33,18 +34,21 @@ GpuMesh::GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableR
 
 std::span<const VertexData> GpuMesh::GetVertices() const noexcept
 {
-	return m_source.GetResource()->Geometry.Vertices;
+	auto vertices = m_source.GetResource()->Geometry.Vertices;
+	return vertices;
 }
 
 std::span<const std::uint32_t> GpuMesh::GetRayTracingHitIndices() const noexcept
 {
-	return m_source.GetResource()->Geometry.Indices;
+	auto rayTracingHitIndices = m_source.GetResource()->Geometry.Indices;
+	return rayTracingHitIndices;
 }
 
 std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 {
 	const Mesh& source = *m_source.GetResource();
-	return source.Kind == SceneMeshKind::Skeletal ? std::span<const VertexSkinInfluence>(source.SkinInfluences) : std::span<const VertexSkinInfluence>{};
+	const auto skinInfluences = source.Kind == SceneMeshKind::Skeletal ? std::span<const VertexSkinInfluence>(source.SkinInfluences) : std::span<const VertexSkinInfluence>{};
+	return skinInfluences;
 }
 
 void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData)
@@ -96,7 +100,7 @@ const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noex
 
 RhiRayTracingGeometryDesc GpuMesh::GetRayTracingGeometry() const noexcept
 {
-	return RhiRayTracingGeometryDesc{
+	auto rayTracingGeometry = RhiRayTracingGeometryDesc{
 		.VertexBuffer = RhiRayTracingBufferBinding{.Resource = m_vertexBufferView.Resource},
 		.VertexStrideInBytes = m_vertexBufferView.StrideInBytes,
 		.VertexCount = static_cast<std::uint32_t>(GetVertices().size()),
@@ -104,4 +108,5 @@ RhiRayTracingGeometryDesc GpuMesh::GetRayTracingGeometry() const noexcept
 		.IndexCount = GetIndexCount(),
 		.IndexFormat = m_indexBufferView.Format,
 		.bOpaque = true};
+	return rayTracingGeometry;
 }

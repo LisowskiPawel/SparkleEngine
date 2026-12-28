@@ -32,7 +32,8 @@ static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view 
 
 	for (const std::string_view extension : std::span(data.extensions_required, data.extensions_required_count))
 	{
-		if (std::ranges::find(supportedExtensions, extension) == supportedExtensions.end())
+		const bool bMissingFind = std::ranges::find(supportedExtensions, extension) == supportedExtensions.end();
+		if (bMissingFind)
 		{
 			const std::string message = std::format("glTF source '{}' requires unsupported extension '{}'.", path, extension);
 			throw Diagnostics::Error(message);
@@ -45,7 +46,8 @@ static void RejectMorphTargets(const cgltf_data& data)
 {
 	for (const cgltf_mesh& mesh : std::span(data.meshes, data.meshes_count))
 	{
-		if (mesh.primitives_count != 0 && mesh.primitives[0].targets_count != 0)
+		const bool bHasMorphTargets = mesh.primitives_count != 0 && mesh.primitives[0].targets_count != 0;
+		if (bHasMorphTargets)
 		{
 			throw Diagnostics::Error("glTF morph targets are unsupported.");
 		}
@@ -66,7 +68,8 @@ static void ValidateAccessorRanges(const cgltf_data& data)
 		const bool bSparseLayoutValid = bSparseCountValid && bSparsePlacementValid;
 		const bool bSparseValid = !accessor.is_sparse || bSparseLayoutValid;
 		const bool bInvalidLayout = !bCountValid || !bPlacementValid;
-		if (bInvalidLayout || !bSparseValid)
+		const bool bIsInvalidLayout = bInvalidLayout || !bSparseValid;
+		if (bIsInvalidLayout)
 		{
 			throw Diagnostics::Error("glTF accessor has an empty or unsupported element range.");
 		}
@@ -75,12 +78,14 @@ static void ValidateAccessorRanges(const cgltf_data& data)
 
 static void RequireGltfStep(cgltf_result result, std::string_view step, std::string_view path)
 {
-	if (result == cgltf_result_invalid_gltf)
+	const bool bInvalidGltf = result == cgltf_result_invalid_gltf;
+	if (bInvalidGltf)
 	{
 		const std::string message = std::format("Cannot {} unsupported or invalid glTF source '{}'.", step, path);
 		throw Diagnostics::Error(message);
 	}
-	if (result != cgltf_result_success)
+	const bool bImportFailed = result != cgltf_result_success;
+	if (bImportFailed)
 	{
 		const std::string message = std::format("Cannot {} glTF source '{}' (cgltf error {}).", step, path, static_cast<int>(result));
 		throw Diagnostics::Error(message);
@@ -97,7 +102,8 @@ static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cg
 	{
 		return cgltf_result_out_of_memory;
 	}
-	return cgltf_default_file_read(memory, file, path, size, data);
+	auto observeGltfRead = cgltf_default_file_read(memory, file, path, size, data);
+	return observeGltfRead;
 }
 
 static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const std::filesystem::path& filePath, std::vector<std::filesystem::path>& sourceFiles)
@@ -129,12 +135,14 @@ bool IsInDisplayedScene(const cgltf_data& data, const cgltf_node& node) noexcept
 	{
 		root = root->parent;
 	}
-	if (!scene)
+	const bool bHasScene = static_cast<bool>(scene);
+	if (!bHasScene)
 	{
 		return false;
 	}
 	const std::span roots(scene->nodes, scene->nodes_count);
-	return std::ranges::find(roots, root) != roots.end();
+	const bool bInDisplayedScene = std::ranges::find(roots, root) != roots.end();
+	return bInDisplayedScene;
 }
 
 ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
@@ -145,14 +153,16 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	ImportGltfSceneAttachments(data, importedScene);
 	ImportGltfMaterials(data, filePath.parent_path(), importedScene);
 	ImportGltfGeometry(data, importedScene);
-	if (requiredAnimation)
+	const bool bHasRequiredAnimation = static_cast<bool>(requiredAnimation);
+	if (bHasRequiredAnimation)
 	{
 		importedScene.Animation = ImportGltfRequiredAnimation(data, *requiredAnimation, importedScene);
 	}
 
 	// Without a clip a skeleton has no pose, and its meshes could not be drawn.
 	const std::size_t animatedSkeletonCount = importedScene.Animation ? 1 : 0;
-	if (importedScene.Skeletons.size() > animatedSkeletonCount)
+	const bool bSkeletonsSizeAboveLimit = importedScene.Skeletons.size() > animatedSkeletonCount;
+	if (bSkeletonsSizeAboveLimit)
 	{
 		throw Diagnostics::Error("Every glTF skeleton needs an animation; select the source clip to import.");
 	}

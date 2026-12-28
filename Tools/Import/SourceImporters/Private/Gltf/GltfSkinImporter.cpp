@@ -21,7 +21,8 @@ namespace GltfSkinImporter
 	{
 		const auto joints = std::span(skin.joints, skin.joints_count);
 		const auto found = std::ranges::find(joints, node);
-		return found == joints.end() ? Assets::kInvalidSkeletonJointIndex : static_cast<std::uint32_t>(found - joints.begin());
+		const auto jointIndex = found == joints.end() ? Assets::kInvalidSkeletonJointIndex : static_cast<std::uint32_t>(found - joints.begin());
+		return jointIndex;
 	}
 
 	static std::uint32_t FindParentJointIndex(const cgltf_skin& skin, const cgltf_node& jointNode) noexcept
@@ -29,7 +30,8 @@ namespace GltfSkinImporter
 		for (const cgltf_node* ancestor = jointNode.parent; ancestor; ancestor = ancestor->parent)
 		{
 			const auto index = FindJointIndex(skin, ancestor);
-			if (index != Assets::kInvalidSkeletonJointIndex)
+			const bool bNotInvalidSkeletonJointIndex = index != Assets::kInvalidSkeletonJointIndex;
+			if (bNotInvalidSkeletonJointIndex)
 			{
 				return index;
 			}
@@ -41,7 +43,8 @@ namespace GltfSkinImporter
 	{
 		const auto matrixDeterminant = DirectX::XMMatrixDeterminant(matrix);
 		const float determinant = DirectX::XMVectorGetX(matrixDeterminant);
-		if (!std::isfinite(determinant) || std::abs(determinant) <= 1.0e-8f)
+		const bool bSingularTransform = !std::isfinite(determinant) || std::abs(determinant) <= 1.0e-8f;
+		if (bSingularTransform)
 		{
 			const std::string message = std::format("non-invertible {} transform", label);
 			throw Diagnostics::Error(message);
@@ -51,7 +54,8 @@ namespace GltfSkinImporter
 	static DirectX::XMMATRIX InvertSkinTransform(DirectX::FXMMATRIX matrix, std::string_view label)
 	{
 		RequireInvertible(matrix, label);
-		return DirectX::XMMatrixInverse(nullptr, matrix);
+		auto invertSkinTransform = DirectX::XMMatrixInverse(nullptr, matrix);
+		return invertSkinTransform;
 	}
 
 	VertexSkinInfluence ReadSkinInfluence(const cgltf_accessor* const (&joints)[2], const cgltf_accessor* const (&weights)[2], std::size_t vertexIndex)
@@ -61,19 +65,33 @@ namespace GltfSkinImporter
 		for (std::size_t set = 0; set < 2 && joints[set]; ++set)
 		{
 			const bool bJointsRead = cgltf_accessor_read_uint(joints[set], vertexIndex, jointValues + set * 4, 4);
-			if (!bJointsRead || !cgltf_accessor_read_float(weights[set], vertexIndex, influence.JointWeights + set * 4, 4))
+			const bool bReadFailed = !bJointsRead || !cgltf_accessor_read_float(weights[set], vertexIndex, influence.JointWeights + set * 4, 4);
+			if (bReadFailed)
 			{
 				const std::string message = std::format("Cannot decode glTF skin influence at vertex {}.", vertexIndex);
 				throw Diagnostics::Error(message);
 			}
 		}
 
-		const bool bJointsInRange = std::ranges::all_of(jointValues, [](cgltf_uint joint) { return joint <= (std::numeric_limits<std::uint16_t>::max)(); });
-		const bool bWeightsValid = std::ranges::all_of(influence.JointWeights, [](float weight) { return weight >= 0.0f; });
+		const bool bJointsInRange = std::ranges::all_of(
+			jointValues,
+			[](cgltf_uint joint)
+			{
+				const bool bMatches = joint <= (std::numeric_limits<std::uint16_t>::max)();
+				return bMatches;
+			});
+		const bool bWeightsValid = std::ranges::all_of(
+			influence.JointWeights,
+			[](float weight)
+			{
+				const bool bMatches = weight >= 0.0f;
+				return bMatches;
+			});
 		const float weightSum = std::accumulate(std::begin(influence.JointWeights), std::end(influence.JointWeights), 0.0f);
 		const bool bUnitSum = std::abs(weightSum - 1.0f) <= 1.0e-4f;
 		const bool bInfluencesValid = bJointsInRange && bWeightsValid;
-		if (!bInfluencesValid || !bUnitSum)
+		const bool bInvalidInfluences = !bInfluencesValid || !bUnitSum;
+		if (bInvalidInfluences)
 		{
 			const std::string message = std::format("glTF skin influences at vertex {} have invalid joints or weights.", vertexIndex);
 			throw Diagnostics::Error(message);
@@ -88,12 +106,15 @@ namespace GltfSkinImporter
 
 	static DirectX::XMMATRIX ReadInverseBind(const cgltf_skin& skin, std::size_t index)
 	{
-		if (!skin.inverse_bind_matrices)
+		const bool bHasInverseBindMatrices = static_cast<bool>(skin.inverse_bind_matrices);
+		if (!bHasInverseBindMatrices)
 		{
-			return DirectX::XMMatrixIdentity();
+			auto resolvedInverseBind = DirectX::XMMatrixIdentity();
+			return resolvedInverseBind;
 		}
 		const auto inverseBind = GltfAccessorReader::ReadFloat4x4(*skin.inverse_bind_matrices, index);
-		return GltfCoordinateConverter::ConvertMatrix(inverseBind);
+		auto resolvedInverseBind = GltfCoordinateConverter::ConvertMatrix(inverseBind);
+		return resolvedInverseBind;
 	}
 
 	static bool MatricesNear(DirectX::FXMMATRIX actual, DirectX::CXMMATRIX expected, float absoluteTolerance, float relativeTolerance) noexcept
@@ -107,7 +128,8 @@ namespace GltfSkinImporter
 			const auto rowMagnitude = DirectX::XMVectorAbs(expected.r[row]);
 			const auto tolerance = DirectX::XMVectorMultiplyAdd(rowMagnitude, relative, absolute);
 			// The comparison also rejects NaN.
-			if (DirectX::XMVector4IsInfinite(difference) || !DirectX::XMVector4LessOrEqual(difference, tolerance))
+			const bool bInvalidDifference = DirectX::XMVector4IsInfinite(difference) || !DirectX::XMVector4LessOrEqual(difference, tolerance);
+			if (bInvalidDifference)
 			{
 				return false;
 			}
@@ -124,13 +146,15 @@ namespace GltfSkinImporter
 		rotation = DirectX::XMQuaternionNormalize(rotation);
 		const auto origin = DirectX::XMVectorZero();
 		const auto reconstructed = DirectX::XMMatrixAffineTransformation(scale, origin, rotation, translation);
-		if (!bDecomposed || !MatricesNear(reconstructed, transform, 1.0e-5f, 1.0e-5f))
+		const bool bInvalidTransform = !bDecomposed || !MatricesNear(reconstructed, transform, 1.0e-5f, 1.0e-5f);
+		if (bInvalidTransform)
 		{
 			throw Diagnostics::Error("bind transform has shear or non-TRS data; bake the source transforms before export");
 		}
 
 		const auto runtimeLimit = DirectX::XMVectorReplicate(65504.0f);
-		if (!DirectX::XMVector3InBounds(translation, runtimeLimit) || !DirectX::XMVector3InBounds(scale, runtimeLimit))
+		const bool bOutOfBounds = !DirectX::XMVector3InBounds(translation, runtimeLimit) || !DirectX::XMVector3InBounds(scale, runtimeLimit);
+		if (bOutOfBounds)
 		{
 			throw Diagnostics::Error("bind transform exceeds the skeletal numeric range; rescale the source rig");
 		}
@@ -144,7 +168,8 @@ namespace GltfSkinImporter
 	static ImportedJoint ImportJoint(const cgltf_data& data, const cgltf_skin& skin, std::uint32_t jointIndex, DirectX::FXMMATRIX worldToSkinReference)
 	{
 		const cgltf_node& node = *skin.joints[jointIndex];
-		if (FindJointIndex(skin, &node) != jointIndex)
+		const bool bFindJointIndexDiffers = FindJointIndex(skin, &node) != jointIndex;
+		if (bFindJointIndexDiffers)
 		{
 			throw Diagnostics::Error("joint node is repeated");
 		}
@@ -152,7 +177,8 @@ namespace GltfSkinImporter
 		ImportedJoint joint{.Name = node.name ? node.name : "", .SourceNodeIndex = static_cast<std::uint32_t>(nodeIndex), .ParentJointIndex = FindParentJointIndex(skin, node)};
 
 		const auto inverseBind = ReadInverseBind(skin, jointIndex);
-		if (!DirectX::XMVector4Equal(DirectX::XMMatrixTranspose(inverseBind).r[3], DirectX::g_XMIdentityR3))
+		const bool bXMVector4Equal = DirectX::XMVector4Equal(DirectX::XMMatrixTranspose(inverseBind).r[3], DirectX::g_XMIdentityR3);
+		if (!bXMVector4Equal)
 		{
 			throw Diagnostics::Error("inverse-bind matrix is not affine");
 		}
@@ -162,14 +188,16 @@ namespace GltfSkinImporter
 		// Non-joint ancestors collapse into a parent-space transform between this joint and its parent joint.
 		const auto bindLocal = GltfCoordinateConverter::ComputeNodeLocalTransform(node);
 		auto collapsedBindLocal = GltfCoordinateConverter::ComputeNodeWorldTransform(node) * worldToSkinReference;
-		if (joint.ParentJointIndex != Assets::kInvalidSkeletonJointIndex)
+		const bool bNotInvalidSkeletonJointIndex = joint.ParentJointIndex != Assets::kInvalidSkeletonJointIndex;
+		if (bNotInvalidSkeletonJointIndex)
 		{
 			const auto parentBindModel = GltfCoordinateConverter::ComputeNodeWorldTransform(*skin.joints[joint.ParentJointIndex]) * worldToSkinReference;
 			collapsedBindLocal = collapsedBindLocal * InvertSkinTransform(parentBindModel, "parent bind-model");
 		}
 		const auto parentSpace = InvertSkinTransform(bindLocal, "joint-local bind") * collapsedBindLocal;
 		joint.BindLocal = DecomposeBindTransform(bindLocal);
-		if (!DirectX::XMMatrixIsIdentity(parentSpace))
+		const bool bXMMatrixIsIdentity = DirectX::XMMatrixIsIdentity(parentSpace);
+		if (!bXMMatrixIsIdentity)
 		{
 			joint.ParentSpace = DecomposeBindTransform(parentSpace);
 		}
@@ -181,14 +209,17 @@ namespace GltfSkinImporter
 		const auto skinIndex = cgltf_skin_index(&data, &skin);
 		ImportedSkeleton skeleton{.SourceSkinIndex = static_cast<std::uint32_t>(skinIndex)};
 		const auto existing = std::ranges::find(importedScene.Skeletons, skeleton.SourceSkinIndex, &ImportedSkeleton::SourceSkinIndex);
-		if (existing != importedScene.Skeletons.end())
+		const bool bFoundExisting = existing != importedScene.Skeletons.end();
+		if (bFoundExisting)
 		{
-			return static_cast<std::uint32_t>(existing - importedScene.Skeletons.begin());
+			const std::uint32_t importSkeleton = static_cast<std::uint32_t>(existing - importedScene.Skeletons.begin());
+			return importSkeleton;
 		}
 
 		const auto* inverseBinds = skin.inverse_bind_matrices;
 		const bool bBindCountValid = !inverseBinds || inverseBinds->count == skin.joints_count;
-		if (skin.joints_count == 0 || !bBindCountValid)
+		const bool bInvalidSkin = skin.joints_count == 0 || !bBindCountValid;
+		if (bInvalidSkin)
 		{
 			const std::string message = std::format("glTF skin {} has no joints or incompatible inverse-bind matrices.", skeleton.SourceSkinIndex);
 			throw Diagnostics::Error(message);
@@ -216,6 +247,7 @@ namespace GltfSkinImporter
 		}
 
 		importedScene.Skeletons.push_back(std::move(skeleton));
-		return static_cast<std::uint32_t>(importedScene.Skeletons.size() - 1);
+		const std::uint32_t importSkeleton = static_cast<std::uint32_t>(importedScene.Skeletons.size() - 1);
+		return importSkeleton;
 	}
 }

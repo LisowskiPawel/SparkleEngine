@@ -14,7 +14,8 @@ ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 	auto* const shaderNameData = shaderName.data();
 	const auto shaderNameSize = shaderName.size();
 	hash = Hash::ContinueFnv1a64(hash, shaderNameData, shaderNameSize);
-	return Hash::FinalizeFnv1a64(hash);
+	auto shaderTypeId = Hash::FinalizeFnv1a64(hash);
+	return shaderTypeId;
 }
 
 ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderParameterDesc> parameters) noexcept
@@ -30,7 +31,8 @@ ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderPar
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueSizeInBytes);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueLayoutHash);
 	}
-	return Hash::FinalizeFnv1a64(hash);
+	auto shaderParameterSignature = Hash::FinalizeFnv1a64(hash);
+	return shaderParameterSignature;
 }
 
 const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const noexcept
@@ -41,16 +43,19 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 	const bool bHasSharedContract = bHasRayData || MinimumRecursionDepth != 0;
 	const bool bHasRayDataSizes = PayloadSizeInBytes != 0 && AttributeSizeInBytes != 0;
 	const bool bCompleteSharedContract = bHasRayDataSizes && MinimumRecursionDepth != 0;
-	if (bDispatchStage && !bCompleteSharedContract)
+	const bool bMissingContract = bDispatchStage && !bCompleteSharedContract;
+	if (bMissingContract)
 	{
 		return "incomplete-ray-tracing-contract";
 	}
 	const bool bRayTracingExport = bRayTracing && !bDispatchStage;
-	if (bRayTracingExport && bHasSharedContract)
+	const bool bUnexpectedContract = bRayTracingExport && bHasSharedContract;
+	if (bUnexpectedContract)
 	{
 		return "shared-ray-tracing-contract-on-non-dispatch-stage";
 	}
-	if (!bRayTracing && bHasSharedContract)
+	const bool bIsUnexpectedContract = !bRayTracing && bHasSharedContract;
+	if (bIsUnexpectedContract)
 	{
 		return "ray-tracing-contract-on-non-ray-tracing-stage";
 	}
@@ -59,7 +64,8 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 
 ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept
 {
-	return static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(lhs) | static_cast<std::uint32_t>(rhs));
+	auto shaderFeatureFlags = static_cast<ShaderFeatureFlags>(static_cast<std::uint32_t>(lhs) | static_cast<std::uint32_t>(rhs));
+	return shaderFeatureFlags;
 }
 
 ShaderFeatureFlags& operator|=(ShaderFeatureFlags& lhs, ShaderFeatureFlags rhs) noexcept
@@ -70,5 +76,6 @@ ShaderFeatureFlags& operator|=(ShaderFeatureFlags& lhs, ShaderFeatureFlags rhs) 
 
 bool HasShaderFeature(ShaderFeatureFlags value, ShaderFeatureFlags flag) noexcept
 {
-	return (static_cast<std::uint32_t>(value) & static_cast<std::uint32_t>(flag)) == static_cast<std::uint32_t>(flag);
+	const bool bShaderFeature = (static_cast<std::uint32_t>(value) & static_cast<std::uint32_t>(flag)) == static_cast<std::uint32_t>(flag);
+	return bShaderFeature;
 }

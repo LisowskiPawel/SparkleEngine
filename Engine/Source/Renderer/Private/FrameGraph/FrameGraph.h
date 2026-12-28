@@ -25,6 +25,7 @@ class RhiCommandListExecutor;
 class TaskLanes;
 class TransientResourcePool;
 struct RayTracingPipelineInitializer;
+struct StructuredBufferView;
 
 // Built on the render thread for one frame, filled by the pass functions, executed once and destroyed. Nothing in it
 // survives the frame: textures and buffers come from the pool, and what the next frame needs is extracted to whoever keeps it.
@@ -43,11 +44,13 @@ public:
 
 	FrameGraphTextureHandle CreateTexture(const FrameGraphTextureDesc& desc);
 	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc);
-	// A texture a previous frame extracted; it keeps its contents and its tracked state.
+
+	// Passes importing the same external resource share one handle and must agree on its view and initial state.
+	// A texture a previous frame extracted keeps its contents and its tracked state.
 	FrameGraphTextureHandle RegisterExternalTexture(const PooledResourceRef& texture, std::string_view name);
 	FrameGraphTextureHandle RegisterExternalTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state);
 	FrameGraphTextureHandle RegisterBackBuffer(const FrameGraphTextureDesc& desc);
-	FrameGraphBufferHandle RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state);
+	FrameGraphBufferHandle RegisterExternalBuffer(const StructuredBufferView& buffer, std::string_view name);
 	FrameGraphBufferHandle RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state);
 	FrameGraphAccelerationStructureHandle RegisterExternalAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource);
 	// Keeps the texture's producing passes alive and hands the texture to `target` once the frame has executed.
@@ -70,7 +73,8 @@ public:
 	{
 		auto parameters = std::make_shared<typename TShader::Parameters>();
 		m_parameterAllocations.push_back(parameters);
-		return parameters.get();
+		auto allocParameters = parameters.get();
+		return allocParameters;
 	}
 
 	template <typename TShader> void Dispatch(const typename TShader::Parameters* parameters, const ComputeDispatchDesc& groupCount, RhiQueueType queue = RhiQueueType::Graphics)

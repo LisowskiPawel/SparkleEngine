@@ -16,7 +16,8 @@
 static std::string_view ResolveAttachmentName(const char* nodeName, const char* attachmentName) noexcept
 {
 	const char* name = nodeName && *nodeName ? nodeName : attachmentName;
-	return name ? name : "";
+	const auto resolvedAttachmentName = name ? name : "";
+	return resolvedAttachmentName;
 }
 
 static CameraDesc ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex)
@@ -28,14 +29,16 @@ static CameraDesc ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex)
 	const bool bValidClipRange = perspective.znear > 0.0f && perspective.zfar > perspective.znear;
 	const bool bValidProjection = bValidFov && bValidClipRange;
 	const bool bInvalidPerspective = !bFinitePerspective || !bValidProjection;
-	if (bInvalidPerspective || !std::isfinite(perspective.zfar))
+	const bool bInvalidCamera = bInvalidPerspective || !std::isfinite(perspective.zfar);
+	if (bInvalidCamera)
 	{
 		const std::string message = std::format("glTF camera {} uses an unsupported projection or perspective parameters.", nodeIndex);
 		throw Diagnostics::Error(message);
 	}
 
 	const auto name = ResolveAttachmentName(node.name, node.camera->name);
-	return {.Name = std::string(name), .FovYDegrees = DirectX::XMConvertToDegrees(perspective.yfov), .NearZ = perspective.znear, .FarZ = perspective.zfar};
+	CameraDesc resolvedCamera = {.Name = std::string(name), .FovYDegrees = DirectX::XMConvertToDegrees(perspective.yfov), .NearZ = perspective.znear, .FarZ = perspective.zfar};
+	return resolvedCamera;
 }
 
 static SceneLightPayload BuildLightPayload(const cgltf_light& source, const DirectX::XMFLOAT3& direction, std::uint32_t nodeIndex)
@@ -43,16 +46,25 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 	switch (source.type)
 	{
 		case cgltf_light_type_directional:
-			return DirectionalLightDesc{.Direction = direction, .Illuminance = source.intensity};
+		{
+			auto lightPayload = DirectionalLightDesc{.Direction = direction, .Illuminance = source.intensity};
+			return lightPayload;
+		}
 		case cgltf_light_type_point:
-			return PointLightDesc{.Intensity = source.intensity, .AttenuationRange = source.range};
+		{
+			auto lightPayload = PointLightDesc{.Intensity = source.intensity, .AttenuationRange = source.range};
+			return lightPayload;
+		}
 		case cgltf_light_type_spot:
-			return SpotLightDesc{
+		{
+			auto lightPayload = SpotLightDesc{
 				.Direction = direction,
 				.Intensity = source.intensity,
 				.AttenuationRange = source.range,
 				.InnerAngleRadians = source.spot_inner_cone_angle,
 				.OuterAngleRadians = source.spot_outer_cone_angle};
+			return lightPayload;
+		}
 		default:
 		{
 			const std::string message = std::format("glTF light {} has an unsupported kind.", nodeIndex);
@@ -82,19 +94,22 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 {
 	for (const cgltf_node& node : std::span(data.nodes, data.nodes_count))
 	{
-		if (!IsInDisplayedScene(data, node))
+		const bool bIsInDisplayedScene = IsInDisplayedScene(data, node);
+		if (!bIsInDisplayedScene)
 		{
 			continue;
 		}
 		const auto sourceNodeIndex = cgltf_node_index(&data, &node);
 		const auto nodeIndex = static_cast<std::uint32_t>(sourceNodeIndex);
 		const auto worldTransform = DirectX::XMMatrixRotationY(DirectX::XM_PI) * GltfCoordinateConverter::ComputeNodeWorldTransform(node);
-		if (node.camera)
+		const bool bHasCamera = static_cast<bool>(node.camera);
+		if (bHasCamera)
 		{
 			auto camera = ReadCamera(node, nodeIndex);
 			scene.AppendCamera(std::move(camera), worldTransform);
 		}
-		if (node.light)
+		const bool bHasLight = static_cast<bool>(node.light);
+		if (bHasLight)
 		{
 			auto light = ReadLight(node, nodeIndex, worldTransform);
 			scene.Lights.push_back(std::move(light));

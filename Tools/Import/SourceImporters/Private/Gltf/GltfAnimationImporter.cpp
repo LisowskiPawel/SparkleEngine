@@ -31,7 +31,8 @@ static DirectX::XMFLOAT4 ReadVectorKey(const cgltf_accessor& output, std::size_t
 {
 	const auto source = GltfAccessorReader::ReadFloat3(output, index);
 	const auto value = targetPath == ImportedAnimationTargetPath::Translation ? GltfCoordinateConverter::ConvertSpatialVector(source) : source;
-	return {value.x, value.y, value.z, 0.0f};
+	DirectX::XMFLOAT4 vectorKey = {value.x, value.y, value.z, 0.0f};
+	return vectorKey;
 }
 
 static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size_t index)
@@ -41,7 +42,8 @@ static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size
 	const auto rotation = DirectX::XMLoadFloat4(&source);
 	const auto rotationLengthSquared = DirectX::XMVector4LengthSq(rotation);
 	const float lengthSquared = DirectX::XMVectorGetX(rotationLengthSquared);
-	if (std::abs(lengthSquared - 1.0f) > 1.0e-4f)
+	const bool bAbsAboveLimit = std::abs(lengthSquared - 1.0f) > 1.0e-4f;
+	if (bAbsAboveLimit)
 	{
 		const std::string message = std::format("keyframe {} has a non-unit rotation", index);
 		throw Diagnostics::Error(message);
@@ -51,14 +53,16 @@ static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size
 
 static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animation_sampler& sampler, ImportedAnimationTargetPath targetPath)
 {
-	if (sampler.interpolation != cgltf_interpolation_type_linear)
+	const bool bInterpolationDiffers = sampler.interpolation != cgltf_interpolation_type_linear;
+	if (bInterpolationDiffers)
 	{
 		throw Diagnostics::Error("unsupported interpolation; export the required clip with LINEAR interpolation");
 	}
 	const bool bRotation = targetPath == ImportedAnimationTargetPath::Rotation;
 	const bool bCompatibleTypes = sampler.input->type == cgltf_type_scalar && sampler.output->type == (bRotation ? cgltf_type_vec4 : cgltf_type_vec3);
 	const bool bSupportedCount = sampler.input->count != 0 && sampler.input->count <= kMaxAnimationChannelSamples;
-	if (!bCompatibleTypes || !bSupportedCount)
+	const bool bUnsupportedChannel = !bCompatibleTypes || !bSupportedCount;
+	if (bUnsupportedChannel)
 	{
 		throw Diagnostics::Error("incompatible sampler accessors or unsupported key count");
 	}
@@ -70,7 +74,8 @@ static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animatio
 	{
 		auto& keyframe = keyframes[index];
 		keyframe.TimeSeconds = GltfAccessorReader::ReadFloat(*sampler.input, index);
-		if (keyframe.TimeSeconds < 0.0f || keyframe.TimeSeconds <= previousTime)
+		const bool bInvalidTime = keyframe.TimeSeconds < 0.0f || keyframe.TimeSeconds <= previousTime;
+		if (bInvalidTime)
 		{
 			const std::string message = std::format("keyframe {} is not strictly time ordered", index);
 			throw Diagnostics::Error(message);
@@ -87,17 +92,21 @@ static std::pair<std::uint32_t, std::uint32_t> FindSkeletonJoint(std::span<const
 	{
 		const auto& joints = skeletons[skeletonIndex].Joints;
 		const auto joint = std::ranges::find(joints, sourceNodeIndex, &ImportedJoint::SourceNodeIndex);
-		if (joint != joints.end())
+		const bool bFoundJoint = joint != joints.end();
+		if (bFoundJoint)
 		{
-			return {static_cast<std::uint32_t>(skeletonIndex), static_cast<std::uint32_t>(joint - joints.begin())};
+			std::pair<std::uint32_t, std::uint32_t> skeletonJoint = {static_cast<std::uint32_t>(skeletonIndex), static_cast<std::uint32_t>(joint - joints.begin())};
+			return skeletonJoint;
 		}
 	}
-	return {kInvalidSceneSkeletonIndex, 0};
+	std::pair<std::uint32_t, std::uint32_t> resolvedSkeletonJoint = {kInvalidSceneSkeletonIndex, 0};
+	return resolvedSkeletonJoint;
 }
 
 static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel& source, const ImportedScene& importedScene, ImportedAnimationClip& clip)
 {
-	if (!source.target_node)
+	const bool bHasTargetNode = static_cast<bool>(source.target_node);
+	if (!bHasTargetNode)
 	{
 		throw Diagnostics::Error("missing target node");
 	}
@@ -105,14 +114,21 @@ static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel&
 	const auto targetNodeIndex = static_cast<std::uint32_t>(nodeIndex);
 	const auto [skeletonIndex, jointIndex] = FindSkeletonJoint(importedScene.Skeletons, targetNodeIndex);
 	const bool bOtherSkeleton = clip.TargetSkeletonIndex != kInvalidSceneSkeletonIndex && clip.TargetSkeletonIndex != skeletonIndex;
-	if (skeletonIndex == kInvalidSceneSkeletonIndex || bOtherSkeleton)
+	const bool bInvalidSkeleton = skeletonIndex == kInvalidSceneSkeletonIndex || bOtherSkeleton;
+	if (bInvalidSkeleton)
 	{
 		throw Diagnostics::Error("target is not a joint of the animated skeleton");
 	}
 	clip.TargetSkeletonIndex = skeletonIndex;
 
 	const auto targetPath = ReadTargetPath(source.target_path);
-	const bool bDuplicate = std::ranges::any_of(clip.Channels, [&](const ImportedAnimationChannel& channel) { return channel.TargetJointIndex == jointIndex && channel.TargetPath == targetPath; });
+	const bool bDuplicate = std::ranges::any_of(
+		clip.Channels,
+		[&](const ImportedAnimationChannel& channel)
+		{
+			const bool bMatches = channel.TargetJointIndex == jointIndex && channel.TargetPath == targetPath;
+			return bMatches;
+		});
 	if (bDuplicate)
 	{
 		throw Diagnostics::Error("target path is already animated");
@@ -127,13 +143,15 @@ ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const 
 {
 	const auto animations = std::span(data.animations, data.animations_count);
 	const char* name = required.sourceIndex < animations.size() ? animations[required.sourceIndex].name : nullptr;
-	if (required.sourceIndex >= animations.size() || required.name != (name ? name : ""))
+	const bool bInvalidAnimation = required.sourceIndex >= animations.size() || required.name != (name ? name : "");
+	if (bInvalidAnimation)
 	{
 		const std::string message = std::format("glTF source does not contain required animation '{}' at source index {}.", required.name, required.sourceIndex);
 		throw Diagnostics::Error(message);
 	}
 	const auto channels = std::span(animations[required.sourceIndex].channels, animations[required.sourceIndex].channels_count);
-	if (channels.size() != required.channelCount)
+	const bool bChannelsSizeDiffers = channels.size() != required.channelCount;
+	if (bChannelsSizeDiffers)
 	{
 		const std::string message = std::format("glTF animation '{}' requires {} channels but has {}.", required.name, required.channelCount, channels.size());
 		throw Diagnostics::Error(message);

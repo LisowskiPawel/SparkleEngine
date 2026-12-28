@@ -16,7 +16,8 @@ static void RequireJointsInSkeleton(std::span<const VertexSkinInfluence> skinInf
 	{
 		for (std::size_t index = 0; index < std::size(influence.JointIndices); ++index)
 		{
-			if (influence.JointWeights[index] > 0.0f && influence.JointIndices[index] >= skeleton.Joints.size())
+			const bool bInvalidJoint = influence.JointWeights[index] > 0.0f && influence.JointIndices[index] >= skeleton.Joints.size();
+			if (bInvalidJoint)
 			{
 				throw Diagnostics::Error("skin influences reach outside the bound skeleton");
 			}
@@ -26,11 +27,16 @@ static void RequireJointsInSkeleton(std::span<const VertexSkinInfluence> skinInf
 
 static std::uint32_t ResolveImportedPrimitive(const cgltf_primitive& primitive, std::uint32_t meshIndex, std::uint32_t primitiveIndex, std::uint32_t materialIndex, ImportedScene& scene)
 {
-	if (const std::optional<std::uint32_t> existing = scene.FindMeshPrimitive(meshIndex, primitiveIndex))
 	{
-		return *existing;
+		const std::optional<std::uint32_t> existing = scene.FindMeshPrimitive(meshIndex, primitiveIndex);
+		const bool bHasExisting = static_cast<bool>(existing);
+		if (bHasExisting)
+		{
+			return *existing;
+		}
 	}
-	if (primitive.type != cgltf_primitive_type_triangles || primitive.has_draco_mesh_compression)
+	const bool bInvalidPrimitive = primitive.type != cgltf_primitive_type_triangles || primitive.has_draco_mesh_compression;
+	if (bInvalidPrimitive)
 	{
 		throw Diagnostics::Error("only uncompressed triangle lists are supported");
 	}
@@ -39,7 +45,8 @@ static std::uint32_t ResolveImportedPrimitive(const cgltf_primitive& primitive, 
 	ImportedMeshPrimitive imported = ExtractGltfMeshGeometry(primitive, material);
 	imported.SourceMeshIndex = meshIndex;
 	imported.SourcePrimitiveIndex = primitiveIndex;
-	return scene.AppendMeshPrimitive(std::move(imported));
+	const std::uint32_t importedPrimitive = scene.AppendMeshPrimitive(std::move(imported));
+	return importedPrimitive;
 }
 
 static void ImportPrimitive(const cgltf_data& data, const cgltf_node& node, std::uint32_t primitiveIndex, SceneInstanceDesc instance, ImportedScene& scene)
@@ -49,7 +56,8 @@ static void ImportPrimitive(const cgltf_data& data, const cgltf_node& node, std:
 	const auto meshIndex = static_cast<std::uint32_t>(sourceMeshIndex);
 	instance.MaterialAssetIndex = primitive.material ? static_cast<std::uint32_t>(cgltf_material_index(&data, primitive.material)) : kInvalidSceneMaterialIndex;
 	instance.MeshAssetIndex = ResolveImportedPrimitive(primitive, meshIndex, primitiveIndex, instance.MaterialAssetIndex, scene);
-	if (instance.SkeletonRefIndex != kInvalidSceneSkeletonIndex)
+	const bool bSkeletonRefIndexDiffers = instance.SkeletonRefIndex != kInvalidSceneSkeletonIndex;
+	if (bSkeletonRefIndexDiffers)
 	{
 		RequireJointsInSkeleton(scene.MeshPrimitives[instance.MeshAssetIndex].SkinInfluences, scene.Skeletons[instance.SkeletonRefIndex]);
 	}
@@ -62,7 +70,8 @@ static void ImportNode(const cgltf_data& data, const cgltf_node& node, ImportedS
 	const auto nodeIndex = cgltf_node_index(&data, &node);
 	SceneInstanceDesc instance{.SourceNodeIndex = static_cast<std::uint32_t>(nodeIndex)};
 	auto nodeWorld = GltfCoordinateConverter::ComputeNodeWorldTransform(node);
-	if (node.skin)
+	const bool bHasSkin = static_cast<bool>(node.skin);
+	if (bHasSkin)
 	{
 		instance.SkeletonRefIndex = GltfSkinImporter::ImportSkeleton(data, *node.skin, scene);
 		nodeWorld = DirectX::XMLoadFloat4x4(&scene.Skeletons[instance.SkeletonRefIndex].SkinReferenceToWorld);
@@ -88,7 +97,8 @@ void ImportGltfGeometry(const cgltf_data& data, ImportedScene& importedScene)
 {
 	for (const cgltf_node& node : std::span(data.nodes, data.nodes_count))
 	{
-		if (node.mesh && IsInDisplayedScene(data, node))
+		const bool bVisibleMesh = node.mesh && IsInDisplayedScene(data, node);
+		if (bVisibleMesh)
 		{
 			ImportNode(data, node, importedScene);
 		}

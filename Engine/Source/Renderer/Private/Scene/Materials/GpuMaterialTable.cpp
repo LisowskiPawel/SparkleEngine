@@ -46,11 +46,12 @@ static MaterialTextureMappingData BuildTextureMapping(const TextureCoordinateMap
 {
 	const float cosine = std::cos(mapping.Rotation);
 	const float sine = std::sin(mapping.Rotation);
-	return {
+	MaterialTextureMappingData textureMapping = {
 		.UvLinear = {cosine * mapping.Scale.x, -sine * mapping.Scale.y, sine * mapping.Scale.x, cosine * mapping.Scale.y},
 		.UvOffset = mapping.Offset,
 		.Strength = mapping.Strength,
 		.AddressModes = static_cast<std::uint32_t>(mapping.AddressU) | (static_cast<std::uint32_t>(mapping.AddressV) << 2u)};
+	return textureMapping;
 }
 
 static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache, const MaterialDesc& desc, MaterialShaderData& material)
@@ -63,7 +64,8 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 		const bool bHasReference = reference != desc.TextureReferences.end();
 		const std::string& path = bHasReference ? reference->TexturePath : emptyPath;
 		textures[slot.Index] = textureCache.ResolveTextureOrDefault(path, slot.Fallback);
-		if (textures[slot.Index] == nullptr)
+		const bool bMissingTextures = textures[slot.Index] == nullptr;
+		if (bMissingTextures)
 		{
 			Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "A semantic material texture was not loaded.");
 		}
@@ -82,7 +84,8 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::size
 	{
 		const GpuTexture* texture = textures[slot];
 		const bool bSingle2DImage = texture->Dimension == RhiTextureDimension::Texture2D && texture->ArraySize == 1;
-		if (!bSingle2DImage || texture->Format == PixelFormat::R32_UInt)
+		const bool bInvalidTexture = !bSingle2DImage || texture->Format == PixelFormat::R32_UInt;
+		if (bInvalidTexture)
 		{
 			const auto formatName = PixelFormatName(texture->Format);
 			const std::string message = std::format(
@@ -120,7 +123,8 @@ static std::uint32_t ResolveNormalTextureFlags(const GpuTexture& texture)
 static std::unique_ptr<RhiBindingSet> CreateTextureTable(RhiDescriptorService& descriptors, std::span<const RhiResourceViewHandle> views)
 {
 	std::unique_ptr<RhiBindingSet> table = descriptors.CreateBindingSet(views);
-	if (!table)
+	const bool bHasTable = static_cast<bool>(table);
+	if (!bHasTable)
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Material texture binding set could not be created from its resource views.");
 	}
@@ -131,9 +135,11 @@ static std::uint32_t FindOrAddTexture(std::vector<RhiResourceViewHandle>& sceneT
 {
 	const auto existing = std::ranges::find(sceneTextures, view);
 	const std::uint32_t index = static_cast<std::uint32_t>(existing - sceneTextures.begin());
-	if (existing == sceneTextures.end())
+	const bool bMissingExisting = existing == sceneTextures.end();
+	if (bMissingExisting)
 	{
-		if (index >= MaterialTextureTableFixedCapacity)
+		const bool bIndexAtOrAboveLimit = index >= MaterialTextureTableFixedCapacity;
+		if (bIndexAtOrAboveLimit)
 		{
 			Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Scene materials use more textures than the shaders' texture table holds.");
 		}
@@ -154,45 +160,52 @@ static std::unique_ptr<RhiBindingSet> BindMaterialTextures(
 		views[slot] = textures[slot]->ShaderResourceView;
 		shaderData.TextureIndices[slot] = FindOrAddTexture(sceneTextures, views[slot]);
 	}
-	return CreateTextureTable(descriptors, views);
+	auto bindMaterialTextures = CreateTextureTable(descriptors, views);
+	return bindMaterialTextures;
 }
 
 // Only light that enters a surface can cross the body behind it, and partial coverage bounds none.
 static MaterialTransparency ResolveTransparency(const MaterialProperties& properties) noexcept
 {
-	if (properties.AlphaMode == AlphaMode::Blend)
+	const bool bIsBlend = properties.AlphaMode == AlphaMode::Blend;
+	if (bIsBlend)
 	{
 		return MaterialTransparency::Blended;
 	}
-	if (properties.TransmissionFactor <= 0.0f)
+	const bool bTransmissionFactorAtOrBelowLimit = properties.TransmissionFactor <= 0.0f;
+	if (bTransmissionFactorAtOrBelowLimit)
 	{
 		return MaterialTransparency::Opaque;
 	}
-	return properties.bThinWalled ? MaterialTransparency::Blended : MaterialTransparency::SolidGlass;
+	const auto transparency = properties.bThinWalled ? MaterialTransparency::Blended : MaterialTransparency::SolidGlass;
+	return transparency;
 }
 
 static bool IsRefractive(const MaterialProperties& properties) noexcept
 {
-	return ResolveTransparency(properties) == MaterialTransparency::SolidGlass;
+	const bool bRefractive = ResolveTransparency(properties) == MaterialTransparency::SolidGlass;
+	return bRefractive;
 }
 
 // Light meets the boundary of a body from both sides, so a one-sided material counts as double sided there (glTF
 // KHR_materials_volume, thicknessFactor).
 static bool IsDoubleSided(const MaterialProperties& properties) noexcept
 {
-	return properties.bDoubleSided || IsRefractive(properties);
+	const bool bIsDoubleSided = properties.bDoubleSided || IsRefractive(properties);
+	return bIsDoubleSided;
 }
 
 static std::uint32_t ResolveMaterialFlags(const MaterialProperties& properties) noexcept
 {
 	const std::uint32_t doubleSidedFlag = IsDoubleSided(properties) ? MaterialShaderFlags::DoubleSided : 0u;
 	const std::uint32_t refractiveFlag = IsRefractive(properties) ? MaterialShaderFlags::Refractive : 0u;
-	return doubleSidedFlag | refractiveFlag;
+	const auto materialFlags = doubleSidedFlag | refractiveFlag;
+	return materialFlags;
 }
 
 static MaterialShaderData BuildMaterialShaderData(const MaterialProperties& properties) noexcept
 {
-	return {
+	MaterialShaderData materialShaderData = {
 		.BaseColor = properties.BaseColor,
 		.EmissiveColor = properties.EmissiveColor,
 		.Metallic = properties.Metallic,
@@ -204,6 +217,7 @@ static MaterialShaderData BuildMaterialShaderData(const MaterialProperties& prop
 		.SubsurfaceStrength = properties.SubsurfaceStrength,
 		.TransmissionFactor = properties.TransmissionFactor,
 		.Flags = ResolveMaterialFlags(properties)};
+	return materialShaderData;
 }
 
 GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const TextureCache& textures, DynamicRhi& dynamicRhi) :
@@ -211,7 +225,8 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 {
 	// Slot zero of the texture table always holds a texture, so an empty scene still binds a complete table.
 	const GpuTexture* tableAnchor = textures.ResolveTextureOrDefault({}, DefaultTexture::White);
-	if (tableAnchor == nullptr)
+	const bool bMissingTableAnchor = tableAnchor == nullptr;
+	if (bMissingTableAnchor)
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Material texture table anchor was not loaded.");
 	}
@@ -242,7 +257,8 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 		m_rasterTextureTables.push_back(std::move(rasterTextureTable));
 	}
 	// A scene without materials still binds one default row.
-	if (rows.empty())
+	const bool bRowsEmpty = rows.empty();
+	if (bRowsEmpty)
 	{
 		rows.emplace_back();
 	}
@@ -250,7 +266,8 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	m_textureTable = CreateTextureTable(descriptors, sceneTextures);
 	auto& resourceService = dynamicRhi.GetResourceService();
 	m_materialBuffer = OwnedStructuredBuffer(resourceService, std::as_bytes(std::span(rows)), sizeof(MaterialShaderData), L"SceneMaterials");
-	if (!m_materialBuffer)
+	const bool bHasMaterialBuffer = static_cast<bool>(m_materialBuffer);
+	if (!bHasMaterialBuffer)
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Scene material buffer upload failed.");
 	}

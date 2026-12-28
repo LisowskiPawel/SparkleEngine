@@ -18,7 +18,15 @@ namespace GltfAccessorReader
 		// cgltf accepts a wider destination than the element and leaves the remainder unwritten.
 		const bool bExpectedShape = cgltf_num_components(accessor.type) == element.size();
 		const bool bDecoded = bExpectedShape && cgltf_accessor_read_float(&accessor, index, element.data(), element.size());
-		if (!bDecoded || !std::ranges::all_of(element, [](float value) { return std::isfinite(value); }))
+		const bool bInvalidElement = !bDecoded
+			|| !std::ranges::all_of(
+				element,
+				[](float value)
+				{
+					const bool bFinite = std::isfinite(value);
+					return bFinite;
+				});
+		if (bInvalidElement)
 		{
 			const auto elementSize = element.size();
 			const std::string message = std::format("Cannot decode glTF accessor element {} as {} finite components.", index, elementSize);
@@ -58,6 +66,7 @@ namespace GltfAccessorReader
 	{
 		DirectX::XMFLOAT4X4 value;
 		ReadElement(accessor, index, {&value._11, 16});
-		return DirectX::XMLoadFloat4x4(&value);
+		auto float4x4 = DirectX::XMLoadFloat4x4(&value);
+		return float4x4;
 	}
 }

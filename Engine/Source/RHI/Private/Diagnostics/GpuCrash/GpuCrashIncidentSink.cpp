@@ -23,7 +23,8 @@ GpuCrashIncidentSink::GpuCrashIncidentSink(const std::filesystem::path& outputRo
 
 GpuCrashIncidentSink::~GpuCrashIncidentSink()
 {
-	if (m_writer.valid())
+	const bool bValid = m_writer.valid();
+	if (bValid)
 	{
 		Finish(0, false, false, std::chrono::steady_clock::time_point::max());
 	}
@@ -35,13 +36,15 @@ void GpuCrashIncidentSink::Enqueue(std::string name, std::span<const std::byte> 
 	constexpr auto maximumBytes = 256u * 1024u * 1024u;
 	{
 		std::lock_guard lock(m_mutex);
-		if (m_result)
+		const bool bHasResult = static_cast<bool>(m_result);
+		if (bHasResult)
 		{
 			return;
 		}
 
 		const bool bQueueFull = m_outstandingCount == maximumPayloads || bytes.size() > maximumBytes - m_outstandingBytes;
-		if (bQueueFull || bytes.empty())
+		const bool bSkipPayload = bQueueFull || bytes.empty();
+		if (bSkipPayload)
 		{
 			MarkIncomplete();
 			return;
@@ -72,13 +75,15 @@ bool GpuCrashIncidentSink::Finish(std::int64_t nativeFailure, bool bSdkFinished,
 {
 	{
 		std::lock_guard lock(m_mutex);
-		if (!m_result)
+		const bool bHasResult = static_cast<bool>(m_result);
+		if (!bHasResult)
 		{
 			m_result = CollectionResult{nativeFailure, bSdkFinished, bTimedOut};
 		}
 	}
 	m_workChanged.notify_all();
-	return m_writer.wait_until(deadline) == std::future_status::ready;
+	const bool bFinish = m_writer.wait_until(deadline) == std::future_status::ready;
+	return bFinish;
 }
 
 void GpuCrashIncidentSink::RunWriter() noexcept
@@ -91,9 +96,11 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 			[this]
 			{
 				const bool bFinished = m_result && m_outstandingCount == 0;
-				return !m_pending.empty() || bFinished;
+				const bool bMatches = !m_pending.empty() || bFinished;
+				return bMatches;
 			});
-		if (m_pending.empty())
+		const bool bPendingEmpty = m_pending.empty();
+		if (bPendingEmpty)
 		{
 			break;
 		}
@@ -112,7 +119,8 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 
 	const auto result = *m_result;
 	lock.unlock();
-	if (result.NativeFailure != 0 || m_fileCount != 0)
+	const bool bAlreadyRecorded = result.NativeFailure != 0 || m_fileCount != 0;
+	if (bAlreadyRecorded)
 	{
 		WriteManifest(result);
 	}

@@ -20,7 +20,8 @@ void GpuCrashSession::Enqueue(std::string name, std::span<const std::byte> bytes
 void GFSDK_AFTERMATH_CALL GpuCrashSession::DumpCallback(const void* data, std::uint32_t size, void* user) noexcept
 {
 	auto& session = *static_cast<GpuCrashSession*>(user);
-	if (data == nullptr)
+	const bool bMissingData = data == nullptr;
+	if (bMissingData)
 	{
 		session.Incomplete();
 		return;
@@ -32,7 +33,8 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::DebugCallback(const void* data, std::
 {
 	auto& session = *static_cast<GpuCrashSession*>(user);
 	GFSDK_Aftermath_ShaderDebugInfoIdentifier id{};
-	if (!session.m_aftermath.ReadShaderDebugIdentifier(data, size, id))
+	const bool bReadShaderDebugIdentifier = static_cast<bool>(session.m_aftermath.ReadShaderDebugIdentifier(data, size, id));
+	if (!bReadShaderDebugIdentifier)
 	{
 		session.Incomplete();
 		return;
@@ -57,7 +59,8 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::DescriptionCallback(PFN_GFSDK_Afterma
 void GFSDK_AFTERMATH_CALL GpuCrashSession::MarkerCallback(const void* marker, std::uint32_t size, void* user, PFN_GFSDK_Aftermath_ResolveMarker resolve) noexcept
 {
 	// D3D12 supplies its marker bytes directly. Vulkan points to immutable text kept with the process anchor.
-	if (size == 0)
+	const bool bMissingSize = size == 0;
+	if (bMissingSize)
 	{
 		const auto text = static_cast<GpuCrashSession*>(user)->Markers().Resolve(marker);
 		auto* const textData = text.data();

@@ -14,23 +14,31 @@ const GlobalShaderMapEntry* GlobalShaderMap::Find(ShaderTypeId shaderType, Shade
 		m_entries.begin(),
 		m_entries.end(),
 		std::pair{shaderType, target},
-		[](const GlobalShaderMapEntry& entry, const std::pair<ShaderTypeId, ShaderTarget>& key) { return std::pair{entry.ShaderType, entry.Target} < key; });
+		[](const GlobalShaderMapEntry& entry, const std::pair<ShaderTypeId, ShaderTarget>& key)
+		{
+			const bool bMatches = std::pair{entry.ShaderType, entry.Target} < key;
+			return bMatches;
+		});
 
 	const bool bFoundType = found != m_entries.end() && found->ShaderType == shaderType;
-	return bFoundType && found->Target == target ? &*found : nullptr;
+	const auto globalShaderMapEntry = bFoundType && found->Target == target ? &*found : nullptr;
+	return globalShaderMapEntry;
 }
 
 std::string_view GlobalShaderMap::ResolveString(ShaderMapStringRef ref) const noexcept
 {
-	if (!ContainsString(m_stringTable, ref))
+	const bool bContainsString = ContainsString(m_stringTable, ref);
+	if (!bContainsString)
 	{
 		return {};
 	}
-	return {reinterpret_cast<const char*>(m_stringTable.data() + ref.OffsetInBytes), ref.SizeInBytes};
+	std::string_view string = {reinterpret_cast<const char*>(m_stringTable.data() + ref.OffsetInBytes), ref.SizeInBytes};
+	return string;
 }
 
 std::span<const CookedShaderResourceBindingRecord> GlobalShaderMap::GetResourceBindings(const GlobalShaderMapEntry& entry) const noexcept
 {
 	const auto& reflection = m_reflectionRecords[entry.ReflectionRecordIndex];
-	return std::span(m_resourceBindings).subspan(reflection.ResourceBindingOffset, reflection.ResourceBindingCount);
+	auto resourceBindings = std::span(m_resourceBindings).subspan(reflection.ResourceBindingOffset, reflection.ResourceBindingCount);
+	return resourceBindings;
 }

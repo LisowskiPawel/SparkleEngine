@@ -33,14 +33,16 @@ void GlobalShaderRegistry::Register(ShaderRegistrationDesc desc)
 
 std::span<const ShaderRegistrationDesc> GlobalShaderRegistry::GetRegistrations() noexcept
 {
-	return GlobalShaderRegistrationSnapshot();
+	auto registrations = GlobalShaderRegistrationSnapshot();
+	return registrations;
 }
 
 const ShaderRegistrationDesc& GlobalShaderRegistry::RequireById(ShaderTypeId shaderType)
 {
 	const std::span<const ShaderRegistrationDesc> registrations = GetRegistrations();
 	const auto found = std::ranges::lower_bound(registrations, shaderType, {}, &ShaderRegistrationDesc::TypeId);
-	if (found == registrations.end() || found->TypeId != shaderType)
+	const bool bMissingRegistration = found == registrations.end() || found->TypeId != shaderType;
+	if (bMissingRegistration)
 	{
 		throw Diagnostics::Error("No registered shader has the requested type ID.");
 	}
@@ -50,6 +52,13 @@ const ShaderRegistrationDesc& GlobalShaderRegistry::RequireById(ShaderTypeId sha
 const ShaderRegistrationDesc* GlobalShaderRegistry::FindByType(const std::type_info& shaderType) noexcept
 {
 	const std::span<const ShaderRegistrationDesc> registrations = GetRegistrations();
-	const auto found = std::ranges::find_if(registrations, [&shaderType](const ShaderRegistrationDesc& candidate) { return candidate.ShaderType != nullptr && *candidate.ShaderType == shaderType; });
-	return found != registrations.end() ? &*found : nullptr;
+	const auto found = std::ranges::find_if(
+		registrations,
+		[&shaderType](const ShaderRegistrationDesc& candidate)
+		{
+			const bool bMatches = candidate.ShaderType != nullptr && *candidate.ShaderType == shaderType;
+			return bMatches;
+		});
+	const auto byType = found != registrations.end() ? &*found : nullptr;
+	return byType;
 }

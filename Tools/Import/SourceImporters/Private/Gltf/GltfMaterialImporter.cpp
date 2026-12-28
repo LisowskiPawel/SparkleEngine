@@ -49,7 +49,8 @@ static AlphaMode ReadAlphaMode(cgltf_alpha_mode mode) noexcept
 static float ReflectanceFromIor(float ior) noexcept
 {
 	const float amplitude = (ior - 1.0f) / (ior + 1.0f);
-	return amplitude * amplitude;
+	const auto reflectanceFromIor = amplitude * amplitude;
+	return reflectanceFromIor;
 }
 
 // KHR_materials_specular scales the reflectance that follows from the index of refraction. The engine keeps that
@@ -59,11 +60,13 @@ static float ReadReflectanceScale(const cgltf_specular& specular)
 	const std::span<const cgltf_float, 3> color(specular.specular_color_factor);
 	const bool bNeutral = color[0] == color[1] && color[1] == color[2];
 	const bool bFullStrength = specular.specular_factor == 1.0f && !specular.specular_texture.texture;
-	if (!bNeutral || !bFullStrength)
+	const bool bUnsupportedSpecular = !bNeutral || !bFullStrength;
+	if (bUnsupportedSpecular)
 	{
 		throw Diagnostics::Error("unsupported KHR_materials_specular strength or tint");
 	}
-	if (specular.specular_color_texture.texture)
+	const bool bHasTexture = static_cast<bool>(specular.specular_color_texture.texture);
+	if (bHasTexture)
 	{
 		throw Diagnostics::Error("unsupported KHR_materials_specular map");
 	}
@@ -82,28 +85,33 @@ static void ApplyMaterialProperties(const cgltf_material& material, MaterialProp
 	properties.BaseColor = DirectX::XMFLOAT4(pbr.base_color_factor);
 	properties.Metallic = pbr.metallic_factor;
 	properties.Roughness = pbr.roughness_factor;
-	if (material.has_ior)
+	const bool bHasIor = static_cast<bool>(material.has_ior);
+	if (bHasIor)
 	{
 		properties.F0 = ReflectanceFromIor(material.ior.ior);
 	}
 	// Rays measure the thickness themselves, so only whether there is one matters (KHR_materials_volume).
 	const bool bBoundsVolume = material.has_volume && material.volume.thickness_factor > 0.0f;
-	if (material.has_specular)
+	const bool bHasSpecular = static_cast<bool>(material.has_specular);
+	if (bHasSpecular)
 	{
 		const float scale = ReadReflectanceScale(material.specular);
 		// The reflectance of a solid body also states how far it bends light, which this scale must not change.
-		if (bBoundsVolume && scale != 1.0f)
+		const bool bUnsupportedScale = bBoundsVolume && scale != 1.0f;
+		if (bUnsupportedScale)
 		{
 			throw Diagnostics::Error("unsupported KHR_materials_specular strength on a material with a volume");
 		}
 		properties.F0 *= scale;
-		if (properties.F0 > 1.0f)
+		const bool bF0AboveLimit = properties.F0 > 1.0f;
+		if (bF0AboveLimit)
 		{
 			throw Diagnostics::Error("specular reflectance exceeds the supported range");
 		}
 	}
 	properties.bThinWalled = !bBoundsVolume;
-	if (material.has_transmission)
+	const bool bHasTransmission = static_cast<bool>(material.has_transmission);
+	if (bHasTransmission)
 	{
 		properties.TransmissionFactor = material.transmission.transmission_factor;
 	}
@@ -125,23 +133,29 @@ static TextureAddressMode ReadAddressMode(cgltf_wrap_mode wrap) noexcept
 static TextureCoordinateMapping ReadTextureMapping(const cgltf_texture_view& view)
 {
 	const auto coordinateSet = view.has_transform && view.transform.has_texcoord ? view.transform.texcoord : view.texcoord;
-	if (coordinateSet != 0)
+	const bool bHasCoordinateSet = coordinateSet != 0;
+	if (bHasCoordinateSet)
 	{
 		throw Diagnostics::Error("texture coordinate sets other than 0 are unsupported");
 	}
 
 	TextureCoordinateMapping mapping;
 	mapping.Strength = view.scale;
-	if (view.has_transform)
+	const bool bHasTransform = static_cast<bool>(view.has_transform);
+	if (bHasTransform)
 	{
 		mapping.Offset = {view.transform.offset[0], view.transform.offset[1]};
 		mapping.Scale = {view.transform.scale[0], view.transform.scale[1]};
 		mapping.Rotation = view.transform.rotation;
 	}
-	if (const cgltf_sampler* sampler = view.texture->sampler)
 	{
-		mapping.AddressU = ReadAddressMode(sampler->wrap_s);
-		mapping.AddressV = ReadAddressMode(sampler->wrap_t);
+		const cgltf_sampler* sampler = view.texture->sampler;
+		const bool bHasSampler = static_cast<bool>(sampler);
+		if (bHasSampler)
+		{
+			mapping.AddressU = ReadAddressMode(sampler->wrap_s);
+			mapping.AddressV = ReadAddressMode(sampler->wrap_t);
+		}
 	}
 	return mapping;
 }
@@ -150,13 +164,16 @@ static std::filesystem::path ResolveImage(const cgltf_texture_view& view, const 
 {
 	const cgltf_image* image = view.texture->image;
 	const bool bUnsupportedImage = !image || view.texture->has_basisu;
-	if (bUnsupportedImage || view.texture->has_webp)
+	const bool bIsUnsupportedImage = bUnsupportedImage || view.texture->has_webp;
+	if (bIsUnsupportedImage)
 	{
 		throw Diagnostics::Error("unsupported image reference or texture encoding");
 	}
-	if (!image->buffer_view)
+	const bool bHasBufferView = static_cast<bool>(image->buffer_view);
+	if (!bHasBufferView)
 	{
-		if (!image->uri)
+		const bool bHasUri = static_cast<bool>(image->uri);
+		if (!bHasUri)
 		{
 			throw Diagnostics::Error("missing image URI");
 		}
@@ -164,29 +181,34 @@ static std::filesystem::path ResolveImage(const cgltf_texture_view& view, const 
 		auto* const pathData = path.data();
 		const auto decodedLength = cgltf_decode_uri(pathData);
 		path.resize(decodedLength);
-		return ResolveSourceTexturePath(directory, path);
+		auto resolvedImage = ResolveSourceTexturePath(directory, path);
+		return resolvedImage;
 	}
 	const std::string_view mime = image->mime_type ? image->mime_type : "";
-	if (mime != "image/png" && mime != "image/jpeg")
+	const bool bUnsupportedMime = mime != "image/png" && mime != "image/jpeg";
+	if (bUnsupportedMime)
 	{
 		throw Diagnostics::Error("Unsupported embedded glTF image encoding.");
 	}
 
 	const auto* data = cgltf_buffer_view_data(image->buffer_view);
 	const auto size = image->buffer_view->size;
-	if (!data || !size)
+	const bool bMissingData = !data || !size;
+	if (bMissingData)
 	{
 		throw Diagnostics::Error("Missing embedded glTF image data.");
 	}
 	const std::string_view bytes(reinterpret_cast<const char*>(data), size);
-	return ExtractEmbeddedImage(bytes, mime == "image/png" ? "png" : "jpg");
+	auto resolvedImage = ExtractEmbeddedImage(bytes, mime == "image/png" ? "png" : "jpg");
+	return resolvedImage;
 }
 
 static void ApplyMaterialTextures(const cgltf_material& source, const std::filesystem::path& directory, ImportedMaterial& material)
 {
 	const auto assign = [&](ImportedTextureSlot slot, const cgltf_texture_view& view)
 	{
-		if (view.texture)
+		const bool bHasTexture = static_cast<bool>(view.texture);
+		if (bHasTexture)
 		{
 			const auto mapping = ReadTextureMapping(view);
 			material.TextureSources.push_back({slot, ResolveImage(view, directory), mapping});

@@ -17,11 +17,13 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshBufferLogger, "Renderer.GpuMeshBuffe
 
 GpuMeshBuffer::~GpuMeshBuffer() noexcept
 {
-	if (m_view)
+	const bool bHasView = static_cast<bool>(m_view);
+	if (bHasView)
 	{
 		m_dynamicRhi->GetDescriptorService().ReleaseResourceView(m_view);
 	}
-	if (m_resource)
+	const bool bHasResource = static_cast<bool>(m_resource);
+	if (bHasResource)
 	{
 		m_dynamicRhi->GetResourceService().ReleaseOwnedResource(m_resource);
 	}
@@ -35,7 +37,8 @@ void GpuMeshBuffer::Upload(DynamicRhi& dynamicRhi, RhiCommandList& commandList, 
 
 	RhiResourceService& resources = dynamicRhi.GetResourceService();
 	m_resource = resources.CreateBufferResource(desc, RhiMemoryResidencyClass::DeviceLocal, debugName);
-	if (!m_resource)
+	const bool bHasResource = static_cast<bool>(m_resource);
+	if (!bHasResource)
 	{
 		const std::string debugNameText = Strings::ToNarrow(debugName);
 		const std::string message = std::format("GPU mesh buffer '{}' allocation failed.", debugNameText);
@@ -58,7 +61,8 @@ void GpuMeshBuffer::Upload(DynamicRhi& dynamicRhi, RhiCommandList& commandList, 
 		const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::BufferShaderResource(resourceHandle, payloadSize, strideInBytes);
 		m_view = dynamicRhi.GetDescriptorService().CreateResourceView(viewDesc);
 		m_shaderResourceView = dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(m_view);
-		if (!m_shaderResourceView)
+		const bool bHasShaderResourceView = static_cast<bool>(m_shaderResourceView);
+		if (!bHasShaderResourceView)
 		{
 			const std::string debugNameText = Strings::ToNarrow(debugName);
 			const std::string message = std::format("GPU mesh buffer '{}' has no shader-resource descriptor.", debugNameText);

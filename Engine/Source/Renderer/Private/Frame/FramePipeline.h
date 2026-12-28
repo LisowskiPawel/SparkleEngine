@@ -46,7 +46,11 @@ public:
 	// The window changed size or visibility; the swap chain follows it before the next frame renders.
 	void RequestSwapChainResize() noexcept { m_bSwapChainResizeRequested = true; }
 
-	std::uint64_t GetViewportRequestGeneration() const noexcept { return m_viewport.GetRequest().Generation; }
+	std::uint64_t GetViewportRequestGeneration() const noexcept
+	{
+		const std::uint64_t viewportRequestGeneration = m_viewport.GetRequest().Generation;
+		return viewportRequestGeneration;
+	}
 
 	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept { return m_viewportProducts; }
 

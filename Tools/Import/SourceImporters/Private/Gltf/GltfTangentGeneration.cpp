@@ -21,14 +21,23 @@ namespace GltfTangentGeneration
 		const MeshData& Geometry;
 		std::span<DirectX::XMFLOAT4> CornerTangents;
 
-		const VertexData& GetVertex(int face, int corner) const noexcept { return Geometry.Vertices[Geometry.Indices[CornerIndex(face, corner)]]; }
+		const VertexData& GetVertex(int face, int corner) const noexcept
+		{
+			auto& result = Geometry.Vertices[Geometry.Indices[CornerIndex(face, corner)]];
+			return result;
+		}
 
-		static std::size_t CornerIndex(int face, int corner) noexcept { return static_cast<std::size_t>(face) * VerticesPerTriangle + static_cast<std::size_t>(corner); }
+		static std::size_t CornerIndex(int face, int corner) noexcept
+		{
+			const auto cornerIndex = static_cast<std::size_t>(face) * VerticesPerTriangle + static_cast<std::size_t>(corner);
+			return cornerIndex;
+		}
 	};
 
 	static MikkMesh& GetMesh(const SMikkTSpaceContext* context) noexcept
 	{
-		return *static_cast<MikkMesh*>(context->m_pUserData);
+		auto& mesh = *static_cast<MikkMesh*>(context->m_pUserData);
+		return mesh;
 	}
 
 	// A missing tangent stream can be derived only if every corner of a vertex agrees.
@@ -44,11 +53,13 @@ namespace GltfTangentGeneration
 			const auto direction = DirectX::XMLoadFloat4(&tangent);
 			const auto squaredLength = DirectX::XMVector3LengthSq(direction);
 			const float lengthSquared = DirectX::XMVectorGetX(squaredLength);
-			if (!std::isfinite(lengthSquared) || lengthSquared == 0.0f)
+			const bool bInvalidLength = !std::isfinite(lengthSquared) || lengthSquared == 0.0f;
+			if (bInvalidLength)
 			{
 				throw Diagnostics::Error("cannot derive a tangent frame from the source normal and UVs");
 			}
-			if (!assigned[index])
+			const bool bHasAssigned = static_cast<bool>(assigned[index]);
+			if (!bHasAssigned)
 			{
 				vertex.Tangent = tangent;
 				assigned[index] = true;
@@ -56,7 +67,8 @@ namespace GltfTangentGeneration
 			else
 			{
 				const auto previousTangent = DirectX::XMLoadFloat4(&vertex.Tangent);
-				if (!DirectX::XMVector4NearEqual(previousTangent, direction, tolerance))
+				const bool bXMVector4NearEqual = DirectX::XMVector4NearEqual(previousTangent, direction, tolerance);
+				if (!bXMVector4NearEqual)
 				{
 					throw Diagnostics::Error("normal mapping requires a tangent seam that would split an authored vertex");
 				}
@@ -69,7 +81,8 @@ namespace GltfTangentGeneration
 		// MikkTSpace encodes two corner bits in each signed face index.
 		constexpr auto maximumFaces = static_cast<std::size_t>((std::numeric_limits<int>::max)()) / 4;
 		const auto triangleCount = geometry.Indices.size() / VerticesPerTriangle;
-		if (triangleCount > maximumFaces)
+		const bool bTriangleCountAboveLimit = triangleCount > maximumFaces;
+		if (bTriangleCountAboveLimit)
 		{
 			throw Diagnostics::Error("The glTF primitive contains too many triangles for MikkTSpace.");
 		}
@@ -78,8 +91,18 @@ namespace GltfTangentGeneration
 		std::vector<DirectX::XMFLOAT4> cornerTangents(geometry.Indices.size(), {invalid, invalid, invalid, invalid});
 		MikkMesh mesh{geometry, cornerTangents};
 		SMikkTSpaceInterface callbacks{
-			.m_getNumFaces = [](const SMikkTSpaceContext* context) { return static_cast<int>(GetMesh(context).CornerTangents.size() / VerticesPerTriangle); },
-			.m_getNumVerticesOfFace = [](const SMikkTSpaceContext*, int) { return static_cast<int>(VerticesPerTriangle); },
+			.m_getNumFaces =
+				[](const SMikkTSpaceContext* context)
+			{
+				auto convertedValue = static_cast<int>(GetMesh(context).CornerTangents.size() / VerticesPerTriangle);
+				return convertedValue;
+			},
+			.m_getNumVerticesOfFace =
+				[](const SMikkTSpaceContext*, int)
+			{
+				auto convertedValue = static_cast<int>(VerticesPerTriangle);
+				return convertedValue;
+			},
 			.m_getPosition = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Position.x, 3, output); },
 			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Normal.x, 3, output); },
 			.m_getTexCoord = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).Uv.x, 2, output); },
@@ -91,7 +114,8 @@ namespace GltfTangentGeneration
 				GetMesh(context).CornerTangents[index] = {tangent[0], tangent[1], tangent[2], sign < 0.0f ? 1.0f : -1.0f};
 			}};
 		const SMikkTSpaceContext context{.m_pInterface = &callbacks, .m_pUserData = &mesh};
-		if (genTangSpaceDefault(&context) == 0)
+		const bool bMissingGenTangSpaceDefault = genTangSpaceDefault(&context) == 0;
+		if (bMissingGenTangSpaceDefault)
 		{
 			throw Diagnostics::Error("MikkTSpace could not generate tangents for the glTF primitive.");
 		}

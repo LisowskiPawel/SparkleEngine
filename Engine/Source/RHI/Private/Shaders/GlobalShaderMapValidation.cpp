@@ -25,7 +25,8 @@ static void ValidateEntryKey(const GlobalShaderMapEntry& entry, const GlobalShad
 	const bool bKnownFeatures = (static_cast<std::uint32_t>(entry.Features) & ~knownFeatures) == 0;
 	const bool bInvalidIdentity = !bOrdered || !bHasIdentity;
 	const bool bUnsupportedShader = !bKnownTarget || !bKnownFeatures;
-	if (bInvalidIdentity || bUnsupportedShader)
+	const bool bInvalidShader = bInvalidIdentity || bUnsupportedShader;
+	if (bInvalidShader)
 	{
 		throw Diagnostics::Error("Global shader map contains an invalid or duplicate logical key.");
 	}
@@ -34,17 +35,25 @@ static void ValidateEntryKey(const GlobalShaderMapEntry& entry, const GlobalShad
 void GlobalShaderMap::ValidateEntryMetadata(const GlobalShaderMapEntry& entry) const
 {
 	const ShaderMapStringRef names[] = {entry.ShaderName, entry.EntryPoint, entry.BackendName, entry.CodegenTarget};
-	const bool bNamesInRange = std::ranges::all_of(names, [this](ShaderMapStringRef name) { return name.IsValid() && ContainsString(m_stringTable, name); });
+	const bool bNamesInRange = std::ranges::all_of(
+		names,
+		[this](ShaderMapStringRef name)
+		{
+			const bool bMatches = name.IsValid() && ContainsString(m_stringTable, name);
+			return bMatches;
+		});
 	const bool bBindingsReserved = entry.ReservedBindings[0] == 0 && entry.ReservedBindings[1] == 0;
 	const bool bInvalidBindings = !bNamesInRange || !bBindingsReserved;
-	if (bInvalidBindings || entry.ReflectionRecordIndex >= m_reflectionRecords.size())
+	const bool bInvalidReflection = bInvalidBindings || entry.ReflectionRecordIndex >= m_reflectionRecords.size();
+	if (bInvalidReflection)
 	{
 		throw Diagnostics::Error("Global shader map entry contains an out-of-range metadata reference.");
 	}
 
 	const auto shaderName = ResolveString(entry.ShaderName);
 	const ShaderTypeId shaderType = BuildShaderTypeId(shaderName);
-	if (shaderType != entry.ShaderType || ResolveString(entry.CodegenTarget) != GetShaderTargetName(entry.Target))
+	const bool bShaderMismatch = shaderType != entry.ShaderType || ResolveString(entry.CodegenTarget) != GetShaderTargetName(entry.Target);
+	if (bShaderMismatch)
 	{
 		throw Diagnostics::Error("Global shader map entry contains inconsistent identity or target provenance.");
 	}
@@ -52,7 +61,15 @@ void GlobalShaderMap::ValidateEntryMetadata(const GlobalShaderMapEntry& entry) c
 	const auto& reflection = m_reflectionRecords[entry.ReflectionRecordIndex];
 	const auto resourceBindingCount = m_resourceBindings.size();
 	const bool bResourcesInRange = ContainsRange(resourceBindingCount, reflection.ResourceBindingOffset, reflection.ResourceBindingCount);
-	if (!bResourcesInRange || std::ranges::any_of(reflection.Reserved, [](std::uint32_t value) { return value != 0; }))
+	const bool bInvalidResources = !bResourcesInRange
+		|| std::ranges::any_of(
+			reflection.Reserved,
+			[](std::uint32_t value)
+			{
+				const bool bMatches = value != 0;
+				return bMatches;
+			});
+	if (bInvalidResources)
 	{
 		throw Diagnostics::Error("Global shader map contains an out-of-range reflection record.");
 	}
@@ -64,7 +81,8 @@ void GlobalShaderMap::ValidateEntryMetadata(const GlobalShaderMapEntry& entry) c
 		const bool bResourceInRange = bValidName && resource.ArrayCount != 0;
 		const bool bReservedWordsClear = resource.Reserved0 == 0 && resource.Reserved1 == 0;
 		const bool bReservedFieldsValid = bReservedWordsClear && resource.ReservedBufferIndex == kReservedReflectionBufferIndex;
-		if (!bResourceInRange || !bReservedFieldsValid)
+		const bool bInvalidResource = !bResourceInRange || !bReservedFieldsValid;
+		if (bInvalidResource)
 		{
 			throw Diagnostics::Error("Global shader map contains an invalid reflected resource binding.");
 		}
@@ -77,13 +95,15 @@ void GlobalShaderMap::ValidateEntries(const CookedShaderLibrary& library) const
 	for (const GlobalShaderMapEntry& entry : m_entries)
 	{
 		ValidateEntryKey(entry, previous);
-		if (entry.BinaryFormat != GetShaderBinaryFormat(entry.Target) || library.Find(entry.CodeHash) == nullptr)
+		const bool bInvalidBinary = entry.BinaryFormat != GetShaderBinaryFormat(entry.Target) || library.Find(entry.CodeHash) == nullptr;
+		if (bInvalidBinary)
 		{
 			throw Diagnostics::Error("Global shader map entry references missing or incompatible shader code.");
 		}
 		const bool bRayTracingFieldsReserved = entry.ReservedRayTracingFields[0] == 0 && entry.ReservedRayTracingFields[1] == 0;
 		const bool bInvalidReservedFields = !bRayTracingFieldsReserved || entry.ReservedRayTracingSignature != 0;
-		if (bInvalidReservedFields || entry.GetRayTracingMetadata().FindContractError(entry.Stage))
+		const bool bInvalidMetadata = bInvalidReservedFields || entry.GetRayTracingMetadata().FindContractError(entry.Stage);
+		if (bInvalidMetadata)
 		{
 			throw Diagnostics::Error("Global shader map entry contains an invalid ray-tracing contract.");
 		}

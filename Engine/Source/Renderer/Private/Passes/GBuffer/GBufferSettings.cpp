@@ -12,5 +12,6 @@ static ConsoleVariable<GBufferAlgorithm> CVarGBufferAlgorithm(
 
 GBufferAlgorithm GetGBufferAlgorithm() noexcept
 {
-	return CVarGBufferAlgorithm.Get();
+	auto gBufferAlgorithm = CVarGBufferAlgorithm.Get();
+	return gBufferAlgorithm;
 }

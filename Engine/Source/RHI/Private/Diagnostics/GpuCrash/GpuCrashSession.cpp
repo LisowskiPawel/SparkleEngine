@@ -20,7 +20,8 @@ static std::atomic_flag g_gpuCrashSessionClaimed;
 
 RhiGpuCrash::RhiGpuCrash(RhiBackendApi api, const RhiGpuCrashPaths& paths)
 {
-	if (g_gpuCrashSessionClaimed.test_and_set(std::memory_order_relaxed))
+	const bool bTestAndSet = g_gpuCrashSessionClaimed.test_and_set(std::memory_order_relaxed);
+	if (bTestAndSet)
 	{
 		throw Diagnostics::Error("GPU crash collection permits one session per process.");
 	}
@@ -36,12 +37,14 @@ RhiGpuCrash::~RhiGpuCrash()
 
 bool RhiRequiresBaselineDiagnosticScopes() noexcept
 {
-	return GpuCrashSession::Current() != nullptr;
+	const bool bRhiRequiresBaselineDiagnosticScopes = GpuCrashSession::Current() != nullptr;
+	return bRhiRequiresBaselineDiagnosticScopes;
 }
 
 GpuCrashSession::GpuCrashSession(RhiBackendApi api, const RhiGpuCrashPaths& paths)
 {
-	if (ExternalToolActivity::HasGraphicsCapture() || ExternalToolActivity::HasTrace())
+	const bool bToolActive = ExternalToolActivity::HasGraphicsCapture() || ExternalToolActivity::HasTrace();
+	if (bToolActive)
 	{
 		throw Diagnostics::Error("Aftermath and injected capture/trace tools require separate launches.");
 	}
@@ -65,12 +68,14 @@ GpuCrashSession::~GpuCrashSession() = default;
 
 GpuCrashSession* GpuCrashSession::Current() noexcept
 {
-	return g_gpuCrashSession.load(std::memory_order_acquire);
+	auto current = g_gpuCrashSession.load(std::memory_order_acquire);
+	return current;
 }
 
 bool GpuCrashSession::BeginLoss() noexcept
 {
-	if (m_bLossClaimed.exchange(true))
+	const bool bExchange = m_bLossClaimed.exchange(true);
+	if (bExchange)
 	{
 		return false;
 	}
@@ -90,7 +95,8 @@ void GpuCrashSession::Settle(std::int64_t nativeFailure) noexcept
 	const auto deadline = bLoss ? m_lossDeadline : std::chrono::steady_clock::now() + std::chrono::seconds(10);
 	const bool bFinished = bLoss && m_aftermath.WaitForDump(deadline);
 
-	if (!m_aftermath.Disable())
+	const bool bDisable = m_aftermath.Disable();
+	if (!bDisable)
 	{
 		Incomplete();
 	}

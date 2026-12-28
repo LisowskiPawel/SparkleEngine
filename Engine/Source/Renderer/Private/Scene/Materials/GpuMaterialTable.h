@@ -45,9 +45,17 @@ public:
 	std::span<const RenderMaterial> GetMaterials() const noexcept { return m_materials; }
 
 	// Every texture the materials use, which traced rays index by material.
-	RhiDescriptorTableHandle GetTextureTable() const noexcept { return m_textureTable->GetTableBinding(); }
+	RhiDescriptorTableHandle GetTextureTable() const noexcept
+	{
+		auto textureTable = m_textureTable->GetTableBinding();
+		return textureTable;
+	}
 
-	const StructuredBufferView& GetMaterialBufferView() const noexcept { return m_materialBuffer.GetView(); }
+	const StructuredBufferView& GetMaterialBufferView() const noexcept
+	{
+		auto& materialBufferView = m_materialBuffer.GetView();
+		return materialBufferView;
+	}
 
 	// The state of the texture cache this table was built from.
 	std::uint64_t GetTextureBindingRevision() const noexcept { return m_textureBindingRevision; }

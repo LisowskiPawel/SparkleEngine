@@ -26,7 +26,11 @@ struct GpuAllocationRecord
 	virtual ~GpuAllocationRecord() noexcept;
 
 	// The command slot retains its upload pages through its queue token, so recordings never look them up.
-	bool IsExposed() const noexcept { return !bRecordingSlotOwned && !bPendingRelease; }
+	bool IsExposed() const noexcept
+	{
+		const bool bExposed = !bRecordingSlotOwned && !bPendingRelease;
+		return bExposed;
+	}
 
 	// The native object that clients name the resource by.
 	RhiResourceHandle Handle;
@@ -53,12 +57,14 @@ enum class GpuHostBufferKind : std::uint8_t
 // An owned handle carries the neutral record pointer, so every backend converts through these two.
 inline RhiOwnedResourceHandle ToOwnedResourceHandle(std::unique_ptr<GpuAllocationRecord> record) noexcept
 {
-	return {record.release()};
+	RhiOwnedResourceHandle ownedResourceHandle = {record.release()};
+	return ownedResourceHandle;
 }
 
 inline GpuAllocationRecord* GetGpuAllocationRecord(RhiOwnedResourceHandle handle) noexcept
 {
-	return static_cast<GpuAllocationRecord*>(handle.Value);
+	auto gpuAllocationRecord = static_cast<GpuAllocationRecord*>(handle.Value);
+	return gpuAllocationRecord;
 }
 
 class GpuMemoryAllocator

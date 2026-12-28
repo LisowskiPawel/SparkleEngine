@@ -30,15 +30,30 @@ static const cgltf_accessor** FindDestination(GltfPrimitiveAttributes& attribute
 	switch (source.type)
 	{
 		case cgltf_attribute_type_position:
-			return bPrimarySet ? &attributes.Positions : nullptr;
+		{
+			const auto destination = bPrimarySet ? &attributes.Positions : nullptr;
+			return destination;
+		}
 		case cgltf_attribute_type_normal:
-			return bPrimarySet ? &attributes.Normals : nullptr;
+		{
+			const auto destination = bPrimarySet ? &attributes.Normals : nullptr;
+			return destination;
+		}
 		case cgltf_attribute_type_tangent:
-			return bPrimarySet ? &attributes.Tangents : nullptr;
+		{
+			const auto destination = bPrimarySet ? &attributes.Tangents : nullptr;
+			return destination;
+		}
 		case cgltf_attribute_type_joints:
-			return bSkinSet ? &attributes.Joints[source.index] : nullptr;
+		{
+			const auto destination = bSkinSet ? &attributes.Joints[source.index] : nullptr;
+			return destination;
+		}
 		case cgltf_attribute_type_weights:
-			return bSkinSet ? &attributes.Weights[source.index] : nullptr;
+		{
+			const auto destination = bSkinSet ? &attributes.Weights[source.index] : nullptr;
+			return destination;
+		}
 		case cgltf_attribute_type_texcoord:
 			return &attributes.TextureCoordinates;
 		case cgltf_attribute_type_color:
@@ -54,13 +69,15 @@ static GltfPrimitiveAttributes ReadAttributes(const cgltf_primitive& primitive, 
 	for (const auto& source : std::span(primitive.attributes, primitive.attributes_count))
 	{
 		const auto destination = FindDestination(attributes, source);
-		if (!destination)
+		const bool bHasDestination = static_cast<bool>(destination);
+		if (!bHasDestination)
 		{
 			const std::string message = std::format("unsupported vertex attribute '{}'", source.name);
 			throw Diagnostics::Error(message);
 		}
 		const bool bAuxiliarySet = source.type == cgltf_attribute_type_texcoord || source.type == cgltf_attribute_type_color;
-		if (!bAuxiliarySet || source.index == 0)
+		const bool bInvalidAttribute = !bAuxiliarySet || source.index == 0;
+		if (bInvalidAttribute)
 		{
 			*destination = source.data;
 		}
@@ -72,7 +89,8 @@ static GltfPrimitiveAttributes ReadAttributes(const cgltf_primitive& primitive, 
 	const bool bSecondarySkinPaired = !attributes.Joints[1] == !attributes.Weights[1];
 	const bool bSkinSetsPaired = bPrimarySkinPaired && bSecondarySkinPaired;
 	const bool bVerticesComplete = bSurfaceComplete && bCoordinatesComplete;
-	if (!bVerticesComplete || !bSkinSetsPaired)
+	const bool bMissingAttributes = !bVerticesComplete || !bSkinSetsPaired;
+	if (bMissingAttributes)
 	{
 		throw Diagnostics::Error("incomplete position, normal, texture-coordinate or skin attributes");
 	}
@@ -92,12 +110,14 @@ static void PopulateVertices(const GltfPrimitiveAttributes& attributes, Imported
 		vertex.Position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 		const auto sourceNormal = GltfAccessorReader::ReadFloat3(*attributes.Normals, index);
 		vertex.Normal = GltfCoordinateConverter::ConvertSpatialVector(sourceNormal);
-		if (attributes.Tangents)
+		const bool bHasTangents = static_cast<bool>(attributes.Tangents);
+		if (bHasTangents)
 		{
 			const auto sourceTangent = GltfAccessorReader::ReadFloat4(*attributes.Tangents, index);
 			vertex.Tangent = GltfCoordinateConverter::ConvertTangentFrame(sourceTangent);
 		}
-		if (attributes.TextureCoordinates)
+		const bool bHasTextureCoordinates = static_cast<bool>(attributes.TextureCoordinates);
+		if (bHasTextureCoordinates)
 		{
 			vertex.Uv = GltfAccessorReader::ReadFloat2(*attributes.TextureCoordinates, index);
 		}
@@ -106,11 +126,16 @@ static void PopulateVertices(const GltfPrimitiveAttributes& attributes, Imported
 			const auto color = GltfAccessorReader::ReadFloat3(*attributes.Colors, index);
 			vertex.Color = {color.x, color.y, color.z, 1.0f};
 		}
-		else if (attributes.Colors)
+		else
 		{
-			vertex.Color = GltfAccessorReader::ReadFloat4(*attributes.Colors, index);
+			const bool bHasColors = static_cast<bool>(attributes.Colors);
+			if (bHasColors)
+			{
+				vertex.Color = GltfAccessorReader::ReadFloat4(*attributes.Colors, index);
+			}
 		}
-		if (attributes.Joints[0])
+		const bool bHasJoints = static_cast<bool>(attributes.Joints[0]);
+		if (bHasJoints)
 		{
 			primitive.SkinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
 		}
@@ -122,12 +147,14 @@ static void PopulateIndices(const cgltf_accessor* source, MeshData& geometry)
 	geometry.Indices.resize(source ? source->count : 0);
 	const bool bIncomplete = geometry.Indices.empty() || geometry.Indices.size() % 3 != 0;
 	const std::size_t unpackedCount = bIncomplete ? 0 : cgltf_accessor_unpack_indices(source, geometry.Indices.data(), sizeof(std::uint32_t), geometry.Indices.size());
-	if (bIncomplete || unpackedCount != geometry.Indices.size())
+	const bool bInvalidIndices = bIncomplete || unpackedCount != geometry.Indices.size();
+	if (bInvalidIndices)
 	{
 		throw Diagnostics::Error("missing or incomplete triangle indices");
 	}
 	// Validation bounds dense index buffers but not values substituted by a sparse accessor.
-	if (std::ranges::max(geometry.Indices) >= geometry.Vertices.size())
+	const bool bMaxAtOrAboveLimit = std::ranges::max(geometry.Indices) >= geometry.Vertices.size();
+	if (bMaxAtOrAboveLimit)
 	{
 		throw Diagnostics::Error("out-of-range triangle index");
 	}
@@ -146,7 +173,8 @@ ImportedMeshPrimitive ExtractGltfMeshGeometry(const cgltf_primitive& primitive, 
 	PopulateIndices(primitive.indices, imported.Geometry);
 
 	const bool bNormalMapped = material && material->FindTexture(TextureGroup::NormalMap);
-	if (!attributes.Tangents && bNormalMapped)
+	const bool bGenerateTangents = !attributes.Tangents && bNormalMapped;
+	if (bGenerateTangents)
 	{
 		GltfTangentGeneration::Generate(imported.Geometry);
 	}

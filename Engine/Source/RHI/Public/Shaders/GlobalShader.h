@@ -44,7 +44,8 @@ public:
 
 	static constexpr std::string_view GetShaderName(std::string_view defaultShaderName) noexcept
 	{
-		if constexpr (requires { TShader::kShaderName; })
+		constexpr bool bHasShaderName = requires { TShader::kShaderName; };
+		if constexpr (bHasShaderName)
 		{
 			return TShader::kShaderName;
 		}
@@ -54,7 +55,8 @@ public:
 	static const ShaderParameterStructDesc& GetParameterStructDescriptor()
 	{
 		static_assert(requires { typename TShader::Parameters; });
-		return TShader::Parameters::GetShaderParameterStructDescriptor();
+		auto& parameterStructDescriptor = TShader::Parameters::GetShaderParameterStructDescriptor();
+		return parameterStructDescriptor;
 	}
 
 	static const ShaderRegistrationDesc& GetRegistration() noexcept
@@ -66,7 +68,8 @@ public:
 
 	static constexpr ShaderFeatureFlags GetFeatures() noexcept
 	{
-		if constexpr (requires { TShader::kShaderFeatures; })
+		constexpr bool bHasShaderFeatures = requires { TShader::kShaderFeatures; };
+		if constexpr (bHasShaderFeatures)
 		{
 			return TShader::kShaderFeatures;
 		}
@@ -75,7 +78,8 @@ public:
 
 	static constexpr RayTracingShaderMetadata GetRayTracingMetadata() noexcept
 	{
-		if constexpr (requires { TShader::kRayTracingMetadata; })
+		constexpr bool bHasRayTracingMetadata = requires { TShader::kRayTracingMetadata; };
+		if constexpr (bHasRayTracingMetadata)
 		{
 			return TShader::kRayTracingMetadata;
 		}
@@ -91,7 +95,8 @@ public:
 		const std::string_view resolvedName = GlobalShader<TShader>::GetShaderName(shaderName);
 		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDesc& (*) ()
 		{
-			if constexpr (requires { typename TShader::Parameters; })
+			constexpr bool bHasParameters = requires { typename TShader::Parameters; };
+			if constexpr (bHasParameters)
 			{
 				return &GlobalShader<TShader>::GetParameterStructDescriptor;
 			}
