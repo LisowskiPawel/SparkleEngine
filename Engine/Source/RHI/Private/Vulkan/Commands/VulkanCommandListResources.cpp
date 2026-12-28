@@ -1,20 +1,23 @@
-#include "Vulkan/VulkanPCH.h"
+// Records Vulkan copies and barriers and resolves the resources that commands name.
 
 #include "Vulkan/Commands/VulkanCommandList.h"
 
+#include "Formats/PixelFormatLayout.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanCommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
+void VulkanCommandList::RecordCopy(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
 {
-	const VulkanRecordingResource destination = PrepareResource(destinationResource);
-	const VulkanRecordingResource source = PrepareResource(sourceResource);
+	EndRasterPass();
+	const VulkanRecordingResource destination = RequireResource(destinationResource);
+	const VulkanRecordingResource source = RequireResource(sourceResource);
 	if (destination.ResourceKind != source.ResourceKind)
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan CopyResource requires two resources of the same kind.");
@@ -43,30 +46,27 @@ void VulkanCommandList::CopyResource(RhiResourceHandle destinationResource, RhiR
 	vkCmdCopyImage(m_commandBuffer, source.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion);
 }
 
-void VulkanCommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
+void VulkanCommandList::RecordTextureToBufferCopy(RhiResourceHandle destinationBuffer, RhiResourceHandle sourceTexture, const RhiTextureBufferLayout& layout) noexcept
 {
-	if (!beforeResource || !afterResource)
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan aliasing barriers require two valid resources.");
-	}
-
-	TrackResource(beforeResource);
-	TrackResource(afterResource);
 	EndRasterPass();
+	const VulkanRecordingResource source = RequireResource(sourceTexture);
+	const VkBuffer destination = RequireBuffer(destinationBuffer);
+	const VkBufferImageCopy region{
+		.bufferRowLength = layout.RowPitchInBytes / PixelFormatBytesPerTexel(layout.Format),
+		.imageSubresource = {.aspectMask = source.AspectMask, .layerCount = 1},
+		.imageExtent = {.width = layout.Width, .height = layout.Height, .depth = 1}};
+	vkCmdCopyImageToBuffer(m_commandBuffer, source.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, destination, 1, &region);
 
-	const VulkanResourceStateMapping before{.StageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, .AccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT};
-	const VulkanResourceStateMapping after{.StageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, .AccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
-	RecordVulkanMemoryBarrier(m_commandBuffer, before, after);
+	// Waiting for the submission orders the copy before the CPU, but only a barrier makes its bytes visible there.
+	const VulkanResourceStateMapping written{.StageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .AccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT};
+	const VulkanResourceStateMapping read{.StageMask = VK_PIPELINE_STAGE_2_HOST_BIT, .AccessMask = VK_ACCESS_2_HOST_READ_BIT};
+	RecordVulkanBufferTransition(m_commandBuffer, destination, VK_WHOLE_SIZE, written, read);
 }
 
-void VulkanCommandList::TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept
+void VulkanCommandList::RecordTransition(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept
 {
-	if (before == after)
-	{
-		return;
-	}
-
-	const VulkanRecordingResource native = PrepareResource(resource);
+	EndRasterPass();
+	const VulkanRecordingResource native = RequireResource(resource);
 	const auto source = VulkanTypeConversions::ToResourceStateMapping(before, m_queueType);
 	const auto destination = VulkanTypeConversions::ToResourceStateMapping(after, m_queueType);
 	const bool bBuffer = native.ResourceKind == VulkanGpuAllocationResourceKind::Buffer;
@@ -85,9 +85,10 @@ void VulkanCommandList::TransitionResource(RhiResourceHandle resource, RhiResour
 	RecordVulkanImageTransition(m_commandBuffer, native.Image, range, source, destination);
 }
 
-void VulkanCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
+void VulkanCommandList::RecordUnorderedAccessBarrier(RhiResourceHandle resource) noexcept
 {
-	const VulkanRecordingResource native = PrepareResource(resource);
+	EndRasterPass();
+	const VulkanRecordingResource native = RequireResource(resource);
 	VulkanResourceStateMapping source{.StageMask = GetShaderStages(), .AccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
 	VulkanResourceStateMapping destination{.StageMask = source.StageMask, .AccessMask = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT};
 	if (native.AccelerationStructure != VK_NULL_HANDLE)
@@ -100,33 +101,31 @@ void VulkanCommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexc
 
 VkPipelineStageFlags2 VulkanCommandList::GetShaderStages() const noexcept
 {
-	constexpr VkPipelineStageFlags2 computeStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-	return m_queueType == RhiQueueType::Graphics ? computeStage | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT : computeStage;
+	constexpr VkPipelineStageFlags2 computeStages = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+	return m_queueType == RhiQueueType::Graphics ? computeStages | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT : computeStages;
 }
 
-VulkanRecordingResource VulkanCommandList::PrepareResource(RhiResourceHandle resource) noexcept
+VulkanRecordingResource VulkanCommandList::RequireResource(RhiResourceHandle resource) const noexcept
 {
 	VulkanRecordingResource native;
 	if (!ResolveResource(resource, native))
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan command references a resource that is not registered for command recording.");
 	}
-	TrackResource(resource);
-	EndRasterPass();
 	return native;
 }
 
 bool VulkanCommandList::ResolveResource(RhiResourceHandle resource, VulkanRecordingResource& outResource) const noexcept
 {
-	return m_memoryAllocator.ResolveRecordingResource(resource, IsCoordinatorRecording(), outResource) || m_descriptorService.ResolveRegisteredImageResource(resource, outResource);
+	return m_memoryAllocator.ResolveRecordingResource(resource, IsCoordinatorRecording(), outResource);
 }
 
-VkBuffer VulkanCommandList::ResolveVertexInputBuffer(RhiResourceHandle resource) const noexcept
+VkBuffer VulkanCommandList::RequireBuffer(RhiResourceHandle resource) const noexcept
 {
-	VulkanRecordingResource buffer;
-	if (!ResolveResource(resource, buffer) || buffer.Buffer == VK_NULL_HANDLE)
+	const VkBuffer buffer = RequireResource(resource).Buffer;
+	if (buffer == VK_NULL_HANDLE)
 	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan vertex input references an unavailable buffer.");
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan command requires a buffer but was given an image.");
 	}
-	return buffer.Buffer;
+	return buffer;
 }

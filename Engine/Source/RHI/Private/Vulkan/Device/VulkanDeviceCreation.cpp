@@ -1,9 +1,11 @@
+// Creates the Vulkan logical device with the queues, extensions and features that the engine uses.
+
 #include "Vulkan/Device/VulkanDeviceCreation.h"
 #include "Vulkan/Device/VulkanDeviceExtensions.h"
 #include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include <algorithm>
@@ -26,25 +28,55 @@ static std::vector<VkDeviceQueueCreateInfo> BuildQueueCreateInfos(const VulkanQu
 		queueCreateInfos.push_back(
 			VkDeviceQueueCreateInfo{
 				.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-				.pNext = nullptr,
-				.flags = 0,
 				.queueFamilyIndex = familyRequest.FamilyIndex,
 				.queueCount = familyRequest.QueueCount,
-				.pQueuePriorities = queuePriorities.back().data()
-			});
+				.pQueuePriorities = queuePriorities.back().data()});
 	}
 
 	return queueCreateInfos;
 }
 
+static VulkanRayTracingFeatureStatus QueryRayTracingFeatures(VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> extensions) noexcept
+{
+	const bool bAccelerationStructure = VulkanDeviceExtensions::Contains(extensions, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+	const bool bDeferredHostOperations = VulkanDeviceExtensions::Contains(extensions, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
+	if (!bAccelerationStructure || !bDeferredHostOperations)
+	{
+		return {};
+	}
+
+	const bool bRayPipeline = VulkanDeviceExtensions::Contains(extensions, VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+	const bool bRayQuery = VulkanDeviceExtensions::Contains(extensions, VK_KHR_RAY_QUERY_EXTENSION_NAME);
+
+	VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
+	VkPhysicalDeviceVulkan12Features features12{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &accelerationStructureFeatures};
+	VkPhysicalDeviceFeatures2 features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features12};
+	VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
+	VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+
+	void** next = &accelerationStructureFeatures.pNext;
+	if (bRayPipeline)
+	{
+		*next = &rayTracingPipelineFeatures;
+		next = &rayTracingPipelineFeatures.pNext;
+	}
+	if (bRayQuery)
+	{
+		*next = &rayQueryFeatures;
+	}
+
+	vkGetPhysicalDeviceFeatures2(physicalDevice, &features);
+	const bool bAccelerationEnabled = features12.bufferDeviceAddress == VK_TRUE && accelerationStructureFeatures.accelerationStructure == VK_TRUE;
+	return VulkanRayTracingFeatureStatus{
+		.bEnabledAccelerationStructure = bAccelerationEnabled,
+		.bEnabledInlineRayQuery = bAccelerationEnabled && rayQueryFeatures.rayQuery == VK_TRUE,
+		.bEnabledRayTracingPipeline = bAccelerationEnabled && rayTracingPipelineFeatures.rayTracingPipeline == VK_TRUE};
+}
+
 static std::vector<const char*> SelectDeviceExtensions(std::span<const VkExtensionProperties> available, std::span<const char* const> interposerExtensions, VulkanFeatureStatus& status)
 {
 	status.bEnabledMemoryBudget = VulkanDeviceExtensions::Contains(available, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
-	std::vector<const char*> deviceExtensions;
-	if (VulkanDeviceExtensions::Contains(available, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
-	{
-		deviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-	}
+	std::vector<const char*> deviceExtensions{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 	if (status.bEnabledMemoryBudget)
 	{
 		deviceExtensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
@@ -102,6 +134,7 @@ private:
 	{
 		m_features.features.samplerAnisotropy = status.bEnabledSamplerAnisotropy ? VK_TRUE : VK_FALSE;
 		m_features.features.fillModeNonSolid = status.bSupportsFillModeNonSolid ? VK_TRUE : VK_FALSE;
+		m_features.features.dualSrcBlend = status.bSupportsDualSourceBlending ? VK_TRUE : VK_FALSE;
 		m_features.features.shaderInt64 = status.bSupportsShaderInt64 ? VK_TRUE : VK_FALSE;
 		m_features.features.shaderFloat64 = status.bEnabledShaderFloat64 ? VK_TRUE : VK_FALSE;
 		m_features.features.shaderStorageImageReadWithoutFormat = VK_TRUE;
@@ -156,39 +189,29 @@ private:
 	VkPhysicalDeviceRayQueryFeaturesKHR m_rayQuery{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
 };
 
-VkDevice CreateVulkanLogicalDevice(
-	VkPhysicalDevice physicalDevice,
-	const VulkanQueueTopology& topology,
-	std::span<const char* const> interposerExtensions,
-	VulkanFeatureStatus& status) noexcept
+VkDevice CreateVulkanLogicalDevice(VkPhysicalDevice physicalDevice, const VulkanQueueTopology& topology, std::span<const char* const> interposerExtensions, VulkanFeatureStatus& status) noexcept
 {
 	std::vector<std::vector<float>> queuePriorities;
 	const std::vector<VkDeviceQueueCreateInfo> queueCreateInfos = BuildQueueCreateInfos(topology, queuePriorities);
-	const auto available = VulkanDeviceExtensions::Read(physicalDevice);
-	status.RayTracing = VulkanRayTracingFeatureQuery::Query(physicalDevice, available);
+	const auto available = VulkanDeviceExtensions::ReadDevice(physicalDevice);
+	status.RayTracing = QueryRayTracingFeatures(physicalDevice, available);
 	std::vector<const char*> deviceExtensions = SelectDeviceExtensions(available, interposerExtensions, status);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrashConfiguration gpuCrash(physicalDevice, available, deviceExtensions);
-	#endif
+#endif
 	VulkanDeviceFeatures features(status);
-	VkDevice device = VK_NULL_HANDLE;
-
 	VkDeviceCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
 		.pNext = &features.Get(),
-		.flags = 0,
 		.queueCreateInfoCount = static_cast<std::uint32_t>(queueCreateInfos.size()),
 		.pQueueCreateInfos = queueCreateInfos.data(),
-		.enabledLayerCount = 0,
-		.ppEnabledLayerNames = nullptr,
 		.enabledExtensionCount = static_cast<std::uint32_t>(deviceExtensions.size()),
-		.ppEnabledExtensionNames = deviceExtensions.empty() ? nullptr : deviceExtensions.data(),
-		.pEnabledFeatures = nullptr
-	};
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		.ppEnabledExtensionNames = deviceExtensions.data()};
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	gpuCrash.Attach(createInfo, features.Get());
-	#endif
+#endif
 
+	VkDevice device = VK_NULL_HANDLE;
 	const VkResult result = vkCreateDevice(physicalDevice, &createInfo, nullptr, &device);
 	VulkanResult::RequireSuccess(result, "vkCreateDevice", g_vulkanDeviceLogger);
 

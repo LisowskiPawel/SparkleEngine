@@ -1,4 +1,4 @@
-#include "Vulkan/VulkanPCH.h"
+// Creates the three Vulkan queues of the device and gives access to them.
 
 #include "Vulkan/Device/VulkanDevice.h"
 
@@ -6,20 +6,9 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-VkQueue VulkanDevice::GetQueue(RhiQueueType queueType) const noexcept
+VulkanCommandQueue& VulkanDevice::GetCommandQueue(RhiQueueType queueType) const noexcept
 {
-	const std::unique_ptr<VulkanCommandQueue>& queue = m_queues[RhiQueueTypeToIndex(queueType)];
-	return queue != nullptr ? queue->GetNativeQueue() : VK_NULL_HANDLE;
-}
-
-VulkanCommandQueue& VulkanDevice::GetCommandQueue(RhiQueueType queueType) noexcept
-{
-	return *m_queues[RhiQueueTypeToIndex(queueType)];
-}
-
-const VulkanCommandQueue& VulkanDevice::GetCommandQueue(RhiQueueType queueType) const noexcept
-{
-	return *m_queues[RhiQueueTypeToIndex(queueType)];
+	return static_cast<VulkanCommandQueue&>(*m_queues[RhiQueueTypeToIndex(queueType)]);
 }
 
 std::uint32_t VulkanDevice::GetQueueFamilyIndex(RhiQueueType queueType) const noexcept

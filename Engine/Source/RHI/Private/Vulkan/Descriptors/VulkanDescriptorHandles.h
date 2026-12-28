@@ -1,3 +1,5 @@
+// Packs Vulkan image views and view slots into the neutral descriptor handles.
+
 #pragma once
 
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"

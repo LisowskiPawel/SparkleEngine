@@ -1,3 +1,5 @@
+// Lists the extensions that the Vulkan loader and a physical device offer.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"
@@ -8,6 +10,7 @@
 
 namespace VulkanDeviceExtensions
 {
-	std::vector<VkExtensionProperties> Read(VkPhysicalDevice device) noexcept;
+	std::vector<VkExtensionProperties> ReadInstance() noexcept;
+	std::vector<VkExtensionProperties> ReadDevice(VkPhysicalDevice device) noexcept;
 	bool Contains(std::span<const VkExtensionProperties> extensions, std::string_view name) noexcept;
 }

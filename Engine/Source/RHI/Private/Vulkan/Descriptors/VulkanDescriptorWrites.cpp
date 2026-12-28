@@ -1,4 +1,4 @@
-#include "Vulkan/VulkanPCH.h"
+// Writes resolved descriptors into one binding of a Vulkan descriptor set.
 
 #include "Vulkan/Descriptors/VulkanDescriptorWrites.h"
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
@@ -55,8 +55,7 @@ static bool WriteChunk(
 	const VkWriteDescriptorSetAccelerationStructureKHR accelerationStructureWrite{
 		.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR,
 		.accelerationStructureCount = count,
-		.pAccelerationStructures = accelerationStructures.data()
-	};
+		.pAccelerationStructures = accelerationStructures.data()};
 
 	const bool bImageEntry = descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
 	const bool bWritesBuffers = descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -69,25 +68,23 @@ static bool WriteChunk(
 		.descriptorCount = count,
 		.descriptorType = descriptorType,
 		.pImageInfo = bImageEntry ? images.data() : nullptr,
-		.pBufferInfo = bWritesBuffers ? buffers.data() : nullptr
-	};
+		.pBufferInfo = bWritesBuffers ? buffers.data() : nullptr};
 	vkUpdateDescriptorSets(nativeDevice, 1, &write, 0, nullptr);
 	return true;
 }
 
-void VulkanDescriptorWrites::Write(const VulkanDevice& device, VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
+void WriteVulkanDescriptors(const VulkanDevice& device, VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, std::span<const VulkanDescriptorEntry> entries) noexcept
 {
-	const std::string_view bindingName = binding.Name.empty() ? "<unnamed>" : binding.Name;
 	if (descriptorSet == VK_NULL_HANDLE || entries.empty())
 	{
-		const auto failureMessage = std::format("Vulkan binding '{}' requires a descriptor set and at least one descriptor.", bindingName);
+		const auto failureMessage = std::format("Vulkan binding '{}' requires a descriptor set and at least one descriptor.", binding.Name);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 	if (entries.size() > binding.DescriptorCount || (entries.size() < binding.DescriptorCount && !device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays))
 	{
 		const auto failureMessage = std::format(
 			"Vulkan binding '{}' received {} descriptors for {} slots (partially bound arrays {}).",
-			bindingName,
+			binding.Name,
 			entries.size(),
 			binding.DescriptorCount,
 			device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays ? "enabled" : "disabled");
@@ -97,13 +94,13 @@ void VulkanDescriptorWrites::Write(const VulkanDevice& device, VkDescriptorSet d
 	const VkDescriptorType descriptorType = entries.front().Type;
 	if (descriptorType == VK_DESCRIPTOR_TYPE_MAX_ENUM)
 	{
-		const auto failureMessage = std::format("Vulkan binding '{}' references an empty or released descriptor.", bindingName);
+		const auto failureMessage = std::format("Vulkan binding '{}' references an empty or released descriptor.", binding.Name);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 
 	if (VulkanTypeConversions::ToVkDescriptorType(binding.SemanticKind) != descriptorType)
 	{
-		const auto failureMessage = std::format("Vulkan descriptor kind does not match binding '{}'.", bindingName);
+		const auto failureMessage = std::format("Vulkan descriptor kind does not match binding '{}'.", binding.Name);
 		Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 	}
 
@@ -115,7 +112,7 @@ void VulkanDescriptorWrites::Write(const VulkanDevice& device, VkDescriptorSet d
 
 		if (!WriteChunk(device.GetNativeDevice(), descriptorSet, binding, descriptorType, static_cast<std::uint32_t>(firstDescriptor), entryChunk))
 		{
-			const auto failureMessage = std::format("Vulkan binding '{}' contains inconsistent descriptor entries.", bindingName);
+			const auto failureMessage = std::format("Vulkan binding '{}' contains inconsistent descriptor entries.", binding.Name);
 			Diagnostics::Fatal(g_vulkanDescriptorWriterLogger, __FILE__, __LINE__, failureMessage);
 		}
 

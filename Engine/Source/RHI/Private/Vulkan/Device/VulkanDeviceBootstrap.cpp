@@ -1,97 +1,98 @@
+// Creates the Vulkan instance, picks the adapter that serves the engine best and creates its device.
+
 #include "Vulkan/Device/VulkanDevice.h"
 
-#include "Vulkan/Device/VulkanDeviceCreation.h"
-
-#include "RHI/Public/Device/RhiCVars.h"
-#include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Device/RhiDeviceSettings.h"
+#include "Vulkan/Device/VulkanDeviceCreation.h"
+#include "Vulkan/Device/VulkanDeviceExtensions.h"
+#include "Vulkan/Diagnostics/VulkanResult.h"
 
 #include <algorithm>
-#include <utility>
 #include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-void VulkanDevice::CreateInstance() noexcept
+static void RequireLoaderVersion() noexcept
 {
-	std::uint32_t loaderApiVersion = VK_API_VERSION_1_0;
-	if (vkEnumerateInstanceVersion != nullptr)
-	{
-		(void) vkEnumerateInstanceVersion(&loaderApiVersion);
-	}
+	std::uint32_t loaderApiVersion = 0;
+	VulkanResult::RequireSuccess(vkEnumerateInstanceVersion(&loaderApiVersion), "vkEnumerateInstanceVersion", g_vulkanRhiLogger);
 	if (loaderApiVersion < VK_API_VERSION_1_3)
 	{
 		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "Vulkan 1.3 is required by the engine's SPIR-V 1.6 runtime shader contract.");
 	}
+}
 
-	std::vector<const char*> instanceExtensions;
-	std::vector<const char*> layerNames;
-	if (IsInstanceExtensionAvailable(VK_KHR_SURFACE_EXTENSION_NAME))
+static std::vector<const char*> SelectInstanceExtensions(std::span<const VkExtensionProperties> available, std::span<const char* const> interposerExtensions)
+{
+	std::vector<const char*> extensions{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
+	for (const char* const name : interposerExtensions)
 	{
-		instanceExtensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
-	}
-	if (IsInstanceExtensionAvailable(VK_KHR_WIN32_SURFACE_EXTENSION_NAME))
-	{
-		instanceExtensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-	}
-	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
-	for (const char* name : interposerRequirements.Instance)
-	{
-		if (IsInstanceExtensionAvailable(name))
+		if (VulkanDeviceExtensions::Contains(available, name))
 		{
-			instanceExtensions.push_back(name);
+			extensions.push_back(name);
 		}
 	}
+	return extensions;
+}
 
-	#if ENGINE_GPU_VALIDATION
-	if (IsLayerAvailable("VK_LAYER_KHRONOS_validation"))
-	{
-		layerNames.push_back("VK_LAYER_KHRONOS_validation");
-	}
-	else
-	{
-		SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan validation requested, but VK_LAYER_KHRONOS_validation is unavailable.");
-	}
+static std::vector<const char*> SelectInstanceLayers()
+{
+#if ENGINE_GPU_VALIDATION
+	std::uint32_t count = 0;
+	VkResult result = vkEnumerateInstanceLayerProperties(&count, nullptr);
+	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceLayerProperties", g_vulkanRhiLogger);
+	std::vector<VkLayerProperties> layers(count);
+	result = vkEnumerateInstanceLayerProperties(&count, layers.data());
+	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceLayerProperties", g_vulkanRhiLogger);
 
-	if (IsInstanceExtensionAvailable(VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
+	constexpr const char* validationLayer = "VK_LAYER_KHRONOS_validation";
+	if (std::ranges::any_of(layers, [](const VkLayerProperties& layer) { return std::string_view(layer.layerName) == validationLayer; }))
 	{
-		instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-		m_bDebugUtilsEnabled = true;
+		return {validationLayer};
+	}
+	SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan validation requested, but {} is unavailable.", validationLayer);
+#endif
+	return {};
+}
+
+void VulkanDevice::CreateInstance() noexcept
+{
+	RequireLoaderVersion();
+	const std::vector<VkExtensionProperties> available = VulkanDeviceExtensions::ReadInstance();
+	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
+	const std::vector<const char*> layers = SelectInstanceLayers();
+	std::vector<const char*> extensions = SelectInstanceExtensions(available, interposerRequirements.Instance);
+#if ENGINE_GPU_VALIDATION
+	m_bDebugUtilsEnabled = VulkanDeviceExtensions::Contains(available, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+	if (m_bDebugUtilsEnabled)
+	{
+		extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 	}
 	else
 	{
 		SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan debug utils extension is unavailable.");
 	}
-	#endif
+#endif
 
 	const VkApplicationInfo applicationInfo{
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-		.pNext = nullptr,
 		.pApplicationName = "Sparkle",
 		.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
 		.pEngineName = "SparkleEngine",
 		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
-		.apiVersion = VK_API_VERSION_1_3
-	};
-
+		.apiVersion = VK_API_VERSION_1_3};
 	const VkInstanceCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-		.pNext = nullptr,
-		.flags = 0,
 		.pApplicationInfo = &applicationInfo,
-		.enabledLayerCount = static_cast<std::uint32_t>(layerNames.size()),
-		.ppEnabledLayerNames = layerNames.empty() ? nullptr : layerNames.data(),
-		.enabledExtensionCount = static_cast<std::uint32_t>(instanceExtensions.size()),
-		.ppEnabledExtensionNames = instanceExtensions.empty() ? nullptr : instanceExtensions.data()
-	};
-
-	const VkResult result = vkCreateInstance(&createInfo, nullptr, &m_instance);
-	VulkanResult::RequireSuccess(result, "vkCreateInstance", g_vulkanRhiLogger);
-}
-
-void VulkanDevice::CreateDebugMessenger() noexcept
-{
-	m_debugMessenger.Initialize(m_instance);
+		.enabledLayerCount = static_cast<std::uint32_t>(layers.size()),
+		.ppEnabledLayerNames = layers.data(),
+		.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
+		.ppEnabledExtensionNames = extensions.data()};
+	VulkanResult::RequireSuccess(vkCreateInstance(&createInfo, nullptr, &m_instance), "vkCreateInstance", g_vulkanRhiLogger);
 }
 
 struct PhysicalDeviceCandidate final
@@ -169,10 +170,8 @@ static bool InspectPhysicalDevice(VkPhysicalDevice device, PhysicalDeviceCandida
 	candidate.Features.pNext = nullptr;
 	candidate.Features12.pNext = nullptr;
 	candidate.QueueTopology = VulkanQueueTopology::Select(device);
-	const bool bRequiredQueueMissingQueueTopology = !candidate.QueueTopology.Supports(RhiQueueType::Graphics) || !candidate.QueueTopology.Supports(RhiQueueType::Compute);
-	const bool bRequiredQueueMissing = bRequiredQueueMissingQueueTopology || (!candidate.QueueTopology.Supports(RhiQueueType::Copy));
-
-	if (bRequiredQueueMissing)
+	const bool bSupportsRendering = candidate.QueueTopology.Supports(RhiQueueType::Graphics) && candidate.QueueTopology.Supports(RhiQueueType::Compute);
+	if (!bSupportsRendering || !candidate.QueueTopology.Supports(RhiQueueType::Copy))
 	{
 		return false;
 	}
@@ -199,6 +198,7 @@ static void ApplySupportedFeatures(const PhysicalDeviceCandidate& selected, Vulk
 	status.bSupportsDynamicRendering = selected.Features13.dynamicRendering == VK_TRUE;
 	status.bEnabledSamplerAnisotropy = selected.Features.features.samplerAnisotropy == VK_TRUE;
 	status.bSupportsFillModeNonSolid = selected.Features.features.fillModeNonSolid == VK_TRUE;
+	status.bSupportsDualSourceBlending = selected.Features.features.dualSrcBlend == VK_TRUE;
 	status.bSupportsShaderInt64 = selected.Features.features.shaderInt64 == VK_TRUE;
 	status.bEnabledShaderFloat64 = selected.Features.features.shaderFloat64 == VK_TRUE;
 	status.bEnabledHostQueryReset = selected.Features12.hostQueryReset == VK_TRUE;
@@ -214,25 +214,17 @@ void VulkanDevice::SelectPhysicalDevice() noexcept
 	std::vector<PhysicalDeviceCandidate> candidates = CollectEligibleDevices(devices);
 	if (candidates.empty())
 	{
-		Diagnostics::Fatal(g_vulkanRhiLogger,
-		                   __FILE__,
-		                   __LINE__,
-		                   "No Vulkan 1.3 physical device exposes the required queues, timeline semaphores, synchronization2, scalar block layout, and formatless storage images.");
+		Diagnostics::Fatal(
+			g_vulkanRhiLogger,
+			__FILE__,
+			__LINE__,
+			"No Vulkan 1.3 physical device exposes the required queues, timeline semaphores, synchronization2, scalar block layout, and formatless storage images.");
 	}
 
-	std::sort(candidates.begin(), candidates.end(), [](const PhysicalDeviceCandidate& lhs, const PhysicalDeviceCandidate& rhs) noexcept { return lhs.Score > rhs.Score; });
-
-	PhysicalDeviceCandidate& selected = candidates.front();
+	PhysicalDeviceCandidate& selected = *std::ranges::max_element(candidates, {}, &PhysicalDeviceCandidate::Score);
 	m_physicalDevice = selected.Device;
 	m_queueTopology = std::move(selected.QueueTopology);
-	m_adapterInfo = BuildAdapterInfo(selected.Properties);
 	ApplySupportedFeatures(selected, m_featureStatus);
-
-	VkPhysicalDeviceIDProperties identity{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
-	VkPhysicalDeviceProperties2 properties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &identity};
-	vkGetPhysicalDeviceProperties2(m_physicalDevice, &properties);
-	std::copy_n(identity.deviceLUID, VK_LUID_SIZE, m_adapterInfo.Luid.begin());
-	m_adapterInfo.bLuidValid = identity.deviceLUIDValid == VK_TRUE;
 }
 
 void VulkanDevice::CreateLogicalDevice() noexcept
@@ -240,42 +232,4 @@ void VulkanDevice::CreateLogicalDevice() noexcept
 	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
 	m_device = CreateVulkanLogicalDevice(m_physicalDevice, m_queueTopology, interposerRequirements.Device, m_featureStatus);
 	CreateCommandQueues();
-}
-
-bool VulkanDevice::IsLayerAvailable(const char* layerName) noexcept
-{
-	std::uint32_t layerCount = 0;
-	const VkResult countResult = vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
-	if (!VulkanResult::Succeeded(countResult))
-	{
-		return false;
-	}
-
-	std::vector<VkLayerProperties> layers(layerCount);
-	const VkResult propertiesResult = vkEnumerateInstanceLayerProperties(&layerCount, layers.data());
-	if (!VulkanResult::Succeeded(propertiesResult))
-	{
-		return false;
-	}
-
-	return std::any_of(layers.begin(), layers.end(), [layerName](const VkLayerProperties& layer) noexcept { return std::string_view(layer.layerName) == layerName; });
-}
-
-bool VulkanDevice::IsInstanceExtensionAvailable(const char* extensionName) noexcept
-{
-	std::uint32_t extensionCount = 0;
-	const VkResult countResult = vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);
-	if (!VulkanResult::Succeeded(countResult))
-	{
-		return false;
-	}
-
-	std::vector<VkExtensionProperties> extensions(extensionCount);
-	const VkResult propertiesResult = vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, extensions.data());
-	if (!VulkanResult::Succeeded(propertiesResult))
-	{
-		return false;
-	}
-
-	return std::any_of(extensions.begin(), extensions.end(), [extensionName](const VkExtensionProperties& extension) noexcept { return std::string_view(extension.extensionName) == extensionName; });
 }

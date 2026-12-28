@@ -1,15 +1,16 @@
-#include "Vulkan/VulkanPCH.h"
+// One Vulkan queue with the timeline semaphore that numbers its submissions.
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Vulkan/Device/VulkanDevice.h"
 
-#include <array>
 #include <format>
+#include <utility>
+#include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogVulkanCommandQueue, "RHI.Vulkan.Queue");
 
@@ -18,18 +19,15 @@ static VkSemaphoreSubmitInfo SemaphoreSubmission(VkSemaphore semaphore, std::uin
 	return {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = semaphore, .value = value, .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT};
 }
 
-std::uint64_t VulkanCommandQueue::GetWaitTimeoutNanoseconds() noexcept
-{
-	#if SPARKLE_BUILD_SHIPPING
-	return UINT64_MAX;
-	#else
-	return 30'000'000'000ull;
-	#endif
-}
+#if SPARKLE_BUILD_SHIPPING
+static constexpr std::uint64_t GpuWaitTimeoutNanoseconds = UINT64_MAX;
+#else
+static constexpr std::uint64_t GpuWaitTimeoutNanoseconds = 30'000'000'000ull;
+#endif
 
 VulkanCommandQueue::VulkanCommandQueue(VulkanDevice& device, RhiQueueType queueType, VkQueue nativeQueue) noexcept :
+	CommandQueue(queueType),
 	m_device(device),
-	m_queueType(queueType),
 	m_nativeQueue(nativeQueue)
 {
 	const VkSemaphoreTypeCreateInfo timelineCreateInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .pNext = nullptr, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
@@ -40,182 +38,120 @@ VulkanCommandQueue::VulkanCommandQueue(VulkanDevice& device, RhiQueueType queueT
 
 VulkanCommandQueue::~VulkanCommandQueue() noexcept
 {
-	m_owner.AssertAccess();
-	if (m_timelineSemaphore != VK_NULL_HANDLE)
-	{
-		vkDestroySemaphore(m_device.GetNativeDevice(), m_timelineSemaphore, nullptr);
-		m_timelineSemaphore = VK_NULL_HANDLE;
-	}
+	AssertOwner();
+	vkDestroySemaphore(m_device.GetNativeDevice(), m_timelineSemaphore, nullptr);
 }
 
-RhiSubmissionToken VulkanCommandQueue::Submit(const VulkanQueueSubmission& submission) noexcept
+void VulkanCommandQueue::WaitInNextSubmission(VkSemaphore semaphore) noexcept
 {
-	m_owner.AssertAccess();
-	if (m_nativeQueue == VK_NULL_HANDLE || submission.CommandBuffers.empty())
+	AssertOwner();
+	m_nextWaitSemaphore = semaphore;
+}
+
+void VulkanCommandQueue::SignalInNextSubmission(VkSemaphore semaphore) noexcept
+{
+	AssertOwner();
+	m_nextSignalSemaphore = semaphore;
+}
+
+void VulkanCommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits, std::uint64_t submissionValue) noexcept
+{
+	std::vector<VkCommandBufferSubmitInfo> commandBuffers;
+	commandBuffers.reserve(commandLists.size());
+	for (const NativeGraphicsCommandListHandle commandList : commandLists)
 	{
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "Submit called without a queue or command buffer");
-		return {};
+		commandBuffers.push_back({.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = static_cast<VkCommandBuffer>(commandList.Value)});
 	}
 
-	std::array<VkSemaphoreSubmitInfo, RhiQueueTypeCount + 1> waits;
-	std::uint32_t waitCount = 0;
+	std::vector<VkSemaphoreSubmitInfo> nativeWaits;
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		const auto queue = static_cast<RhiQueueType>(queueIndex);
-		const auto token = submission.Waits.GetToken(queue);
-		if (!token.IsValid() || queue == m_queueType)
+		const auto producerType = static_cast<RhiQueueType>(queueIndex);
+		const RhiSubmissionToken token = waits.GetToken(producerType);
+		if (token.IsValid() && producerType != GetQueueType())
 		{
-			continue;
+			const VkSemaphore producerTimeline = m_device.GetCommandQueue(producerType).m_timelineSemaphore;
+			nativeWaits.push_back(SemaphoreSubmission(producerTimeline, token.Value));
 		}
-		const auto& producer = m_device.GetCommandQueue(queue);
-		if (!producer.HasSubmitted(token.Value))
-		{
-			Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "Submit rejected a wait for an unsubmitted queue value");
-		}
-		waits[waitCount++] = SemaphoreSubmission(producer.GetTimelineSemaphore(), token.Value);
-	}
-	if (submission.BinaryWaitSemaphore != VK_NULL_HANDLE)
-	{
-		waits[waitCount++] = SemaphoreSubmission(submission.BinaryWaitSemaphore);
 	}
 
-	const std::uint64_t submissionValue = m_lastSubmittedValue + 1;
-	const std::array signals{SemaphoreSubmission(m_timelineSemaphore, submissionValue), SemaphoreSubmission(submission.BinarySignalSemaphore)};
-	const VkSubmitInfo2 native{
+	std::vector<VkSemaphoreSubmitInfo> nativeSignals{SemaphoreSubmission(m_timelineSemaphore, submissionValue)};
+	if (const VkSemaphore semaphore = std::exchange(m_nextWaitSemaphore, VK_NULL_HANDLE))
+	{
+		nativeWaits.push_back(SemaphoreSubmission(semaphore));
+	}
+	if (const VkSemaphore semaphore = std::exchange(m_nextSignalSemaphore, VK_NULL_HANDLE))
+	{
+		nativeSignals.push_back(SemaphoreSubmission(semaphore));
+	}
+
+	const VkSubmitInfo2 submitInfo{
 		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
-		.waitSemaphoreInfoCount = waitCount,
-		.pWaitSemaphoreInfos = waits.data(),
-		.commandBufferInfoCount = static_cast<std::uint32_t>(submission.CommandBuffers.size()),
-		.pCommandBufferInfos = submission.CommandBuffers.data(),
-		.signalSemaphoreInfoCount = submission.BinarySignalSemaphore != VK_NULL_HANDLE ? 2u : 1u,
-		.pSignalSemaphoreInfos = signals.data()
-	};
-	const VkResult result = vkQueueSubmit2(m_nativeQueue, 1, &native, VK_NULL_HANDLE);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (result == VK_ERROR_DEVICE_LOST)
-	{
-		VulkanGpuCrash::ObserveLoss(m_device, m_queueType, result);
-	}
-	#endif
+		.waitSemaphoreInfoCount = static_cast<std::uint32_t>(nativeWaits.size()),
+		.pWaitSemaphoreInfos = nativeWaits.data(),
+		.commandBufferInfoCount = static_cast<std::uint32_t>(commandBuffers.size()),
+		.pCommandBufferInfos = commandBuffers.data(),
+		.signalSemaphoreInfoCount = static_cast<std::uint32_t>(nativeSignals.size()),
+		.pSignalSemaphoreInfos = nativeSignals.data()};
+	const VkResult result = vkQueueSubmit2(m_nativeQueue, 1, &submitInfo, VK_NULL_HANDLE);
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+#endif
 	VulkanResult::RequireSuccess(result, "vkQueueSubmit2", LogVulkanCommandQueue);
-
-	m_lastSubmittedValue = submissionValue;
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = submissionValue};
 }
 
 VkResult VulkanCommandQueue::Present(const VkPresentInfoKHR& presentInfo) noexcept
 {
-	m_owner.AssertAccess();
-	if (m_nativeQueue == VK_NULL_HANDLE)
-	{
-		return VK_ERROR_INITIALIZATION_FAILED;
-	}
-
+	AssertOwner();
 	const VkResult result = m_device.GetQueuePresent()(m_nativeQueue, &presentInfo);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, m_queueType, result);
-	#endif
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+#endif
 	return result;
 }
 
-void VulkanCommandQueue::DrainForSwapChainRecreation() noexcept
+void VulkanCommandQueue::WaitForIdle() noexcept
 {
-	m_owner.AssertAccess();
-	if (m_nativeQueue == VK_NULL_HANDLE)
-	{
-		return;
-	}
-
+	AssertOwner();
 	const VkResult result = vkQueueWaitIdle(m_nativeQueue);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, m_queueType, result);
-	#endif
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+#endif
 
 	VulkanResult::RequireSuccess(result, "vkQueueWaitIdle", LogVulkanCommandQueue);
 }
 
-void VulkanCommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcept
+void VulkanCommandQueue::WaitForNativeSubmission(std::uint64_t submissionValue) noexcept
 {
-	m_owner.AssertAccess();
-	if (submissionValue == 0)
-	{
-		return;
-	}
-	if (!HasSubmitted(submissionValue))
-	{
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, "CPU wait rejected an unsubmitted value");
-		return;
-	}
-	if (IsSubmissionComplete(submissionValue))
-	{
-		return;
-	}
-
 	const VkSemaphoreWaitInfo
 		waitInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, .pNext = nullptr, .flags = 0, .semaphoreCount = 1, .pSemaphores = &m_timelineSemaphore, .pValues = &submissionValue};
 
-	const VkResult result = vkWaitSemaphores(m_device.GetNativeDevice(), &waitInfo, GetWaitTimeoutNanoseconds());
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, m_queueType, result);
-	#endif
+	const VkResult result = vkWaitSemaphores(m_device.GetNativeDevice(), &waitInfo, GpuWaitTimeoutNanoseconds);
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+#endif
 	if (!VulkanResult::Succeeded(result))
 	{
 		const std::string nativeFailure = VulkanResult::FormatFailure("vkWaitSemaphores", result);
-		const auto failureMessage = std::format("{} while waiting for Vulkan {} queue submission {}.", nativeFailure, static_cast<std::uint32_t>(m_queueType), submissionValue);
+		const auto failureMessage = std::format("{} while waiting for Vulkan {} queue submission {}.", nativeFailure, static_cast<std::uint32_t>(GetQueueType()), submissionValue);
 		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
 	}
-}
-
-bool VulkanCommandQueue::HasSubmitted(std::uint64_t submissionValue) const noexcept
-{
-	m_owner.AssertAccess();
-	if (m_nativeQueue == VK_NULL_HANDLE)
-	{
-		return false;
-	}
-	return submissionValue != 0 && submissionValue <= m_lastSubmittedValue;
-}
-
-bool VulkanCommandQueue::IsSubmissionComplete(std::uint64_t submissionValue) const noexcept
-{
-	m_owner.AssertAccess();
-	return submissionValue == 0 || GetCompletedSubmissionValue() >= submissionValue;
-}
-
-RhiSubmissionToken VulkanCommandQueue::GetLastSubmittedToken() const noexcept
-{
-	m_owner.AssertAccess();
-	if (m_nativeQueue == VK_NULL_HANDLE)
-	{
-		return {};
-	}
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = m_lastSubmittedValue};
 }
 
 std::uint64_t VulkanCommandQueue::GetCompletedSubmissionValue() const noexcept
 {
-	m_owner.AssertAccess();
+	AssertOwner();
 	std::uint64_t completedValue = 0;
 	const VkResult result = vkGetSemaphoreCounterValue(m_device.GetNativeDevice(), m_timelineSemaphore, &completedValue);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, m_queueType, result);
-	if (result == VK_ERROR_DEVICE_LOST)
-	{
-		const auto failureMessage = VulkanResult::FormatFailure("vkGetSemaphoreCounterValue", result);
-		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
-	}
-	#endif
-	return VulkanResult::Succeeded(result) ? completedValue : 0;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+#endif
+	VulkanResult::RequireSuccess(result, "vkGetSemaphoreCounterValue", LogVulkanCommandQueue);
+	return completedValue;
 }
 
 VkQueue VulkanCommandQueue::GetNativeQueue() const noexcept
 {
-	m_owner.AssertAccess();
+	AssertOwner();
 	return m_nativeQueue;
-}
-
-VkSemaphore VulkanCommandQueue::GetTimelineSemaphore() const noexcept
-{
-	m_owner.AssertAccess();
-	return m_timelineSemaphore;
 }

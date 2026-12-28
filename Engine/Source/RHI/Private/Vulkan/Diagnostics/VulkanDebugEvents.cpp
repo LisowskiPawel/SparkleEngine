@@ -1,3 +1,5 @@
+// Marks regions of a Vulkan command buffer for GPU debuggers.
+
 #include "Vulkan/Diagnostics/VulkanDebugEvents.h"
 
 #include <string>
@@ -40,6 +42,5 @@ VkDebugUtilsLabelEXT VulkanDebugEvents::BuildLabel(const char* label, RhiDiagnos
 		.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
 		.pNext = nullptr,
 		.pLabelName = label,
-		.color = {static_cast<float>(color.Red) / 255.0f, static_cast<float>(color.Green) / 255.0f, static_cast<float>(color.Blue) / 255.0f, static_cast<float>(color.Alpha) / 255.0f}
-	};
+		.color = {static_cast<float>(color.Red) / 255.0f, static_cast<float>(color.Green) / 255.0f, static_cast<float>(color.Blue) / 255.0f, static_cast<float>(color.Alpha) / 255.0f}};
 }

@@ -1,3 +1,5 @@
+// Sends what the Vulkan validation layer reports to the engine log.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"

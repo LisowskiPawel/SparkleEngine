@@ -1,3 +1,5 @@
+// Packs Vulkan image views and view slots into the neutral descriptor handles.
+
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
 
 RhiGpuDescriptorHandle VulkanDescriptorHandles::MakeGpuDescriptorHandle(RhiResourceViewHandle view) noexcept

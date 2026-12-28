@@ -1,13 +1,16 @@
-#include "Vulkan/VulkanPCH.h"
+// Writes recorded bindings into the descriptor sets of the pass and binds them before its commands.
 
 #include "Vulkan/Commands/VulkanCommandList.h"
 
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
-#include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+#include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
-#include "Vulkan/Commands/VulkanRecordingUploadAllocator.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
+
+#include <algorithm>
+#include <format>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
@@ -46,7 +49,7 @@ void VulkanCommandList::ResetBoundState() noexcept
 	ResetShaderBindingState(m_graphicsBindings);
 	ResetShaderBindingState(m_computeBindings);
 	ResetShaderBindingState(m_rayTracingBindings);
-	m_boundRayTracingPipeline = nullptr;
+	RhiCommandList::ResetBoundState();
 }
 
 VulkanCommandList::BindingTarget VulkanCommandList::ResolveBindingTarget(RhiBindPoint bindPoint, std::uint32_t bindingIndex) noexcept
@@ -66,21 +69,17 @@ VulkanCommandList::BindingTarget VulkanCommandList::ResolveBindingTarget(RhiBind
 	return {.Binding = binding, .DescriptorSet = state.DescriptorSets[setIndex]};
 }
 
-bool VulkanCommandList::BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept
+bool VulkanCommandList::RecordConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const GpuAllocationRecord& page, std::uint64_t offsetInBytes, std::uint32_t sizeInBytes) noexcept
 {
 	const auto target = ResolveBindingTarget(bindPoint, bindingIndex);
-	const bool bConstantBuffer = target.Binding != nullptr && target.Binding->Type == RhiBindingType::ConstantBuffer;
-	if (!bConstantBuffer)
+	if (target.Binding == nullptr || target.Binding->Type != RhiBindingType::ConstantBuffer)
 	{
 		return false;
 	}
 
-	const auto buffer = m_recordingUploadPage.AllocateAndCopy(data, sizeInBytes);
-	if (buffer.buffer == VK_NULL_HANDLE)
-	{
-		return false;
-	}
-	m_descriptorAllocator.WriteBufferDescriptor(target.DescriptorSet, *target.Binding, buffer.buffer, buffer.offset, buffer.range);
+	const VkBuffer buffer = static_cast<const VulkanGpuAllocationRecord&>(page).Native.Buffer;
+	const VulkanDescriptorEntry entry{.Type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .Buffer = {.buffer = buffer, .offset = offsetInBytes, .range = sizeInBytes}};
+	WriteVulkanDescriptors(m_device, target.DescriptorSet, *target.Binding, std::span(&entry, 1));
 	return true;
 }
 
@@ -97,16 +96,26 @@ void VulkanCommandList::BindAccelerationStructure(RhiBindPoint bindPoint, std::u
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure binding references an unresolved resource.");
 	}
-	m_descriptorAllocator.WriteAccelerationStructureDescriptor(target.DescriptorSet, *target.Binding, native.AccelerationStructure);
+	const VulkanDescriptorEntry entry{.Type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, .AccelerationStructure = native.AccelerationStructure};
+	WriteVulkanDescriptors(m_device, target.DescriptorSet, *target.Binding, std::span(&entry, 1));
 }
 
 void VulkanCommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept
 {
 	const auto target = ResolveBindingTarget(bindPoint, bindingIndex);
-	if (target.Binding != nullptr && target.Binding->Type != RhiBindingType::ImmutableSampler)
+	if (target.Binding == nullptr || target.Binding->Type == RhiBindingType::ImmutableSampler)
 	{
-		m_descriptorAllocator.WriteDescriptorTable(target.DescriptorSet, *target.Binding, tableBinding);
+		return;
 	}
+
+	const auto table = m_descriptorService.ResolveRecordingTable(tableBinding);
+	if (table == nullptr)
+	{
+		const auto failureMessage = std::format("Vulkan descriptor-table binding '{}' references table {:#x}, which the recording snapshot does not hold.", target.Binding->Name, tableBinding.Value);
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, failureMessage);
+	}
+	const auto descriptorCount = std::min<std::size_t>(table->size(), target.Binding->DescriptorCount);
+	WriteVulkanDescriptors(m_device, target.DescriptorSet, *target.Binding, std::span(*table).first(descriptorCount));
 }
 
 void VulkanCommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
@@ -115,7 +124,7 @@ void VulkanCommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_
 	if (target.Binding != nullptr)
 	{
 		const auto entry = m_descriptorService.ResolveRecordingDescriptor(baseDescriptor);
-		VulkanDescriptorWrites::Write(m_device, target.DescriptorSet, *target.Binding, std::span(&entry, 1));
+		WriteVulkanDescriptors(m_device, target.DescriptorSet, *target.Binding, std::span(&entry, 1));
 	}
 }
 

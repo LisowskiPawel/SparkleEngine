@@ -1,8 +1,8 @@
-#include "Vulkan/VulkanPCH.h"
+// The Vulkan instance, device and queues, with the validation messages and the interposer that wrap them.
 
 #include "Vulkan/Device/VulkanDevice.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
+  #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #endif
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
@@ -13,18 +13,18 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 
-VulkanDevice::VulkanDevice(RhiInterposerHooks interposerHooks) noexcept :
-	m_interposerHooks(interposerHooks)
+VulkanDevice::VulkanDevice(const RhiInterposerHooks& interposerHooks) noexcept :
+	GraphicsDevice(interposerHooks)
 {
 	CreateInstance();
-	CreateDebugMessenger();
+	m_debugMessenger.Initialize(m_instance);
 	SelectPhysicalDevice();
 	CreateLogicalDevice();
 	NotifyInterposerDeviceCreated();
 	LoadDeviceDebugFunctions();
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Initialize(m_device);
-	#endif
+#endif
 	LoadRayTracingFunctions();
 	BuildRayTracingCapabilities();
 	NameBootstrapObjects();
@@ -32,27 +32,14 @@ VulkanDevice::VulkanDevice(RhiInterposerHooks interposerHooks) noexcept :
 
 VulkanDevice::~VulkanDevice() noexcept
 {
-	if (m_device != VK_NULL_HANDLE)
+	m_queues = {};
+	for (const ImmutableSampler& sampler : m_immutableSamplers)
 	{
-		for (std::unique_ptr<VulkanCommandQueue>& queue : m_queues)
-		{
-			queue.reset();
-		}
-		for (const ImmutableSampler& sampler : m_immutableSamplers)
-		{
-			vkDestroySampler(m_device, sampler.Sampler, nullptr);
-		}
-		vkDestroyDevice(m_device, nullptr);
-		m_device = VK_NULL_HANDLE;
+		vkDestroySampler(m_device, sampler.Sampler, nullptr);
 	}
-
+	vkDestroyDevice(m_device, nullptr);
 	m_debugMessenger.Shutdown();
-
-	if (m_instance != VK_NULL_HANDLE)
-	{
-		vkDestroyInstance(m_instance, nullptr);
-		m_instance = VK_NULL_HANDLE;
-	}
+	vkDestroyInstance(m_instance, nullptr);
 }
 
 RhiVulkanExtensionRequirements VulkanDevice::GetInterposerExtensionRequirements() const noexcept
@@ -63,20 +50,14 @@ RhiVulkanExtensionRequirements VulkanDevice::GetInterposerExtensionRequirements(
 
 void VulkanDevice::NotifyInterposerDeviceCreated() noexcept
 {
-	if (m_interposerHooks.DeviceCreated == nullptr)
-	{
-		return;
-	}
-
 	RhiVulkanNativeDevice nativeDevice{
 		.Instance = m_instance,
 		.PhysicalDevice = m_physicalDevice,
 		.Device = m_device,
 		.GraphicsQueueFamily = GetQueueFamilyIndex(RhiQueueType::Graphics),
-		.ComputeQueueFamily = GetQueueFamilyIndex(RhiQueueType::Compute)
-	};
-	const RhiAdapterIdentity adapter = BuildVulkanAdapterIdentity(m_adapterInfo);
-	m_bInterposerActive = m_interposerHooks.DeviceCreated(NativeGraphicsDeviceHandle{&nativeDevice}, adapter, m_interposerHooks.UserData);
+		.ComputeQueueFamily = GetQueueFamilyIndex(RhiQueueType::Compute)};
+	const RhiAdapterIdentity adapterIdentity = BuildVulkanAdapterIdentity(*this);
+	StartInterposer(NativeGraphicsDeviceHandle{&nativeDevice}, adapterIdentity);
 	if (!m_bInterposerActive || m_interposerHooks.UpgradeInterface == nullptr)
 	{
 		return;
@@ -86,27 +67,6 @@ void VulkanDevice::NotifyInterposerDeviceCreated() noexcept
 	if (m_interposerHooks.UpgradeInterface(RhiInterposerInterfaceKind::QueuePresentFunction, &queuePresent, m_interposerHooks.UserData))
 	{
 		m_queuePresent = reinterpret_cast<PFN_vkQueuePresentKHR>(queuePresent);
-	}
-}
-
-void VulkanDevice::NotifyInterposerPresentationReady(bool bReady) noexcept
-{
-	if (m_interposerHooks.PresentationReady != nullptr)
-	{
-		m_interposerHooks.PresentationReady(bReady && m_bInterposerActive, m_interposerHooks.UserData);
-	}
-}
-
-void VulkanDevice::ShutdownInterposer() noexcept
-{
-	m_bInterposerActive = false;
-	NotifyInterposerPresentationReady(false);
-	const RhiRuntimeShutdownCallback shutdown = m_interposerHooks.RuntimeShutdown;
-	void* const userData = m_interposerHooks.UserData;
-	m_interposerHooks = {};
-	if (shutdown != nullptr)
-	{
-		shutdown(userData);
 	}
 }
 
@@ -147,33 +107,12 @@ const VkSampler& VulkanDevice::GetImmutableSampler(const RhiSamplerDesc& desc) n
 		.addressModeV = ToVkAddressMode(desc.Address.V),
 		.addressModeW = ToVkAddressMode(desc.Address.W),
 		.anisotropyEnable = bAnisotropic ? VK_TRUE : VK_FALSE,
-		.maxAnisotropy = bAnisotropic ? (std::min)(anisotropy, properties.limits.maxSamplerAnisotropy) : 1.0f,
+		.maxAnisotropy = bAnisotropic ? (std::min) (anisotropy, properties.limits.maxSamplerAnisotropy) : 1.0f,
 		.compareOp = VK_COMPARE_OP_ALWAYS,
 		.maxLod = desc.MipFilter == RhiSamplerMipFilter::None ? 0.0f : VK_LOD_CLAMP_NONE,
-		.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK
-	};
+		.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK};
 	ImmutableSampler& sampler = m_immutableSamplers.emplace_back(desc);
 	const VkResult result = vkCreateSampler(m_device, &samplerInfo, nullptr, &sampler.Sampler);
 	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanRhiLogger);
 	return sampler.Sampler;
-}
-
-void VulkanDevice::WaitForIdle() noexcept
-{
-	if (m_device != VK_NULL_HANDLE)
-	{
-		const VkResult result = vkDeviceWaitIdle(m_device);
-		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		VulkanGpuCrash::ObserveLoss(*this, RhiQueueType::Graphics, result);
-		if (result == VK_ERROR_DEVICE_LOST)
-		{
-			const auto failureMessage = VulkanResult::FormatFailure("vkDeviceWaitIdle", result);
-			Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, failureMessage);
-		}
-		#endif
-		if (!VulkanResult::Succeeded(result))
-		{
-			SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "vkDeviceWaitIdle failed: {}", VulkanResult::ToString(result));
-		}
-	}
 }

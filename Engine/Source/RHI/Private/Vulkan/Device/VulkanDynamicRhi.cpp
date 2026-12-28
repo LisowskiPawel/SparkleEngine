@@ -1,56 +1,36 @@
+// Creates the Vulkan services, binding layouts and pipelines of one device.
+
 #include "Vulkan/Device/VulkanDynamicRhi.h"
 
-#include "Vulkan/Capture/VulkanCaptureService.h"
+#include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
-#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Device/VulkanCapabilities.h"
+#include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
-#include "Vulkan/Presentation/VulkanPresentationService.h"
 #include "Vulkan/RayTracing/VulkanRayTracingService.h"
 #include "Vulkan/Resources/VulkanResourceService.h"
 #include "Vulkan/Resources/VulkanUploadService.h"
-#include "Vulkan/Presentation/VulkanSwapChain.h"
-#include "Vulkan/UI/VulkanImGuiRenderer.h"
+#include "Vulkan/UI/VulkanImGuiRendererBackend.h"
+#include "Presentation/SwapChain.h"
+#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Readback/RhiReadbackService.h"
 
-#include <utility>
-
-VulkanDynamicRhi::VulkanDynamicRhi(VulkanDevice& device, VulkanSwapChain& swapChain, VulkanGpuMemoryAllocator& memoryAllocator) noexcept :
-	m_device(device),
-	m_memoryAllocator(memoryAllocator)
+VulkanDynamicRhi::VulkanDynamicRhi(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, SwapChain& swapChain, RhiCommandListExecutor& commandListExecutor) noexcept :
+	m_device(device)
 {
-	m_captureService = std::make_unique<VulkanCaptureService>(device, memoryAllocator);
-	m_rayTracingService = std::make_unique<VulkanRayTracingService>(device, memoryAllocator);
-	auto descriptors = std::make_unique<VulkanDescriptorService>(device, memoryAllocator, m_capabilities);
-	const NativeGraphicsDeviceHandle nativeDevice{device.GetNativeDevice()};
-	const NativeGraphicsQueueHandle graphicsQueue{device.GetQueue(RhiQueueType::Graphics)};
-	m_nativeDeviceQueue = {.BackendApi = RhiBackendApi::Vulkan, .Device = nativeDevice, .GraphicsQueue = graphicsQueue};
-	m_resourceService = std::make_unique<VulkanResourceService>(device, memoryAllocator, m_capabilities);
-	m_presentationService = std::make_unique<VulkanPresentationService>(swapChain, *descriptors);
+	m_capabilities = BuildVulkanCapabilities(device, swapChain.GetMaximumFramesInFlight());
+
+	auto descriptorService = std::make_unique<VulkanDescriptorService>(device, memoryAllocator, m_capabilities);
+	m_imguiRendererBackend = std::make_unique<VulkanImGuiRendererBackend>(device, swapChain, *descriptorService);
+	m_descriptorService = std::move(descriptorService);
+	m_resourceService = std::make_unique<VulkanResourceService>(memoryAllocator, m_capabilities);
 	m_uploadService = std::make_unique<VulkanUploadService>(memoryAllocator);
-	m_imguiRenderer = std::make_unique<VulkanImGuiRenderer>(device, swapChain, *descriptors);
-	m_descriptorService = std::move(descriptors);
-	RebuildSwapChainBackBufferViews();
-	m_capabilities = BuildVulkanCapabilities(device, swapChain);
-}
-
-VulkanDynamicRhi::~VulkanDynamicRhi() noexcept = default;
-
-VulkanDescriptorService& VulkanDynamicRhi::GetVulkanDescriptors() noexcept
-{
-	return static_cast<VulkanDescriptorService&>(GetDescriptorService());
-}
-
-VulkanPresentationService& VulkanDynamicRhi::GetVulkanPresentation() noexcept
-{
-	return static_cast<VulkanPresentationService&>(GetPresentationService());
-}
-
-std::uint32_t VulkanDynamicRhi::GetCurrentFrameIndex() const noexcept
-{
-	return m_currentFrameIndex;
+	m_rayTracingService = std::make_unique<VulkanRayTracingService>(device, memoryAllocator, m_capabilities);
+	m_presentationService = std::make_unique<RhiPresentationService>(swapChain, *m_descriptorService);
+	m_readbackService = std::make_unique<RhiReadbackService>(commandListExecutor, memoryAllocator, m_capabilities);
 }
 
 std::unique_ptr<RhiBindingLayout> VulkanDynamicRhi::CreateBindingLayout(const RhiBindingLayoutDesc& desc)
@@ -71,20 +51,4 @@ std::unique_ptr<RhiPipeline> VulkanDynamicRhi::CreateComputePipeline(const RhiCo
 std::unique_ptr<RhiRayTracingPipeline> VulkanDynamicRhi::CreateRayTracingPipeline(const RhiRayTracingPipelineDesc& desc)
 {
 	return std::make_unique<VulkanRayTracingPipeline>(m_device, desc);
-}
-
-void VulkanDynamicRhi::WaitForIdle() noexcept
-{
-	m_device.WaitForIdle();
-	m_memoryAllocator.FlushPendingReleases();
-}
-
-void VulkanDynamicRhi::SetCurrentFrameIndex(std::uint32_t frameIndex) noexcept
-{
-	m_currentFrameIndex = frameIndex;
-}
-
-void VulkanDynamicRhi::RebuildSwapChainBackBufferViews() noexcept
-{
-	GetVulkanPresentation().RebuildSwapChainBackBufferViews();
 }

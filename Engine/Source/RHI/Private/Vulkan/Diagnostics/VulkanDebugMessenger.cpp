@@ -1,4 +1,4 @@
-#include "Vulkan/VulkanPCH.h"
+// Sends what the Vulkan validation layer reports to the engine log.
 
 #include "Vulkan/Diagnostics/VulkanDebugMessenger.h"
 
@@ -13,13 +13,7 @@ VulkanDebugMessenger::~VulkanDebugMessenger() noexcept
 
 void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 {
-	Shutdown();
 	m_instance = instance;
-	if (m_instance == VK_NULL_HANDLE)
-	{
-		return;
-	}
-
 	auto createMessenger = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(m_instance, "vkCreateDebugUtilsMessengerEXT"));
 	m_destroyMessenger = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT"));
 	if (createMessenger == nullptr || m_destroyMessenger == nullptr)
@@ -27,7 +21,7 @@ void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 		return;
 	}
 
-	#if ENGINE_GPU_VALIDATION
+#if ENGINE_GPU_VALIDATION
 	const VkDebugUtilsMessengerCreateInfoEXT createInfo{
 		.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT,
 		.pNext = nullptr,
@@ -35,15 +29,16 @@ void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 		.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
 		.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
 		.pfnUserCallback = &DebugUtilsCallback,
-		.pUserData = nullptr
-	};
+		.pUserData = nullptr};
 
 	const VkResult result = createMessenger(m_instance, &createInfo, nullptr, &m_messenger);
 	if (!VulkanResult::Succeeded(result))
 	{
 		SPDLOG_LOGGER_WARN(g_vulkanDebugLayerLogger, "vkCreateDebugUtilsMessengerEXT failed: {}", VulkanResult::ToString(result));
+		return;
 	}
-	#endif
+	SPDLOG_LOGGER_INFO(g_vulkanDebugLayerLogger, "Vulkan validation is active; its warnings and errors go to this log.");
+#endif
 }
 
 void VulkanDebugMessenger::Shutdown() noexcept

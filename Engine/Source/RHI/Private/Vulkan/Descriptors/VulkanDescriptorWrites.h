@@ -1,3 +1,5 @@
+// Writes resolved descriptors into one binding of a Vulkan descriptor set.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"
@@ -19,7 +21,4 @@ struct VulkanDescriptorEntry final
 	};
 };
 
-namespace VulkanDescriptorWrites
-{
-	void Write(const VulkanDevice& device, VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;
-}
+void WriteVulkanDescriptors(const VulkanDevice& device, VkDescriptorSet descriptorSet, const RhiBindingLayoutItem& binding, std::span<const VulkanDescriptorEntry> entries) noexcept;

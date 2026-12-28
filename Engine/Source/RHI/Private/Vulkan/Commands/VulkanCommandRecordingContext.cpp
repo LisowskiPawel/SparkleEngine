@@ -1,3 +1,5 @@
+// Creates the Vulkan command pools and buffers that the command recording context reuses.
+
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
@@ -6,43 +8,41 @@
 #include "Vulkan/Descriptors/VulkanDescriptorService.h"
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
 #include "Vulkan/Device/VulkanDevice.h"
-#include "Vulkan/Commands/VulkanRecordingUploadAllocator.h"
+#include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
+
+#include <algorithm>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandRecordingLogger, "RHI.Vulkan.Commands");
+
+static std::uint64_t QueryConstantBufferAlignment(const VulkanDevice& device) noexcept
+{
+	VkPhysicalDeviceProperties properties{};
+	vkGetPhysicalDeviceProperties(device.GetPhysicalDevice(), &properties);
+	return std::max<std::uint64_t>(properties.limits.minUniformBufferOffsetAlignment, 1);
+}
 
 class VulkanCommandRecordingSlot final : public CommandRecordingSlot
 {
 public:
-	VulkanCommandRecordingSlot(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, VulkanDescriptorService& descriptorService, std::size_t ordinal) :
-		CommandRecordingSlot(ordinal),
+	VulkanCommandRecordingSlot(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const VulkanDescriptorService& descriptorService, std::size_t ordinal) :
+		CommandRecordingSlot(ordinal, memoryAllocator, QueryConstantBufferAlignment(device)),
 		m_device(device),
-		m_descriptorPool(device),
-		m_uploadPage(device, memoryAllocator, CommandRecordingUploadPageBytes)
+		m_descriptorPool(device)
 	{
 		const VkCommandPoolCreateInfo poolInfo{
 			.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
 			.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
-			.queueFamilyIndex = device.GetQueueFamilyIndex(GetQueueType())
-		};
+			.queueFamilyIndex = device.GetQueueFamilyIndex(GetQueueType())};
 		VulkanResult::RequireSuccess(vkCreateCommandPool(device.GetNativeDevice(), &poolInfo, nullptr, &m_commandPool), "vkCreateCommandPool", g_vulkanCommandRecordingLogger);
 
 		const VkCommandBufferAllocateInfo allocateInfo{
 			.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
 			.commandPool = m_commandPool,
 			.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-			.commandBufferCount = 1
-		};
+			.commandBufferCount = 1};
 		VulkanResult::RequireSuccess(vkAllocateCommandBuffers(device.GetNativeDevice(), &allocateInfo, &m_commandBuffer), "vkAllocateCommandBuffers", g_vulkanCommandRecordingLogger);
 
-		m_commandList = std::make_unique<VulkanCommandList>(
-			device,
-			memoryAllocator,
-			descriptorService,
-			descriptorService.GetDescriptorTables(),
-			m_descriptorPool,
-			m_uploadPage,
-			m_commandBuffer,
-			GetQueueType());
+		m_commandList = std::make_unique<VulkanCommandList>(GetQueueType(), memoryAllocator, m_uploads, device, descriptorService, m_descriptorPool, m_commandBuffer);
 		const std::string commandPoolName = MakeDebugName("Command Pool");
 		const std::string commandBufferName = MakeDebugName("Command Buffer");
 		const std::string descriptorPoolName = MakeDebugName("Recording Descriptor Pool");
@@ -56,8 +56,6 @@ public:
 		m_commandList.reset();
 		vkDestroyCommandPool(m_device.GetNativeDevice(), m_commandPool, nullptr);
 	}
-
-	VkCommandBuffer GetCommandBuffer() const noexcept { return m_commandBuffer; }
 
 private:
 	void BeginNative() noexcept override
@@ -75,13 +73,11 @@ private:
 	void ResetNative() noexcept override
 	{
 		m_descriptorPool.Reset();
-		m_uploadPage.Reset();
 		VulkanResult::RequireSuccess(vkResetCommandPool(m_device.GetNativeDevice(), m_commandPool, 0), "vkResetCommandPool", g_vulkanCommandRecordingLogger);
 	}
 
 	VulkanDevice& m_device;
 	VulkanRecordingDescriptorPool m_descriptorPool;
-	VulkanRecordingUploadAllocator m_uploadPage;
 	VkCommandPool m_commandPool = VK_NULL_HANDLE;
 	VkCommandBuffer m_commandBuffer = VK_NULL_HANDLE;
 };
@@ -89,48 +85,12 @@ private:
 VulkanCommandRecordingContext::VulkanCommandRecordingContext(
 	VulkanDevice& device,
 	VulkanGpuMemoryAllocator& memoryAllocator,
-	VulkanDescriptorService& descriptorService,
+	const VulkanDescriptorService& descriptorService,
 	std::uint32_t maximumFramesInFlight) noexcept :
-	CommandRecordingContext(maximumFramesInFlight),
-	m_device(device)
+	CommandRecordingContext(device.GetCommandQueues(), maximumFramesInFlight)
 {
 	for (std::size_t ordinal = 0; ordinal < maximumFramesInFlight * SlotsPerFrame; ++ordinal)
 	{
 		m_slots.push_back(std::make_unique<VulkanCommandRecordingSlot>(device, memoryAllocator, descriptorService, ordinal));
 	}
-}
-
-VulkanCommandRecordingContext::~VulkanCommandRecordingContext() noexcept
-{
-	DestroySlots();
-}
-
-void VulkanCommandRecordingContext::WaitForSubmission(RhiSubmissionToken token) noexcept
-{
-	m_device.GetCommandQueue(token.Queue).WaitForSubmission(token.Value);
-}
-
-RhiSubmissionToken VulkanCommandRecordingContext::SubmitBatch(
-	RhiQueueType queueType,
-	std::span<RhiCommandRecordingLease> leases,
-	const RhiSubmissionState& waits,
-	VkSemaphore binaryWaitSemaphore,
-	VkSemaphore binarySignalSemaphore) noexcept
-{
-	const SlotBatch slots = CloseBatch(leases);
-	std::array<VkCommandBufferSubmitInfo, SlotsPerFrameQueue> commandBuffers{};
-	for (std::size_t index = 0; index < leases.size(); ++index)
-	{
-		commandBuffers[index] = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = static_cast<const VulkanCommandRecordingSlot*>(slots[index])->GetCommandBuffer()};
-	}
-
-	const RhiSubmissionToken token = m_device.GetCommandQueue(queueType).Submit(
-		VulkanQueueSubmission{
-			.CommandBuffers = std::span(commandBuffers).first(leases.size()),
-			.Waits = waits,
-			.BinaryWaitSemaphore = binaryWaitSemaphore,
-			.BinarySignalSemaphore = binarySignalSemaphore
-		});
-	CompleteBatch(std::span(slots).first(leases.size()), token);
-	return token;
 }

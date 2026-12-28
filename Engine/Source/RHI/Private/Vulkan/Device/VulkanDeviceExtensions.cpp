@@ -1,37 +1,36 @@
+// Lists the extensions that the Vulkan loader and a physical device offer.
+
 #include "Vulkan/Device/VulkanDeviceExtensions.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
 
 #include <algorithm>
 
-namespace VulkanDeviceExtensions
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanDeviceLogger, "RHI.Vulkan");
+
+std::vector<VkExtensionProperties> VulkanDeviceExtensions::ReadInstance() noexcept
 {
-	std::vector<VkExtensionProperties> Read(VkPhysicalDevice device) noexcept
-	{
-		std::vector<VkExtensionProperties> extensions;
-		VkResult result;
-		do
-		{
-			std::uint32_t count = 0;
-			result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
-			if (!VulkanResult::Succeeded(result) || count == 0)
-			{
-				return {};
-			}
-			extensions.resize(count);
-			result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
-			extensions.resize(count);
-		} while (result == VK_INCOMPLETE);
+	std::uint32_t count = 0;
+	VkResult result = vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceExtensionProperties", g_vulkanDeviceLogger);
+	std::vector<VkExtensionProperties> extensions(count);
+	result = vkEnumerateInstanceExtensionProperties(nullptr, &count, extensions.data());
+	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceExtensionProperties", g_vulkanDeviceLogger);
+	return extensions;
+}
 
-		if (!VulkanResult::Succeeded(result))
-		{
-			return {};
-		}
-		return extensions;
-	}
+std::vector<VkExtensionProperties> VulkanDeviceExtensions::ReadDevice(VkPhysicalDevice device) noexcept
+{
+	std::uint32_t count = 0;
+	VkResult result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
+	VulkanResult::RequireSuccess(result, "vkEnumerateDeviceExtensionProperties", g_vulkanDeviceLogger);
+	std::vector<VkExtensionProperties> extensions(count);
+	result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+	VulkanResult::RequireSuccess(result, "vkEnumerateDeviceExtensionProperties", g_vulkanDeviceLogger);
+	return extensions;
+}
 
-	bool Contains(std::span<const VkExtensionProperties> extensions, std::string_view name) noexcept
-	{
-		return std::ranges::any_of(extensions, [name](const VkExtensionProperties& extension) { return name == extension.extensionName; });
-	}
+bool VulkanDeviceExtensions::Contains(std::span<const VkExtensionProperties> extensions, std::string_view name) noexcept
+{
+	return std::ranges::any_of(extensions, [name](const VkExtensionProperties& extension) { return name == extension.extensionName; });
 }

@@ -1,56 +1,34 @@
-#include "Vulkan/VulkanPCH.h"
+// Records Vulkan acceleration-structure builds and ray dispatches.
 
 #include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
 #include "Vulkan/Pipeline/VulkanRayTracingPipeline.h"
-#include "Vulkan/RayTracing/VulkanRayTracingShaderTable.h"
 #include "Vulkan/Device/VulkanDevice.h"
 
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
-
-#include "Validation/RhiValidation.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanCommandList::SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept
+void VulkanCommandList::RecordRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept
 {
-	const auto* nativePipeline = dynamic_cast<const VulkanRayTracingPipeline*>(&pipeline);
-	if (nativePipeline == nullptr)
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan ray-tracing pipeline binding received a foreign pipeline.");
-	}
-
-	m_rayTracingBindings.PipelineLayout = nativePipeline->GetPipelineLayout();
-	vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, nativePipeline->GetPipeline());
-	m_boundRayTracingPipeline = &pipeline;
+	const auto& nativePipeline = static_cast<const VulkanRayTracingPipeline&>(pipeline);
+	m_rayTracingBindings.PipelineLayout = nativePipeline.GetPipelineLayout();
+	vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, nativePipeline.GetPipeline());
 }
 
-void VulkanCommandList::BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
+void VulkanCommandList::RecordBlasBuild(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
 	const VkDeviceAddress vertices = ResolveBufferAddress(geometry.VertexBuffer.Resource, geometry.VertexBuffer.OffsetInBytes);
 	const VkDeviceAddress indices = ResolveBufferAddress(geometry.IndexBuffer.Resource, geometry.IndexBuffer.OffsetInBytes);
-	const bool bBuffersValid = vertices != 0 && indices != 0;
-	if (!bBuffersValid || !RhiValidation::IsRayTracingGeometryDescUsable(geometry))
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan BLAS build requires valid geometry and GPU addresses.");
-	}
-
-	TrackResource(geometry.VertexBuffer.Resource);
-	TrackResource(geometry.IndexBuffer.Resource);
 	const auto nativeGeometry = VulkanTypeConversions::BuildTriangleGeometry(geometry, vertices, indices);
 	BuildAccelerationStructure(nativeGeometry, geometry.IndexCount / 3u, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, RhiTlasBuildMode::Build, scratch, destination);
 }
 
-void VulkanCommandList::BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode) noexcept
+void VulkanCommandList::RecordTlasBuild(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode) noexcept
 {
 	const VkDeviceAddress instanceAddress = ResolveBufferAddress(instances);
-	if (instanceAddress == 0)
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan TLAS build requires a valid instance-buffer address.");
-	}
-
-	TrackResource(instances);
 	const auto geometry = VulkanTypeConversions::BuildInstanceGeometry(instanceAddress);
 	BuildAccelerationStructure(geometry, instanceCount, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, buildMode, scratch, destination);
 }
@@ -63,28 +41,18 @@ void VulkanCommandList::BuildAccelerationStructure(
 	RhiResourceHandle scratch,
 	RhiResourceHandle destination) noexcept
 {
-	const auto build = m_device.GetRayTracingFunctions().CmdBuildAccelerationStructures;
+	EndRasterPass();
 	const VkDeviceAddress scratchAddress = ResolveBufferAddress(scratch);
-	if (build == nullptr || scratchAddress == 0)
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure build requires build support and a scratch address.");
-	}
-
-	VulkanRecordingResource result;
-	const bool bResolved = ResolveResource(destination, result) && result.AccelerationStructure != VK_NULL_HANDLE;
-	if (!bResolved || result.AccelerationStructureType != type)
+	const VulkanRecordingResource result = RequireResource(destination);
+	if (result.AccelerationStructure == VK_NULL_HANDLE || result.AccelerationStructureType != type)
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure destination does not match the requested level.");
 	}
 
-	EndRasterPass();
-	TrackResource(scratch);
-	TrackResource(destination);
-
 	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(geometry, type, mode, result.AccelerationStructure, scratchAddress);
 	const VkAccelerationStructureBuildRangeInfoKHR range{.primitiveCount = primitiveCount};
 	const VkAccelerationStructureBuildRangeInfoKHR* const ranges[] = {&range};
-	build(m_commandBuffer, 1, &buildInfo, ranges);
+	m_device.GetRayTracingFunctions().CmdBuildAccelerationStructures(m_commandBuffer, 1, &buildInfo, ranges);
 
 	// Later builds read bottom levels. Shaders read either level.
 	const VulkanResourceStateMapping written{.StageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, .AccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR};
@@ -92,35 +60,30 @@ void VulkanCommandList::BuildAccelerationStructure(
 	RecordVulkanMemoryBarrier(m_commandBuffer, written, read);
 }
 
-void VulkanCommandList::TraceRays(const RhiTraceRaysDesc& desc) noexcept
+static VkStridedDeviceAddressRegionKHR ToNativeRegion(VkDeviceAddress table, const RhiRayTracingShaderTableRegion& region) noexcept
 {
-	RhiValidation::ValidateTraceRaysDesc(desc, m_queueType, m_boundRayTracingPipeline);
-	const auto* table = dynamic_cast<const VulkanRayTracingShaderTable*>(desc.ShaderTable);
-	const auto traceRays = m_device.GetRayTracingFunctions().CmdTraceRays;
-	if (traceRays == nullptr || table == nullptr)
-	{
-		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan TraceRays requires a loaded function and a native shader table.");
-	}
+	return {.deviceAddress = region.SizeInBytes != 0 ? table + region.OffsetInBytes : 0, .stride = region.StrideInBytes, .size = region.SizeInBytes};
+}
 
-	TrackResource(table->GetResource());
-	const VkDeviceAddress baseAddress = table->GetDeviceAddress();
-	const auto nativeRegion = [baseAddress](const RhiRayTracingShaderTableRegion& region)
-	{
-		return VkStridedDeviceAddressRegionKHR{.deviceAddress = region.SizeInBytes != 0 ? baseAddress + region.OffsetInBytes : 0, .stride = region.StrideInBytes, .size = region.SizeInBytes};
-	};
-	const RhiRayTracingShaderTableRegions& regions = table->GetRegions();
-	const VkStridedDeviceAddressRegionKHR rayGeneration = nativeRegion(regions.RayGeneration);
-	const VkStridedDeviceAddressRegionKHR miss = nativeRegion(regions.Miss);
-	const VkStridedDeviceAddressRegionKHR hitGroup = nativeRegion(regions.HitGroup);
+void VulkanCommandList::RecordTraceRays(const RhiTraceRaysDesc& desc) noexcept
+{
+	const VkDeviceAddress table = desc.ShaderTable->GetGpuAddress();
+	const RhiRayTracingShaderTableRegions& regions = desc.ShaderTable->GetRegions();
+	const VkStridedDeviceAddressRegionKHR rayGeneration = ToNativeRegion(table, regions.RayGeneration);
+	const VkStridedDeviceAddressRegionKHR miss = ToNativeRegion(table, regions.Miss);
+	const VkStridedDeviceAddressRegionKHR hitGroup = ToNativeRegion(table, regions.HitGroup);
 	const VkStridedDeviceAddressRegionKHR callable{};
 
 	FlushShaderDescriptorSets(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, m_rayTracingBindings);
-	traceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
+	m_device.GetRayTracingFunctions().CmdTraceRays(m_commandBuffer, &rayGeneration, &miss, &hitGroup, &callable, desc.Width, desc.Height, desc.Depth);
 }
 
 VkDeviceAddress VulkanCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) const noexcept
 {
-	VulkanRecordingResource resource;
-	const bool bAddressable = ResolveResource(handle, resource) && resource.BufferDeviceAddress != 0;
-	return bAddressable && offsetInBytes < resource.ResourceSizeInBytes ? resource.BufferDeviceAddress + offsetInBytes : 0;
+	const VulkanRecordingResource resource = RequireResource(handle);
+	if (resource.BufferDeviceAddress == 0 || offsetInBytes >= resource.ResourceSizeInBytes)
+	{
+		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "A Vulkan command references a buffer range that has no GPU address.");
+	}
+	return resource.BufferDeviceAddress + offsetInBytes;
 }

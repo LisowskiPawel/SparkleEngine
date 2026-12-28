@@ -1,9 +1,10 @@
-#include "Vulkan/VulkanPCH.h"
+// Records Vulkan raster passes, draws and dispatches.
 
 #include "Vulkan/Commands/VulkanCommandList.h"
 
 #include "Vulkan/Descriptors/VulkanDescriptorHandles.h"
 #include "Vulkan/VulkanTypeConversions.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <algorithm>
@@ -11,18 +12,16 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanCommandListLogger, "RHI.Vulkan.CommandList");
 
-void VulkanCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
+void VulkanCommandList::RecordVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
-	TrackResource(view.Resource);
-	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
+	const VkBuffer buffer = RequireBuffer(view.Resource);
 	constexpr VkDeviceSize offset = 0;
 	vkCmdBindVertexBuffers(m_commandBuffer, 0, 1, &buffer, &offset);
 }
 
-void VulkanCommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
+void VulkanCommandList::RecordIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
-	TrackResource(view.Resource);
-	const VkBuffer buffer = ResolveVertexInputBuffer(view.Resource);
+	const VkBuffer buffer = RequireBuffer(view.Resource);
 	vkCmdBindIndexBuffer(m_commandBuffer, buffer, 0, VulkanTypeConversions::ToVkIndexType(view.Format));
 }
 
@@ -62,8 +61,7 @@ void VulkanCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment
 			.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
 			.loadOp = color.Clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
 			.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-			.clearValue = {.color = color.Clear ? ToNativeClearColor(color.Format, *color.Clear) : VkClearColorValue{}}
-		};
+			.clearValue = {.color = color.Clear ? ToNativeClearColor(color.Format, *color.Clear) : VkClearColorValue{}}};
 	}
 
 	const VkRenderingAttachmentInfo depthAttachment{
@@ -72,18 +70,14 @@ void VulkanCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment
 		.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
 		.loadOp = depthStencil.ClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
 		.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-		.clearValue = {.depthStencil = {.depth = depthStencil.ClearDepth.value_or(0.0f)}}
-	};
-	const bool bStencil = depthStencil.View && PixelFormatHasStencilAspect(depthStencil.Format);
+		.clearValue = {.depthStencil = {.depth = depthStencil.ClearDepth.value_or(0.0f)}}};
 	const VkRenderingInfo renderingInfo{
 		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
 		.renderArea = m_scissorRect,
 		.layerCount = 1u,
 		.colorAttachmentCount = static_cast<std::uint32_t>(colors.size()),
 		.pColorAttachments = attachments.data(),
-		.pDepthAttachment = depthStencil.View ? &depthAttachment : nullptr,
-		.pStencilAttachment = bStencil ? &depthAttachment : nullptr
-	};
+		.pDepthAttachment = depthStencil.View ? &depthAttachment : nullptr};
 	vkCmdBeginRendering(m_commandBuffer, &renderingInfo);
 	m_bDynamicRenderingActive = true;
 }
@@ -100,8 +94,7 @@ void VulkanCommandList::SetScissorRect(const RhiRect& rect) noexcept
 {
 	const VkRect2D nativeRect{
 		.offset = VkOffset2D{.x = rect.Left, .y = rect.Top},
-		.extent = VkExtent2D{.width = static_cast<std::uint32_t>(rect.Right - rect.Left), .height = static_cast<std::uint32_t>(rect.Bottom - rect.Top)}
-	};
+		.extent = VkExtent2D{.width = static_cast<std::uint32_t>(rect.Right - rect.Left), .height = static_cast<std::uint32_t>(rect.Bottom - rect.Top)}};
 
 	m_scissorRect = nativeRect;
 	vkCmdSetScissor(m_commandBuffer, 0, 1, &nativeRect);
