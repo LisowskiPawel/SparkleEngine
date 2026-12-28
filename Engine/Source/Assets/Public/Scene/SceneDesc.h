@@ -46,8 +46,10 @@ struct SceneDesc final
 	std::vector<SceneMeshReference> MeshAssetReferences;
 	std::vector<Assets::AssetId> MaterialAssetReferences;
 	std::vector<SceneInstanceDesc> Instances;
+
 	std::vector<CameraDesc> Cameras;
 	std::vector<SceneLightDesc> Lights;
+
 	std::vector<Assets::AssetId> SkeletonRefs;
 	std::vector<SceneAnimationReference> AnimationReferences;
 };

@@ -41,18 +41,24 @@ static ResourceUsage GetResourceUsage(CookedShaderResourceKind kind) noexcept
 // Every graph handle derives from the untyped one and adds nothing to it.
 static FrameGraphResourceHandle ReadGraphHandle(const ShaderParameterStructFieldDesc& field, const void* parameters) noexcept
 {
-	return *static_cast<const FrameGraphResourceHandle*>(field.Member(parameters));
+	const auto member = field.Member(parameters);
+	auto graphHandle = *static_cast<const FrameGraphResourceHandle*>(member);
+	return graphHandle;
 }
 
 void AppendParameterUsages(std::vector<PassResourceDeclaration>& declarations, const ShaderParameterView& view)
 {
 	for (const ShaderParameterStructFieldDesc& field : view.Desc.Fields)
 	{
-		if (field.MemberKind == ShaderParameterMemberKind::GraphResource)
+		const bool bIsGraphResource = field.MemberKind == ShaderParameterMemberKind::GraphResource;
+		if (bIsGraphResource)
 		{
 			const FrameGraphResourceHandle handle = ReadGraphHandle(field, view.Parameters);
-			RequireParameter(handle.IsValid(), view.Desc, field.Parameter.Name, "names no graph resource");
-			declarations.push_back({handle, GetResourceUsage(field.Kind)});
+			const bool bIsValid = handle.IsValid();
+			RequireParameter(bIsValid, view.Desc, field.Parameter.Name, "names no graph resource");
+
+			const auto usage = GetResourceUsage(field.Kind);
+			declarations.push_back({handle, usage});
 		}
 	}
 }
@@ -62,14 +68,25 @@ static void BindGraphResource(RhiCommandList& commandList, const FrameGraphPassR
 	switch (binding.Type)
 	{
 		case RhiBindingType::AccelerationStructure:
-			commandList.BindAccelerationStructure(bindPoint, binding.BindingIndex, resources.GetResource(handle).access.resource);
+		{
+			const auto& resource = resources.GetResource(handle);
+			commandList.BindAccelerationStructure(bindPoint, binding.BindingIndex, resource.Access.Resource);
 			break;
+		}
+
 		case RhiBindingType::ReadWriteResourceTable:
-			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, resources.ResolveUnorderedAccessView(handle));
+		{
+			const auto table = resources.ResolveUnorderedAccessView(handle);
+			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, table);
 			break;
+		}
+
 		default:
-			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, resources.ResolveShaderResourceView(handle));
+		{
+			const auto table = resources.ResolveShaderResourceView(handle);
+			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, table);
 			break;
+		}
 	}
 }
 
@@ -79,9 +96,12 @@ static void BindLooseValues(RhiCommandList& commandList, const RhiBindingLayoutI
 	std::vector<std::byte> values(block.Parameter.ValueSizeInBytes);
 	for (const ShaderParameterValueDesc& value : view.Desc.Values)
 	{
-		std::memcpy(values.data() + value.OffsetInBytes, value.Member(view.Parameters), value.SizeInBytes);
+		const auto member = value.Member(view.Parameters);
+		std::memcpy(values.data() + value.OffsetInBytes, member, value.SizeInBytes);
 	}
-	const bool bBound = commandList.BindConstantBuffer(bindPoint, binding.BindingIndex, values.data(), block.Parameter.ValueSizeInBytes);
+
+	auto* const valuesData = values.data();
+	const bool bBound = commandList.BindConstantBuffer(bindPoint, binding.BindingIndex, valuesData, block.Parameter.ValueSizeInBytes);
 	RequireParameter(bBound, view.Desc, binding.Name, "could not be bound");
 }
 
@@ -96,22 +116,30 @@ static void BindParameter(
 	switch (field.MemberKind)
 	{
 		case ShaderParameterMemberKind::GraphResource:
-			BindGraphResource(commandList, resources, binding, ReadGraphHandle(field, view.Parameters), bindPoint);
+		{
+			const auto handle = ReadGraphHandle(field, view.Parameters);
+			BindGraphResource(commandList, resources, binding, handle, bindPoint);
 			break;
+		}
+
 		case ShaderParameterMemberKind::DescriptorTable:
 		{
-			const auto table = *static_cast<const RhiDescriptorTableHandle*>(field.Member(view.Parameters));
+			const auto member = field.Member(view.Parameters);
+			const auto table = *static_cast<const RhiDescriptorTableHandle*>(member);
 			RequireParameter(static_cast<bool>(table), view.Desc, binding.Name, "has no descriptor table");
 			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, table);
 			break;
 		}
+
 		case ShaderParameterMemberKind::GpuDescriptor:
 		{
-			const auto descriptor = *static_cast<const RhiGpuDescriptorHandle*>(field.Member(view.Parameters));
+			const auto member = field.Member(view.Parameters);
+			const auto descriptor = *static_cast<const RhiGpuDescriptorHandle*>(member);
 			RequireParameter(static_cast<bool>(descriptor), view.Desc, binding.Name, "has no descriptor");
 			commandList.BindDescriptorTable(bindPoint, binding.BindingIndex, descriptor);
 			break;
 		}
+
 		case ShaderParameterMemberKind::UniformValue:
 		{
 			const void* const data = field.Member(view.Parameters);
@@ -119,6 +147,7 @@ static void BindParameter(
 			RequireParameter(bBound, view.Desc, binding.Name, "has no uniform data");
 			break;
 		}
+
 		case ShaderParameterMemberKind::None:
 			BindLooseValues(commandList, binding, field, view, bindPoint);
 			break;
@@ -130,16 +159,27 @@ void BindShaderParameters(RhiCommandList& commandList, const FrameGraphPassResou
 	commandList.SetBindingLayout(bindPoint, layout);
 	for (const RhiBindingLayoutItem& binding : layout.GetBindings())
 	{
-		if (binding.Type == RhiBindingType::ImmutableSampler)
+		const bool bIsImmutableSampler = binding.Type == RhiBindingType::ImmutableSampler;
+		if (bIsImmutableSampler)
 		{
 			continue;
 		}
+
 		const auto declaresBinding = [&binding](const ShaderParameterStructFieldDesc& field)
 		{
-			return field.Parameter.Name == binding.Name;
+			const bool bMatches = field.Parameter.Name == binding.Name;
+			return bMatches;
 		};
-		const auto view = std::ranges::find_if(views, [&](const ShaderParameterView& candidate) { return std::ranges::any_of(candidate.Desc.Fields, declaresBinding); });
+
+		const auto view = std::ranges::find_if(
+			views,
+			[&](const ShaderParameterView& candidate)
+			{
+				const bool bHasMatch = std::ranges::any_of(candidate.Desc.Fields, declaresBinding);
+				return bHasMatch;
+			});
 		RequireParameter(view != views.end(), views.front().Desc, binding.Name, "is bound by the pipeline but not declared");
+
 		const ShaderParameterStructFieldDesc& field = *std::ranges::find_if(view->Desc.Fields, declaresBinding);
 		BindParameter(commandList, resources, binding, field, *view, bindPoint);
 	}

@@ -13,7 +13,8 @@
 
 std::filesystem::path GetShaderDependenciesPath(const std::filesystem::path& shaderRoot)
 {
-	return shaderRoot / "ShaderDependencies.sdep";
+	const auto shaderDependenciesPath = shaderRoot / "ShaderDependencies.sdep";
+	return shaderDependenciesPath;
 }
 
 ShaderDependencies ReadShaderDependencies(const std::filesystem::path& shaderRoot)
@@ -23,11 +24,14 @@ ShaderDependencies ReadShaderDependencies(const std::filesystem::path& shaderRoo
 		const Files::DirectoryReadLock lock(shaderRoot);
 		const std::filesystem::path path = GetShaderDependenciesPath(shaderRoot);
 		const std::string text = Files::ReadFileText(path);
-		return nlohmann::json::parse(text).get<ShaderDependencies>();
+		auto shaderDependencies = nlohmann::json::parse(text).get<ShaderDependencies>();
+		return shaderDependencies;
 	}
 	catch (const std::exception& error)
 	{
-		throw Diagnostics::Error(std::format("Selected shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. {}", error.what()));
+		const char* reason = error.what();
+		const std::string message = std::format("Selected shader cooking requires valid dependency metadata. Run ShaderCompiler cook to rebuild all shaders. {}", reason);
+		throw Diagnostics::Error(message);
 	}
 }
 

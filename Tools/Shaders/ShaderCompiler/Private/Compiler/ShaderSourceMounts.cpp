@@ -23,11 +23,21 @@ namespace ShaderSourceMounts
 		static const Mount mounts[] = {
 			{"/Engine/", Paths::Normalize(Filesystem::GetEnginePath() / "Assets/Shaders")},
 			{"/Project/", Paths::Normalize(Filesystem::GetProjectPath() / "Assets/Shaders")}};
-		const auto mount = std::ranges::find_if(mounts, [virtualPath](const Mount& candidate) { return virtualPath.starts_with(candidate.VirtualRoot); });
-		if (mount == std::end(mounts))
+
+		const auto mount = std::ranges::find_if(
+			mounts,
+			[virtualPath](const Mount& candidate)
+			{
+				const bool bStartsWith = virtualPath.starts_with(candidate.VirtualRoot);
+				return bStartsWith;
+			});
+		const bool bMissingMount = mount == std::end(mounts);
+		if (bMissingMount)
 		{
-			throw Diagnostics::Error(std::format("Shader source path '{}' has no registered virtual mount.", virtualPath));
+			const std::string message = std::format("Shader source path '{}' has no registered virtual mount.", virtualPath);
+			throw Diagnostics::Error(message);
 		}
+
 		return *mount;
 	}
 
@@ -36,27 +46,37 @@ namespace ShaderSourceMounts
 		const auto isUnsafeSegment = [](const auto& segment)
 		{
 			const std::string_view name(segment.begin(), segment.end());
-			return name.empty() || name == "." || name == "..";
+			const bool bEmptyOrCurrent = name.empty() || name == ".";
+			const bool bMatches = bEmptyOrCurrent || name == "..";
+			return bMatches;
 		};
+
 		const std::string_view relative = path.substr(FindMount(path).VirtualRoot.size());
 		const bool bForeignSeparator = relative.find_first_of("\\:") != std::string_view::npos;
-		if (bForeignSeparator || std::ranges::any_of(relative | std::views::split('/'), isUnsafeSegment))
+		const bool bInvalidPath = bForeignSeparator || std::ranges::any_of(relative | std::views::split('/'), isUnsafeSegment);
+		if (bInvalidPath)
 		{
-			throw Diagnostics::Error(std::format("Shader source path '{}' is not a canonical virtual path.", path));
+			const std::string message = std::format("Shader source path '{}' is not a canonical virtual path.", path);
+			throw Diagnostics::Error(message);
 		}
 	}
 
 	std::filesystem::path ResolvePhysicalPath(std::string_view virtualPath)
 	{
 		const Mount& mount = FindMount(virtualPath);
-		const std::filesystem::path relative = virtualPath.substr(mount.VirtualRoot.size());
+		const auto virtualRootSize = mount.VirtualRoot.size();
+		const std::filesystem::path relative = virtualPath.substr(virtualRootSize);
 		const std::filesystem::path authored = mount.PhysicalRoot / relative;
+
 		// Normalization reports authored casing and follows links, so any other spelling or escape changes the path.
 		const std::filesystem::path physical = Paths::Normalize(authored);
-		if (physical.generic_wstring() != authored.generic_wstring())
+		const bool bGenericWstringDiffers = physical.generic_wstring() != authored.generic_wstring();
+		if (bGenericWstringDiffers)
 		{
-			throw Diagnostics::Error(std::format("Shader source path '{}' does not match an authored file below its mount.", virtualPath));
+			const std::string message = std::format("Shader source path '{}' does not match an authored file below its mount.", virtualPath);
+			throw Diagnostics::Error(message);
 		}
+
 		return physical;
 	}
 }

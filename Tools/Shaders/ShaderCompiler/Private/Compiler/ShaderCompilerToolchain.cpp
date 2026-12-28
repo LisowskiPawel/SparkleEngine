@@ -17,6 +17,7 @@ ShaderCompilerToolchain ReadShaderCompilerToolchain()
 		const ShaderCompilerInputFile& file = toolchain.Files.emplace_back(name, sha256);
 		identity += file.Name + file.Sha256;
 	}
+
 	toolchain.Version = Hash::Fnv1a64(identity);
 	return toolchain;
 }

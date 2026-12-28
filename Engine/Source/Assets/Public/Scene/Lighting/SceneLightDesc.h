@@ -31,11 +31,11 @@ enum class LocalLightUnit : std::uint32_t
 
 struct SceneLightCommonDesc
 {
-	std::string name;
-	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
-	DirectX::XMFLOAT3 color = {1.0f, 1.0f, 1.0f};
+	std::string Name;
+	DirectX::XMFLOAT4X4 WorldTransform = MathUtils::IdentityFloat4x4();
+	DirectX::XMFLOAT3 Color = {1.0f, 1.0f, 1.0f};
 	// Tints the colour as a black body of this temperature; zero leaves the colour as it is.
-	float temperatureKelvin = 0.0f;
+	float TemperatureKelvin = 0.0f;
 	bool bVisible = true;
 	bool bCastShadow = true;
 };
@@ -43,55 +43,56 @@ struct SceneLightCommonDesc
 // The kinds below are stored in scene files exactly as laid out here. Lengths are metres and directions are unit vectors.
 struct DirectionalLightDesc
 {
-	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
+	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
 	// Lux on a surface facing the light.
-	float illuminance = 1.0f;
-	float angularSizeRadians = 0.009308f;
+	float Illuminance = 1.0f;
+	float AngularSizeRadians = 0.009308f;
 };
 
 // Point and spot lights follow glTF KHR_lights_punctual: intensity falls off with the inverse square of distance.
 // A positive attenuationRange also fades it to zero at that distance; zero leaves the falloff unbounded.
 struct PointLightDesc
 {
-	float intensity = 1.0f;
-	LocalLightUnit unit = LocalLightUnit::Candela;
-	float attenuationRange = 0.0f;
-	float sourceRadius = 0.05f;
+	float Intensity = 1.0f;
+	LocalLightUnit Unit = LocalLightUnit::Candela;
+	float AttenuationRange = 0.0f;
+	float SourceRadius = 0.05f;
 };
 
 struct SpotLightDesc
 {
-	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
-	float intensity = 1.0f;
-	LocalLightUnit unit = LocalLightUnit::Candela;
-	float attenuationRange = 0.0f;
-	float sourceRadius = 0.05f;
-	float innerAngleRadians = 0.0f;
-	float outerAngleRadians = DirectX::XM_PIDIV4;
+	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	float Intensity = 1.0f;
+	LocalLightUnit Unit = LocalLightUnit::Candela;
+	float AttenuationRange = 0.0f;
+	float SourceRadius = 0.05f;
+	float InnerAngleRadians = 0.0f;
+	float OuterAngleRadians = DirectX::XM_PIDIV4;
 };
 
 struct RectLightDesc
 {
-	DirectX::XMFLOAT3 direction = {0.0f, -1.0f, 0.0f};
-	float intensity = 1.0f;
-	LocalLightUnit unit = LocalLightUnit::Nit;
-	float width = 1.0f;
-	DirectX::XMFLOAT3 tangent = {1.0f, 0.0f, 0.0f};
-	float height = 1.0f;
+	DirectX::XMFLOAT3 Direction = {0.0f, -1.0f, 0.0f};
+	float Intensity = 1.0f;
+	LocalLightUnit Unit = LocalLightUnit::Nit;
+	float Width = 1.0f;
+	DirectX::XMFLOAT3 Tangent = {1.0f, 0.0f, 0.0f};
+	float Height = 1.0f;
 };
 
 using SceneLightPayload = std::variant<std::monostate, DirectionalLightDesc, PointLightDesc, SpotLightDesc, RectLightDesc>;
 
 struct SceneLightDesc
 {
-	SceneLightCommonDesc common;
-	SceneLightPayload payload;
+	SceneLightCommonDesc Common;
+	SceneLightPayload Payload;
 
 	// The stored kind values do not follow the order of the payload's alternatives.
 	SceneLightKind GetKind() const noexcept
 	{
 		static constexpr std::array kinds{SceneLightKind::Unknown, SceneLightKind::Directional, SceneLightKind::Point, SceneLightKind::Spot, SceneLightKind::Rect};
 		static_assert(kinds.size() == std::variant_size_v<SceneLightPayload>);
-		return kinds[payload.index()];
+		auto kind = kinds[Payload.index()];
+		return kind;
 	}
 };

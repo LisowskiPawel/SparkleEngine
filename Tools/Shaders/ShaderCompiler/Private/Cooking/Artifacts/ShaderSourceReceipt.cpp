@@ -24,11 +24,14 @@ static std::map<std::wstring, std::string> VerifySourceFiles(const nlohmann::jso
 	const std::filesystem::path& root = Filesystem::GetWorkspaceRootPath();
 	for (const nlohmann::json& file : sourceFiles)
 	{
-		const std::filesystem::path path = root / Strings::ToWide(file.at("Path").get<std::string>());
-		if (!Paths::IsUnderRoot(path, root))
+		const auto pathString = file.at("Path").get<std::string>();
+		const std::filesystem::path path = root / Strings::ToWide(pathString);
+		const bool bIsUnderRoot = Paths::IsUnderRoot(path, root);
+		if (!bIsUnderRoot)
 		{
 			throw Diagnostics::Error("Source receipt escapes the workspace.");
 		}
+
 		const nlohmann::json& expected = file.at("Sha256");
 		const bool bExists = std::filesystem::exists(path);
 		const bool bUnchanged = expected.is_null() ? !bExists : bExists && Hash::Sha256Hex(path) == expected.get<std::string>();
@@ -36,11 +39,15 @@ static std::map<std::wstring, std::string> VerifySourceFiles(const nlohmann::jso
 		{
 			throw Diagnostics::Error("Source changed since the diagnostic compiler build; rebuild the candidate.");
 		}
+
 		if (bExists)
 		{
-			hashes.emplace(Paths::MakePathKey(path), expected.get<std::string>());
+			const auto pathKey = Paths::MakePathKey(path);
+			const auto contentHash = expected.get<std::string>();
+			hashes.emplace(pathKey, contentHash);
 		}
 	}
+
 	return hashes;
 }
 
@@ -51,28 +58,35 @@ std::optional<std::string> ReadShaderSourceReceipt(std::string_view executableHa
 		const std::filesystem::path receiptPath = Filesystem::GetExecutablePath().parent_path() / "gpu-crash-product.json";
 		const std::string receiptText = Files::ReadFileText(receiptPath);
 		const nlohmann::json receipt = nlohmann::json::parse(receiptText);
+
 		nlohmann::json identity;
 		for (const char* key : {"product", "profile", "variant", "revision", "sourceInputsSha256", "executableSha256"})
 		{
 			identity[key] = receipt.at(key).get<std::string>();
 		}
-		if (identity.at("executableSha256") != executableHash)
+
+		const bool bAtDiffers = identity.at("executableSha256") != executableHash;
+		if (bAtDiffers)
 		{
 			throw Diagnostics::Error("Compiler source receipt does not identify this executable.");
 		}
 
-		const std::map<std::wstring, std::string> sourceHashes = VerifySourceFiles(receipt.at("sourceFiles"));
+		const auto& sourceFiles = receipt.at("sourceFiles");
+		const std::map<std::wstring, std::string> sourceHashes = VerifySourceFiles(sourceFiles);
 		for (const auto& [virtualPath, contents] : capturedSources)
 		{
 			const std::filesystem::path physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
-			const auto source = sourceHashes.find(Paths::MakePathKey(physicalPath));
+			const auto physicalPathKey = Paths::MakePathKey(physicalPath);
+			const auto source = sourceHashes.find(physicalPathKey);
 			const bool bBelongsToCandidate = source != sourceHashes.end() && source->second == Hash::Sha256Hex(std::as_bytes(std::span(contents)));
 			if (!bBelongsToCandidate)
 			{
 				throw Diagnostics::Error("Captured shader source does not belong to the diagnostic source candidate.");
 			}
 		}
-		return identity.dump();
+
+		auto shaderSourceReceipt = identity.dump();
+		return shaderSourceReceipt;
 	}
 	catch (const nlohmann::json::exception& error)
 	{

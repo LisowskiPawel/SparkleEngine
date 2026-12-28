@@ -16,7 +16,11 @@ struct SdlWindowEvent final
 {
 	const SDL_Event& Value;
 
-	bool IsCanceled() const noexcept { return m_epoch != m_currentEpoch; }
+	bool IsCanceled() const noexcept
+	{
+		const bool bCanceled = m_epoch != m_currentEpoch;
+		return bCanceled;
+	}
 
 	SdlWindowEvent(const SdlWindowEvent&) = delete;
 	SdlWindowEvent& operator=(const SdlWindowEvent&) = delete;
@@ -25,6 +29,7 @@ private:
 	friend struct WindowNativeState;
 
 	SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoch) noexcept;
+
 	const std::uint64_t& m_currentEpoch;
 	std::uint64_t m_epoch;
 };

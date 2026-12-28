@@ -10,7 +10,15 @@ struct ShaderBytecode
 	const void* Data = nullptr;
 	std::size_t Size = 0;
 
-	bool IsValid() const noexcept { return Data != nullptr && Size > 0; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = Data != nullptr && Size > 0;
+		return bValid;
+	}
 
-	explicit operator bool() const noexcept { return IsValid(); }
+	explicit operator bool() const noexcept
+	{
+		const bool bValid = IsValid();
+		return bValid;
+	}
 };

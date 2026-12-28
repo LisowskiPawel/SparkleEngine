@@ -10,14 +10,19 @@
 
 struct ShaderCookSettings final
 {
-	std::vector<ShaderTarget> targets = {ShaderTarget::DxilSm66, ShaderTarget::SpirV16};
-	std::string shaderId;
-	std::vector<std::string> changedVirtualPaths;
+	std::vector<ShaderTarget> Targets = {ShaderTarget::DxilSm66, ShaderTarget::SpirV16};
+	std::string ShaderId;
+	std::vector<std::string> ChangedVirtualPaths;
+
 	bool bEnableDebugInfo = false;
 	bool bEnableOptimizations = true;
 	bool bTreatWarningsAsErrors = true;
 	bool bStripDebugInfo = true;
-	std::uint32_t maximumParallelCompiles = 4;
+	std::uint32_t MaximumParallelCompiles = 4;
 
-	bool SelectsFullCatalog() const noexcept { return shaderId.empty() && changedVirtualPaths.empty(); }
+	bool SelectsFullCatalog() const noexcept
+	{
+		const bool bSelectsFullCatalog = ShaderId.empty() && ChangedVirtualPaths.empty();
+		return bSelectsFullCatalog;
+	}
 };

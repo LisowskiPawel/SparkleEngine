@@ -15,33 +15,56 @@ namespace SceneObjectPresentation
 		switch (kind)
 		{
 			case SceneLightKind::Directional:
-				return {"Directional Light", EditorGlyphs::DirectionalLight};
+			{
+				std::pair<const char*, const char*> describeLight = {"Directional Light", EditorGlyphs::DirectionalLight};
+				return describeLight;
+			}
+
 			case SceneLightKind::Point:
-				return {"Point Light", EditorGlyphs::PointLight};
+			{
+				std::pair<const char*, const char*> describeLight = {"Point Light", EditorGlyphs::PointLight};
+				return describeLight;
+			}
+
 			case SceneLightKind::Spot:
-				return {"Spot Light", EditorGlyphs::SpotLight};
+			{
+				std::pair<const char*, const char*> describeLight = {"Spot Light", EditorGlyphs::SpotLight};
+				return describeLight;
+			}
+
 			case SceneLightKind::Rect:
-				return {"Rect Light", EditorGlyphs::RectLight};
+			{
+				std::pair<const char*, const char*> describeLight = {"Rect Light", EditorGlyphs::RectLight};
+				return describeLight;
+			}
+
 			default:
-				return {"Light", EditorGlyphs::Light};
+			{
+				std::pair<const char*, const char*> describeLight = {"Light", EditorGlyphs::Light};
+				return describeLight;
+			}
 		}
 	}
 
 	static std::string ResolveLabel(const std::string& authoredName, const char* typeLabel, std::size_t index)
 	{
-		return authoredName.empty() ? std::string(typeLabel) + " " + std::to_string(index + 1) : authoredName;
+		const auto label = authoredName.empty() ? std::string(typeLabel) + " " + std::to_string(index + 1) : authoredName;
+		return label;
 	}
 
 	Entry BuildEntry(const WorldCameraReadData& camera, std::size_t index)
 	{
-		return {ResolveLabel(camera.Description.name, "Camera", index), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorGlyphs::Camera};
+		Entry entry = {ResolveLabel(camera.Description.Name, "Camera", index), "Camera", {SceneObjectType::Camera, camera.Entity}, camera.bVisible, EditorGlyphs::Camera};
+		return entry;
 	}
 
 	Entry BuildEntry(const WorldLightReadData& light, std::size_t index)
 	{
-		const auto [typeLabel, icon] = DescribeLight(light.Description.GetKind());
-		const SceneLightCommonDesc& common = light.Description.common;
-		return {ResolveLabel(common.name, typeLabel, index), typeLabel, {SceneObjectType::Light, light.Entity}, common.bVisible, icon};
+		const auto kind = light.Description.GetKind();
+		const auto [typeLabel, icon] = DescribeLight(kind);
+		const SceneLightCommonDesc& common = light.Description.Common;
+		Entry entry = {ResolveLabel(common.Name, typeLabel, index), typeLabel, {SceneObjectType::Light, light.Entity}, common.bVisible, icon};
+		return entry;
 	}
 
 	Entry BuildEntry(const WorldMeshReadData& mesh, std::size_t index)
@@ -49,11 +72,13 @@ namespace SceneObjectPresentation
 		const bool bSkeletal = mesh.Kind == SceneMeshKind::Skeletal;
 		const char* typeLabel = bSkeletal ? "Skeletal Mesh" : "Static Mesh";
 		const char* icon = bSkeletal ? EditorGlyphs::SkinnedMesh : EditorGlyphs::StaticMesh;
-		return {ResolveLabel({}, "Mesh", index), typeLabel, {SceneObjectType::Mesh, mesh.Entity}, mesh.bVisible, icon};
+		Entry entry = {ResolveLabel({}, "Mesh", index), typeLabel, {SceneObjectType::Mesh, mesh.Entity}, mesh.bVisible, icon};
+		return entry;
 	}
 
 	Entry BuildEntry(const std::optional<SceneSkyDesc>& sky)
 	{
-		return {sky ? "Sky" : "Sky (Engine Default)", "Sky", {SceneObjectType::Sky, EntityId{}}, !sky || sky->bEnabled, EditorGlyphs::Sky};
+		Entry entry = {sky ? "Sky" : "Sky (Engine Default)", "Sky", {SceneObjectType::Sky, EntityId{}}, !sky || sky->bEnabled, EditorGlyphs::Sky};
+		return entry;
 	}
 }

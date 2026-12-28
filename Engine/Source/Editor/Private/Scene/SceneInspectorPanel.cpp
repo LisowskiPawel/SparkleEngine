@@ -37,6 +37,7 @@ static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float spe
 		bChanged |= ImGui::DragFloat("##Value", &value.x + axis, speed, 0.0f, 0.0f, format);
 		ImGui::PopID();
 	}
+
 	ImGui::PopID();
 	return bChanged;
 }
@@ -91,6 +92,7 @@ static bool EditAngle(const char* label, float& radians, const char* format)
 	{
 		return false;
 	}
+
 	radians = DirectX::XMConvertToRadians(degrees);
 	return true;
 }
@@ -107,9 +109,11 @@ static bool EditRotation(DirectX::XMFLOAT3& direction)
 	{
 		return false;
 	}
+
 	const float pitch = DirectX::XMConvertToRadians(degrees[0]);
 	const float yaw = DirectX::XMConvertToRadians(degrees[1]);
 	direction = {std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+
 	return true;
 }
 
@@ -194,6 +198,7 @@ static bool EditPayload(SceneLightDesc& light)
 			return bEditPayload;
 		}
 	}
+
 	{
 		PointLightDesc* point = std::get_if<PointLightDesc>(&light.Payload);
 		const bool bHasPoint = static_cast<bool>(point);
@@ -203,6 +208,7 @@ static bool EditPayload(SceneLightDesc& light)
 			return bEditPayload;
 		}
 	}
+
 	{
 		SpotLightDesc* spot = std::get_if<SpotLightDesc>(&light.Payload);
 		const bool bHasSpot = static_cast<bool>(spot);
@@ -212,6 +218,7 @@ static bool EditPayload(SceneLightDesc& light)
 			return bEditPayload;
 		}
 	}
+
 	const bool bEditPayload = EditRect(std::get<RectLightDesc>(light.Payload), light.Common.bCastShadow);
 	return bEditPayload;
 }
@@ -228,17 +235,20 @@ static void DrawLightProperties(const SceneLightDesc& current, EntityId entity, 
 		bChanged |= ImGui::DragFloat("Temperature (K)", &draft.Common.TemperatureKelvin, 10.0f, 0.0f, 0.0f, "%.0f");
 		ImGui::SetItemTooltip("Tints the color as a black body. Zero uses the color alone.");
 	}
+
 	DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&draft.Payload);
 	const bool bShowTransform = directional && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen);
 	if (bShowTransform)
 	{
 		bChanged |= EditRotation(directional->Direction);
 	}
+
 	const bool bShowLight = current.GetKind() != SceneLightKind::Unknown && ImGui::CollapsingHeader(kindLabel, ImGuiTreeNodeFlags_DefaultOpen);
 	if (bShowLight)
 	{
 		bChanged |= EditPayload(draft);
 	}
+
 	if (bChanged)
 	{
 		history.Execute(SetLightDescriptionCommand{entity, std::move(draft)}, SetLightDescriptionCommand{entity, current}, SceneEditInteraction::Continuous);
@@ -256,6 +266,7 @@ static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransa
 {
 	const auto& localTransform = camera.GetLocalTransform();
 	DrawTransformProperties(camera.Entity, localTransform, history);
+
 	const bool bExpanded = ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen);
 	if (!bExpanded)
 	{
@@ -313,6 +324,7 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 		history.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
 		return;
 	}
+
 	const bool bHasCurrent = static_cast<bool>(current);
 	if (!bHasCurrent)
 	{
@@ -331,6 +343,7 @@ static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, Editor
 			after.SecondImage = {.Luminance = 0.0f};
 			after.NextTexturePath.clear();
 		}
+
 		history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);
 	}
 }
@@ -355,8 +368,10 @@ static void DrawSelection(EditorSceneSession& scene)
 					DrawCameraProperties(*camera, history);
 				}
 			}
+
 			break;
 		}
+
 		case SceneObjectType::Light:
 		{
 			const auto& lights = world.GetLights();
@@ -370,8 +385,10 @@ static void DrawSelection(EditorSceneSession& scene)
 					DrawLightProperties(light->Description, light->Entity, entry.TypeLabel, history);
 				}
 			}
+
 			break;
 		}
+
 		case SceneObjectType::Sky:
 		{
 			const auto& skyEnvironment = world.GetSkyEnvironment();
@@ -380,6 +397,7 @@ static void DrawSelection(EditorSceneSession& scene)
 			DrawSkyProperties(skyEnvironment, history);
 			break;
 		}
+
 		case SceneObjectType::Mesh:
 		{
 			const auto& meshes = world.GetMeshes();
@@ -393,8 +411,10 @@ static void DrawSelection(EditorSceneSession& scene)
 					DrawMeshProperties(*mesh, history);
 				}
 			}
+
 			break;
 		}
+
 		case SceneObjectType::None:
 		default:
 			ImGui::TextDisabled("Select an object from the scene outliner to inspect its properties.");

@@ -12,13 +12,16 @@ const std::string& ShaderSourceSnapshot::Read(std::string_view virtualPath)
 {
 	const std::scoped_lock lock(m_mutex);
 	const auto captured = m_files.find(virtualPath);
-	if (captured != m_files.end())
+	const bool bFoundCaptured = captured != m_files.end();
+	if (bFoundCaptured)
 	{
 		return captured->second;
 	}
 
 	const std::filesystem::path physicalPath = ShaderSourceMounts::ResolvePhysicalPath(virtualPath);
-	return m_files.emplace(virtualPath, Files::ReadFileText(physicalPath)).first->second;
+	const std::string physicalPathText = Files::ReadFileText(physicalPath);
+	auto& text = m_files.emplace(virtualPath, physicalPathText).first->second;
+	return text;
 }
 
 void ShaderSourceSnapshot::VerifyCurrent() const
@@ -26,9 +29,11 @@ void ShaderSourceSnapshot::VerifyCurrent() const
 	for (const auto& [path, contents] : m_files)
 	{
 		const std::filesystem::path physicalPath = ShaderSourceMounts::ResolvePhysicalPath(path);
-		if (Files::ReadFileText(physicalPath) != contents)
+		const bool bReadFileTextDiffers = Files::ReadFileText(physicalPath) != contents;
+		if (bReadFileTextDiffers)
 		{
-			throw Diagnostics::Error(std::format("Shader source '{}' changed during the cook.", path));
+			const std::string message = std::format("Shader source '{}' changed during the cook.", path);
+			throw Diagnostics::Error(message);
 		}
 	}
 }

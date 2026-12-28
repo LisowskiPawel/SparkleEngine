@@ -41,5 +41,6 @@ struct CookedSceneBuild final
 };
 
 CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId);
+
 // Readers see the staged files only after the caller commits the set.
 void StageCookedScene(const CookedSceneBuild& build, const std::filesystem::path& sceneAsset, SparkleTools::StagedFileSet& files);

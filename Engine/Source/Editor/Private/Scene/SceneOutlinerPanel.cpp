@@ -26,7 +26,8 @@ void SceneOutlinerPanel::DrawSearch()
 static bool BeginSection(const char* label)
 {
 	const std::string heading = EditorGlyphs::Label(EditorGlyphs::FolderOpen, label);
-	return ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+	const bool bBeginSection = ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+	return bBeginSection;
 }
 
 void SceneOutlinerPanel::DrawEntry(const SceneObjectPresentation::Entry& entry)
@@ -41,7 +42,8 @@ void SceneOutlinerPanel::DrawEntry(const SceneObjectPresentation::Entry& entry)
 	const SceneObjectSelection& selection = entry.Selection;
 	const float inset = ImGui::GetStyle().IndentSpacing * 0.5f;
 	ImGui::PushID(static_cast<int>(selection.Type));
-	ImGui::PushID(static_cast<int>(selection.Entity.GetSlot()));
+	const auto slot = selection.Entity.GetSlot();
+	ImGui::PushID(static_cast<int>(slot));
 	ImGui::Indent(inset);
 
 	static const std::string visible = EditorGlyphs::Label(EditorGlyphs::EyeVisible, "###Visibility");
@@ -54,23 +56,30 @@ void SceneOutlinerPanel::DrawEntry(const SceneObjectPresentation::Entry& entry)
 	{
 		m_scene.ToggleVisibility(selection, entry.bVisible);
 	}
+
 	ImGui::SetItemTooltip("%s", entry.bVisible ? "Hide object" : "Show object");
 	ImGui::SameLine();
 
 	const ImVec2 rowSize(0.0f, ImGui::GetTextLineHeight());
-	if (ImGui::Selectable("##Object", m_scene.GetSelection() == selection, ImGuiSelectableFlags_None, rowSize))
+	const bool bSelected = ImGui::Selectable("##Object", m_scene.GetSelection() == selection, ImGuiSelectableFlags_None, rowSize);
+	if (bSelected)
 	{
 		m_scene.Select(selection);
 	}
-	if (ImGui::IsItemVisible())
+
+	const bool bIsItemVisible = ImGui::IsItemVisible();
+	if (bIsItemVisible)
 	{
 		const ImVec2 textPosition = ImGui::GetItemRectMin();
 		const ImU32 textColor = ImGui::GetColorU32(entry.bVisible ? ImGuiCol_Text : ImGuiCol_TextDisabled);
 		ImDrawList* draw = ImGui::GetWindowDrawList();
 		draw->AddText(textPosition, textColor, entry.Glyph);
+
 		const ImVec2 labelPosition(textPosition.x + ImGui::CalcTextSize(entry.Glyph).x + ImGui::GetStyle().ItemInnerSpacing.x, textPosition.y);
-		draw->AddText(labelPosition, textColor, entry.Label.c_str());
+		auto* const labelText = entry.Label.c_str();
+		draw->AddText(labelPosition, textColor, labelText);
 	}
+
 	ImGui::SetItemTooltip("%s (%s)", entry.Label.c_str(), entry.TypeLabel);
 
 	ImGui::Unindent(inset);
@@ -89,33 +98,48 @@ void SceneOutlinerPanel::DrawSceneRows()
 			DrawEntry(entry);
 		}
 	};
-	if (ImGui::BeginChild("Objects"))
+
+	const bool bObjectsOpen = ImGui::BeginChild("Objects");
+	if (bObjectsOpen)
 	{
-		if (BeginSection("Cameras"))
+		const bool bCamerasOpen = BeginSection("Cameras");
+		if (bCamerasOpen)
 		{
-			drawEntries(world.GetCameras());
+			const auto& cameras = world.GetCameras();
+			drawEntries(cameras);
 		}
-		if (BeginSection("Sky"))
+
+		const bool bSkyOpen = BeginSection("Sky");
+		if (bSkyOpen)
 		{
-			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment());
+			const auto& skyEnvironment = world.GetSkyEnvironment();
+			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(skyEnvironment);
 			DrawEntry(entry);
 		}
-		if (BeginSection("Lights"))
+
+		const bool bLightsOpen = BeginSection("Lights");
+		if (bLightsOpen)
 		{
-			drawEntries(world.GetLights());
+			const auto& lights = world.GetLights();
+			drawEntries(lights);
 		}
-		if (BeginSection("Meshes"))
+
+		const bool bMeshesOpen = BeginSection("Meshes");
+		if (bMeshesOpen)
 		{
-			drawEntries(world.GetMeshes());
+			const auto& meshes = world.GetMeshes();
+			drawEntries(meshes);
 		}
 	}
+
 	ImGui::EndChild();
 }
 
 void SceneOutlinerPanel::Draw()
 {
 	ImGui::SeparatorText("Scene Outliner");
-	if (!m_scene.GetWorld().IsValid())
+	const bool bGetWorld = static_cast<bool>(m_scene.GetWorld().IsValid());
+	if (!bGetWorld)
 	{
 		ImGui::TextDisabled("Scene outliner unavailable");
 		return;

@@ -19,11 +19,11 @@ std::filesystem::path GetShaderDependenciesPath(const std::filesystem::path& sha
 
 struct ShaderCookPlan final
 {
-	ShaderContractCatalog catalog;
-	ShaderCompilerToolchain toolchain;
-	std::vector<ShaderCompileJob> jobs;
-	ShaderDependencies dependencies;
-	std::size_t removedShaderCount = 0;
+	ShaderContractCatalog Catalog;
+	ShaderCompilerToolchain Toolchain;
+	std::vector<ShaderCompileJob> Jobs;
+	ShaderDependencies Dependencies;
+	std::size_t RemovedShaderCount = 0;
 	bool bFullCatalog = false;
 };
 

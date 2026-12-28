@@ -2,15 +2,14 @@
 
 #include "Passes/Lighting/SceneLightParameters.h"
 
-#include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
+#include "FrameGraph/FrameGraph.h"
+#include "Scene/GpuScene/GpuSceneBuffers.h"
 
-void BindSceneLights(SceneLightParameters& parameters, const RenderFrame& frame, const SceneGraphResources& scene)
+void BindSceneLights(FrameGraph& graph, SceneLightParameters& parameters, const GpuSceneLightBufferViews& lights)
 {
-	const GpuSceneLightBufferHandles& lights = scene.Buffers.Lighting;
-	parameters.SceneLighting = frame.Scene.GpuBuffers.Lighting.Uniform;
-	parameters.DirectionalLights = lights.DirectionalLights;
-	parameters.PointLights = lights.PointLights;
-	parameters.SpotLights = lights.SpotLights;
-	parameters.RectLights = lights.RectLights;
+	parameters.SceneLighting = lights.Uniform;
+	parameters.DirectionalLights = graph.RegisterExternalBuffer(lights.DirectionalLights, "DirectionalLights");
+	parameters.PointLights = graph.RegisterExternalBuffer(lights.PointLights, "PointLights");
+	parameters.SpotLights = graph.RegisterExternalBuffer(lights.SpotLights, "SpotLights");
+	parameters.RectLights = graph.RegisterExternalBuffer(lights.RectLights, "RectLights");
 }

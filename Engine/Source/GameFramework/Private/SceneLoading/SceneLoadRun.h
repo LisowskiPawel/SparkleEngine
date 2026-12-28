@@ -15,6 +15,7 @@ class SceneLoadRun final
 public:
 	// A null lane loads inside Start.
 	SceneLoadRun(enki::TaskScheduler* ioLane, const LevelDesc& level, std::uint32_t sceneIdentity);
+
 	// Cancels the load and waits for its worker to settle.
 	~SceneLoadRun() noexcept;
 
@@ -23,7 +24,11 @@ public:
 
 	void Cancel() noexcept { m_cancel.request_stop(); }
 
-	bool IsSettled() const noexcept { return m_task.IsComplete(); }
+	bool IsSettled() const noexcept
+	{
+		const bool bSettled = m_task.IsComplete();
+		return bSettled;
+	}
 
 	// Rethrows the load's failure; a cancelled load has no world.
 	std::unique_ptr<GameWorldState> TakeWorld();
@@ -33,12 +38,14 @@ private:
 	void BuildWorld();
 
 	enki::TaskScheduler* m_ioLane;
+
 	// LevelSession keeps the registry document stable until the worker settles.
 	const LevelDesc& m_level;
 	std::uint32_t m_sceneIdentity;
 	std::stop_source m_cancel;
 	std::unique_ptr<GameWorldState> m_world;
 	std::exception_ptr m_failure;
+
 	// Declared last so the worker settles before the state above is destroyed.
 	LaneTask m_task;
 };

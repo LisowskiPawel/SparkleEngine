@@ -20,10 +20,12 @@ public:
 private:
 	void Submit(ConsoleVariableControlRequest edits);
 	void DrawControls();
+
 	// Draws the rendering sections that match the search text and appends the user's edits.
 	void DrawRenderingSettings(ConsoleVariableControlRequest& edits) const;
 
 	const ConsoleVariableControlExecutor& m_variables;
+
 	// The adapter preference the device was created with; another value applies after a restart.
 	const bool m_bSessionPreferHighPerformanceAdapter;
 	std::function<void()> m_restartHandler;

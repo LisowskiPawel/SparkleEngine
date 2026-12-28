@@ -12,21 +12,28 @@ ShaderParameterStructDesc ShaderParameterStructDesc::Build(std::string_view name
 	descriptor.Name.assign(name);
 	descriptor.Fields.assign(fields.begin(), fields.end());
 	descriptor.Values.assign(values.begin(), values.end());
-	if (!descriptor.Values.empty())
+	const bool bValuesEmpty = descriptor.Values.empty();
+	if (!bValuesEmpty)
 	{
 		descriptor.AutoParametersName = "AutoParameters_" + std::string(name);
 		std::uint32_t size = 0;
 		std::uint64_t layoutHash = Hash::kFnv64OffsetBasis;
 		for (auto& value : descriptor.Values)
 		{
-			if (value.SizeInBytes > 16u || size % 16u + value.SizeInBytes > 16u)
+			const bool bNeedsAlignment = value.SizeInBytes > 16u || size % 16u + value.SizeInBytes > 16u;
+			if (bNeedsAlignment)
 			{
 				size = (size + 15u) & ~15u;
 			}
+
 			value.OffsetInBytes = size;
 			size += value.SizeInBytes;
-			layoutHash = Hash::ContinueFnv1a64(layoutHash, value.Name.data(), value.Name.size());
-			layoutHash = Hash::ContinueFnv1a64(layoutHash, value.HlslType.data(), value.HlslType.size());
+			auto* const nameData = value.Name.data();
+			const auto nameLength = value.Name.size();
+			layoutHash = Hash::ContinueFnv1a64(layoutHash, nameData, nameLength);
+			auto* const hlslTypeData = value.HlslType.data();
+			const auto hlslTypeSize = value.HlslType.size();
+			layoutHash = Hash::ContinueFnv1a64(layoutHash, hlslTypeData, hlslTypeSize);
 			layoutHash = Hash::ContinueFnv1a64Value(layoutHash, value.OffsetInBytes);
 			layoutHash = Hash::ContinueFnv1a64Value(layoutHash, value.SizeInBytes);
 		}
@@ -42,6 +49,7 @@ ShaderParameterStructDesc ShaderParameterStructDesc::Build(std::string_view name
 				.Dimension = CookedShaderResourceDimension::Buffer,
 				.ValueAlignmentInBytes = 16u});
 	}
+
 	return descriptor;
 }
 
@@ -59,5 +67,6 @@ bool ShaderParameterMembers::AddValue(ShaderParameterValueDesc value)
 
 ShaderParameterStructDesc ShaderParameterMembers::Describe(std::string_view name) const
 {
-	return ShaderParameterStructDesc::Build(name, m_fields, m_values);
+	auto shaderParameterStructDesc = ShaderParameterStructDesc::Build(name, m_fields, m_values);
+	return shaderParameterStructDesc;
 }

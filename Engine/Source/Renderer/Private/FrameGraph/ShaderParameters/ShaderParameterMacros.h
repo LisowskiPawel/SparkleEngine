@@ -24,6 +24,7 @@ ShaderParameterStructFieldDesc DescribeShaderResource(
 	std::uint32_t arrayCount = 1u);
 ShaderParameterStructFieldDesc DescribeShaderUniform(const char* name, ShaderParameterMemberAccessor member, std::uint32_t sizeInBytes, std::uint32_t alignmentInBytes);
 ShaderParameterStructFieldDesc DescribeShaderStaticSampler(const char* name, const RhiSamplerDesc& sampler);
+
 // The unnamed argument only selects the overload; a value type becomes usable in shader parameters by adding one.
 ShaderParameterValueDesc DescribeShaderValue(const char* name, float, ShaderParameterMemberAccessor member);
 ShaderParameterValueDesc DescribeShaderValue(const char* name, std::uint32_t, ShaderParameterMemberAccessor member);

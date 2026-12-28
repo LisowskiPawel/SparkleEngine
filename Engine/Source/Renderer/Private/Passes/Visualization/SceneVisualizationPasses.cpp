@@ -16,7 +16,7 @@ void AddSceneVisualizationPasses(
 	const IndirectLightingTextures& indirect,
 	FrameGraphTextureHandle sceneColor)
 {
-	switch (frame.View.viewMode)
+	switch (frame.View.ViewMode)
 	{
 		case RenderViewMode::GBufferDiffuse:
 		case RenderViewMode::GBufferWorldNormal:
@@ -29,6 +29,7 @@ void AddSceneVisualizationPasses(
 		case RenderViewMode::GBufferSubsurfaceStrength:
 			AddGBufferVisualizationPass(graph, frame, gbuffer, sceneColor);
 			return;
+
 		case RenderViewMode::DirectDiffuse:
 		case RenderViewMode::DirectSpecular:
 		case RenderViewMode::DirectSubsurface:
@@ -36,9 +37,11 @@ void AddSceneVisualizationPasses(
 		case RenderViewMode::IndirectSpecular:
 			AddLightingVisualizationPass(graph, frame, direct, indirect, sceneColor);
 			return;
+
 		case RenderViewMode::GpuSceneInstances:
-			AddGpuSceneVisualizationPass(graph, frame.View.renderExtent, gbuffer.InstanceIdentity, sceneColor);
+			AddGpuSceneVisualizationPass(graph, frame.View.RenderExtent, gbuffer.InstanceIdentity, sceneColor);
 			return;
+
 		case RenderViewMode::Lit:
 		case RenderViewMode::Wireframe:
 		case RenderViewMode::Count:

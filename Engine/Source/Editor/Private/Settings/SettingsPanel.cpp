@@ -12,18 +12,21 @@
 #include <algorithm>
 #include <utility>
 
-static constexpr const char* AdapterPreferenceVariable = "r.PreferHighPerformanceAdapter";
+static constexpr const char* AdapterPreferenceVariable = "r.Rhi.Device.PreferHighPerformanceAdapter";
 
 static ConsoleVariableControlRequest MakeDefaultsRequest()
 {
 	ConsoleVariableControlRequest request{.Operation = ConsoleVariableControlOperation::Set};
 	for (const ConsoleVariableBase* variable : ConsoleVariableBase::GetRegistered())
 	{
-		if (variable->GetScope() == ConsoleVariableScope::UserSetting)
+		const bool bIsUserSetting = variable->GetScope() == ConsoleVariableScope::UserSetting;
+		if (bIsUserSetting)
 		{
-			request.Entries.push_back({std::string(variable->GetName()), variable->GetDefaultValueAsString()});
+			const auto name = variable->GetName();
+			request.Entries.push_back({std::string(name), variable->GetDefaultValueAsString()});
 		}
 	}
+
 	return request;
 }
 
@@ -36,7 +39,8 @@ SettingsPanel::SettingsPanel(const ConsoleVariableControlExecutor& variables, st
 
 void SettingsPanel::Submit(ConsoleVariableControlRequest edits)
 {
-	if (!edits.Entries.empty())
+	const bool bEntriesEmpty = edits.Entries.empty();
+	if (!bEntriesEmpty)
 	{
 		m_editError = m_variables(std::move(edits)).Error;
 	}
@@ -44,7 +48,8 @@ void SettingsPanel::Submit(ConsoleVariableControlRequest edits)
 
 void SettingsPanel::DrawControls()
 {
-	if (!m_editError.empty())
+	const bool bEditErrorEmpty = m_editError.empty();
+	if (!bEditErrorEmpty)
 	{
 		ImGui::TextWrapped("%s", m_editError.c_str());
 		ImGui::Dummy(ImVec2(0.0f, 4.0f));
@@ -65,14 +70,20 @@ void SettingsPanel::Draw()
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
 	const ImVec2 minimumSize((std::min) (480.0f * dpiScale, viewport->WorkSize.x), 0.0f);
-	ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+	const auto workCenter = viewport->GetWorkCenter();
+	ImGui::SetNextWindowPos(workCenter, ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(700.0f * dpiScale, 640.0f * dpiScale), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSizeConstraints(minimumSize, viewport->WorkSize);
-	if (ImGui::Begin(EditorGlyphs::Label(EditorGlyphs::Settings, "Settings###EditorSettings").c_str(), &m_bIsOpen))
+	static const std::string settingsTitle = EditorGlyphs::Label(EditorGlyphs::Settings, "Settings###EditorSettings");
+	const bool bWindowVisible = ImGui::Begin(settingsTitle.c_str(), &m_bIsOpen);
+	if (bWindowVisible)
 	{
-		if (ImGui::Button(EditorGlyphs::Label(EditorGlyphs::Reset, "Reset rendering defaults").c_str()))
+		static const std::string resetLabel = EditorGlyphs::Label(EditorGlyphs::Reset, "Reset rendering defaults");
+		const bool bButtonPressed = ImGui::Button(resetLabel.c_str());
+		if (bButtonPressed)
 		{
-			Submit(MakeDefaultsRequest());
+			auto resetRequest = MakeDefaultsRequest();
+			Submit(std::move(resetRequest));
 		}
 
 		static const std::string searchHint = EditorGlyphs::Label(EditorGlyphs::Search, "Find rendering settings");
@@ -82,16 +93,20 @@ void SettingsPanel::Draw()
 
 		const bool bPendingRestart = m_bSessionPreferHighPerformanceAdapter != ReadConsoleVariableBool(AdapterPreferenceVariable);
 		const float footerHeight = bPendingRestart ? ImGui::GetFrameHeightWithSpacing() : 0.0f;
-		if (ImGui::BeginChild("SettingsContent", ImVec2(0.0f, -footerHeight)))
+		const bool bSettingsContentOpen = ImGui::BeginChild("SettingsContent", ImVec2(0.0f, -footerHeight));
+		if (bSettingsContentOpen)
 		{
 			DrawControls();
 		}
+
 		ImGui::EndChild();
 
-		if (bPendingRestart && ImGui::Button("Restart to apply"))
+		const bool bRestartRequested = bPendingRestart && ImGui::Button("Restart to apply");
+		if (bRestartRequested)
 		{
 			m_restartHandler();
 		}
 	}
+
 	ImGui::End();
 }

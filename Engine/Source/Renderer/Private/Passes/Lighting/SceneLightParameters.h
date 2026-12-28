@@ -6,8 +6,8 @@
 #include "ShaderData/LightGpuData.h"
 #include "ShaderData/SceneLightingUniformData.h"
 
-struct RenderFrame;
-struct SceneGraphResources;
+class FrameGraph;
+struct GpuSceneLightBufferViews;
 
 // Shared by every shader that includes DirectLightSampling.hlsli; BindSceneLights fills them.
 BEGIN_SHADER_PARAMETER_STRUCT(SceneLightParameters, )
@@ -18,4 +18,4 @@ BEGIN_SHADER_PARAMETER_STRUCT(SceneLightParameters, )
 	SHADER_PARAMETER_BUFFER_SRV(RectLightGpuData, RectLights)
 END_SHADER_PARAMETER_STRUCT()
 
-void BindSceneLights(SceneLightParameters& parameters, const RenderFrame& frame, const SceneGraphResources& scene);
+void BindSceneLights(FrameGraph& graph, SceneLightParameters& parameters, const GpuSceneLightBufferViews& lights);

@@ -35,33 +35,41 @@ ShaderParameterStructFieldDesc DescribeShaderResource(
 	ShaderParameterMemberAccessor member,
 	std::uint32_t arrayCount)
 {
-	return {.Parameter = {.Name = name, .Kind = GetResourceSemantic(kind), .ArrayCount = arrayCount}, .MemberKind = memberKind, .Member = member, .Kind = kind, .Dimension = dimension};
+	ShaderParameterStructFieldDesc describeShaderResource =
+		{.Parameter = {.Name = name, .Kind = GetResourceSemantic(kind), .ArrayCount = arrayCount}, .MemberKind = memberKind, .Member = member, .Kind = kind, .Dimension = dimension};
+	return describeShaderResource;
 }
 
 ShaderParameterStructFieldDesc DescribeShaderUniform(const char* name, ShaderParameterMemberAccessor member, std::uint32_t sizeInBytes, std::uint32_t alignmentInBytes)
 {
-	return {
+	ShaderParameterStructFieldDesc describeShaderUniform = {
 		.Parameter = {.Name = name, .Kind = ShaderParameterSemanticKind::UniformData, .ValueSizeInBytes = sizeInBytes},
 		.MemberKind = ShaderParameterMemberKind::UniformValue,
 		.Member = member,
 		.Kind = CookedShaderResourceKind::ConstantBuffer,
 		.Dimension = CookedShaderResourceDimension::Buffer,
 		.ValueAlignmentInBytes = alignmentInBytes};
+	return describeShaderUniform;
 }
 
 ShaderParameterStructFieldDesc DescribeShaderStaticSampler(const char* name, const RhiSamplerDesc& sampler)
 {
-	return {.Parameter = {.Name = name, .Kind = ShaderParameterSemanticKind::SamplerSet, .Sampler = sampler}, .Kind = CookedShaderResourceKind::Sampler};
+	ShaderParameterStructFieldDesc describeShaderStaticSampler = {
+		.Parameter = {.Name = name, .Kind = ShaderParameterSemanticKind::SamplerSet, .Sampler = sampler},
+		.Kind = CookedShaderResourceKind::Sampler};
+	return describeShaderStaticSampler;
 }
 
 ShaderParameterValueDesc DescribeShaderValue(const char* name, float, ShaderParameterMemberAccessor member)
 {
-	return {.Name = name, .HlslType = "float", .SizeInBytes = sizeof(float), .Member = member};
+	ShaderParameterValueDesc describeShaderValue = {.Name = name, .HlslType = "float", .SizeInBytes = sizeof(float), .Member = member};
+	return describeShaderValue;
 }
 
 ShaderParameterValueDesc DescribeShaderValue(const char* name, std::uint32_t, ShaderParameterMemberAccessor member)
 {
-	return {.Name = name, .HlslType = "uint", .SizeInBytes = sizeof(std::uint32_t), .Member = member};
+	ShaderParameterValueDesc describeShaderValue = {.Name = name, .HlslType = "uint", .SizeInBytes = sizeof(std::uint32_t), .Member = member};
+	return describeShaderValue;
 }
 
 ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStructDesc& base, const ShaderParameterStructDesc& extension)
@@ -70,9 +78,18 @@ ShaderParameterStructDesc ExtendShaderParameterStruct(const ShaderParameterStruc
 	for (const ShaderParameterStructDesc* const part : {&base, &extension})
 	{
 		// Building the combined struct lays out the loose values of both again, in one uniform block.
-		std::ranges::copy_if(part->Fields, std::back_inserter(fields), [part](const ShaderParameterStructFieldDesc& field) { return field.Parameter.Name != part->AutoParametersName; });
+		std::ranges::copy_if(
+			part->Fields,
+			std::back_inserter(fields),
+			[part](const ShaderParameterStructFieldDesc& field)
+			{
+				const bool bMatches = field.Parameter.Name != part->AutoParametersName;
+				return bMatches;
+			});
 	}
+
 	std::vector<ShaderParameterValueDesc> values = base.Values;
 	values.insert(values.end(), extension.Values.begin(), extension.Values.end());
-	return ShaderParameterStructDesc::Build(extension.Name, fields, values);
+	auto extendShaderParameterStruct = ShaderParameterStructDesc::Build(extension.Name, fields, values);
+	return extendShaderParameterStruct;
 }

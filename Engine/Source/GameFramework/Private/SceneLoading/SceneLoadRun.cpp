@@ -39,32 +39,43 @@ void SceneLoadRun::Load() noexcept
 void SceneLoadRun::BuildWorld()
 {
 	LoadedScene scene;
+
 	// The cooked files stay locked for reading until the world owns everything loaded from them.
 	std::optional<Files::DirectoryReadLock> files;
-	if (!m_level.sceneAsset.empty() && !m_cancel.stop_requested())
+	const bool bImportScene = !m_level.SceneAsset.empty() && !m_cancel.stop_requested();
+	if (bImportScene)
 	{
-		files.emplace(Filesystem::GetCookedAssetRootPath(), m_cancel.get_token());
-		scene.description = LoadSceneDescription(*files, m_level.sceneAsset);
+		const auto cookedAssetRootPath = Filesystem::GetCookedAssetRootPath();
+		const auto stopToken = m_cancel.get_token();
+		files.emplace(cookedAssetRootPath, stopToken);
+		scene.Description = LoadSceneDescription(*files, m_level.SceneAsset);
 		LoadSceneResources(m_ioLane, *files, scene);
 	}
-	if (m_cancel.stop_requested())
+
+	const bool bStopRequested = m_cancel.stop_requested();
+	if (bStopRequested)
 	{
 		return;
 	}
 
-	LevelParsing::ValidateSkyTexture(m_level.sky);
-	m_world = std::make_unique<GameWorldState>(m_level, std::move(scene), m_sceneIdentity, m_cancel.get_token());
+	LevelParsing::ValidateSkyTexture(m_level.Sky);
+	const auto stopToken = m_cancel.get_token();
+	m_world = std::make_unique<GameWorldState>(m_level, std::move(scene), m_sceneIdentity, stopToken);
 }
 
 std::unique_ptr<GameWorldState> SceneLoadRun::TakeWorld()
 {
-	if (m_failure)
+	const bool bHasFailure = static_cast<bool>(m_failure);
+	if (bHasFailure)
 	{
 		std::rethrow_exception(m_failure);
 	}
-	if (!m_world)
+
+	const bool bHasWorld = static_cast<bool>(m_world);
+	if (!bHasWorld)
 	{
 		throw Diagnostics::Error("Scene load cancelled before the world was built.");
 	}
+
 	return std::move(m_world);
 }

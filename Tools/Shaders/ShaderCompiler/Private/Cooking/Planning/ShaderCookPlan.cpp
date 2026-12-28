@@ -14,7 +14,8 @@
 
 static auto GetBindingIdentity(const ShaderParameterDesc* parameter) noexcept
 {
-	return std::tie(parameter->Name, parameter->Kind);
+	auto bindingIdentity = std::tie(parameter->Name, parameter->Kind);
+	return bindingIdentity;
 }
 
 // A parameter's position in this catalog-wide order is its descriptor binding in every shader.
@@ -25,6 +26,7 @@ static std::vector<const ShaderParameterDesc*> AssignDescriptorBindings(const Sh
 	{
 		std::ranges::transform(shader.Parameters, std::back_inserter(assignment), [](const ShaderParameterDesc& parameter) { return &parameter; });
 	}
+
 	std::ranges::sort(assignment, {}, GetBindingIdentity);
 	const auto duplicates = std::ranges::unique(assignment, {}, GetBindingIdentity);
 	assignment.erase(duplicates.begin(), duplicates.end());
@@ -40,14 +42,17 @@ static std::vector<ShaderDescriptorBinding> SelectDescriptorBindings(const Shade
 		const ShaderParameterDesc* assigned = assignment[index];
 		const auto isAssigned = [&](const ShaderParameterDesc& parameter)
 		{
-			return GetBindingIdentity(&parameter) == GetBindingIdentity(assigned);
+			const bool bMatches = GetBindingIdentity(&parameter) == GetBindingIdentity(assigned);
+			return bMatches;
 		};
+
 		const bool bSelected = shader.Parameters.empty() ? std::ranges::count(assignment, assigned->Name, &ShaderParameterDesc::Name) == 1 : std::ranges::any_of(shader.Parameters, isAssigned);
 		if (bSelected)
 		{
 			bindings.emplace_back(assigned->Name, index);
 		}
 	}
+
 	return bindings;
 }
 
@@ -55,7 +60,8 @@ static std::vector<ShaderDescriptorBinding> SelectDescriptorBindings(const Shade
 static std::string WriteCompilerInput(const ShaderContract& shader)
 {
 	std::string source;
-	if (shader.ParameterStruct && !shader.ParameterStruct->Values.empty())
+	const bool bHasParameters = shader.ParameterStruct && !shader.ParameterStruct->Values.empty();
+	if (bHasParameters)
 	{
 		source = std::format("cbuffer {}\n{{\n", shader.ParameterStruct->AutoParametersName);
 		for (const ShaderParameterValueDesc& value : shader.ParameterStruct->Values)
@@ -63,39 +69,55 @@ static std::string WriteCompilerInput(const ShaderContract& shader)
 			const char component = "xyzw"[value.OffsetInBytes % 16u / 4u];
 			std::format_to(std::back_inserter(source), "{} {} : packoffset(c{}.{});\n", value.HlslType, value.Name, value.OffsetInBytes / 16u, component);
 		}
+
 		source += "};\n";
 	}
-	return source + std::format("#include \"{}\"\n", shader.Registration.SourcePath);
+
+	const auto writeCompilerInput = source + std::format("#include \"{}\"\n", shader.Registration.SourcePath);
+	return writeCompilerInput;
 }
 
 static std::vector<const ShaderContract*> SelectShaders(const ShaderCookSettings& settings, const ShaderCookPlan& plan)
 {
-	std::ranges::for_each(settings.changedVirtualPaths, ShaderSourceMounts::ValidateVirtualPath);
+	std::ranges::for_each(settings.ChangedVirtualPaths, ShaderSourceMounts::ValidateVirtualPath);
+
 	const auto isSelected = [&](const ShaderContract& shader)
 	{
-		if (settings.SelectsFullCatalog())
+		const bool bSelectsFullCatalog = settings.SelectsFullCatalog();
+		if (bSelectsFullCatalog)
 		{
 			return true;
 		}
-		if (!settings.shaderId.empty())
+
+		const bool bShaderIdEmpty = settings.ShaderId.empty();
+		if (!bShaderIdEmpty)
 		{
-			return shader.Registration.ShaderName == settings.shaderId;
+			const bool bMatches = shader.Registration.ShaderName == settings.ShaderId;
+			return bMatches;
 		}
-		const auto record = plan.dependencies.find(shader.Registration.ShaderName);
-		return record != plan.dependencies.end() && std::ranges::find_first_of(record->second, settings.changedVirtualPaths) != record->second.end();
+
+		const auto record = plan.Dependencies.find(shader.Registration.ShaderName);
+		const bool bIsMatches = record != plan.Dependencies.end() && std::ranges::find_first_of(record->second, settings.ChangedVirtualPaths) != record->second.end();
+		return bIsMatches;
 	};
+
 	std::vector<const ShaderContract*> selected;
-	for (const ShaderContract& shader : plan.catalog)
+	for (const ShaderContract& shader : plan.Catalog)
 	{
-		if (isSelected(shader))
+		const bool bIsSelected = isSelected(shader);
+		if (bIsSelected)
 		{
 			selected.push_back(&shader);
 		}
 	}
-	if (selected.empty() && !settings.shaderId.empty())
+
+	const bool bMissingShader = selected.empty() && !settings.ShaderId.empty();
+	if (bMissingShader)
 	{
-		throw Diagnostics::Error(std::format("Unknown registered shader '{}'.", settings.shaderId));
+		const std::string message = std::format("Unknown registered shader '{}'.", settings.ShaderId);
+		throw Diagnostics::Error(message);
 	}
+
 	return selected;
 }
 
@@ -103,24 +125,29 @@ static void AppendJobs(const ShaderContract& shader, const ShaderCookSettings& s
 {
 	const std::vector<ShaderDescriptorBinding> bindings = SelectDescriptorBindings(shader, assignment);
 	const std::string compilerInput = WriteCompilerInput(shader);
-	for (const ShaderTarget target : settings.targets)
+	for (const ShaderTarget target : settings.Targets)
 	{
-		plan.jobs.emplace_back(shader, settings, target, bindings, compilerInput);
+		plan.Jobs.emplace_back(shader, settings, target, bindings, compilerInput);
 	}
+
 	// The compiler reports the files it reached.
-	plan.dependencies.insert_or_assign(std::string(shader.Registration.ShaderName), std::set<std::string>());
+	plan.Dependencies.insert_or_assign(std::string(shader.Registration.ShaderName), std::set<std::string>());
 }
 
 ShaderCookPlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 {
-	ShaderCookPlan plan{.catalog = BuildShaderContractCatalog(), .toolchain = ReadShaderCompilerToolchain()};
-	if (!settings.SelectsFullCatalog())
+	ShaderCookPlan plan{.Catalog = BuildShaderContractCatalog(), .Toolchain = ReadShaderCompilerToolchain()};
+	const bool bSelectsFullCatalog = settings.SelectsFullCatalog();
+	if (!bSelectsFullCatalog)
 	{
-		plan.dependencies = ReadShaderDependencies(Filesystem::GetCookedShaderRootPath());
+		const auto cookedShaderRootPath = Filesystem::GetCookedShaderRootPath();
+		plan.Dependencies = ReadShaderDependencies(cookedShaderRootPath);
 	}
-	const std::vector<const ShaderParameterDesc*> assignment = AssignDescriptorBindings(plan.catalog);
+
+	const std::vector<const ShaderParameterDesc*> assignment = AssignDescriptorBindings(plan.Catalog);
 	const std::vector<const ShaderContract*> selected = SelectShaders(settings, plan);
-	plan.bFullCatalog = selected.size() == plan.catalog.size();
+	plan.bFullCatalog = selected.size() == plan.Catalog.size();
+
 	for (const ShaderContract* shader : selected)
 	{
 		AppendJobs(*shader, settings, assignment, plan);
@@ -128,12 +155,29 @@ ShaderCookPlan BuildShaderCookPlan(const ShaderCookSettings& settings)
 
 	const auto isRegistered = [&plan](std::string_view name)
 	{
-		return std::ranges::any_of(plan.catalog, [name](const ShaderContract& shader) { return shader.Registration.ShaderName == name; });
+		const bool bHasMatch = std::ranges::any_of(
+			plan.Catalog,
+			[name](const ShaderContract& shader)
+			{
+				const bool bMatches = shader.Registration.ShaderName == name;
+				return bMatches;
+			});
+		return bHasMatch;
 	};
-	plan.removedShaderCount = std::erase_if(plan.dependencies, [&isRegistered](const auto& record) { return !isRegistered(record.first); });
-	if (plan.dependencies.size() != plan.catalog.size())
+
+	plan.RemovedShaderCount = std::erase_if(
+		plan.Dependencies,
+		[&isRegistered](const auto& record)
+		{
+			const bool bMatches = !isRegistered(record.first);
+			return bMatches;
+		});
+
+	const bool bDependenciesSizeDiffers = plan.Dependencies.size() != plan.Catalog.size();
+	if (bDependenciesSizeDiffers)
 	{
 		throw Diagnostics::Error("Shader dependency metadata does not cover the registered catalog. Run ShaderCompiler cook to rebuild all shaders.");
 	}
+
 	return plan;
 }

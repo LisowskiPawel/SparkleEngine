@@ -12,13 +12,16 @@
 std::string DescribeShaderCompileJob(const ShaderCompileJob& job)
 {
 	const ShaderRegistrationDesc& shader = job.Shader.Registration;
-	return std::format(
+	const auto shaderStagePrefix = GetShaderStagePrefix(shader.Stage);
+	const auto shaderTargetName = GetShaderTargetName(job.Target);
+	auto describeShaderCompileJob = std::format(
 		"shader '{}' source '{}' entry '{}' stage '{}' target '{}'",
 		shader.ShaderName,
 		shader.SourcePath,
 		shader.EntryPoint,
-		GetShaderStagePrefix(shader.Stage),
-		GetShaderTargetName(job.Target));
+		shaderStagePrefix,
+		shaderTargetName);
+	return describeShaderCompileJob;
 }
 
 std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileResult& result, ShaderSourceSnapshot& sources, std::uint64_t compilerVersion)
@@ -26,23 +29,31 @@ std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileR
 	std::string identity = std::format("{};", compilerVersion);
 	const auto append = [&identity](std::string_view value)
 	{
-		std::format_to(std::back_inserter(identity), "{}:{};", value.size(), value);
+		const auto valueSize = value.size();
+		std::format_to(std::back_inserter(identity), "{}:{};", valueSize, value);
 	};
 
 	const std::vector<std::string> dxcArguments = BuildDxcArguments(job);
 	std::ranges::for_each(dxcArguments, append);
-	if (IsSpirVTarget(job.Target))
+
+	const bool bIsSpirVTarget = IsSpirVTarget(job.Target);
+	if (bIsSpirVTarget)
 	{
 		for (const ShaderDescriptorBinding& binding : job.DescriptorBindings)
 		{
-			append(std::format("{}={}", binding.Name, binding.Binding));
+			const std::string text = std::format("{}={}", binding.Name, binding.Binding);
+			append(text);
 		}
 	}
+
 	append(job.Source);
 	for (const std::string& path : result.Dependencies)
 	{
 		append(path);
-		append(sources.Read(path));
+		auto contents = sources.Read(path);
+		append(std::move(contents));
 	}
-	return Hash::Fnv1a64(identity);
+
+	const std::uint64_t hashShaderInputs = Hash::Fnv1a64(identity);
+	return hashShaderInputs;
 }
