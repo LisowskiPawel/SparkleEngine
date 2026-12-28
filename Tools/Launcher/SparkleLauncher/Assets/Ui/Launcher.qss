@@ -13,7 +13,7 @@ QLabel { background: transparent; }
 #FooterContextCombo:hover { background: #242825; border-color: #414741; }
 #FooterContextCombo:focus, #FooterContextCombo:on { background: #222820; border-color: #76b900; }
 #FooterContextCombo::drop-down { border: none; width: 18px; }
-#FooterContextCombo::down-arrow { image: url(:/SparkleLauncher/footer-chevron.xpm); width: 7px; height: 4px; margin-right: 4px; }
+#FooterContextCombo::down-arrow { image: url(:/SparkleLauncher/Ui/FooterChevron.xpm); width: 7px; height: 4px; margin-right: 4px; }
 QComboBox QAbstractItemView { background: #191c1a; selection-background-color: #27351e; }
 QCheckBox { spacing: 8px; padding: 0; border: 1px solid transparent; font-size: 9pt; }
 QCheckBox:focus { border-color: #76b900; border-radius: 2px; }

@@ -78,41 +78,24 @@ For GPU crash debugging, build the selected product and `SparkleCookTools` in th
 checkbox or pass `-gpucrashdebugging` to the diagnostic executable. Open engine-written dumps directly in Nsight
 Graphics.
 
-[Levels.json](Levels.json) lists each map's packs and optional preparation step. **Sync** installs each map under
-`Assets/<LevelId>/`. Scene paths are relative to that directory. A single pack owns the level directory. If a level
-uses multiple packs, each owns a separate subdirectory so a replacement leaves the others intact. The four studio
-levels each have a `Studio/` directory, and the cooker produces one shared sky texture.
+## Asset layout
 
-Keep per-file hashes in [AssetPacks](AssetPacks)/`<PackId>.files` or pin an archive in the catalog.
-The Launcher caches downloaded archives outside the checkout in `ContentArchives/Showcase`. The two Bistro maps
-reuse one ZIP, as do the three Zero-Day maps. [ThirdParty](../../ThirdParty/README.md) owns library and SDK dependencies.
+Use one level ID for the [catalog](Levels.json), `Levels/<LevelId>.level`, its `SceneAsset`,
+[material overrides](MaterialOverrides.json) and the [Launcher thumbnail](../../Tools/Launcher/SparkleLauncher/Assets/NOTICE.md).
+Empty has no scene. A publisher filename belongs in `sceneSourcePath`, relative to `Assets/<LevelId>/`.
 
-Sync runs Python 3.10 or later for [Cornell Box](AssetPacks/CornellBox.md),
-[LPS Head](AssetPacks/LPSHead.md), Modern Sponza and
-[Ferris Wheel](AssetPacks/FerrisWheel.md). Ferris Wheel is generated locally without a download.
+- **Source packs** live in [AssetPacks](AssetPacks). Each `<PackId>.json` pins one archive or a set of
+  files by URL, byte count and SHA-256. Record credits, terms and changes in [NOTICE.md](AssetPacks/NOTICE.md).
+- **Sync** installs only the selected level in the ignored `Assets/<LevelId>/`. Give each pack in a
+  multi-pack level its own `folder`. Sync can then replace one pack without replacing its siblings.
+  The four studio levels each use `Studio/` and cook one shared sky texture.
+- **Downloads** of the same ZIP reuse an external `ContentArchives/Showcase` cache, including the
+  Bistro and Zero-Day variants. [ThirdParty](../../ThirdParty/README.md) handles libraries and SDKs.
+- **Shared engine assets** include [skies](../../Engine/Assets/Textures/Sky/NOTICE.md) and fallback textures.
+  The [Editor icons](../../Engine/Source/Editor/Assets/Icons/NOTICE.md) and Launcher artwork stay with their tools.
 
-Modern Sponza joins two of Intel's archives, the base atrium (3.99 GB) and the Colorful Curtains (0.79 GB). **Sync** downloads both and then runs [PrepareModernSponza.py](AssetConversion/PrepareModernSponza.py), which needs Python 3. The recipe checks both publisher glTF revisions and uses their existing buffers and textures. [Intel source packs](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html)
+Sync uses Python 3.10 or later to prepare [Cornell Box](AssetPacks/CornellBox.md),
+[LPS Head](AssetPacks/LPSHead.md) and [Modern Sponza](AssetConversion/PrepareModernSponza.py).
+Modern Sponza combines Intel’s base atrium and Curtains archives. [Ferris Wheel](AssetPacks/FerrisWheel.md) is generated offline.
 
 Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLauncher/Private/main.cpp), [Editor entry](Source/EditorMain.cpp), or [Game entry](Source/GameMain.cpp).
-
-| Content | Source and asset notices |
-| --- | --- |
-| Cornell Box 2026 and LPS Head | Carry the asset notices and conversion credits. [Cornell Box 2026 notice](AssetPacks/CornellBox.copyright.txt) · [LPS Head notice](AssetPacks/LPSHead.copyright.txt) |
-| Cesium Man and A Beautiful Game | Carry the model notices, including the Cesium mark terms for the supplied character. [Cesium Man notice](AssetPacks/CesiumMan.copyright.txt) · [A Beautiful Game notice](AssetPacks/ABeautifulGame.copyright.txt). Changed here: each level adds a sun; the models are unchanged. |
-| Classic Sponza | Keep model bytes, cooked derivatives and thumbnail out of public packages pending the publisher-terms review. [Acquisition and rights](AssetPacks/Sponza.md) |
-| Bistro | Carry the acquired Bistro license and Amazon Lumberyard credit in any reviewed distribution. [NVIDIA ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro). Changed here: [glass, liquids and leaves](MaterialOverrides.json) and lamp lights in the [exterior](Levels/BistroExterior.level) and [interior](Levels/BistroInteriorWine.level). |
-| Ferris Wheel | CC0 1.0, made for this engine. [Scene notes](AssetPacks/FerrisWheel.md) |
-| Brutalist Hall | MIT. Credit Advanced Micro Devices. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: [the bulbs of the hanging lamps glow](MaterialOverrides.json). |
-| Sun Temple | Non-commercial use only, shared alike: CC BY-NC-SA 4.0. Credit Epic Games. Keep its previews out of paid or commercial work. [NVIDIA ORCA](https://developer.nvidia.com/ue4-sun-temple). Changed here: [glow of the fire pits and rocks that are no metal](MaterialOverrides.json) and [level lights at the fires](Levels/SunTemple.level). |
-| Abandoned Warehouse | CC BY 4.0. Credit denis_cliofas and, for the tank, TooManyDemons. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: level lights added at the hanging lamps. |
-| Kitchen | CC BY. Credit [Jay-Artist](https://blendswap.com/blend/5156) and Kate Anderson for the changes; glTF by [NVIDIA RTXPT-Assets](https://github.com/NVIDIA-RTX/RTXPT-Assets). Changed here: window panel hidden, wine glasses set as solid glass and vertex colors left out, all as in RTXPT, and level lights added at the lamps. |
-| Living Room | CC BY 3.0. Credit Jay-Artist and the [McGuire Computer Graphics Archive](https://casual-effects.com/data/); glTF by [NVIDIA RTXPT-Assets](https://github.com/NVIDIA-RTX/RTXPT-Assets). Changed here: a level light added at the floor lamp. |
-| Zero-Day | Carry the CC BY 4.0 license of the archive and credit Mike Winkelmann. [NVIDIA ORCA](https://developer.nvidia.com/orca/beeple-zero-day). Changed here: shown without its animation. |
-| Campfire | MIT. Credit Advanced Micro Devices; the wood texture is CC0. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/). Changed here: the light of the fire has the size of a flame, and [rocks and plants keep their published roughness maps](MaterialOverrides.json). |
-| Stained Glass Lamp | CC BY 4.0. Credit Eric Chadwick and Wayfair. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/StainedGlassLamp). Changed here: [the bulbs and the glow of the glass add up to two real bulbs, and the baked light on the metal is off](MaterialOverrides.json). |
-| Glass Vase Flowers | CC0 1.0. Vase by Eric Chadwick, flowers by Rico Cilliers. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/GlassVaseFlowers) |
-| Commercial Refrigerator | CC BY 4.0. Credit Eric Chadwick, Darmstadt Graphics Group, and Sean Thomas. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator). Changed here: [its light is as bright as a lit sign](MaterialOverrides.json). |
-| Diffuse Transmission Plant | CC BY 4.0. Credit Eric Chadwick, Darmstadt Graphics Group; original by Rico Cilliers, CC0. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/DiffuseTransmissionPlant). |
-| Modern Sponza | Use the acquired base and Curtains locally. Their archive notices describe narrower use terms than the download page. Keep the sources, derivatives and previews out of public packages pending reconciliation. [Intel GPU Research Samples](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html). Changed here: [window glass, lamp glass and bulbs](MaterialOverrides.json), with the values of Intel's own FBX file, and dirt decals that are no metal. |
-| Damaged Helmet | Non-commercial use only: CC BY-NC 4.0. Credit theblueturtle_ for the model and ctxwing for the rebuild and the glTF conversion (CC BY 4.0). Keep it out of paid or commercial work. [Download page](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/DamagedHelmet) · [Damaged Helmet notice](AssetPacks/DamagedHelmet.copyright.txt). Changed here: the [helmet's lights](MaterialOverrides.json) are brighter. |
-| Launcher artwork | Review the terms of each picture. [Thumbnail attribution](../../Tools/Launcher/SparkleLauncher/Assets/Thumbnails/README.md) |
