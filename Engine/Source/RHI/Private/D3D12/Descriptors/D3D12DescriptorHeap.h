@@ -1,3 +1,5 @@
+// Owns a D3D12 descriptor heap and hands out its slots.
+
 #pragma once
 
 #include "D3D12/Descriptors/D3D12DescriptorHandle.h"
@@ -6,6 +8,8 @@
 #include <mutex>
 #include <unordered_map>
 #include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
 
 class D3D12Device;
 
@@ -24,8 +28,8 @@ public:
 private:
 	void FreeRange(UINT index, UINT count) noexcept;
 
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_heap;
-	Microsoft::WRL::ComPtr<D3D12MA::VirtualBlock> m_block;
+	ComPtr<ID3D12DescriptorHeap> m_heap;
+	ComPtr<D3D12MA::VirtualBlock> m_block;
 	D3D12DescriptorHandle m_first;
 	UINT m_capacity;
 	std::unordered_map<UINT, D3D12MA::VirtualAllocation> m_allocations;

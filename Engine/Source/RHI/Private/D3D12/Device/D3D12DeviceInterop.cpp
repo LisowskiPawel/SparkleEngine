@@ -1,45 +1,29 @@
-#include "PCH.h"
+// Exchanges D3D12 and DXGI interfaces with the interposer that wraps them.
 
 #include "D3D12/Device/D3D12Device.h"
 
 ComPtr<ID3D12CommandQueue> D3D12Device::CreateInterposerGraphicsQueue() noexcept
 {
-	ComPtr<ID3D12CommandQueue> nativeGraphicsQueue;
-	D3D12_COMMAND_QUEUE_DESC graphicsQueueDesc = {};
-	graphicsQueueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-	graphicsQueueDesc.Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL;
-	graphicsQueueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
-	graphicsQueueDesc.NodeMask = 0;
-	if (m_bInterposerActive)
+	if (!m_bInterposerActive)
 	{
-		ComPtr<ID3D12Device10> externalDevice;
-		const bool bDeviceUpgraded = TryUpgradeInterposerInterface(RhiInterposerInterfaceKind::GraphicsDevice, m_device.Get(), IID_PPV_ARGS(externalDevice.ReleaseAndGetAddressOf()));
-
-		if (bDeviceUpgraded)
-		{
-			ComPtr<ID3D12CommandQueue> externalQueue;
-			const HRESULT createResult = externalDevice->CreateCommandQueue(&graphicsQueueDesc, IID_PPV_ARGS(externalQueue.ReleaseAndGetAddressOf()));
-			if (SUCCEEDED(createResult))
-			{
-				ComPtr<ID3D12CommandQueue> nativeQueue;
-				const bool bQueueResolved = TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsQueue, externalQueue.Get(), IID_PPV_ARGS(nativeQueue.ReleaseAndGetAddressOf()));
-
-				if (bQueueResolved)
-				{
-					m_externalDevice = std::move(externalDevice);
-					m_externalCommandQueue = std::move(externalQueue);
-					nativeGraphicsQueue = std::move(nativeQueue);
-				}
-			}
-		}
-
-		if (nativeGraphicsQueue == nullptr)
-		{
-			DisableInterposer();
-		}
+		return {};
 	}
 
-	return nativeGraphicsQueue;
+	const D3D12_COMMAND_QUEUE_DESC queueDesc{.Type = D3D12_COMMAND_LIST_TYPE_DIRECT};
+	ComPtr<ID3D12Device10> externalDevice;
+	ComPtr<ID3D12CommandQueue> externalQueue;
+	ComPtr<ID3D12CommandQueue> nativeQueue;
+	const bool bUpgraded = TryUpgradeInterposerInterface(RhiInterposerInterfaceKind::GraphicsDevice, m_device.Get(), IID_PPV_ARGS(&externalDevice));
+	const bool bCreated = bUpgraded && SUCCEEDED(externalDevice->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&externalQueue)));
+	if (!bCreated || !TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsQueue, externalQueue.Get(), IID_PPV_ARGS(&nativeQueue)))
+	{
+		DisableInterposer();
+		return {};
+	}
+
+	m_externalDevice = std::move(externalDevice);
+	m_externalCommandQueue = std::move(externalQueue);
+	return nativeQueue;
 }
 
 bool D3D12Device::TryUpgradeInterposerInterface(RhiInterposerInterfaceKind kind, IUnknown* nativeInterface, REFIID requestedInterface, void** upgradedInterface) noexcept
@@ -90,38 +74,4 @@ bool D3D12Device::TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUn
 	// the returned pointer aliases the input.
 	resolvedInterface->Release();
 	return SUCCEEDED(result) && *nativeInterface != nullptr;
-}
-
-void D3D12Device::NotifyInterposerPresentationReady(bool bReady) noexcept
-{
-	if (m_interposerHooks.PresentationReady != nullptr)
-	{
-		m_interposerHooks.PresentationReady(bReady && m_bInterposerActive, m_interposerHooks.UserData);
-	}
-}
-
-void D3D12Device::NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
-{
-	if (m_bInterposerActive && m_interposerHooks.FrameMarker != nullptr)
-	{
-		m_interposerHooks.FrameMarker(marker, frameId, m_interposerHooks.UserData);
-	}
-}
-
-void D3D12Device::DisableInterposer() noexcept
-{
-	m_bInterposerActive = false;
-	NotifyInterposerPresentationReady(false);
-}
-
-void D3D12Device::ShutdownInterposer() noexcept
-{
-	DisableInterposer();
-	const RhiRuntimeShutdownCallback shutdown = m_interposerHooks.RuntimeShutdown;
-	void* const userData = m_interposerHooks.UserData;
-	m_interposerHooks = {};
-	if (shutdown != nullptr)
-	{
-		shutdown(userData);
-	}
 }

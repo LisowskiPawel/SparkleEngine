@@ -1,8 +1,10 @@
-#include "D3D12/Diagnostics/D3D12PixEvents.h"
+// Marks regions of a D3D12 command list for PIX and other GPU debuggers.
+
+#include "D3D12/Diagnostics/D3D12DebugEvents.h"
 
 #include <pix3.h>
 
-namespace D3D12PixEvents
+namespace D3D12DebugEvents
 {
 	UINT64 ToColor(RhiDiagnosticLabelColor color) noexcept
 	{

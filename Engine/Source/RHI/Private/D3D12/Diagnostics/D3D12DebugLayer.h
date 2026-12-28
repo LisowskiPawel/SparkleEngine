@@ -1,23 +1,24 @@
+// Turns on the D3D12 and DXGI debug layers and crash data (DRED), and sends what they report to the engine log.
+
 #pragma once
-#include "Diagnostics/RhiDiagnosticMessage.h"
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 
-#include <deque>
-#include <wrl/client.h>
-#include <d3d12.h>
+  #include <d3d12.h>
+  #include <d3d12sdklayers.h>
+  #include <dxgidebug.h>
+  #include <wrl/client.h>
 
-#if ENGINE_GPU_VALIDATION
-#include <dxgidebug.h>
-#endif
+  #include <string>
+  #include <vector>
 
 using Microsoft::WRL::ComPtr;
 
 class D3D12DebugLayer final
 {
 public:
-	D3D12DebugLayer(bool bEnableValidation, bool bEnableDred);
-
+	// Both layers must be on before the device is created.
+	D3D12DebugLayer(bool bEnableValidation, bool bEnableDred) noexcept;
 	~D3D12DebugLayer() noexcept;
 
 	D3D12DebugLayer(const D3D12DebugLayer&) = delete;
@@ -25,31 +26,24 @@ public:
 	D3D12DebugLayer(D3D12DebugLayer&&) = delete;
 	D3D12DebugLayer& operator=(D3D12DebugLayer&&) = delete;
 
-	void InitializeInfoQueue(ID3D12Device& device);
-	bool TryPopMessage(RhiDiagnosticMessage& outMessage) noexcept;
-	bool SupportsCrashDiagnostics() const noexcept;
-	void CollectCrashDiagnostics(ID3D12Device* device);
+	void StartMessageLog(ID3D12Device& device) noexcept;
 
-	#if ENGINE_GPU_VALIDATION
+	bool SupportsCrashDiagnostics() const noexcept { return m_bSupportsCrashDiagnostics; }
+
+	// The removal reason and the DRED data of a removed device; empty while the device is alive.
+	std::vector<std::string> CollectCrashDiagnostics(ID3D12Device& device) const;
+
 	void InitDXGIDebug() noexcept;
 	void ReportLiveDeviceObjects(ID3D12Device& device) noexcept;
 	void ReportLiveDXGIObjects() noexcept;
-	#endif
 
 private:
-	bool SupportsDebugMessages() const noexcept;
-	void ClearMessages() noexcept;
-	void DrainStoredMessages();
-	void InitDredSettings() noexcept;
-	void InitD3D12Debug();
+	void EnableDred() noexcept;
 
-	ComPtr<ID3D12Debug> m_d3d12Debug;
-	#if ENGINE_GPU_VALIDATION
 	ComPtr<IDXGIDebug1> m_dxgiDebug;
+	ComPtr<ID3D12InfoQueue1> m_infoQueue;
+	DWORD m_messageCallback = 0;
 	bool m_bEnabledDXGILeakTracking = false;
-	#endif
-	ComPtr<ID3D12InfoQueue> m_infoQueue;
-	std::deque<RhiDiagnosticMessage> m_messages;
 	bool m_bSupportsCrashDiagnostics = false;
 };
 

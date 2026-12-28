@@ -1,3 +1,5 @@
+// Addresses a run of descriptors in a D3D12 heap for the CPU and the GPU.
+
 #pragma once
 
 #include <d3d12.h>

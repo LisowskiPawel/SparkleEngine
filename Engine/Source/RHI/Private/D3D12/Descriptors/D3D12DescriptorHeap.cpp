@@ -1,7 +1,9 @@
-#include "PCH.h"
-#include "D3D12/Device/D3D12Device.h"
-#include "D3D12/Diagnostics/D3D12Verify.h"
+// One D3D12 descriptor heap and the ranges handed out of it.
+
 #include "D3D12/Descriptors/D3D12DescriptorHeap.h"
+
+#include "D3D12/Device/D3D12Device.h"
+#include "D3D12/Diagnostics/D3D12Result.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogD3D12DescriptorAllocator, "RHI.D3D12.Descriptors");
 
@@ -10,7 +12,8 @@ D3D12DescriptorHeap::D3D12DescriptorHeap(D3D12Device& device, D3D12_DESCRIPTOR_H
 {
 	const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{.Type = type, .NumDescriptors = count, .Flags = flags};
 	const auto& nativeDevice = device.GetNativeDevice();
-	CHECK_D3D12(nativeDevice->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(m_heap.ReleaseAndGetAddressOf())));
+	const HRESULT heapResult = nativeDevice->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(m_heap.ReleaseAndGetAddressOf()));
+	D3D12Result::RequireSuccess(heapResult, "ID3D12Device::CreateDescriptorHeap", LogD3D12DescriptorAllocator);
 	m_heap->SetName(name);
 	m_first.Increment = nativeDevice->GetDescriptorHandleIncrementSize(type);
 	m_first.Cpu = m_heap->GetCPUDescriptorHandleForHeapStart();
@@ -21,7 +24,8 @@ D3D12DescriptorHeap::D3D12DescriptorHeap(D3D12Device& device, D3D12_DESCRIPTOR_H
 
 	D3D12MA::VIRTUAL_BLOCK_DESC blockDesc{};
 	blockDesc.Size = count;
-	CHECK_D3D12(D3D12MA::CreateVirtualBlock(&blockDesc, m_block.ReleaseAndGetAddressOf()));
+	const HRESULT blockResult = D3D12MA::CreateVirtualBlock(&blockDesc, m_block.ReleaseAndGetAddressOf());
+	D3D12Result::RequireSuccess(blockResult, "D3D12MA::CreateVirtualBlock", LogD3D12DescriptorAllocator);
 }
 
 D3D12DescriptorHeap::~D3D12DescriptorHeap() noexcept

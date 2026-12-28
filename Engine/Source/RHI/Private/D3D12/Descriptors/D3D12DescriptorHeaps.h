@@ -1,15 +1,13 @@
+// The D3D12 descriptor heaps of one device.
+
 #pragma once
 
 #include "D3D12/Descriptors/D3D12DescriptorHeap.h"
-
-class D3D12CommandList;
 
 class D3D12DescriptorHeaps final
 {
 public:
 	explicit D3D12DescriptorHeaps(D3D12Device& device);
-
-	void BindGlobalDescriptorState(D3D12CommandList& commandList) const;
 
 	D3D12DescriptorHeap& GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE type) noexcept;
 
