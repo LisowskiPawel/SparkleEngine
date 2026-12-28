@@ -1,7 +1,5 @@
 # Third-party integrations
 
-[Module ownership](../Docs/Engineering.md#module-boundaries) | [Build and run](../Docs/Engineering.md#build-and-run) | [Integration precedents](../Docs/References.md#integration-precedents)
-
 Start with the dependency's `Dependency.cmake` for its pin, options and targets. Every library builds from unmodified
 upstream sources. `Bindings/` holds the Sparkle-authored implementation and configuration files. The checked-in D3DX12
 header lives under `D3DX12/Include` beside its license and origin record. DirectXMath comes from the Windows SDK.

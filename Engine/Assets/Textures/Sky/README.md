@@ -6,7 +6,7 @@ and redistribution are permitted. Credit is optional; the source links below pre
 screenshots, logos or unrelated preview artwork.
 
 `evening_road_01_puresky_4k.exr` is the default of the renderer when a scene has no sky. The others make up the
-[time of day](../../../../Docs/Implementation/TimeOfDay.md).
+[time-of-day cycle](../../../Source/GameFramework/Private/TimeOfDay/TimeOfDay.cpp).
 
 | File | Publisher asset |
 | --- | --- |

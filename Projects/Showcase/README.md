@@ -12,7 +12,7 @@ lamps are ordinary lights in the same way, with their intensity in candela, lume
 
 The slider in the viewport toolbar moves the sky and the sun or moon through the 24 hours of a day. In Game, hold **T** to let
 the day pass. The hour is a setting, not part of a level, so every scene opens at the hour that was used last; Cornell Box
-keeps its own sky. [Time of day](../../Docs/Implementation/TimeOfDay.md) describes where the light comes from.
+keeps its own sky. See how the engine [calculates the daylight](../../Engine/Source/GameFramework/Private/TimeOfDay/Daylight.cpp).
 
 | Scene | What to look at |
 | --- | --- |
@@ -95,17 +95,17 @@ repository.
 
 Modern Sponza joins two of Intel's archives, the base atrium (3.99 GB) and the Colorful Curtains (0.79 GB). **Sync** downloads both and then runs [PrepareModernSponza.py](AssetConversion/PrepareModernSponza.py), which needs Python 3. The recipe checks both publisher glTF revisions and uses their existing buffers and textures. [Intel source packs](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html)
 
-Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLauncher/Private/main.cpp), [Editor entry](Source/EditorMain.cpp), or [Game entry](Source/GameMain.cpp). Use the [development setup](../../Docs/Engineering.md#rider-on-windows) to build the applications and cook their inputs.
+Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLauncher/Private/main.cpp), [Editor entry](Source/EditorMain.cpp), or [Game entry](Source/GameMain.cpp).
 
 | Content | Source and asset notices |
 | --- | --- |
 | Cornell Box 2026 and LPS Head | Carry the asset notices and conversion credits. [Cornell Box 2026 notice](Assets/Meshes/CornellBox/COPYRIGHT.txt) · [LPS Head notice](Assets/Meshes/LPSHead/COPYRIGHT.txt) |
 | Cesium Man and A Beautiful Game | Carry the model notices, including the Cesium mark terms for the supplied character. [Cesium Man notice](Assets/Meshes/CesiumMan/COPYRIGHT.txt) · [A Beautiful Game notice](Assets/Meshes/ABeautifulGame/COPYRIGHT.txt). Changed here: each level adds a sun; the models are unchanged. |
 | Classic Sponza | Keep model bytes, cooked derivatives and thumbnail out of public packages pending the publisher-terms review. [Acquisition and rights](Assets/Meshes/Sponza/README.md) |
-| Bistro | Carry the acquired Bistro license and Amazon Lumberyard credit in any reviewed distribution. [NVIDIA ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro). Changed here: [glass, liquids and leaves](MaterialOverrides.json) and [level lights at the lamps](../../Docs/Implementation/ShowcaseLights.md). |
+| Bistro | Carry the acquired Bistro license and Amazon Lumberyard credit in any reviewed distribution. [NVIDIA ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro). Changed here: [glass, liquids and leaves](MaterialOverrides.json) and lamp lights in the [exterior](Levels/BistroExterior.level) and [interior](Levels/BistroInteriorWine.level). |
 | Ferris Wheel | CC0 1.0, made for this engine. The script that generated the model is not part of the repository. [Scene notes](Assets/Meshes/FerrisWheel/README.md) |
 | Brutalist Hall | MIT. Credit Advanced Micro Devices. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: [the bulbs of the hanging lamps glow](MaterialOverrides.json). |
-| Sun Temple | Non-commercial use only, shared alike: CC BY-NC-SA 4.0. Credit Epic Games. Keep its previews out of paid or commercial work. [NVIDIA ORCA](https://developer.nvidia.com/ue4-sun-temple). Changed here: [glow of the fire pits and rocks that are no metal](MaterialOverrides.json) and [level lights at the fires](../../Docs/Implementation/ShowcaseLights.md). |
+| Sun Temple | Non-commercial use only, shared alike: CC BY-NC-SA 4.0. Credit Epic Games. Keep its previews out of paid or commercial work. [NVIDIA ORCA](https://developer.nvidia.com/ue4-sun-temple). Changed here: [glow of the fire pits and rocks that are no metal](MaterialOverrides.json) and [level lights at the fires](Levels/SunTemple.level). |
 | Abandoned Warehouse | CC BY 4.0. Credit denis_cliofas and, for the tank, TooManyDemons. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: level lights added at the hanging lamps. |
 | Kitchen | CC BY. Credit [Jay-Artist](https://blendswap.com/blend/5156) and Kate Anderson for the changes; glTF by [NVIDIA RTXPT-Assets](https://github.com/NVIDIA-RTX/RTXPT-Assets). Changed here: window panel hidden, wine glasses set as solid glass and vertex colors left out, all as in RTXPT, and level lights added at the lamps. |
 | Living Room | CC BY 3.0. Credit Jay-Artist and the [McGuire Computer Graphics Archive](https://casual-effects.com/data/); glTF by [NVIDIA RTXPT-Assets](https://github.com/NVIDIA-RTX/RTXPT-Assets). Changed here: a level light added at the floor lamp. |
