@@ -1,10 +1,13 @@
-// Places one scene vertex on screen for the G-buffer, with the previous-frame position its motion vector needs.
+// Places a mesh vertex for the G-buffer and transparent draws, including the previous position for motion vectors.
 
 #include "/Engine/Geometry/Skinning.hlsli"
 #include "/Engine/Geometry/TangentFrame.hlsli"
 #include "/Engine/Passes/GBuffer/Raster/GBufferVertexOutput.hlsli"
 #include "/Engine/Resources/ViewCameraUniformData.hlsli"
 #include "/Engine/Resources/ViewTemporalUniformData.hlsli"
+
+// This draw indexes one mesh. The transparent pixel shader indexes the whole scene for its ray hits.
+StructuredBuffer<VertexSkinInfluenceData> RasterSkinInfluences;
 
 struct GBufferVertexInput
 {
@@ -25,8 +28,8 @@ void main(in GBufferVertexInput input, out GBufferVertexOutput output)
 	const MeshInstanceData meshInstance = MeshInstances[gpuSceneSlot];
 
 	const SkinnedVertexAttributes bindVertex = {input.Position, input.Normal, input.Tangent.xyz};
-	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, JointMatrices);
-	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, PreviousJointMatrices);
+	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, JointMatrices);
+	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, RasterSkinInfluences, PreviousJointMatrices);
 
 	const float4 positionWorld = mul(float4(localVertex.Position, 1.0f), meshInstance.WorldMatrix);
 	const float4 previousPositionWorld = mul(float4(previousLocalVertex.Position, 1.0f), meshInstance.PreviousWorldMatrix);

@@ -14,10 +14,12 @@ Texture2D GBufferMaterial;
 Texture2D GBufferEmissive;
 Texture2D GBufferSubsurface;
 
-float3 VisualizeWorldDirection(float3 directionWorld)
+// Zero is a valid octahedral coordinate. The cleared pixel normal distinguishes sky from a surface.
+float3 VisualizeWorldDirection(uint2 pixelCoord, float3 direction)
 {
-	const float3 visualizeWorldDirection = SafeNormalize(directionWorld) * 0.5f + 0.5f;
-	return visualizeWorldDirection;
+	const bool bSurface = any(GBufferWorldPixelNormal[pixelCoord].xyz != 0.0f);
+	const float3 color = bSurface ? direction * 0.5f + 0.5f : 0.0f.xxx;
+	return color;
 }
 
 // Emission spans 1 to 1000 cd/m2 and more, so its strength shows on a log2 scale from 0 to 1 with the hue kept (Khronos
@@ -47,22 +49,22 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			outputColor = saturate(GBufferBaseColor[pixelCoord].rgb);
 			break;
 		case (uint) RenderViewMode::GBufferWorldPixelNormal:
+		{
+			const float3 normal = SafeNormalize(GBufferWorldPixelNormal[pixelCoord].xyz);
+			outputColor = VisualizeWorldDirection(pixelCoord, normal);
+		}
+		break;
 		case (uint) RenderViewMode::GBufferWorldVertexNormal:
+		{
+			const float3 normal = GBufferDirections::Decode(GBufferWorldVertexNormal[pixelCoord].xy);
+			outputColor = VisualizeWorldDirection(pixelCoord, normal);
+		}
+		break;
 		case (uint) RenderViewMode::GBufferWorldTangent:
 		{
-			// A zero octahedral coordinate is a valid direction. Only the pixel normal clears to a zero vector.
-			const float3 pixelNormal = GBufferWorldPixelNormal[pixelCoord].xyz;
-			float3 direction = pixelNormal;
-			if (RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldVertexNormal)
-			{
-				direction = GBufferDirections::Decode(GBufferWorldVertexNormal[pixelCoord].xy);
-			}
-			else if (RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldTangent)
-			{
-				direction = GBufferDirections::UnpackTangent(uint(GBufferEmissive[pixelCoord].a));
-			}
-
-			outputColor = any(pixelNormal != 0.0f) ? VisualizeWorldDirection(direction) : 0.0f.xxx;
+			const uint packed = uint(GBufferEmissive[pixelCoord].a);
+			const float3 tangent = GBufferDirections::UnpackTangent(packed);
+			outputColor = VisualizeWorldDirection(pixelCoord, tangent);
 		}
 		break;
 		case (uint) RenderViewMode::GBufferRoughness:

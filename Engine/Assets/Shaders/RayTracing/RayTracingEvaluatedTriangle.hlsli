@@ -17,8 +17,7 @@ SkinnedVertexAttributes EvaluateRayTracingVertex(RayTracingHitTriangle hitTriang
 {
 	const RayTracingHitVertex vertex = hitTriangle.Vertices[corner];
 	const SkinnedVertexAttributes bindVertex = {vertex.Position, vertex.Normal, vertex.Tangent.xyz};
-	const SkinnedVertexAttributes rayTracingVertex = ApplySkinning(mesh, hitTriangle.VertexIndices[corner], bindVertex, joints);
-	return rayTracingVertex;
+	return ApplySkinning(mesh, hitTriangle.VertexIndices[corner], bindVertex, SkinInfluences, joints);
 }
 
 RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh, StructuredBuffer<JointMatrixData> joints)

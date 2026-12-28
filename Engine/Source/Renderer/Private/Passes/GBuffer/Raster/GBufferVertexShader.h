@@ -17,7 +17,7 @@ public:
 		SHADER_PARAMETER(std::uint32_t, FirstInstance)
 		SHADER_PARAMETER_BUFFER_SRV(MeshInstanceData, MeshInstances)
 		SHADER_PARAMETER_BUFFER_SRV(uint32_t, MeshInstanceSlots)
-		SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(SkinInfluences)
+		SHADER_PARAMETER_EXTERNAL_BUFFER_SRV(RasterSkinInfluences)
 		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, JointMatrices)
 		SHADER_PARAMETER_BUFFER_SRV(JointMatrixData, PreviousJointMatrices)
 	END_SHADER_PARAMETER_STRUCT()

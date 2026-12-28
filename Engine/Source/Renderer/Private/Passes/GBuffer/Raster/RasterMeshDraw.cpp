@@ -90,7 +90,7 @@ void SetVertexDrawParameters(GBufferVS::Parameters& parameters, const RasterMesh
 {
 	const GpuMesh& mesh = draw.Mesh;
 	parameters.FirstInstance = draw.FirstInstance;
-	parameters.SkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
+	parameters.RasterSkinInfluences = mesh.GetSkinInfluencesShaderResourceView();
 }
 
 void RecordRasterMeshDraw(PassCommandContext& context, const RasterMeshDraw& draw, std::span<const ShaderParameterView> parameters)
