@@ -53,6 +53,7 @@ SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, 
 	material.SetDielectricF0(materialSample.b);
 	material.SubsurfaceColor = subsurface.rgb;
 	material.SubsurfaceStrength = subsurface.a;
+
 	// The G-buffer stores no blended surface and no thin glass, so what transmits is the outside of a solid.
 	material.Opacity = 1.0f;
 	material.Transmission = baseColor.a;
@@ -68,6 +69,7 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld,
 	surface.PositionWorld = positionWorld;
 	surface.ViewDistance = length(surfaceToViewer);
 	surface.ViewDirectionWorld = surfaceToViewer / surface.ViewDistance;
+
 	const float3 unitNormal = SafeNormalize(normalWorld);
 	surface.NormalWorld = FaceShadingNormalToViewer(unitNormal, surface.ViewDirectionWorld);
 	surface.bValid = true;
@@ -103,6 +105,7 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 	const float4 materialSample = GBufferMaterial.Load(pixel);
 	const float4 baseColor = GBufferBaseColor.Load(pixel);
 	const float4 subsurface = GBufferSubsurface.Load(pixel);
+
 	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
 	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);

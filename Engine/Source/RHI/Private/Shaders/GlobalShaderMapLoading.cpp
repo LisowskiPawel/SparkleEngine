@@ -20,6 +20,7 @@ GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const C
 		const std::string message = std::format("Invalid global shader map header in '{}'. Recook shaders for this build.", pathText);
 		throw Diagnostics::Error(message);
 	}
+
 	const bool bHashMismatch = header.CookHash == 0 || header.CookHash != library.GetCookHash();
 	if (bHashMismatch)
 	{

@@ -96,6 +96,7 @@ struct GlobalShaderMapHeader
 {
 	std::uint32_t Magic = kGlobalShaderMapMagic;
 	std::uint32_t EntryCount = 0;
+
 	// The same in the shader map and the code library of one cook.
 	std::uint64_t CookHash = 0;
 	std::uint32_t ReservedBindingCount = 0;
@@ -115,6 +116,7 @@ struct GlobalShaderMapHeader
 				return false;
 			}
 		}
+
 		const bool bExpectedLayout = Magic == kGlobalShaderMapMagic && ReservedBindingCount == 0;
 		return bExpectedLayout;
 	}

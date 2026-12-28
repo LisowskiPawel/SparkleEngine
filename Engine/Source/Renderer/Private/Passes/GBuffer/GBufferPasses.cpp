@@ -11,17 +11,17 @@
 #include "Passes/GBuffer/SkyMotionVector.h"
 #include "Passes/RenderFrame.h"
 
-GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene)
+GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene)
 {
 	const GBufferTextures gbuffer = CreateGBufferTextures(graph, frame.View.RenderExtent, frame.History->GBuffer);
 
 	switch (GetGBufferAlgorithm())
 	{
 		case GBufferAlgorithm::Rasterized:
-			AddRasterizedGBufferMeshPass(graph, frame, gpuMeshCache, scene, gbuffer);
+			AddRasterizedGBufferMeshPass(graph, frame, gpuMeshCache, gbuffer);
 			break;
 		case GBufferAlgorithm::RayTracing:
-			AddRayTracingGBufferMeshPass(graph, frame, rayTracingScene, scene, gbuffer);
+			AddRayTracingGBufferMeshPass(graph, frame, rayTracingScene, gbuffer);
 			break;
 		default:
 			throw Diagnostics::Error("GBuffer graph construction received an invalid algorithm.");

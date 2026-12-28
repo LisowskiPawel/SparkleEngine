@@ -51,6 +51,7 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 	RenderSceneDelta& delta = submission.Scene.Structural;
 	delta.SceneGeneration = m_generation;
 	delta.bResetScene = m_renderedGeneration != m_generation;
+
 	const bool bHasState = static_cast<bool>(m_state);
 	if (bHasState)
 	{
@@ -62,6 +63,7 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 		delta.Materials.emplace();
 		delta.bSkyChanged = true;
 	}
+
 	m_renderedGeneration = m_generation;
 	return submission;
 }
@@ -80,20 +82,23 @@ WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t ex
 		WorldEditResult submitEdit = {.Message = "The editor selection belongs to an older level."};
 		return submitEdit;
 	}
+
 	const bool bHasState = static_cast<bool>(m_state);
 	if (!bHasState)
 	{
-		WorldEditResult resolvedSubmitEdit = {.Message = "No level is available for editing."};
-		return resolvedSubmitEdit;
+		WorldEditResult missingLevel = {.Message = "No level is available for editing."};
+		return missingLevel;
 	}
+
 	const bool bApplyEdit = m_state->ApplyEdit(std::move(payload));
 	if (!bApplyEdit)
 	{
-		WorldEditResult resolvedSubmitEdit2 = {.Message = "The semantic edit target or value is unavailable."};
-		return resolvedSubmitEdit2;
+		WorldEditResult unavailableTarget = {.Message = "The semantic edit target or value is unavailable."};
+		return unavailableTarget;
 	}
-	WorldEditResult resolvedSubmitEdit3 = {.bAccepted = true};
-	return resolvedSubmitEdit3;
+
+	WorldEditResult accepted = {.bAccepted = true};
+	return accepted;
 }
 
 void GameWorld::RetireLevel() noexcept
@@ -114,6 +119,7 @@ std::uint32_t GameWorld::GetNextLevelIdentity() const
 	{
 		throw Diagnostics::Error("Level identity exceeds the render handle range.");
 	}
+
 	const std::uint32_t nextLevelIdentity = static_cast<std::uint32_t>(m_generation + 1);
 	return nextLevelIdentity;
 }
@@ -127,6 +133,7 @@ void GameWorld::InstallLevel(std::unique_ptr<GameWorldState> state)
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}
+
 	m_state = std::move(state);
 	m_generation = identity;
 }

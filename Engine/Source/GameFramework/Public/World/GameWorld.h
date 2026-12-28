@@ -31,6 +31,7 @@ public:
 
 	void Update(float deltaSeconds);
 	RenderFrameSubmission ExtractRenderFrameSubmission(std::uint64_t frameId);
+
 	// Acquire on the game thread. The returned view owns its immutable rows.
 	WorldReadView AcquireReadView() const;
 

@@ -38,6 +38,7 @@ static void CheckDirectoryPath(const std::filesystem::path& directory)
 			{
 				throw Diagnostics::Error("Cannot inspect GPU crash storage.");
 			}
+
 			continue;
 		}
 
@@ -68,12 +69,14 @@ void GpuCrashIncidentSink::ReserveSlot(const std::filesystem::path& root)
 			m_directory = slot;
 			return;
 		}
+
 		const bool bGetLastErrorDiffers = GetLastError() != ERROR_ALREADY_EXISTS;
 		if (bGetLastErrorDiffers)
 		{
 			throw Diagnostics::Error("Cannot reserve private GPU crash storage.");
 		}
 	}
+
 	throw Diagnostics::Error("All four GPU crash slots are occupied; remove an unwanted incident explicitly.");
 }
 
@@ -83,6 +86,7 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload) noexcept
 	{
 		const auto path = m_directory / payload.FileName;
 		CheckDirectoryPath(m_directory);
+
 		const bool bExists = std::filesystem::exists(path);
 		if (bExists)
 		{
@@ -92,6 +96,7 @@ void GpuCrashIncidentSink::WritePayload(const Payload& payload) noexcept
 			{
 				MarkIncomplete();
 			}
+
 			return;
 		}
 
@@ -135,6 +140,7 @@ void GpuCrashIncidentSink::WriteManifest(const CollectionResult& result) noexcep
 		CheckDirectoryPath(m_directory);
 		const auto manifestText = manifest.dump();
 		Files::WriteFileTextAtomic(m_directory / "incident.json", manifestText);
+
 		const auto& nativeDirectory = m_directory.native();
 		const std::string directoryText = Strings::ToNarrow(nativeDirectory);
 		SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, directoryText);

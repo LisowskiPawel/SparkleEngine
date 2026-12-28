@@ -17,7 +17,6 @@
 #include "Passes/Presentation/PresentationPolicy.h"
 #include "Passes/RayTracing/RayTracingScenePass.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
 #include "Passes/Transparency/TransparencyPass.h"
 #include "Passes/Visualization/SceneVisualizationPasses.h"
 
@@ -25,17 +24,16 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	RayTracingScene& rayTracingScene = m_scene.GetRayTracingScene();
-	const SceneGraphResources scene = RegisterSceneResources(graph, frame);
-	AddRayTracingScenePass(graph, frame, rayTracingScene, scene.Tlas);
+	AddRayTracingScenePass(graph, frame, rayTracingScene);
 
 	// The real-time path tracer: surfaces, then the light reaching them, composed into the lit scene color, covered by
 	// what is transparent and denoised.
-	const GBufferTextures gbuffer = AddGBufferPasses(graph, frame, m_gpuMeshCache, rayTracingScene, scene);
-	const DirectLightingTextures directLighting = AddRestirDirectLightingPasses(graph, frame, rayTracingScene, scene, gbuffer);
-	const IndirectLightingTextures indirectLighting = AddRestirIndirectLightingPasses(graph, frame, scene, gbuffer);
+	const GBufferTextures gbuffer = AddGBufferPasses(graph, frame, m_gpuMeshCache, rayTracingScene);
+	const DirectLightingTextures directLighting = AddRestirDirectLightingPasses(graph, frame, rayTracingScene, gbuffer);
+	const IndirectLightingTextures indirectLighting = AddRestirIndirectLightingPasses(graph, frame, gbuffer);
 	const FrameGraphTextureHandle sceneColor = AddLightingCompositePass(graph, sceneExtent, gbuffer, directLighting, indirectLighting);
-	AddSkyPass(graph, frame, scene, gbuffer.SceneDepth, sceneColor);
-	const FrameGraphTextureHandle opaqueSceneColor = AddTransparencyPass(graph, frame, m_gpuMeshCache, scene, gbuffer, sceneColor);
+	AddSkyPass(graph, frame, gbuffer.SceneDepth, sceneColor);
+	const FrameGraphTextureHandle opaqueSceneColor = AddTransparencyPass(graph, frame, m_gpuMeshCache, gbuffer, sceneColor);
 
 	const LitSceneColor noisyColor{.Texture = sceneColor, .Extent = sceneExtent, .JitterNdc = frame.View.TemporalUniform.CurrentJitterNdc};
 	const LitSceneColor litColor = AddLightingDenoisingPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirectLighting);
@@ -51,6 +49,7 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 	const FrameGraphTextureHandle displayLinearColor = bToneMapped ? AddToneMappingPass(graph, outputExtent, upscaledColor, exposure) : upscaledColor;
 	const FrameGraphTextureHandle finalColor = AddOutputEncodingPass(graph, outputExtent, displayLinearColor);
 	graph.QueueTextureExtraction(finalColor, &m_viewportProducts.FinalColorLdr);
+
 	const bool bPresentsToBackBuffer = m_viewport.PresentsToBackBuffer();
 	if (bPresentsToBackBuffer)
 	{

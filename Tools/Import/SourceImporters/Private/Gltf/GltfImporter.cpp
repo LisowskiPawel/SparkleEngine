@@ -32,8 +32,8 @@ static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view 
 
 	for (const std::string_view extension : std::span(data.extensions_required, data.extensions_required_count))
 	{
-		const bool bMissingFind = std::ranges::find(supportedExtensions, extension) == supportedExtensions.end();
-		if (bMissingFind)
+		const bool bUnsupportedExtension = std::ranges::find(supportedExtensions, extension) == supportedExtensions.end();
+		if (bUnsupportedExtension)
 		{
 			const std::string message = std::format("glTF source '{}' requires unsupported extension '{}'.", path, extension);
 			throw Diagnostics::Error(message);
@@ -63,10 +63,12 @@ static void ValidateAccessorRanges(const cgltf_data& data)
 		const auto& sparse = accessor.sparse;
 		const bool bCountValid = accessor.count != 0 && accessor.count <= maximum;
 		const bool bPlacementValid = accessor.offset <= maximum && accessor.stride <= maximum;
+
 		const bool bSparseCountValid = sparse.count != 0 && sparse.count <= accessor.count;
 		const bool bSparsePlacementValid = sparse.indices_byte_offset <= maximum && sparse.values_byte_offset <= maximum;
 		const bool bSparseLayoutValid = bSparseCountValid && bSparsePlacementValid;
 		const bool bSparseValid = !accessor.is_sparse || bSparseLayoutValid;
+
 		const bool bInvalidLayout = !bCountValid || !bPlacementValid;
 		const bool bIsInvalidLayout = bInvalidLayout || !bSparseValid;
 		if (bIsInvalidLayout)
@@ -84,6 +86,7 @@ static void RequireGltfStep(cgltf_result result, std::string_view step, std::str
 		const std::string message = std::format("Cannot {} unsupported or invalid glTF source '{}'.", step, path);
 		throw Diagnostics::Error(message);
 	}
+
 	const bool bImportFailed = result != cgltf_result_success;
 	if (bImportFailed)
 	{
@@ -102,6 +105,7 @@ static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cg
 	{
 		return cgltf_result_out_of_memory;
 	}
+
 	auto observeGltfRead = cgltf_default_file_read(memory, file, path, size, data);
 	return observeGltfRead;
 }
@@ -112,18 +116,23 @@ static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const st
 	cgltf_options options{};
 	options.file.read = ObserveGltfRead;
 	options.file.user_data = &sourceFiles;
+
 	cgltf_data* parsedData = nullptr;
 	auto* const pathText = path.c_str();
 	const cgltf_result parsed = cgltf_parse_file(&options, pathText, &parsedData);
 	std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(parsedData, &cgltf_free);
 	RequireGltfStep(parsed, "parse", path);
+
 	ValidateRequiredExtensions(*data, path);
 	ValidateAccessorRanges(*data);
+
 	const auto loadResult = cgltf_load_buffers(&options, data.get(), path.c_str());
 	RequireGltfStep(loadResult, "load buffers for", path);
+
 	const auto validationResult = cgltf_validate(data.get());
 	RequireGltfStep(validationResult, "validate", path);
 	RejectMorphTargets(*data);
+
 	return data;
 }
 
@@ -135,11 +144,13 @@ bool IsInDisplayedScene(const cgltf_data& data, const cgltf_node& node) noexcept
 	{
 		root = root->parent;
 	}
+
 	const bool bHasScene = static_cast<bool>(scene);
 	if (!bHasScene)
 	{
 		return false;
 	}
+
 	const std::span roots(scene->nodes, scene->nodes_count);
 	const bool bInDisplayedScene = std::ranges::find(roots, root) != roots.end();
 	return bInDisplayedScene;
@@ -150,9 +161,11 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	ImportedScene importedScene;
 	const auto scene = OpenGltfScene(filePath, importedScene.SourceFiles);
 	const cgltf_data& data = *scene;
+
 	ImportGltfSceneAttachments(data, importedScene);
 	ImportGltfMaterials(data, filePath.parent_path(), importedScene);
 	ImportGltfGeometry(data, importedScene);
+
 	const bool bHasRequiredAnimation = static_cast<bool>(requiredAnimation);
 	if (bHasRequiredAnimation)
 	{
@@ -166,5 +179,6 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	{
 		throw Diagnostics::Error("Every glTF skeleton needs an animation; select the source clip to import.");
 	}
+
 	return importedScene;
 }

@@ -33,7 +33,7 @@ void GlobalShaderRegistry::Register(ShaderRegistrationDesc desc)
 
 std::span<const ShaderRegistrationDesc> GlobalShaderRegistry::GetRegistrations() noexcept
 {
-	auto registrations = GlobalShaderRegistrationSnapshot();
+	const auto& registrations = GlobalShaderRegistrationSnapshot();
 	return registrations;
 }
 
@@ -46,6 +46,7 @@ const ShaderRegistrationDesc& GlobalShaderRegistry::RequireById(ShaderTypeId sha
 	{
 		throw Diagnostics::Error("No registered shader has the requested type ID.");
 	}
+
 	return *found;
 }
 

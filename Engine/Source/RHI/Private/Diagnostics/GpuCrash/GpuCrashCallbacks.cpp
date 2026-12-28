@@ -26,6 +26,7 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::DumpCallback(const void* data, std::u
 		session.Incomplete();
 		return;
 	}
+
 	session.Enqueue("crash.nv-gpudmp", {static_cast<const std::byte*>(data), size});
 }
 
@@ -39,6 +40,7 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::DebugCallback(const void* data, std::
 		session.Incomplete();
 		return;
 	}
+
 	try
 	{
 		auto name = std::format("shader-{:016x}-{:016x}.nvdbg", id.id[0], id.id[1]);

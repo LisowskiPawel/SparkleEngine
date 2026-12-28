@@ -59,8 +59,10 @@ void GpuMemoryAllocator::RegisterRecord(GpuAllocationRecord& record, RhiResource
 	{
 		AssertOwner();
 	}
+
 	record.Owner = this;
 	record.Handle = handle;
+
 	std::scoped_lock lock(m_recordsMutex);
 	m_liveRecords.push_back(&record);
 }
@@ -71,6 +73,7 @@ void GpuMemoryAllocator::UnregisterRecord(GpuAllocationRecord& record) noexcept
 	{
 		AssertOwner();
 	}
+
 	std::scoped_lock lock(m_recordsMutex);
 	std::erase(m_liveRecords, &record);
 }
@@ -113,6 +116,7 @@ void GpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<GpuAllocationRecor
 		const auto lastSubmittedToken = queue->GetLastSubmittedToken();
 		record->RecordingLifetime.MarkUsed(lastSubmittedToken);
 	}
+
 	record->bPendingRelease = true;
 	m_pendingReleases.push_back(std::move(record));
 }
@@ -131,6 +135,7 @@ void GpuMemoryAllocator::DrainCompletedReleases() noexcept
 	{
 		completedValues[queueIndex] = m_queues[queueIndex]->GetCompletedSubmissionValue();
 	}
+
 	DrainReleases(completedValues);
 }
 
@@ -138,6 +143,7 @@ void GpuMemoryAllocator::FlushPendingReleases() noexcept
 {
 	AssertOwner();
 	m_recordingSnapshot.store(nullptr, std::memory_order_release);
+
 	std::array<std::uint64_t, RhiQueueTypeCount> completedValues{};
 	completedValues.fill(UINT64_MAX);
 	DrainReleases(completedValues);
@@ -179,6 +185,7 @@ void GpuMemoryAllocator::RefreshRecordingSnapshot() noexcept
 			}
 		}
 	}
+
 	std::ranges::sort(snapshot->Records, {}, HandleValue);
 	m_recordingSnapshot.store(std::move(snapshot), std::memory_order_release);
 }
@@ -200,11 +207,13 @@ GpuAllocationRecord* GpuMemoryAllocator::RetainRecordingRecord(RhiResourceHandle
 	{
 		record = FindLiveRecord(resource);
 	}
+
 	const bool bHasRecord = record != nullptr;
 	if (bHasRecord)
 	{
 		record->RecordingLifetime.Retain();
 	}
+
 	return record;
 }
 

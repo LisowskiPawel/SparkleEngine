@@ -34,13 +34,13 @@ GpuMesh::GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableR
 
 std::span<const VertexData> GpuMesh::GetVertices() const noexcept
 {
-	auto vertices = m_source.GetResource()->Geometry.Vertices;
+	const auto& vertices = m_source.GetResource()->Geometry.Vertices;
 	return vertices;
 }
 
 std::span<const std::uint32_t> GpuMesh::GetRayTracingHitIndices() const noexcept
 {
-	auto rayTracingHitIndices = m_source.GetResource()->Geometry.Indices;
+	const auto& rayTracingHitIndices = m_source.GetResource()->Geometry.Indices;
 	return rayTracingHitIndices;
 }
 

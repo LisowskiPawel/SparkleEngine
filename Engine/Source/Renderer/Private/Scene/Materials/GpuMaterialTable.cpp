@@ -69,12 +69,14 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 		{
 			Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "A semantic material texture was not loaded.");
 		}
+
 		if (bHasReference)
 		{
 			material.TextureFlags |= GetTextureGroupFlag(slot.Group);
 			material.TextureMappings[slot.Index] = BuildTextureMapping(reference->Mapping);
 		}
 	}
+
 	return textures;
 }
 
@@ -128,6 +130,7 @@ static std::unique_ptr<RhiBindingSet> CreateTextureTable(RhiDescriptorService& d
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Material texture binding set could not be created from its resource views.");
 	}
+
 	return table;
 }
 
@@ -143,8 +146,10 @@ static std::uint32_t FindOrAddTexture(std::vector<RhiResourceViewHandle>& sceneT
 		{
 			Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Scene materials use more textures than the shaders' texture table holds.");
 		}
+
 		sceneTextures.push_back(view);
 	}
+
 	return index;
 }
 
@@ -160,6 +165,7 @@ static std::unique_ptr<RhiBindingSet> BindMaterialTextures(
 		views[slot] = textures[slot]->ShaderResourceView;
 		shaderData.TextureIndices[slot] = FindOrAddTexture(sceneTextures, views[slot]);
 	}
+
 	auto bindMaterialTextures = CreateTextureTable(descriptors, views);
 	return bindMaterialTextures;
 }
@@ -172,11 +178,13 @@ static MaterialTransparency ResolveTransparency(const MaterialProperties& proper
 	{
 		return MaterialTransparency::Blended;
 	}
+
 	const bool bTransmissionFactorAtOrBelowLimit = properties.TransmissionFactor <= 0.0f;
 	if (bTransmissionFactorAtOrBelowLimit)
 	{
 		return MaterialTransparency::Opaque;
 	}
+
 	const auto transparency = properties.bThinWalled ? MaterialTransparency::Blended : MaterialTransparency::SolidGlass;
 	return transparency;
 }
@@ -230,6 +238,7 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Material texture table anchor was not loaded.");
 	}
+
 	std::vector<RhiResourceViewHandle> sceneTextures{tableAnchor->ShaderResourceView};
 
 	const std::size_t materialCount = materials.Values.size();
@@ -256,6 +265,7 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 				.RasterTextureTable = rasterTextureTable->GetTableBinding()});
 		m_rasterTextureTables.push_back(std::move(rasterTextureTable));
 	}
+
 	// A scene without materials still binds one default row.
 	const bool bRowsEmpty = rows.empty();
 	if (bRowsEmpty)

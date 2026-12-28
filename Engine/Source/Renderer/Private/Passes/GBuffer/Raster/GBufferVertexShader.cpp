@@ -2,16 +2,17 @@
 
 #include "Passes/GBuffer/Raster/GBufferVertexShader.h"
 
-#include "Scene/GpuScene/GpuSceneFrameGraphBuffers.h"
+#include "FrameGraph/FrameGraph.h"
 
 IMPLEMENT_GLOBAL_SHADER(GBufferVS, "/Engine/Passes/GBuffer/Raster/GBufferVS.hlsl", "main", Vertex);
 
-void BindGBufferVertexParameters(GBufferVS::Parameters& parameters, const RenderFrame& frame, const GpuSceneFrameGraphBuffers& scene)
+void BindGBufferVertexParameters(FrameGraph& graph, GBufferVS::Parameters& parameters, const RenderFrame& frame)
 {
-	parameters.MeshInstances = scene.Geometry.MeshInstances;
-	parameters.MeshInstanceSlots = scene.Geometry.MeshInstanceSlots;
-	parameters.JointMatrices = scene.Geometry.JointMatrices;
-	parameters.PreviousJointMatrices = scene.Geometry.PreviousJointMatrices;
+	const auto& geometry = frame.Scene.GpuBuffers.Geometry;
+	parameters.MeshInstances = graph.RegisterExternalBuffer(geometry.MeshInstances, "MeshInstances");
+	parameters.MeshInstanceSlots = graph.RegisterExternalBuffer(geometry.MeshInstanceSlots, "MeshInstanceSlots");
+	parameters.JointMatrices = graph.RegisterExternalBuffer(geometry.JointMatrices, "JointMatrices");
+	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(geometry.PreviousJointMatrices, "PreviousJointMatrices");
 	parameters.ViewCamera = frame.View.CameraUniform;
 	parameters.ViewTemporal = frame.View.TemporalUniform;
 }

@@ -23,10 +23,12 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 			auto token = UnknownToken();
 			return token;
 		}
+
 		std::lock_guard lock(m_mutex);
 		for (std::size_t index = 0; index < m_count; ++index)
 		{
 			const auto& entry = m_markers[index];
+
 			// The operation and label are already part of the stable diagnostic text.
 			const std::string_view text(entry.Text.data(), entry.TextLength);
 			const bool bSameOperation = entry.Parent == parent && text.front() == operation;
@@ -37,12 +39,14 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 				return &entry;
 			}
 		}
+
 		const bool bCountMatches = m_count == MaximumMarkers;
 		if (bCountMatches)
 		{
 			auto token = UnknownToken();
 			return token;
 		}
+
 		auto& entry = m_markers[m_count];
 		const auto markerId = static_cast<std::uint32_t>(m_count + 1);
 		auto* const textData = entry.Text.data();
@@ -54,6 +58,7 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 			auto token = UnknownToken();
 			return token;
 		}
+
 		entry.Parent = parent;
 		entry.TextLength = static_cast<std::uint8_t>(result.size);
 		entry.LabelOffset = static_cast<std::uint8_t>(entry.TextLength - label.size());
@@ -81,6 +86,7 @@ std::string_view GpuCrashMarkers::Resolve(const void* token) const noexcept
 		std::string_view result = {entry.Text.data(), entry.TextLength};
 		return result;
 	}
+
 	return "unknown: marker capacity, nesting or label limit; frame/recording unavailable";
 }
 
@@ -92,6 +98,7 @@ const void* GpuCrashScopes::Record(std::string_view label, char operation) noexc
 	{
 		return nullptr;
 	}
+
 	std::uint32_t id;
 	const auto* token = session->Markers().Record(label, m_depth == 0 ? 0 : m_parents[m_depth - 1], operation, id);
 	const bool bMissingId = id == 0;
@@ -99,11 +106,13 @@ const void* GpuCrashScopes::Record(std::string_view label, char operation) noexc
 	{
 		session->Incomplete();
 	}
+
 	const bool bOperationMatches = operation == 'B';
 	if (bOperationMatches)
 	{
 		m_parents[m_depth++] = id;
 	}
+
 	return token;
 }
 
@@ -121,9 +130,11 @@ const void* GpuCrashScopes::Begin(std::string_view label) noexcept
 				session->Incomplete();
 			}
 		}
+
 		auto token = GpuCrashMarkers::UnknownToken();
 		return token;
 	}
+
 	auto token = Record(label, 'B');
 	return token;
 }
@@ -137,12 +148,14 @@ const void* GpuCrashScopes::End() noexcept
 		auto resolvedToken = Record("unknown nesting", 'E');
 		return resolvedToken;
 	}
+
 	const bool bMissingDepth = m_depth == 0;
 	if (bMissingDepth)
 	{
 		auto resolvedToken = Record("unmatched end", 'E');
 		return resolvedToken;
 	}
+
 	// End refers to its Begin entry; never to a later recording or frame.
 	const void* token = Record("scope end", 'E');
 	--m_depth;

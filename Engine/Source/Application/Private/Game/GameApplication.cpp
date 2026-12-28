@@ -22,6 +22,7 @@ static void RunGame(const RendererGraphicsLaunch& graphics)
 		{
 			engine.GetTimeOfDay().Advance(hoursPerSecond * engine.GetDeltaSeconds());
 		}
+
 		engine.Simulate();
 		engine.Render();
 	}

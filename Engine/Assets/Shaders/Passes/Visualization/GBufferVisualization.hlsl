@@ -30,12 +30,14 @@ float3 VisualizeEmission(float3 radiance)
 	return visualizeEmission;
 }
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const float4 tangent = GBufferWorldTangent[pixelCoord];
 	const float4 material = saturate(GBufferMaterial[pixelCoord]);
 	const float4 subsurface = saturate(GBufferSubsurface[pixelCoord]);
+
 	float3 outputColor;
 	switch (RenderViewModeIndex)
 	{

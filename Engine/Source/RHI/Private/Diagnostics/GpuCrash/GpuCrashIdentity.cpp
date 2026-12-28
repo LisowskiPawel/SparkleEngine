@@ -43,6 +43,7 @@ static nlohmann::json ReadMatchingReceipt(
 				receipt[std::string(field)] = document.at(std::string(field));
 			}
 		}
+
 		for (const auto& [key, hash] : expected)
 		{
 			const bool bAtDiffers = receipt.at(std::string(key)) != hash;
@@ -59,6 +60,7 @@ static nlohmann::json ReadMatchingReceipt(
 	{
 		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity, "Cannot read diagnostic provenance: {}", failure.what());
 	}
+
 	return {};
 }
 
@@ -86,9 +88,11 @@ static bool AddMatchingShaderExport(nlohmann::json& identity, const RhiGpuCrashP
 			identity["shaderExportSha256"] = receipt.at("receiptSha256");
 			identity["globalShaderMapSha256"] = mapHash;
 			identity["cookedShaderLibrarySha256"] = libraryHash;
+
 			return true;
 		}
 	}
+
 	return false;
 }
 
@@ -127,5 +131,6 @@ nlohmann::json ResolveGpuCrashLaunchIdentity(RhiBackendApi api, const RhiGpuCras
 	{
 		SPDLOG_LOGGER_WARN(LogGpuCrashIdentity, "Could not associate shader symbols with this crash session: {}", failure.what());
 	}
+
 	return identity;
 }

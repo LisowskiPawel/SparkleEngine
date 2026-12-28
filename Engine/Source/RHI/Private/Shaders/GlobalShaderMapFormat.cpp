@@ -31,6 +31,7 @@ ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderPar
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueSizeInBytes);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueLayoutHash);
 	}
+
 	auto shaderParameterSignature = Hash::FinalizeFnv1a64(hash);
 	return shaderParameterSignature;
 }
@@ -48,17 +49,20 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 	{
 		return "incomplete-ray-tracing-contract";
 	}
+
 	const bool bRayTracingExport = bRayTracing && !bDispatchStage;
 	const bool bUnexpectedContract = bRayTracingExport && bHasSharedContract;
 	if (bUnexpectedContract)
 	{
 		return "shared-ray-tracing-contract-on-non-dispatch-stage";
 	}
+
 	const bool bIsUnexpectedContract = !bRayTracing && bHasSharedContract;
 	if (bIsUnexpectedContract)
 	{
 		return "ray-tracing-contract-on-non-ray-tracing-stage";
 	}
+
 	return nullptr;
 }
 

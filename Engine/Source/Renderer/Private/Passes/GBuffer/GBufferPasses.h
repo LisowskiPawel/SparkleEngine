@@ -7,6 +7,5 @@
 class GpuMeshCache;
 class RayTracingScene;
 struct RenderFrame;
-struct SceneGraphResources;
 
-GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene);
+GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene);

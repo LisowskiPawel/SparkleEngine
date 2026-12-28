@@ -34,9 +34,11 @@ public:
 
 	LevelDesc CaptureLevelSave(const LevelDesc& document) const;
 	bool ApplyEdit(WorldEditPayload payload);
+
 	// A null frame lane evaluates animation on the calling thread. Returns false when an animation could not be evaluated.
 	bool Update(enki::TaskScheduler* frameLane, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds);
 	WorldReadView AcquireReadView(std::uint64_t generation) const;
+
 	// A scene reset hands the level's materials and joint ranges to the submission; it happens once per level.
 	void ExtractRenderFrame(RenderFrameSubmission& submission);
 
@@ -45,6 +47,7 @@ private:
 
 	WorldReadView::Storage& EditScene();
 	EntityId CreateEntity();
+
 	void AddCamera(const CameraDesc& camera);
 	void AddCameras(const LevelDesc& level, const SceneDesc& scene);
 	void AddLight(SceneLightDesc light);
@@ -69,6 +72,7 @@ private:
 	std::vector<Assets::AssetId> m_materialSources;
 	RenderMaterialTable m_materials;
 	AnimationPlayback m_animation;
+
 	// Mesh rows and their bindings share one dense order, and so do the meshes the renderer has yet to hear changed.
 	std::vector<MeshInstance> m_meshBindings;
 	std::vector<bool> m_meshChanged;

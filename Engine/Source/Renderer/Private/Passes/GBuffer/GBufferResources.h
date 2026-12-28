@@ -25,6 +25,7 @@ struct PreviousGBufferTextures final
 	FrameGraphTextureHandle Material = {};
 	FrameGraphTextureHandle Subsurface = {};
 	FrameGraphTextureHandle SceneDepth = {};
+
 	// False when no previous frame fits and the textures are stand-ins of undefined contents.
 	bool bValid = true;
 };
@@ -41,6 +42,7 @@ struct GBufferTextures final
 	FrameGraphTextureHandle Subsurface = {};
 	FrameGraphTextureHandle MotionVector = {};
 	FrameGraphTextureHandle DeviceZ = {};
+
 	// Linear view depth, derived from DeviceZ once the surfaces are written.
 	FrameGraphTextureHandle SceneDepth = {};
 	PreviousGBufferTextures Previous;

@@ -6,7 +6,7 @@
 #include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 
-struct GpuSceneFrameGraphBuffers;
+class FrameGraph;
 
 class GBufferVS final : public GlobalShader<GBufferVS>
 {
@@ -24,4 +24,4 @@ public:
 };
 
 // Everything but the first instance and the skin influences, which each draw sets.
-void BindGBufferVertexParameters(GBufferVS::Parameters& parameters, const RenderFrame& frame, const GpuSceneFrameGraphBuffers& scene);
+void BindGBufferVertexParameters(FrameGraph& graph, GBufferVS::Parameters& parameters, const RenderFrame& frame);

@@ -31,7 +31,9 @@ static FrameGraphTextureHandle RegisterPreviousTexture(FrameGraph& graph, const 
 		auto registerPreviousTexture = graph.RegisterExternalTexture(history, desc.Name);
 		return registerPreviousTexture;
 	}
+
 	bValid = false;
+
 	auto registerPreviousTexture = graph.CreateTexture(desc);
 	return registerPreviousTexture;
 }

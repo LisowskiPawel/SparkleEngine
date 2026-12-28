@@ -38,6 +38,7 @@ namespace GltfCoordinateConverter
 {
 	DirectX::XMMATRIX ComputeNodeLocalTransform(const cgltf_node& node) noexcept;
 	DirectX::XMMATRIX ComputeNodeWorldTransform(const cgltf_node& node) noexcept;
+
 	DirectX::XMMATRIX ConvertMatrix(DirectX::FXMMATRIX sourceRowMatrix) noexcept;
 	DirectX::XMFLOAT3 ConvertSpatialVector(const DirectX::XMFLOAT3& value) noexcept;
 	DirectX::XMFLOAT4 ConvertTangentFrame(const DirectX::XMFLOAT4& value) noexcept;
@@ -48,6 +49,7 @@ namespace GltfSkinImporter
 {
 	// Returns the index of the skeleton in the imported scene; a skin already imported is not imported again.
 	std::uint32_t ImportSkeleton(const cgltf_data& data, const cgltf_skin& skin, ImportedScene& importedScene);
+
 	VertexSkinInfluence ReadSkinInfluence(const cgltf_accessor* const (&joints)[2], const cgltf_accessor* const (&weights)[2], std::size_t vertexIndex);
 }
 

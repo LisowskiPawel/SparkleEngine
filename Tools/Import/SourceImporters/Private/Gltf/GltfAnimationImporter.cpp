@@ -39,6 +39,7 @@ static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size
 {
 	const auto components = GltfAccessorReader::ReadFloat4(output, index);
 	const auto source = GltfCoordinateConverter::ConvertRotationComponents(components);
+
 	const auto rotation = DirectX::XMLoadFloat4(&source);
 	const auto rotationLengthSquared = DirectX::XMVector4LengthSq(rotation);
 	const float lengthSquared = DirectX::XMVectorGetX(rotationLengthSquared);
@@ -48,6 +49,7 @@ static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size
 		const std::string message = std::format("keyframe {} has a non-unit rotation", index);
 		throw Diagnostics::Error(message);
 	}
+
 	return source;
 }
 
@@ -58,6 +60,7 @@ static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animatio
 	{
 		throw Diagnostics::Error("unsupported interpolation; export the required clip with LINEAR interpolation");
 	}
+
 	const bool bRotation = targetPath == ImportedAnimationTargetPath::Rotation;
 	const bool bCompatibleTypes = sampler.input->type == cgltf_type_scalar && sampler.output->type == (bRotation ? cgltf_type_vec4 : cgltf_type_vec3);
 	const bool bSupportedCount = sampler.input->count != 0 && sampler.input->count <= kMaxAnimationChannelSamples;
@@ -80,9 +83,11 @@ static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animatio
 			const std::string message = std::format("keyframe {} is not strictly time ordered", index);
 			throw Diagnostics::Error(message);
 		}
+
 		keyframe.Value = bRotation ? ReadRotationKey(*sampler.output, index) : ReadVectorKey(*sampler.output, index, targetPath);
 		previousTime = keyframe.TimeSeconds;
 	}
+
 	return keyframes;
 }
 
@@ -99,6 +104,7 @@ static std::pair<std::uint32_t, std::uint32_t> FindSkeletonJoint(std::span<const
 			return skeletonJoint;
 		}
 	}
+
 	std::pair<std::uint32_t, std::uint32_t> resolvedSkeletonJoint = {kInvalidSceneSkeletonIndex, 0};
 	return resolvedSkeletonJoint;
 }
@@ -110,6 +116,7 @@ static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel&
 	{
 		throw Diagnostics::Error("missing target node");
 	}
+
 	const auto nodeIndex = cgltf_node_index(&data, source.target_node);
 	const auto targetNodeIndex = static_cast<std::uint32_t>(nodeIndex);
 	const auto [skeletonIndex, jointIndex] = FindSkeletonJoint(importedScene.Skeletons, targetNodeIndex);
@@ -119,6 +126,7 @@ static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel&
 	{
 		throw Diagnostics::Error("target is not a joint of the animated skeleton");
 	}
+
 	clip.TargetSkeletonIndex = skeletonIndex;
 
 	const auto targetPath = ReadTargetPath(source.target_path);
@@ -149,6 +157,7 @@ ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const 
 		const std::string message = std::format("glTF source does not contain required animation '{}' at source index {}.", required.name, required.sourceIndex);
 		throw Diagnostics::Error(message);
 	}
+
 	const auto channels = std::span(animations[required.sourceIndex].channels, animations[required.sourceIndex].channels_count);
 	const bool bChannelsSizeDiffers = channels.size() != required.channelCount;
 	if (bChannelsSizeDiffers)
@@ -172,5 +181,6 @@ ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const 
 			throw Diagnostics::Error(message);
 		}
 	}
+
 	return clip;
 }

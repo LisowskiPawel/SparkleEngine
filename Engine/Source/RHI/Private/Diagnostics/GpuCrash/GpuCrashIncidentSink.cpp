@@ -68,6 +68,7 @@ void GpuCrashIncidentSink::Enqueue(std::string name, std::span<const std::byte> 
 		m_outstandingBytes -= bytes.size();
 		MarkIncomplete();
 	}
+
 	m_workChanged.notify_all();
 }
 
@@ -81,7 +82,9 @@ bool GpuCrashIncidentSink::Finish(std::int64_t nativeFailure, bool bSdkFinished,
 			m_result = CollectionResult{nativeFailure, bSdkFinished, bTimedOut};
 		}
 	}
+
 	m_workChanged.notify_all();
+
 	const bool bFinish = m_writer.wait_until(deadline) == std::future_status::ready;
 	return bFinish;
 }
@@ -99,6 +102,7 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 				const bool bMatches = !m_pending.empty() || bFinished;
 				return bMatches;
 			});
+
 		const bool bPendingEmpty = m_pending.empty();
 		if (bPendingEmpty)
 		{
@@ -128,5 +132,6 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 	{
 		RemoveUnusedSlot();
 	}
+
 	m_candidate.clear();
 }

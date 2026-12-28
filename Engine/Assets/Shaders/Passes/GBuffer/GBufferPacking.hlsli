@@ -25,10 +25,12 @@ namespace GBufferPacking
 
 		GBufferPixel pixel;
 		pixel.BaseColor = float4(material.BaseColor, material.Transmission);
+
 		const float3 unitNormal = SafeNormalize(normalWorld);
 		pixel.WorldNormal = float4(unitNormal, material.Roughness);
 		const float3 unitTangent = SafeNormalize(tangentWorld);
 		pixel.WorldTangent = float4(unitTangent, 1.0f);
+
 		pixel.Material = float4(material.Metallic, surface.AmbientOcclusion, material.DielectricF0, 0.0f);
 		pixel.Emissive = float4(surface.Emissive, 0.0f);
 		pixel.Subsurface = float4(material.SubsurfaceColor, material.SubsurfaceStrength);

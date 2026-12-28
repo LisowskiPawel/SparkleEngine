@@ -35,6 +35,7 @@ static std::uint32_t ResolveImportedPrimitive(const cgltf_primitive& primitive, 
 			return *existing;
 		}
 	}
+
 	const bool bInvalidPrimitive = primitive.type != cgltf_primitive_type_triangles || primitive.has_draco_mesh_compression;
 	if (bInvalidPrimitive)
 	{
@@ -54,8 +55,10 @@ static void ImportPrimitive(const cgltf_data& data, const cgltf_node& node, std:
 	const cgltf_primitive& primitive = node.mesh->primitives[primitiveIndex];
 	const auto sourceMeshIndex = cgltf_mesh_index(&data, node.mesh);
 	const auto meshIndex = static_cast<std::uint32_t>(sourceMeshIndex);
+
 	instance.MaterialAssetIndex = primitive.material ? static_cast<std::uint32_t>(cgltf_material_index(&data, primitive.material)) : kInvalidSceneMaterialIndex;
 	instance.MeshAssetIndex = ResolveImportedPrimitive(primitive, meshIndex, primitiveIndex, instance.MaterialAssetIndex, scene);
+
 	const bool bSkeletonRefIndexDiffers = instance.SkeletonRefIndex != kInvalidSceneSkeletonIndex;
 	if (bSkeletonRefIndexDiffers)
 	{
@@ -70,6 +73,7 @@ static void ImportNode(const cgltf_data& data, const cgltf_node& node, ImportedS
 	const auto nodeIndex = cgltf_node_index(&data, &node);
 	SceneInstanceDesc instance{.SourceNodeIndex = static_cast<std::uint32_t>(nodeIndex)};
 	auto nodeWorld = GltfCoordinateConverter::ComputeNodeWorldTransform(node);
+
 	const bool bHasSkin = static_cast<bool>(node.skin);
 	if (bHasSkin)
 	{
@@ -78,6 +82,7 @@ static void ImportNode(const cgltf_data& data, const cgltf_node& node, ImportedS
 	}
 
 	DirectX::XMStoreFloat4x4(&instance.WorldTransform, nodeWorld);
+
 	for (std::uint32_t primitiveIndex = 0; primitiveIndex < node.mesh->primitives_count; ++primitiveIndex)
 	{
 		try

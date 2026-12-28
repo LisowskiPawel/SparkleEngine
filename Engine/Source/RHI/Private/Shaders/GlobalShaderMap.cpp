@@ -32,6 +32,7 @@ std::string_view GlobalShaderMap::ResolveString(ShaderMapStringRef ref) const no
 	{
 		return {};
 	}
+
 	std::string_view string = {reinterpret_cast<const char*>(m_stringTable.data() + ref.OffsetInBytes), ref.SizeInBytes};
 	return string;
 }

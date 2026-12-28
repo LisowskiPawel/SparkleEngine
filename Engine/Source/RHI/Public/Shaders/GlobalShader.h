@@ -30,8 +30,10 @@ public:
 	GlobalShaderRegistry() = delete;
 
 	static void Register(ShaderRegistrationDesc desc);
+
 	// The first query freezes startup registrations in shader type ID order.
 	static std::span<const ShaderRegistrationDesc> GetRegistrations() noexcept;
+
 	// Throws when no shader type owns the ID.
 	static const ShaderRegistrationDesc& RequireById(ShaderTypeId shaderType);
 	static const ShaderRegistrationDesc* FindByType(const std::type_info& shaderType) noexcept;
@@ -49,6 +51,7 @@ public:
 		{
 			return TShader::kShaderName;
 		}
+
 		return defaultShaderName;
 	}
 
@@ -73,6 +76,7 @@ public:
 		{
 			return TShader::kShaderFeatures;
 		}
+
 		return ShaderFeatureFlags::None;
 	}
 
@@ -83,6 +87,7 @@ public:
 		{
 			return TShader::kRayTracingMetadata;
 		}
+
 		return {};
 	}
 };
@@ -100,6 +105,7 @@ public:
 			{
 				return &GlobalShader<TShader>::GetParameterStructDescriptor;
 			}
+
 			return nullptr;
 		}();
 

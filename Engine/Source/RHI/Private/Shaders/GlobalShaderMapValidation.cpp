@@ -100,6 +100,7 @@ void GlobalShaderMap::ValidateEntries(const CookedShaderLibrary& library) const
 		{
 			throw Diagnostics::Error("Global shader map entry references missing or incompatible shader code.");
 		}
+
 		const bool bRayTracingFieldsReserved = entry.ReservedRayTracingFields[0] == 0 && entry.ReservedRayTracingFields[1] == 0;
 		const bool bInvalidReservedFields = !bRayTracingFieldsReserved || entry.ReservedRayTracingSignature != 0;
 		const bool bInvalidMetadata = bInvalidReservedFields || entry.GetRayTracingMetadata().FindContractError(entry.Stage);
@@ -107,6 +108,7 @@ void GlobalShaderMap::ValidateEntries(const CookedShaderLibrary& library) const
 		{
 			throw Diagnostics::Error("Global shader map entry contains an invalid ray-tracing contract.");
 		}
+
 		ValidateEntryMetadata(entry);
 		previous = &entry;
 	}

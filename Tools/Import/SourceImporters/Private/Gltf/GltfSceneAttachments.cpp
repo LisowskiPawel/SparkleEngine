@@ -50,11 +50,13 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 			auto lightPayload = DirectionalLightDesc{.Direction = direction, .Illuminance = source.intensity};
 			return lightPayload;
 		}
+
 		case cgltf_light_type_point:
 		{
 			auto lightPayload = PointLightDesc{.Intensity = source.intensity, .AttenuationRange = source.range};
 			return lightPayload;
 		}
+
 		case cgltf_light_type_spot:
 		{
 			auto lightPayload = SpotLightDesc{
@@ -65,6 +67,7 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 				.OuterAngleRadians = source.spot_outer_cone_angle};
 			return lightPayload;
 		}
+
 		default:
 		{
 			const std::string message = std::format("glTF light {} has an unsupported kind.", nodeIndex);
@@ -99,15 +102,18 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 		{
 			continue;
 		}
+
 		const auto sourceNodeIndex = cgltf_node_index(&data, &node);
 		const auto nodeIndex = static_cast<std::uint32_t>(sourceNodeIndex);
 		const auto worldTransform = DirectX::XMMatrixRotationY(DirectX::XM_PI) * GltfCoordinateConverter::ComputeNodeWorldTransform(node);
+
 		const bool bHasCamera = static_cast<bool>(node.camera);
 		if (bHasCamera)
 		{
 			auto camera = ReadCamera(node, nodeIndex);
 			scene.AppendCamera(std::move(camera), worldTransform);
 		}
+
 		const bool bHasLight = static_cast<bool>(node.light);
 		if (bHasLight)
 		{

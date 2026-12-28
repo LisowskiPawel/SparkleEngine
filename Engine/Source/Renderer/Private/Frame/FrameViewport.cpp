@@ -17,6 +17,7 @@ RenderViewportExtent FrameViewport::ResolveOutputExtent(const RhiPresentationSer
 	{
 		return m_request.Extent;
 	}
+
 	const RhiViewport backBuffer = presentation.GetBackBufferViewport();
 	RenderViewportExtent outputExtent = {static_cast<std::uint32_t>(backBuffer.Width), static_cast<std::uint32_t>(backBuffer.Height)};
 	return outputExtent;
