@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVarControl.h"
+#include "Core/Public/Console/ConsoleVariableControl.h"
 
 #include <functional>
 #include <string>
@@ -11,17 +11,19 @@ class SettingsPanel final
 {
 public:
 	// The executor outlives the panel.
-	SettingsPanel(const CVarControlExecutor& variables, std::function<void()> requestRestart);
+	SettingsPanel(const ConsoleVariableControlExecutor& variables, std::function<void()> requestRestart);
 
 	void Open() noexcept { m_bIsOpen = true; }
 
-	void BuildUI(bool bDisableInteraction);
+	void Draw();
 
 private:
-	void Submit(CVarControlRequest edits);
-	void DrawControls(bool bDisableInteraction);
+	void Submit(ConsoleVariableControlRequest edits);
+	void DrawControls();
+	// Draws the rendering sections that match the search text and appends the user's edits.
+	void DrawRenderingSettings(ConsoleVariableControlRequest& edits) const;
 
-	const CVarControlExecutor& m_variables;
+	const ConsoleVariableControlExecutor& m_variables;
 	// The adapter preference the device was created with; another value applies after a restart.
 	const bool m_bSessionPreferHighPerformanceAdapter;
 	std::function<void()> m_restartHandler;

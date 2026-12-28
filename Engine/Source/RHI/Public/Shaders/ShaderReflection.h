@@ -1,15 +1,11 @@
+// What the cooker learned about a compiled shader and the runtime needs to bind it.
+
 #pragma once
 
 #include <cstdint>
 #include <type_traits>
 
-// ShaderReflection — backend-neutral reflection metadata extracted from a
-// compiled shader binary by the offline cooker and serialized into the shader
-// map. Runtime modules consume it to build binding layouts and verify C++
-// parameter declarations against the compiled shader ABI.
-//
-// The POD records are serialized directly. String references point into the
-// map string table.
+// These records are written to the shader map byte for byte, and their strings are offsets into its string table.
 
 constexpr std::uint32_t kReservedReflectionBufferIndex = 0xFFFFFFFFu;
 

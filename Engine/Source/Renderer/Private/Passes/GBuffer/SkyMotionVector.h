@@ -1,10 +1,9 @@
+// Gives sky pixels the motion the camera's rotation causes, so temporal passes can reproject them.
+
 #pragma once
 
+class FrameGraph;
+struct GBufferTextures;
 struct RenderFrame;
 
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-
-class FrameGraph;
-struct RenderFrameGraphResources;
-
-void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddSkyMotionVectorPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer);

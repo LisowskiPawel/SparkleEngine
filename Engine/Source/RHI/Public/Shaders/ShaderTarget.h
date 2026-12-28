@@ -1,3 +1,5 @@
+// Names the shader binaries that the cooker can produce and the APIs can consume.
+
 #pragma once
 
 #include <cstdint>

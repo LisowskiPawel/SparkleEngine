@@ -1,9 +1,11 @@
+// Draws the sky where the camera sees no geometry.
+
 #pragma once
 
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
 struct RenderFrame;
-struct RenderFrameGraphResources;
+struct SceneGraphResources;
 
-void AddSkyPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddSkyPass(FrameGraph& graph, const RenderFrame& frame, const SceneGraphResources& scene, FrameGraphTextureHandle sceneDepth, FrameGraphTextureHandle sceneColor);

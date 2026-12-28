@@ -2,11 +2,12 @@
 
 #pragma once
 
-#include "Core/Public/Files/StagedFileSet.h"
+#include "ToolSupport/Public/StagedFileSet.h"
 
 #include <cstddef>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -28,7 +29,7 @@ public:
 		const ShaderSourceSnapshot& snapshot,
 		const std::filesystem::path& mapPath,
 		const std::filesystem::path& libraryPath,
-		Files::StagedFileSet& stagedFiles);
+		SparkleTools::StagedFileSet& stagedFiles);
 
 private:
 	std::string WriteJob(const ShaderCompileJob& job, const ShaderCompileResult& result);
@@ -38,3 +39,7 @@ private:
 	std::filesystem::path m_directory;
 	std::map<std::string, std::string> m_fileHashes;
 };
+
+// Ties exported shader sources to the source revision the diagnostic compiler was built from.
+// Returns the product identity to export, or nothing for a build without GPU crash debugging.
+std::optional<std::string> ReadShaderSourceReceipt(std::string_view executableHash, const std::map<std::string, std::string, std::less<>>& capturedSources);

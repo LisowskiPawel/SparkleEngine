@@ -1,6 +1,8 @@
+// Gives sky pixels the motion vector of a sky that is infinitely distant and can turn.
+
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 #include "/Engine/Passes/GBuffer/MotionVector.hlsli"
-#include "/Engine/Passes/GBuffer/SceneDepthUtils.hlsli"
+#include "/Engine/Passes/GBuffer/SceneDepthEncoding.hlsli"
 
 Texture2D<float> GBufferDeviceZ;
 RWTexture2D<float2> GBufferMotionVector;
@@ -9,14 +11,17 @@ RWTexture2D<float2> GBufferMotionVector;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!SceneDepthUtils::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord]))
+	if (!SceneDepthEncoding::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord]))
 	{
 		return;
 	}
 
-	// The sky is infinitely distant, so only camera rotation moves it.
-	const float3 directionWorld = ComputeSkyViewDirectionWorld(pixelCoord);
-	const float4 previousDirectionView = mul(float4(directionWorld, 0.0f), PreviousWorldToViewMatrix);
-	const float4 previousClipPosition = mul(previousDirectionView, PreviousViewToClipMatrix);
+	// The sky is infinitely distant, so it moves only when the camera or the sky itself turns.
+	const float3 offsetWorld = mul(PixelToViewPosition(pixelCoord, FarZ, CurrentJitterNdc), (float3x3) InvViewMTX);
+	// SkyTurnRadians is the angle about the up axis since the previous frame, from +X toward +Z.
+	const float2 turn = float2(cos(SkyTurnRadians), sin(SkyTurnRadians));
+	const float3 previousOffsetWorld = float3(dot(offsetWorld.xz, turn), offsetWorld.y, dot(offsetWorld.zx, float2(turn.x, -turn.y)));
+	const float3 previousPositionView = mul(previousOffsetWorld, (float3x3) PreviousWorldToViewMatrix);
+	const float4 previousClipPosition = mul(float4(previousPositionView, 1.0f), PreviousViewToClipMatrix);
 	GBufferMotionVector[pixelCoord] = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
 }

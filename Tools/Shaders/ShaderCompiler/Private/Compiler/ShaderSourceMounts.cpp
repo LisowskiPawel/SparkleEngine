@@ -22,8 +22,7 @@ namespace ShaderSourceMounts
 	{
 		static const Mount mounts[] = {
 			{"/Engine/", Paths::Normalize(Filesystem::GetEnginePath() / "Assets/Shaders")},
-			{"/Project/", Paths::Normalize(Filesystem::GetProjectPath() / "Assets/Shaders")}
-		};
+			{"/Project/", Paths::Normalize(Filesystem::GetProjectPath() / "Assets/Shaders")}};
 		const auto mount = std::ranges::find_if(mounts, [virtualPath](const Mount& candidate) { return virtualPath.starts_with(candidate.VirtualRoot); });
 		if (mount == std::end(mounts))
 		{

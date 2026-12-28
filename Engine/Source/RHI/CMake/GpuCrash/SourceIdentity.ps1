@@ -1,3 +1,4 @@
+# Identifies the source state a build came from, including uncommitted files.
 . (Join-Path $PSScriptRoot 'ArtifactIdentity.ps1')
 
 function Get-SourceCandidate

@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterDesc.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 
 #include <vector>
@@ -10,8 +10,8 @@
 struct ShaderContract final
 {
 	const ShaderRegistrationDesc& Registration;
-	const ShaderParameterStructDesc* parameterStruct = nullptr;
-	ShaderParameterLayout parameterLayout;
+	const ShaderParameterStructDesc* ParameterStruct = nullptr;
+	std::vector<ShaderParameterDesc> Parameters;
 
 	ShaderTypeId GetTypeId() const noexcept { return Registration.TypeId; }
 };

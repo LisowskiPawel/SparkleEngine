@@ -3,9 +3,7 @@
 #include "Cooking/Artifacts/ShaderDebugArtifactWriter.h"
 
 #include "Compiler/ShaderSourceSnapshot.h"
-#include "Compiler/Dxc/DxcArguments.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
-#include "Cooking/Artifacts/ShaderSourceReceipt.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -67,8 +65,7 @@ std::string ShaderDebugArtifactWriter::WriteJob(const ShaderCompileJob& job, con
 		{"optimized", job.Settings.bEnableOptimizations},
 		{"debugInformation", bDxil ? "full-pdb" : "embedded-spirv"},
 		{"symbolName", result.SymbolName},
-		{"sources", result.Dependencies}
-	};
+		{"sources", result.Dependencies}};
 	Write(bundle / "disassembly.txt", result.Disassembly);
 	if (bDxil)
 	{
@@ -85,7 +82,7 @@ std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
 	const ShaderSourceSnapshot& snapshot,
 	const std::filesystem::path& mapPath,
 	const std::filesystem::path& libraryPath,
-	Files::StagedFileSet& stagedFiles)
+	SparkleTools::StagedFileSet& stagedFiles)
 {
 	const ShaderCompilerInputFile& executable = plan.toolchain.Files.front();
 	const std::map<std::string, std::string, std::less<>>& sources = snapshot.GetFiles();
@@ -116,9 +113,8 @@ std::filesystem::path ShaderDebugArtifactWriter::StageManifest(
 		{"shaderCompilerExecutableSha256", executable.Sha256},
 		{"compilerModules", modules},
 		{"jobs", jobs},
-		{"files", m_fileHashes}
-	};
-	const Files::StagedFile manifest = stagedFiles.StageFile(m_directory / "shader-export.json");
+		{"files", m_fileHashes}};
+	const SparkleTools::StagedFile manifest = stagedFiles.StageFile(m_directory / "shader-export.json");
 	const std::string text = document.dump();
 	Files::WriteFileBytes(manifest.StagedPath, std::as_bytes(std::span(text)));
 	return manifest.FinalPath;

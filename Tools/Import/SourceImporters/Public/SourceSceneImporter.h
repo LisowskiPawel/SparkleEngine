@@ -1,6 +1,8 @@
+// Imports a source scene file in the format its publisher ships.
+
 #pragma once
 
-#include "SourceImporters/Public/Types/ImportedScene.h"
+#include "SourceImporters/Public/ImportedScene.h"
 #include "Assets/Public/Scene/Animation/RequiredSourceAnimation.h"
 
 #include <filesystem>

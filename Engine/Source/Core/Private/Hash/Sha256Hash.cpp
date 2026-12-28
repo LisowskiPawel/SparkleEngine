@@ -33,7 +33,7 @@ namespace Hash
 		{
 			throw Diagnostics::Error("Failed to compute a SHA-256 hash.");
 		}
-		
+
 		return fmt::format("{:02x}", fmt::join(digest, ""));
 	}
 }

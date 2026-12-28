@@ -1,3 +1,5 @@
+// Names the programmable stages of the GPU pipeline.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -36,9 +38,7 @@ enum class ShaderStageMask : std::uint16_t
 	AnyHit = 1 << 9,
 	Intersection = 1 << 10,
 	Callable = 1 << 11,
-	AllGraphics = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4),
 	AllRayTracing = (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11),
-	All = (1 << 12) - 1,
 };
 
 SPARKLE_RHI_API ShaderStageMask operator|(ShaderStageMask lhs, ShaderStageMask rhs) noexcept;

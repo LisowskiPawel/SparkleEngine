@@ -8,6 +8,7 @@
 
 class Window;
 struct SDL_Window;
+struct WindowNativeState;
 union SDL_Event;
 
 // The SDL payload is borrowed during synchronous delivery.
@@ -21,7 +22,7 @@ struct SdlWindowEvent final
 	SdlWindowEvent& operator=(const SdlWindowEvent&) = delete;
 
 private:
-	friend class Window;
+	friend struct WindowNativeState;
 
 	SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoch) noexcept;
 	const std::uint64_t& m_currentEpoch;
@@ -29,5 +30,4 @@ private:
 };
 
 SPARKLE_PLATFORM_API SDL_Window* GetSdlWindow(const Window& window) noexcept;
-SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window& window) noexcept;
-SPARKLE_PLATFORM_API bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept;
+SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&)>& GetSdlWindowEvents(Window& window) noexcept;

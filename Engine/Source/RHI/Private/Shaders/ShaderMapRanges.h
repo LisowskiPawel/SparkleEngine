@@ -1,3 +1,5 @@
+// Checks that references inside a cooked shader file stay within it.
+
 #pragma once
 
 #include "RHI/Public/Shaders/GlobalShaderMapFormat.h"

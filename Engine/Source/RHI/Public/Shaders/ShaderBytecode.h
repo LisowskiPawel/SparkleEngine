@@ -1,4 +1,8 @@
+// Refers to compiled shader code that something else owns.
+
 #pragma once
+
+#include <cstddef>
 
 // Non-owning view of cooked shader bytes. The owning library must outlive the view.
 struct ShaderBytecode

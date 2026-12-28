@@ -7,6 +7,8 @@
 
 #include <ozz/animation/runtime/skeleton.h>
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
 struct SkeletonResource final
@@ -15,3 +17,5 @@ struct SkeletonResource final
 	std::vector<Assets::SkeletonJoint> joints;
 	ozz::animation::Skeleton evaluation;
 };
+
+SkeletonResource LoadSkeleton(std::span<const std::uint8_t> bytes, Assets::AssetId assetId);

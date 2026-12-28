@@ -1,11 +1,12 @@
+// Describes the C++ parameter struct of a shader, so its members can be found by name.
+
 #include "RHI/Public/Shaders/Parameters/ShaderParameterStruct.h"
 
 #include "Core/Public/Hash/FnvHash.h"
 
-ShaderParameterStructDesc ShaderParameterStructDesc::Build(
-	std::string_view name,
-	std::span<const ShaderParameterStructFieldDesc> fields,
-	std::span<const ShaderParameterValueDesc> values)
+#include <utility>
+
+ShaderParameterStructDesc ShaderParameterStructDesc::Build(std::string_view name, std::span<const ShaderParameterStructFieldDesc> fields, std::span<const ShaderParameterValueDesc> values)
 {
 	ShaderParameterStructDesc descriptor;
 	descriptor.Name.assign(name);
@@ -32,18 +33,31 @@ ShaderParameterStructDesc ShaderParameterStructDesc::Build(
 
 		descriptor.Fields.push_back(
 			ShaderParameterStructFieldDesc{
-				.Parameter = {
-					.Name = descriptor.AutoParametersName,
-					.Kind = ShaderParameterSemanticKind::UniformData,
-					.ResourceDomain = ShaderParameterResourceDomain::Uniform,
-					.Visibility = ShaderStageVisibility::None,
-					.ValueSizeInBytes = (size + 15u) & ~15u,
-					.ValueLayoutHash = Hash::FinalizeFnv1a64(layoutHash)
-				},
+				.Parameter =
+					{.Name = descriptor.AutoParametersName,
+						.Kind = ShaderParameterSemanticKind::UniformData,
+						.ValueSizeInBytes = (size + 15u) & ~15u,
+						.ValueLayoutHash = Hash::FinalizeFnv1a64(layoutHash)},
 				.Kind = CookedShaderResourceKind::ConstantBuffer,
 				.Dimension = CookedShaderResourceDimension::Buffer,
-				.ValueAlignmentInBytes = 16u
-			});
+				.ValueAlignmentInBytes = 16u});
 	}
 	return descriptor;
+}
+
+bool ShaderParameterMembers::Add(ShaderParameterStructFieldDesc field)
+{
+	m_fields.push_back(std::move(field));
+	return true;
+}
+
+bool ShaderParameterMembers::AddValue(ShaderParameterValueDesc value)
+{
+	m_values.push_back(std::move(value));
+	return true;
+}
+
+ShaderParameterStructDesc ShaderParameterMembers::Describe(std::string_view name) const
+{
+	return ShaderParameterStructDesc::Build(name, m_fields, m_values);
 }

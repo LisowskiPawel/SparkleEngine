@@ -1,3 +1,5 @@
+// Deforms a vertex by the joints of its skinned mesh instance.
+
 #pragma once
 
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
@@ -9,6 +11,8 @@ struct SkinnedVertexAttributes
 	float3 Tangent;
 };
 
+// Normals transform by the cofactor matrix, which stays valid under non-uniform scale and needs no inverse
+// (Lengyel 2016, "Foundations of Game Engine Development", volume 1, section 3.5).
 float3 TransformSkinnedNormal(const float3 normal, const float4x4 skinningMatrix)
 {
 	const float3x3 linearTransform = (float3x3) skinningMatrix;

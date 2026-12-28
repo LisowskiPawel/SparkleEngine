@@ -1,3 +1,5 @@
+// Checks that references inside a cooked shader file stay within it.
+
 #include "Shaders/ShaderMapRanges.h"
 
 namespace ShaderMapRanges

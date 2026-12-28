@@ -6,5 +6,4 @@
 
 inline constexpr RhiSamplerDesc kLinearSkySampler{
 	.MipFilter = RhiSamplerMipFilter::None,
-	.Address = {.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}
-};
+	.Address = {.U = RhiSamplerAddressMode::Wrap, .V = RhiSamplerAddressMode::Clamp, .W = RhiSamplerAddressMode::Clamp}};

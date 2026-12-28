@@ -47,5 +47,11 @@ struct ShaderCompileResult final
 
 std::string DescribeShaderCompileJob(const ShaderCompileJob& job);
 
+// Everything the compiler receives besides the source. The compile identity hashes these arguments.
+std::vector<std::string> BuildDxcArguments(const ShaderCompileJob& job);
+
+// Independent jobs may run on separate threads.
+ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnapshot& sources);
+
 // Identifies everything that shaped one compile: its arguments, bindings and every source file it reached.
 std::uint64_t HashShaderInputs(const ShaderCompileJob& job, const ShaderCompileResult& result, ShaderSourceSnapshot& sources, std::uint64_t compilerVersion);

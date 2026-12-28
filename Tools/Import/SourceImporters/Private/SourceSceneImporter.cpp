@@ -1,3 +1,5 @@
+// Imports a source scene file in the format its publisher ships.
+
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -7,6 +9,18 @@
 #include "Gltf/GltfImporter.h"
 
 #include <format>
+
+static bool HasSupportedContent(const ImportedScene& scene) noexcept
+{
+	if (scene.meshPrimitives.empty() != scene.meshInstances.empty())
+	{
+		return false;
+	}
+
+	const bool bGeometryOrCamera = !scene.meshPrimitives.empty() || !scene.cameras.empty();
+	const bool bLightOrAnimation = !scene.lights.empty() || scene.animation.has_value();
+	return bGeometryOrCamera || bLightOrAnimation;
+}
 
 ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
 {
@@ -24,7 +38,7 @@ ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std
 	}
 
 	auto scene = bGltf ? ImportGltfScene(filePath, requiredAnimation) : ImportFbxScene(filePath);
-	if (!scene.HasSupportedContent())
+	if (!HasSupportedContent(scene))
 	{
 		throw Diagnostics::Error(std::format("Source '{}' produced incomplete mesh content or no supported scene content.", filePath.string()));
 	}

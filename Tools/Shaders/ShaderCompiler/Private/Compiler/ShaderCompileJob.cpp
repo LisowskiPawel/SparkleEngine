@@ -2,7 +2,6 @@
 
 #include "Compiler/ShaderCompileJob.h"
 
-#include "Compiler/Dxc/DxcArguments.h"
 #include "Compiler/ShaderSourceSnapshot.h"
 #include "Core/Public/Hash/FnvHash.h"
 

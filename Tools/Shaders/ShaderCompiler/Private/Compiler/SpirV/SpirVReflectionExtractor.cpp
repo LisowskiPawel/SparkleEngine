@@ -1,10 +1,10 @@
 // Makes SPIR-V shaders agree on descriptor bindings across the catalog and translates their reflection for the cook.
 
-#include "Compiler/SpirV/SpirVReflectionExtractor.h"
 #include "Compiler/ShaderCompileJob.h"
-#include <spirv_reflect.h>
 
 #include "Core/Public/Diagnostics/Error.h"
+
+#include <spirv_reflect.h>
 
 #include <algorithm>
 #include <cstring>
@@ -95,14 +95,12 @@ static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBindin
 	for (const SpvReflectDescriptorBinding* descriptor : bindings)
 	{
 		reflection.Bindings.push_back(
-			{
-				.Name = descriptor->name,
+			{.Name = descriptor->name,
 				.Kind = MapDescriptorType(descriptor->descriptor_type, descriptor->image.dim, descriptor->decoration_flags),
 				.Dimension = MapDescriptorDimension(*descriptor),
 				.Set = descriptor->set,
 				.Slot = descriptor->binding,
-				.ArrayCount = std::max(descriptor->count, 1u)
-			});
+				.ArrayCount = std::max(descriptor->count, 1u)});
 		if (reflection.Bindings.back().Kind == CookedShaderResourceKind::ConstantBuffer)
 		{
 			ShaderReflectionConstantBuffer& buffer = reflection.ConstantBuffers.emplace_back(descriptor->name);

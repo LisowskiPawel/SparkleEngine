@@ -1,6 +1,6 @@
 // Remembers which source files each shader reached, so a later cook can select shaders by changed file.
 
-#include "Cooking/Planning/ShaderDependencies.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
 
 #include "Core/Public/Files/DirectoryReadLock.h"
 #include "Core/Public/Diagnostics/Error.h"

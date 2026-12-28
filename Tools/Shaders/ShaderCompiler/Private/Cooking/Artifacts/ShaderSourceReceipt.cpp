@@ -1,6 +1,6 @@
 // Ties exported shader sources to the source revision the diagnostic compiler was built from.
 
-#include "Cooking/Artifacts/ShaderSourceReceipt.h"
+#include "Cooking/Artifacts/ShaderDebugArtifactWriter.h"
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Compiler/ShaderSourceMounts.h"

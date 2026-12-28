@@ -5,6 +5,7 @@
 #include "Compiler/ShaderSourceMounts.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
+#include "Renderer/Public/Shaders/RendererShaderTypes.h"
 
 #include <format>
 
@@ -36,7 +37,7 @@ ShaderContractCatalog BuildShaderContractCatalog()
 {
 	ShaderContractCatalog catalog;
 	const ShaderRegistrationDesc* previous = nullptr;
-	for (const ShaderRegistrationDesc& registration : GlobalShaderRegistry::GetRegistrations())
+	for (const ShaderRegistrationDesc& registration : GetRendererShaderTypes())
 	{
 		if (const char* error = FindContractError(registration, previous))
 		{
@@ -46,8 +47,8 @@ ShaderContractCatalog BuildShaderContractCatalog()
 		ShaderContract& shader = catalog.emplace_back(registration);
 		if (registration.GetParameterStructDescriptor)
 		{
-			shader.parameterStruct = &registration.GetParameterStructDescriptor();
-			shader.parameterLayout = BuildShaderParameterLayout(registration);
+			shader.ParameterStruct = &registration.GetParameterStructDescriptor();
+			shader.Parameters = BuildShaderParameterLayout(registration);
 		}
 		previous = &registration;
 	}

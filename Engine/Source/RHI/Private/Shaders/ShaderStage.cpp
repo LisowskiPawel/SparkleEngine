@@ -1,3 +1,5 @@
+// Names the programmable stages of the GPU pipeline.
+
 #include "PCH.h"
 
 #include "RHI/Public/Shaders/ShaderStage.h"
