@@ -49,10 +49,8 @@ Projects/Showcase/Assets/Meshes/Sponza/Sponza.bin export-ignore
 Projects/Showcase/Assets/Textures/Sponza export-ignore
 Projects/Showcase/Launcher/Thumbnails/Sponza.jpg export-ignore
 Projects/Showcase/Launcher/Thumbnails/ModernSponza* export-ignore
+Projects/Showcase/Launcher/Thumbnails/SunTemple.jpg export-ignore
 
 # Excluded development content with unqualified public-source receipts.
-Projects/Showcase/Assets/Meshes/DamagedHelmet export-ignore
-Projects/Showcase/Assets/Textures/DamagedHelmet export-ignore
 Projects/Showcase/Launcher/Thumbnails/BistroExterior.jpg export-ignore
 Projects/Showcase/Launcher/Thumbnails/BistroInteriorWine.jpg export-ignore
-Projects/Showcase/Launcher/Thumbnails/DamagedHelmet.jpg export-ignore

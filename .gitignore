@@ -17,6 +17,17 @@
 /Projects/Showcase/Assets/Meshes/ModernSponza/
 /Projects/Showcase/Assets/Meshes/LPSHead/Publisher/
 /Projects/Showcase/Assets/Meshes/CornellBox/Publisher/
+/Projects/Showcase/Assets/Meshes/BrutalistHall/Publisher/
+/Projects/Showcase/Assets/Meshes/SunTemple/
+/Projects/Showcase/Assets/Meshes/AbandonedWarehouse/Publisher/
+/Projects/Showcase/Assets/Meshes/Kitchen/Publisher/
+/Projects/Showcase/Assets/Meshes/LivingRoom/Publisher/
+/Projects/Showcase/Assets/Meshes/ZeroDay/
+/Projects/Showcase/Assets/Meshes/Campfire/Publisher/
+/Projects/Showcase/Assets/Meshes/StainedGlassLamp/Publisher/
+/Projects/Showcase/Assets/Meshes/GlassVaseFlowers/Publisher/
+/Projects/Showcase/Assets/Meshes/CommercialRefrigerator/Publisher/
+/Projects/Showcase/Assets/Meshes/DiffuseTransmissionPlant/Publisher/
 
 # Keep shader debug include files tracked.
 !Engine/Assets/Shaders/Debug/

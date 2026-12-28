@@ -10,7 +10,7 @@ Standard: c++20
 ColumnLimit: 200
 IndentWidth: 4
 TabWidth: 4
-UseTab: ForIndentation
+UseTab: AlignWithSpaces
 ContinuationIndentWidth: 4
 AccessModifierOffset: -4
 EmptyLineBeforeAccessModifier: LogicalBlock
@@ -108,6 +108,8 @@ SeparateDefinitionBlocks: Always
 
 # Keep the formatter non-semantic and deterministic.
 SkipMacroDefinitionBody: false
+MacroBlockBegin: "^BEGIN_(DERIVED_)?SHADER_PARAMETER_STRUCT$"
+MacroBlockEnd: "^END_SHADER_PARAMETER_STRUCT$"
 RemoveParentheses: Leave
 LineEnding: LF
 InsertNewlineAtEOF: true

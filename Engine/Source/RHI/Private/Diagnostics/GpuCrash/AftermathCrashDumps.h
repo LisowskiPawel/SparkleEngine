@@ -1,3 +1,5 @@
+// Loads the NVIDIA Aftermath runtime and turns its GPU crash dumps on and off.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiBackendApi.h"

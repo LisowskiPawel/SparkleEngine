@@ -1,3 +1,5 @@
+// Loads the NVIDIA Aftermath runtime and turns its GPU crash dumps on and off.
+
 #include "PCH.h"
 
 #include "Diagnostics/GpuCrash/AftermathCrashDumps.h"
@@ -81,14 +83,14 @@ void AftermathCrashDumps::Enable(RhiBackendApi api, const AftermathCrashCallback
 
 	const auto enable = reinterpret_cast<PFN_GFSDK_Aftermath_EnableGpuCrashDumps>(RequireExport("GFSDK_Aftermath_EnableGpuCrashDumps"));
 	const auto result = enable(
-	    GFSDK_Aftermath_Version_API,
-	    watched,
-	    GFSDK_Aftermath_GpuCrashDumpFeatureFlags_DeferDebugInfoCallbacks,
-	    callbacks.Dump,
-	    callbacks.ShaderDebug,
-	    callbacks.Describe,
-	    callbacks.ResolveMarker,
-	    callbacks.User);
+		GFSDK_Aftermath_Version_API,
+		watched,
+		GFSDK_Aftermath_GpuCrashDumpFeatureFlags_DeferDebugInfoCallbacks,
+		callbacks.Dump,
+		callbacks.ShaderDebug,
+		callbacks.Describe,
+		callbacks.ResolveMarker,
+		callbacks.User);
 
 	if (result != GFSDK_Aftermath_Result_Success)
 	{

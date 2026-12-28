@@ -1,15 +1,47 @@
+// The analytic light kinds: how each one's shape, falloff and photometric intensity become a light sample.
+
 #pragma once
 
-#include "/Engine/Resources/LightGpuData.hlsli"
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/Common/Sampling.hlsli"
 #include "/Engine/Lighting/LightSampling.hlsli"
-#include "/Engine/Lighting/PunctualLights.hlsli"
+#include "/Engine/Resources/LightGpuData.hlsli"
 
-namespace AreaLights
+namespace AnalyticLights
 {
 	static const float MinimumEmitterRadius = 1.0e-4f;
 
+	// Smooth window that ends a light at its range (Karis 2013, "Real Shading in Unreal Engine 4", lighting model:
+	// saturate(1 - (d / r)^4)^2). KHR_lights_punctual recommends the same window without the square.
+	float ComputeRangeAttenuation(float distanceToLight, float range)
+	{
+		if (range <= 0.0f)
+		{
+			return 1.0f;
+		}
+
+		const float normalizedDistance = distanceToLight / range;
+		const float normalizedDistance2 = normalizedDistance * normalizedDistance;
+		const float smoothRange = saturate(1.0f - normalizedDistance2 * normalizedDistance2);
+		return smoothRange * smoothRange;
+	}
+
+	// Inverse-square falloff of a light without extent, limited where the surface touches the light.
+	float ComputePunctualAttenuation(float distanceToLight, float range)
+	{
+		return ComputeRangeAttenuation(distanceToLight, range) / max(distanceToLight * distanceToLight, 1.0e-4f);
+	}
+
+	// KHR_lights_punctual, "Inner and Outer Cone Angles".
+	float ComputeSpotAngularAttenuation(float3 lightToSurface, float3 spotDirection, float innerAngleCosine, float outerAngleCosine)
+	{
+		const float coneCosine = dot(normalize(lightToSurface), spotDirection);
+		const float angularTransition = max(innerAngleCosine - outerAngleCosine, 0.0001f);
+		const float angularAttenuation = saturate((coneCosine - outerAngleCosine) / angularTransition);
+		return angularAttenuation * angularAttenuation;
+	}
+
+	// The light's disk has constant radiance E / (pi sin^2), which integrates to illuminance E on a facing surface.
 	LightSampling::DirectLightSample SampleDirectionalLight(uint lightIndex, float2 sample)
 	{
 		const DirectionalLightGpuData light = DirectionalLights[lightIndex];
@@ -24,9 +56,9 @@ namespace AreaLights
 		}
 
 		const float3 sampledDirectionWorld = CommonSampling::SampleConeDirection(centerDirectionWorld, cosHalfAngle, sample);
-		const float3 incidentRadiance = illuminance / projectedSolidAngle;
-		LightSampling::DirectLightSample result = LightSampling::PunctualDirectLightSample(sampledDirectionWorld, incidentRadiance, FLT_MAX, true, light.CastShadow);
-		result.PdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
+		const float3 radiance = illuminance / projectedSolidAngle;
+		const float pdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
+		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledDirectionWorld, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u, 0.0f};
 		return result;
 	}
 
@@ -34,38 +66,40 @@ namespace AreaLights
 	{
 		const PointLightGpuData light = PointLights[lightIndex];
 		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity);
-
-		if (light.Radius <= MinimumEmitterRadius)
-		{
-			const float distanceToLight = distance(light.Position, positionWorld);
-			const float attenuation = PunctualLights::ComputePunctualAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
-			return LightSampling::PunctualDirectLightSample(light.Position - positionWorld, intensity * attenuation, distanceToLight, false, light.CastShadow);
-		}
-
-		// Sampling the cone the sphere subtends keeps every sample on the visible cap, where radiance is constant.
 		const float3 surfaceToCenter = light.Position - positionWorld;
 		const float centerDistance2 = dot(surfaceToCenter, surfaceToCenter);
 		const float radius2 = light.Radius * light.Radius;
+
+		if (light.Radius <= MinimumEmitterRadius)
+		{
+			const float distanceToLight = sqrt(centerDistance2);
+			const float attenuation = ComputePunctualAttenuation(distanceToLight, light.Range);
+			return LightSampling::PunctualDirectLightSample(surfaceToCenter, intensity * attenuation, distanceToLight, false, light.CastShadow);
+		}
 		if (centerDistance2 <= radius2)
 		{
 			return (LightSampling::DirectLightSample) 0;
 		}
 
+		// Sampling the cone the sphere subtends keeps every sample on the visible cap (PBRT-v4 6.2.4). A sphere of
+		// luminous intensity I has radiance I / (pi r^2).
 		const float sinHalfAngle2 = radius2 / centerDistance2;
 		const float cosHalfAngle = sqrt(1.0f - sinHalfAngle2);
 		const float3 directionWorld = CommonSampling::SampleConeDirection(surfaceToCenter, cosHalfAngle, sample);
 		const float axisDistance = dot(directionWorld, surfaceToCenter);
 		const float chordHalfLength = sqrt(max(radius2 - (centerDistance2 - axisDistance * axisDistance), 0.0f));
 		const float distanceToLight = axisDistance - chordHalfLength;
-		const float attenuation = PunctualLights::ComputeAreaAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+		// The solid angle the samples cover already carries the inverse square.
+		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
 		const float3 emittedRadiance = intensity * attenuation / (PI * radius2);
 		// sin^2 / (1 + cos) is 1 - cos without the cancellation a distant sphere causes.
 		const float solidAngle = TWO_PI * sinHalfAngle2 / (1.0f + cosHalfAngle);
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
+		const LightSampling::DirectLightSample result = {bEmitting, directionWorld, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u, 0.0f};
 		return result;
 	}
 
+	// A spot with a radius is a one-sided disk of radiance I / area, so it also falls off with the emitter cosine.
 	LightSampling::DirectLightSample SampleSpotLight(float3 positionWorld, uint lightIndex, float2 sample)
 	{
 		const SpotLightGpuData light = SpotLights[lightIndex];
@@ -74,17 +108,17 @@ namespace AreaLights
 		const float3 samplePositionWorld = bPunctual ? light.Position : CommonSampling::SampleDiskPoint(light.Position, lightDirectionWorld, light.Radius, sample);
 		const float3 lightToSurface = positionWorld - samplePositionWorld;
 		const float distanceToLight = length(lightToSurface);
-		const float angularAttenuation = PunctualLights::ComputeSpotAngularAttenuation(lightToSurface, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
+		const float angularAttenuation = ComputeSpotAngularAttenuation(lightToSurface, lightDirectionWorld, light.InnerAngleCosine, light.OuterAngleCosine);
 		const float3 intensity = LightSampling::PhotometricRgbToRadiometric(light.Color, light.LuminousIntensity) * angularAttenuation;
 
 		if (bPunctual)
 		{
-			const float attenuation = PunctualLights::ComputePunctualAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+			const float attenuation = ComputePunctualAttenuation(distanceToLight, light.Range);
 			return LightSampling::PunctualDirectLightSample(-lightToSurface, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
 		const float diskArea = PI * light.Radius * light.Radius;
-		const float attenuation = PunctualLights::ComputeAreaAttenuation(distanceToLight, light.Range, light.DistanceAttenuationCoefficients);
+		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
 		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, lightDirectionWorld, intensity * attenuation / diskArea, rcp(diskArea), light.CastShadow);
 	}
 
