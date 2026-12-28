@@ -16,7 +16,6 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureColorProcessingPolicy,
 	{
 		{TextureColorProcessingPolicy::Linear, "linear"},
-		{TextureColorProcessingPolicy::LinearWithoutSun, "linear-without-sun"},
 		{TextureColorProcessingPolicy::SrgbLinearize, "srgb-linearize"},
 	})
 NLOHMANN_JSON_SERIALIZE_ENUM(

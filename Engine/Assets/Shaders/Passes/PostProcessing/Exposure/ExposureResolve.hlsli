@@ -13,16 +13,20 @@ float ClampExposure(float exposure)
 // Scales the log-average scene luminance to the target key (Reinhard et al. 2002, equations 1 and 2).
 float ComputeTargetExposure(float averageLuminance)
 {
-	const float exposure = ExposureMode == Exposure::ExposureModeManual ? Exposure::FromEv100(ManualEv100) : ExposureTargetLuminance / averageLuminance;
-	return ClampExposure(exposure * exp2(ExposureCompensation));
+	const float compensation = exp2(ExposureCompensation);
+	if (ExposureMode == Exposure::ExposureModeManual)
+	{
+		return Exposure::FromEv100(ManualEv100) * compensation;
+	}
+	return ClampExposure(ExposureTargetLuminance / averageLuminance * compensation);
 }
 
 // Eye adaptation is exponential in EV so brightening and darkening are perceptually even.
 float AdaptExposure(float previousExposure, float targetExposure)
 {
 	const float adaptationSpeed = targetExposure > previousExposure ? ExposureAdaptationSpeedUp : ExposureAdaptationSpeedDown;
-	const float adaptation = saturate(1.0f - exp(-DeltaTimeSeconds * adaptationSpeed));
-	return exp2(lerp(log2(previousExposure), log2(max(targetExposure, 1.0e-20f)), adaptation));
+	const float adaptation = 1.0f - exp(-DeltaTimeSeconds * adaptationSpeed);
+	return exp2(lerp(log2(previousExposure), log2(targetExposure), adaptation));
 }
 
 float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)

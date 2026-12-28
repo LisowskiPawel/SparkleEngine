@@ -102,17 +102,6 @@ static std::span<XMFLOAT4> WorkingPixelRow(const Image& image, std::size_t row) 
 	return {reinterpret_cast<XMFLOAT4*>(image.pixels + row * image.rowPitch), image.width};
 }
 
-// Above the clouds and the glow around the sun. Half or twice this limit changes the light of the engine's day skies by at
-// most three percent (measured in Docs/Implementation/TimeOfDay.md), so its exact height hardly matters.
-static constexpr float kMaximumSkyValue = 30.0f;
-
-static XMVECTOR RemoveSunDisc(XMVECTOR pixel)
-{
-	const float brightest = std::max({XMVectorGetX(pixel), XMVectorGetY(pixel), XMVectorGetZ(pixel)});
-	const auto limited = XMVectorScale(pixel, kMaximumSkyValue / std::max(brightest, kMaximumSkyValue));
-	return XMVectorSetW(limited, XMVectorGetW(pixel));
-}
-
 static void RequireFinitePixel(XMVECTOR pixel)
 {
 	if (XMVector4IsNaN(pixel) || XMVector4IsInfinite(pixel))
@@ -124,13 +113,11 @@ static void RequireFinitePixel(XMVECTOR pixel)
 static void ApplySourcePolicy(std::span<const Image> images, const TextureCookPolicy& policy, DXGI_FORMAT sourceFormat, bool bFloatValues, bool bNativeFloat)
 {
 	const bool bDecodeSrgb = !bFloatValues && policy.colorProcessingPolicy == TextureColorProcessingPolicy::SrgbLinearize;
-	const bool bRemoveSun = policy.colorProcessingPolicy == TextureColorProcessingPolicy::LinearWithoutSun;
 	const bool bExtractChannel = policy.channelMask != TextureChannelMask::Rgba;
 	const bool bSignedBc5 = sourceFormat == DXGI_FORMAT_BC5_SNORM;
 	const bool bBc5 = sourceFormat == DXGI_FORMAT_BC5_UNORM || bSignedBc5;
 	const bool bNormalBc5 = bBc5 && policy.textureGroup == TextureGroup::NormalMap;
-	const bool bTransformsColor = bDecodeSrgb || bRemoveSun;
-	const bool bTransformsPixels = bTransformsColor || bExtractChannel || bNormalBc5;
+	const bool bTransformsPixels = bDecodeSrgb || bExtractChannel || bNormalBc5;
 	if (!bTransformsPixels && !bNativeFloat)
 	{
 		return;
@@ -151,10 +138,6 @@ static void ApplySourcePolicy(std::span<const Image> images, const TextureCookPo
 				if (bDecodeSrgb)
 				{
 					pixel = XMColorSRGBToRGB(pixel);
-				}
-				if (bRemoveSun)
-				{
-					pixel = RemoveSunDisc(pixel);
 				}
 				if (bNormalBc5)
 				{
@@ -199,28 +182,18 @@ struct PixelProperties final
 	bool bFitsUnsignedHalf = true;
 };
 
-static PixelProperties PrepareOutputPixels(std::span<const Image> images, bool bNormalMap)
+static PixelProperties InspectPixels(std::span<const Image> images)
 {
-	const auto alphaMask = XMVectorSelectControl(0, 0, 0, 1);
 	PixelProperties properties;
 	for (const Image& image : images)
 	{
 		for (std::size_t row = 0; row < image.height; ++row)
 		{
-			for (XMFLOAT4& pixel : WorkingPixelRow(image, row))
+			for (const XMFLOAT4& pixel : WorkingPixelRow(image, row))
 			{
-				auto value = XMLoadFloat4(&pixel);
-				if (bNormalMap)
-				{
-					const auto scaled = XMVectorScale(value, 2.0f);
-					const auto normal = XMVector3Normalize(XMVectorSubtract(scaled, g_XMOne));
-					const auto encoded = XMVectorScale(XMVectorAdd(normal, g_XMOne), 0.5f);
-					value = XMVectorSelect(encoded, value, alphaMask);
-					XMStoreFloat4(&pixel, value);
-				}
-				RequireFinitePixel(value);
+				RequireFinitePixel(XMLoadFloat4(&pixel));
 				properties.bHasAlpha |= pixel.w != 1.0f;
-				properties.bIsGray &= std::fabs(pixel.x - pixel.y) <= 1e-4f && std::fabs(pixel.x - pixel.z) <= 1e-4f;
+				properties.bIsGray &= pixel.x == pixel.y && pixel.x == pixel.z;
 				properties.bFitsUnsignedHalf &= std::max({pixel.x, pixel.y, pixel.z}) <= 65504.0f;
 			}
 		}
@@ -345,7 +318,7 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 		pixels = GenerateMips(std::move(pixels), policy.textureGroup);
 	}
 
-	const auto properties = PrepareOutputPixels(GetImages(pixels), policy.textureGroup == TextureGroup::NormalMap);
+	const auto properties = InspectPixels(GetImages(pixels));
 	const DXGI_FORMAT format = SelectOutputFormat(policy, bFloatValues, bNativeFloat, properties);
 	return format == DXGI_FORMAT_R32G32B32A32_FLOAT ? std::move(pixels) : EncodeTexture(pixels, format);
 }

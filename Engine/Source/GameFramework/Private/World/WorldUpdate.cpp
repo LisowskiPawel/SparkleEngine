@@ -8,9 +8,8 @@
 
 bool GameWorldState::Update(enki::TaskScheduler* frameLane, const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)
 {
-	const float elapsedSeconds = (std::max) (0.0f, deltaSeconds);
-	UpdateCamera(intent, navigation, elapsedSeconds);
-	return EvaluateAnimation(frameLane, elapsedSeconds);
+	UpdateCamera(intent, navigation, deltaSeconds);
+	return EvaluateAnimation(frameLane, deltaSeconds);
 }
 
 void GameWorldState::UpdateCamera(const CameraInputIntent& intent, const CameraNavigationSettings& navigation, float deltaSeconds)

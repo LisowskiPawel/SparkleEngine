@@ -17,8 +17,6 @@ enum class TextureMipPolicy : std::uint8_t
 enum class TextureColorProcessingPolicy : std::uint8_t
 {
 	Linear,
-	// For photographs of a sky whose sun is a directional light: keeps the sky and takes the sun's disc out.
-	LinearWithoutSun,
 	SrgbLinearize,
 };
 
@@ -54,9 +52,6 @@ struct TextureCookRequest final
 
 // Writes to the cooked path, so the caller decides when the request's output is replaced.
 void CookTexture(const TextureCookRequest& request, const std::filesystem::path& cookedPath);
-
-// Whether the alpha of a source texture lies below the cutoff in some places and not in others.
-bool HasAlphaCutout(const std::filesystem::path& sourcePath, float cutoff);
 
 // Part of the name of a cooked texture, so textures cooked with different policies do not share a file.
 std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy);

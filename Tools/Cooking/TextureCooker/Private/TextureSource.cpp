@@ -157,28 +157,3 @@ ScratchImage LoadTextureSource(const TextureCookRequest& request)
 	ValidateTextureSource(image.GetMetadata(), request.policy);
 	return image;
 }
-
-bool HasAlphaCutout(const std::filesystem::path& sourcePath, float cutoff)
-{
-	ScratchImage image = DecodeTextureSource(sourcePath);
-	if (IsCompressed(image.GetMetadata().format))
-	{
-		ScratchImage decompressed;
-		CheckTextureOperation(Decompress(*image.GetImage(0, 0, 0), DXGI_FORMAT_UNKNOWN, decompressed), "decompress alpha");
-		image = std::move(decompressed);
-	}
-
-	bool bHasSolidTexel = false;
-	bool bHasClippedTexel = false;
-	const auto inspectRow = [&](const XMVECTOR* pixels, std::size_t width, std::size_t)
-	{
-		for (const XMVECTOR& pixel : std::span(pixels, width))
-		{
-			const bool bSolid = XMVectorGetW(pixel) >= cutoff;
-			bHasSolidTexel |= bSolid;
-			bHasClippedTexel |= !bSolid;
-		}
-	};
-	CheckTextureOperation(EvaluateImage(*image.GetImage(0, 0, 0), inspectRow), "read alpha");
-	return bHasSolidTexel && bHasClippedTexel;
-}

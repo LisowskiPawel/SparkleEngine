@@ -9,6 +9,6 @@
 extern ConsoleVariable<bool> CVarIndirectDiffuse;
 extern ConsoleVariable<bool> CVarIndirectSpecular;
 extern ConsoleVariable<bool> CVarIndirectShadows;
+extern ConsoleVariable<std::uint32_t> CVarPathBounceCount;
 
-std::uint32_t ResolvePathBounceCount() noexcept;
 std::uint64_t AppendPathLightingHistoryInvalidationHash(std::uint64_t hash) noexcept;

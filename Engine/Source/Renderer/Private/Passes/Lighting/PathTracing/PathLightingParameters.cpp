@@ -34,7 +34,7 @@ void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& fra
 	parameters.RayTracedShadowsEnabled = frame.Scene.MeshInstances.empty() ? 0u : 1u;
 	parameters.RayTracedShadowMaxDistance = CVarRayTracedShadowMaxDistance.Get();
 
-	parameters.PathBounceCount = ResolvePathBounceCount();
+	parameters.PathBounceCount = CVarPathBounceCount.Get();
 	parameters.PathEvaluateDiffuse = CVarIndirectDiffuse.Get() ? 1u : 0u;
 	parameters.PathEvaluateSpecular = CVarIndirectSpecular.Get() ? 1u : 0u;
 	parameters.PathTraceShadows = CVarIndirectShadows.Get() ? 1u : 0u;

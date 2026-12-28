@@ -7,9 +7,9 @@
 #include <mikktspace.h>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace GltfTangentGeneration
@@ -52,62 +52,48 @@ namespace GltfTangentGeneration
 		return bHandednessValid && bOrthonormal;
 	}
 
-	std::optional<DirectX::XMFLOAT4> BuildAuthoredTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& unitNormal) noexcept
+	static void ApplyCornerTangents(ImportedMeshPrimitive& primitive, std::span<const DirectX::XMFLOAT4> cornerTangents)
 	{
-		const auto normal = DirectX::XMLoadFloat3(&unitNormal);
-		const auto direction = DirectX::XMVectorSet(tangent.x, tangent.y, tangent.z, 0.0f);
-		const auto normalComponent = DirectX::XMVectorMultiply(normal, DirectX::XMVector3Dot(normal, direction));
-		const auto projected = DirectX::XMVectorSubtract(direction, normalComponent);
-		// Normalizing a tangent that is nearly parallel to the normal would amplify rounding into an arbitrary frame.
-		if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(projected)) <= 1.0e-12f)
-		{
-			return std::nullopt;
-		}
-		DirectX::XMFLOAT4 result;
-		DirectX::XMStoreFloat4(&result, DirectX::XMVectorSetW(DirectX::XMVector3Normalize(projected), tangent.w));
-		return IsTangentFrame(unitNormal, result) ? std::optional(result) : std::nullopt;
-	}
-
-	static void RebuildTangentSeams(ImportedMeshPrimitive& primitive, std::span<const DirectX::XMFLOAT4> cornerTangents)
-	{
-		const MeshData& geometry = primitive.geometry;
-		MeshData remapped;
-		std::vector<VertexSkinInfluence> remappedInfluences;
-		remapped.vertices.reserve(cornerTangents.size());
-		remapped.indices.reserve(cornerTangents.size());
-
-		// Each source vertex heads a chain of variants in corner order, so the first match wins near the tolerance.
-		std::vector<std::uint32_t> firstVariant(geometry.vertices.size(), InvalidVertex);
-		std::vector<std::uint32_t> nextVariant;
+		MeshData& geometry = primitive.geometry;
+		// Keep each original slot for its first frame. Only a tangent seam needs another copy of that vertex.
+		std::vector<std::uint32_t> nextVariant(geometry.vertices.size(), InvalidVertex);
 		const auto tolerance = DirectX::XMVectorReplicate(1.0e-6f);
 		for (std::size_t corner = 0; corner < cornerTangents.size(); ++corner)
 		{
-			const auto sourceIndex = geometry.indices[corner];
-			const auto& source = geometry.vertices[sourceIndex];
-			// A collapsed UV triangle may have no source-defined tangent direction.
-			const auto tangent = IsTangentFrame(source.normal, cornerTangents[corner]) ? cornerTangents[corner] : BuildFallbackTangent(source.normal);
-			const auto expected = DirectX::XMLoadFloat4(&tangent);
-			auto* variant = &firstVariant[sourceIndex];
-			while (*variant != InvalidVertex && !DirectX::XMVector4NearEqual(DirectX::XMLoadFloat4(&remapped.vertices[*variant].tangent), expected, tolerance))
+			auto& index = geometry.indices[corner];
+			const auto& normal = geometry.vertices[index].normal;
+			const auto tangent = IsTangentFrame(normal, cornerTangents[corner]) ? cornerTangents[corner] : BuildFallbackTangent(normal);
+			if (nextVariant[index] == InvalidVertex)
 			{
-				variant = &nextVariant[*variant];
-			}
-			if (*variant == InvalidVertex)
-			{
-				*variant = static_cast<std::uint32_t>(remapped.vertices.size());
-				remapped.indices.push_back(*variant);
-				remapped.vertices.emplace_back(source).tangent = tangent;
-				if (!primitive.skinInfluences.empty())
-				{
-					remappedInfluences.push_back(primitive.skinInfluences[sourceIndex]);
-				}
-				nextVariant.push_back(InvalidVertex);
+				geometry.vertices[index].tangent = tangent;
+				nextVariant[index] = index;
 				continue;
 			}
-			remapped.indices.push_back(*variant);
+
+			const auto expected = DirectX::XMLoadFloat4(&tangent);
+			while (!DirectX::XMVector4NearEqual(DirectX::XMLoadFloat4(&geometry.vertices[index].tangent), expected, tolerance))
+			{
+				if (nextVariant[index] != index)
+				{
+					index = nextVariant[index];
+					continue;
+				}
+				if (geometry.vertices.size() >= InvalidVertex)
+				{
+					throw Diagnostics::Error("A glTF tangent seam exceeds the vertex index range.");
+				}
+				const auto variant = static_cast<std::uint32_t>(geometry.vertices.size());
+				geometry.vertices.emplace_back(geometry.vertices[index]).tangent = tangent;
+				if (!primitive.skinInfluences.empty())
+				{
+					primitive.skinInfluences.push_back(primitive.skinInfluences[index]);
+				}
+				nextVariant[index] = variant;
+				nextVariant.push_back(variant);
+				index = variant;
+				break;
+			}
 		}
-		primitive.geometry = std::move(remapped);
-		primitive.skinInfluences = std::move(remappedInfluences);
 	}
 
 	void Generate(ImportedMeshPrimitive& primitive)
@@ -142,6 +128,6 @@ namespace GltfTangentGeneration
 		{
 			throw Diagnostics::Error("MikkTSpace could not generate tangents for the glTF primitive.");
 		}
-		RebuildTangentSeams(primitive, cornerTangents);
+		ApplyCornerTangents(primitive, cornerTangents);
 	}
 }

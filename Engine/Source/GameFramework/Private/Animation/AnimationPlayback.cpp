@@ -78,7 +78,7 @@ bool AnimationPlayback::EvaluatePose(Pose& pose) noexcept
 	ozz::animation::SamplingJob sampling;
 	sampling.animation = &clip.animation;
 	sampling.context = pose.Context.get();
-	sampling.ratio = clip.durationSeconds > 0.0f ? std::clamp(pose.TimeSeconds / clip.durationSeconds, 0.0f, 1.0f) : 0.0f;
+	sampling.ratio = clip.durationSeconds > 0.0f ? pose.TimeSeconds / clip.durationSeconds : 0.0f;
 	sampling.output = ozz::make_span(pose.LocalTransforms);
 	ozz::animation::LocalToModelJob hierarchy;
 	hierarchy.skeleton = &skeleton.evaluation;

@@ -50,7 +50,7 @@
     "policy": {
       "colorSpace": "linear",
       "mipPolicy": "generate",
-      "colorProcessingPolicy": "linear-without-sun",
+      "colorProcessingPolicy": "linear",
       "textureGroup": "hdr-color",
       "dimension": "2d",
       "channelMask": "rgba",

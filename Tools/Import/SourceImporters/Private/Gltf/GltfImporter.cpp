@@ -79,27 +79,6 @@ static void RequireGltfStep(cgltf_result result, std::string_view step, std::str
 	}
 }
 
-// AMD writes a fourth emissive number into its Cauldron scenes and reads it back (Cauldron, GltfPbrMaterial.cpp). glTF
-// allows three, so cgltf rejects the file. Spaces in its place leave the three that count.
-static void BlankFourthEmissiveNumber(std::span<char> json) noexcept
-{
-	constexpr std::string_view property = "\"emissiveFactor\"";
-	const std::string_view text(json.data(), json.size());
-	for (std::size_t start = text.find(property); start != std::string_view::npos; start = text.find(property, start + property.size()))
-	{
-		const std::size_t end = (std::min) (text.find(']', start), text.size());
-		std::size_t separator = start;
-		for (int number = 0; number < 3 && separator < end; ++number)
-		{
-			separator = text.find(',', separator + 1);
-		}
-		if (separator < end)
-		{
-			std::ranges::fill(json.subspan(separator, end - separator), ' ');
-		}
-	}
-}
-
 static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cgltf_file_options* file, const char* path, cgltf_size* size, void** data) noexcept
 {
 	try
@@ -110,12 +89,7 @@ static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cg
 	{
 		return cgltf_result_out_of_memory;
 	}
-	const cgltf_result result = cgltf_default_file_read(memory, file, path, size, data);
-	if (result == cgltf_result_success && std::string_view(path).ends_with(".gltf"))
-	{
-		BlankFourthEmissiveNumber({static_cast<char*>(*data), *size});
-	}
-	return result;
+	return cgltf_default_file_read(memory, file, path, size, data);
 }
 
 static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const std::filesystem::path& filePath, std::vector<std::filesystem::path>& sourceFiles)

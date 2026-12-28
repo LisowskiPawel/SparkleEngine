@@ -1,28 +1,16 @@
-// Decides which Showcase scenes one cook run covers.
+// Installed levels and their source inputs for one Showcase cook.
 
 #pragma once
 
-#include "Assets/Public/Scene/Animation/RequiredSourceAnimation.h"
-#include "CookRecord.h"
+#include "ToolSupport/Public/ProjectScene.h"
 
-#include <filesystem>
-#include <optional>
-#include <string>
+#include <map>
 #include <vector>
-
-struct SceneCookEntry final
-{
-	std::string sourceId;
-	std::filesystem::path sourcePath;
-	std::filesystem::path sceneAsset;
-	std::filesystem::path levelPath;
-	std::optional<RequiredSourceAnimation> requiredAnimation;
-};
 
 struct ShowcaseCookPlan final
 {
-	std::filesystem::path catalogPath;
-	std::vector<SceneCookEntry> scenes;
+	std::map<std::filesystem::path, std::filesystem::path> skySources;
+	std::vector<ProjectScene> scenes;
 };
 
 ShowcaseCookPlan BuildShowcaseCookPlan();

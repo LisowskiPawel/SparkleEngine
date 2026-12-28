@@ -50,7 +50,7 @@ static const aiScene& ReadAssimpFile(Assimp::Importer& importer, const std::file
 	importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
 	importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_ANIMATIONS, false);
 	constexpr unsigned int importFlags = aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace | aiProcess_SortByPType | aiProcess_ValidateDataStructure
-		| aiProcess_ImproveCacheLocality | aiProcess_GlobalScale | aiProcess_ConvertToLeftHanded;
+		| aiProcess_GlobalScale | aiProcess_ConvertToLeftHanded;
 	// Assimp reads its paths as UTF-8.
 	const std::string path = Strings::ToNarrow(filePath.native());
 	const aiScene* scene = importer.ReadFile(path, importFlags);

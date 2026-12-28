@@ -11,7 +11,6 @@
 #include "SourceImporters/Public/SourceSceneImporter.h"
 #include "TextureCooker/Public/TextureCooker.h"
 
-#include <algorithm>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -74,16 +73,6 @@ static MaterialTextureReference BuildTextureReference(const ImportedTextureSourc
 	return {.texturePath = cookedPath.generic_string(), .textureGroup = request.policy.textureGroup, .mapping = texture.mapping};
 }
 
-// Falcor clips such a material when some of its alpha lies below the cutoff. A map without any solid texel would erase the
-// whole surface, as on Bistro's tablecloths, and is taken for one without opacity.
-static AlphaMode ResolveAlphaMode(const ImportedMaterial& material)
-{
-	const auto baseColor = std::ranges::find(material.textureSources, TextureGroup::Diffuse, &ImportedTextureSource::textureGroup);
-	const bool bDecidedByTexture = material.bOpacityInBaseColor && baseColor != material.textureSources.end();
-	const bool bCutout = bDecidedByTexture && material.properties.alphaMode == AlphaMode::Opaque && HasAlphaCutout(baseColor->sourcePath, material.properties.alphaCutoff);
-	return bCutout ? AlphaMode::Mask : material.properties.alphaMode;
-}
-
 std::vector<MaterialDesc> MaterialCooker::BuildMaterials(std::span<const ImportedMaterial> materials)
 {
 	std::vector<MaterialDesc> descriptions;
@@ -92,7 +81,6 @@ std::vector<MaterialDesc> MaterialCooker::BuildMaterials(std::span<const Importe
 	{
 		MaterialDesc& material = descriptions.emplace_back();
 		material.properties = imported.properties;
-		material.properties.alphaMode = ResolveAlphaMode(imported);
 		material.textureReferences.reserve(imported.textureSources.size());
 		for (const ImportedTextureSource& texture : imported.textureSources)
 		{

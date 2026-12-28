@@ -39,8 +39,6 @@ struct ImportedMaterial
 	std::string name;
 	MaterialProperties properties;
 	std::vector<ImportedTextureSource> textureSources;
-	// The source format has no alpha mode, so the alpha of the base colour map decides whether it cuts the surface out.
-	bool bOpacityInBaseColor = false;
 };
 
 // Share of the light a dielectric with this index of refraction reflects head-on in air (glTF 2.0, KHR_materials_ior).

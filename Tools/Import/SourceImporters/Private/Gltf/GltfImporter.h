@@ -53,8 +53,6 @@ namespace GltfSkinImporter
 
 namespace GltfTangentGeneration
 {
-	// Orthonormalizes an engine-space tangent; empty when the authored frame is unusable.
-	std::optional<DirectX::XMFLOAT4> BuildAuthoredTangent(const DirectX::XMFLOAT4& tangent, const DirectX::XMFLOAT3& unitNormal) noexcept;
-	// Mesh extraction supplies checked triangle indices, unit normals and complete vertex and skin streams.
+	// Only normal-mapped primitives without a tangent stream need generated frames.
 	void Generate(ImportedMeshPrimitive& primitive);
 }

@@ -2,13 +2,19 @@
 
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Fbx/FbxImporter.h"
+#include "Assimp/AssimpImporter.h"
 #include "Gltf/GltfImporter.h"
 
 #include <format>
+
+std::filesystem::path EmbeddedImageDirectory()
+{
+	return Filesystem::GetCookedAssetRootPath().parent_path() / "Intermediate" / "EmbeddedImages";
+}
 
 static bool HasSupportedContent(const ImportedScene& scene) noexcept
 {
@@ -26,18 +32,18 @@ ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std
 {
 	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
 	const bool bGltf = extension == L".gltf" || extension == L".glb";
-	const bool bFbx = extension == L".fbx";
-	if (!bGltf && !bFbx)
+	const bool bAssimp = extension == L".fbx" || extension == L".obj";
+	if (!bGltf && !bAssimp)
 	{
 		throw Diagnostics::Error(
 			std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
 	}
-	if (bFbx && requiredAnimation)
+	if (bAssimp && requiredAnimation)
 	{
-		throw Diagnostics::Error(std::format("FBX source '{}' cannot provide a required skeletal animation.", filePath.string()));
+		throw Diagnostics::Error(std::format("Assimp source '{}' cannot provide a required skeletal animation.", filePath.string()));
 	}
 
-	auto scene = bGltf ? ImportGltfScene(filePath, requiredAnimation) : ImportFbxScene(filePath);
+	auto scene = bGltf ? ImportGltfScene(filePath, requiredAnimation) : ImportAssimpScene(filePath);
 	if (!HasSupportedContent(scene))
 	{
 		throw Diagnostics::Error(std::format("Source '{}' produced incomplete mesh content or no supported scene content.", filePath.string()));

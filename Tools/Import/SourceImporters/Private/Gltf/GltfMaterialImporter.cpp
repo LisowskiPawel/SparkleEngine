@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <format>
 #include <initializer_list>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -63,7 +62,7 @@ static std::string ReadImagePath(const cgltf_texture_view& view)
 
 // KHR_materials_specular scales the reflectance that follows from the index of refraction. The engine keeps that
 // reflectance as one number per material.
-static float ReadReflectanceScale(const cgltf_specular& specular, const std::filesystem::path& sourceDirectory)
+static float ReadReflectanceScale(const cgltf_specular& specular)
 {
 	const std::span<const cgltf_float, 3> color(specular.specular_color_factor);
 	const bool bNeutral = color[0] == color[1] && color[1] == color[2];
@@ -72,18 +71,11 @@ static float ReadReflectanceScale(const cgltf_specular& specular, const std::fil
 	{
 		throw Diagnostics::Error("unsupported KHR_materials_specular strength or tint");
 	}
-	if (!specular.specular_color_texture.texture)
-	{
-		return color[0];
-	}
-	// NVIDIA's RTXPT Kitchen names these maps but ships without them. A factor means nothing without the map it scales, and
-	// the RTXPT loader ignores the extension as well (Donut, GltfImporter.cpp).
-	const std::string mapPath = ReadImagePath(specular.specular_color_texture);
-	if (FindSourceTexture(sourceDirectory, mapPath))
+	if (specular.specular_color_texture.texture)
 	{
 		throw Diagnostics::Error("unsupported KHR_materials_specular map");
 	}
-	return 1.0f;
+	return color[0];
 }
 
 // Light that passes the surface: straight or refracted through glass, scattered through a leaf, absorbed inside a body.
@@ -95,12 +87,17 @@ static void ApplyTransmission(const cgltf_material& material, bool bBoundsVolume
 	}
 	if (material.has_diffuse_transmission)
 	{
-		if (material.diffuse_transmission.diffuse_transmission_texture.texture)
+		const auto& diffuse = material.diffuse_transmission;
+		const auto& tint = diffuse.diffuse_transmission_color_factor;
+		if (diffuse.diffuse_transmission_texture.texture || diffuse.diffuse_transmission_color_texture.texture)
 		{
 			throw Diagnostics::Error("unsupported KHR_materials_diffuse_transmission map");
 		}
-		// The light that passes a leaf takes its base color here, not the color the extension can give it.
-		properties.diffuseTransmission = material.diffuse_transmission.diffuse_transmission_factor;
+		if (tint[0] != 1.0f || tint[1] != 1.0f || tint[2] != 1.0f)
+		{
+			throw Diagnostics::Error("unsupported KHR_materials_diffuse_transmission tint");
+		}
+		properties.diffuseTransmission = diffuse.diffuse_transmission_factor;
 	}
 	if (bBoundsVolume)
 	{
@@ -114,7 +111,7 @@ static void ApplyTransmission(const cgltf_material& material, bool bBoundsVolume
 	}
 }
 
-static void ApplyMaterialProperties(const cgltf_material& material, const std::filesystem::path& sourceDirectory, MaterialProperties& properties)
+static void ApplyMaterialProperties(const cgltf_material& material, MaterialProperties& properties)
 {
 	const float strength = material.has_emissive_strength ? material.emissive_strength.emissive_strength : 1.0f;
 	properties.emissiveColor = {material.emissive_factor[0] * strength, material.emissive_factor[1] * strength, material.emissive_factor[2] * strength};
@@ -134,7 +131,7 @@ static void ApplyMaterialProperties(const cgltf_material& material, const std::f
 	const bool bBoundsVolume = material.has_volume && material.volume.thickness_factor > 0.0f;
 	if (material.has_specular)
 	{
-		const float scale = ReadReflectanceScale(material.specular, sourceDirectory);
+		const float scale = ReadReflectanceScale(material.specular);
 		// The reflectance of a solid body also states how far it bends light, which this scale must not change.
 		if (bBoundsVolume && scale != 1.0f)
 		{
@@ -251,7 +248,7 @@ void ImportGltfMaterials(const cgltf_data& data, const std::filesystem::path& so
 		try
 		{
 			ValidateFeatureSupport(source);
-			ApplyMaterialProperties(source, sourceDirectory, material.properties);
+			ApplyMaterialProperties(source, material.properties);
 			ApplyMaterialTextures(source, sourceDirectory, material);
 		}
 		catch (const Diagnostics::Error& error)

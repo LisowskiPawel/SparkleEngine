@@ -15,7 +15,6 @@ static void EditProjectionAndNavigation(EditorViewportSettingsState& settings)
 		{"Orthographic", static_cast<int>(CameraProjectionKind::Orthographic)},
 	};
 
-	constexpr ImGuiSliderFlags flags = ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp;
 	ImGui::SeparatorText("Projection");
 	int projection = static_cast<int>(settings.ProjectionKind);
 	if (SelectOption("Mode", projection, projections))
@@ -24,15 +23,13 @@ static void EditProjectionAndNavigation(EditorViewportSettingsState& settings)
 	}
 	if (settings.ProjectionKind == CameraProjectionKind::Orthographic)
 	{
-		ImGui::DragFloat("Ortho height (m)", &settings.OrthographicHeightMeters, 0.1f, 0.001f, 1000000.0f, "%.3f", flags);
+		ImGui::DragFloat("Ortho height (m)", &settings.OrthographicHeightMeters, 0.1f);
 	}
 
 	ImGui::SeparatorText("Navigation");
 	CameraNavigationSettings& navigation = settings.Navigation;
-	const float minimumSpeed = navigation.MinimumMoveSpeedMetersPerSecond;
-	const float maximumSpeed = navigation.MaximumMoveSpeedMetersPerSecond;
-	ImGui::DragFloat("Move speed (m/s)", &navigation.MoveSpeedMetersPerSecond, 0.01f, minimumSpeed, maximumSpeed, "%.4f", flags);
-	ImGui::DragFloat("Rotation speed (deg/px)", &navigation.RotationSpeedDegreesPerPixel, 0.005f, 0.001f, 10.0f, "%.4f", flags);
+	ImGui::DragFloat("Move speed (m/s)", &navigation.MoveSpeedMetersPerSecond, 0.01f, 0.0f, 0.0f, "%.4f");
+	ImGui::DragFloat("Rotation speed (deg/px)", &navigation.RotationSpeedDegreesPerPixel, 0.005f, 0.0f, 0.0f, "%.4f");
 	ImGui::Checkbox("Invert Y", &navigation.bInvertY);
 }
 

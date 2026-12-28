@@ -4,16 +4,11 @@
 
 #include "Core/Public/Math/WorldCoordinateSystem.h"
 
-#include <algorithm>
 #include <cmath>
-
-// A view straight up or down has no horizon to keep level.
-static constexpr float MaximumPitchRadians = DirectX::XM_PIDIV2 - 0.01f;
 
 static DirectX::XMVECTOR ForwardDirection(const CameraNavigationState& state) noexcept
 {
-	const float pitch = std::clamp(state.PitchRadians, -MaximumPitchRadians, MaximumPitchRadians);
-	const DirectX::XMVECTOR orientation = DirectX::XMQuaternionRotationRollPitchYaw(pitch, state.YawRadians, 0.0f);
+	const DirectX::XMVECTOR orientation = DirectX::XMQuaternionRotationRollPitchYaw(state.PitchRadians, state.YawRadians, 0.0f);
 	const DirectX::XMVECTOR forward = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
 	return DirectX::XMVector3Rotate(forward, orientation);
 }
@@ -25,14 +20,14 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 	{
 		const float rotationSpeedRadiansPerPixel = DirectX::XMConvertToRadians(settings.RotationSpeedDegreesPerPixel);
 		const float ySign = settings.bInvertY ? -1.0f : 1.0f;
-		state.PitchRadians = std::clamp(state.PitchRadians + ySign * intent.LookDeltaY * rotationSpeedRadiansPerPixel, -MaximumPitchRadians, MaximumPitchRadians);
+		state.PitchRadians += ySign * intent.LookDeltaY * rotationSpeedRadiansPerPixel;
 		state.YawRadians += intent.LookDeltaX * rotationSpeedRadiansPerPixel;
 		bChanged = true;
 	}
 
 	const bool bHorizontalMovement = intent.ForwardAxis != 0.0f || intent.RightAxis != 0.0f;
 	const bool bMovementRequested = bHorizontalMovement || intent.UpAxis != 0.0f;
-	if (deltaSeconds <= 0.0f || !bMovementRequested)
+	if (!bMovementRequested)
 	{
 		return bChanged;
 	}
@@ -62,7 +57,6 @@ void CameraNavigation::ApplySpeedSteps(CameraNavigationSettings& settings, float
 {
 	if (stepCount != 0.0f)
 	{
-		const float speed = settings.MoveSpeedMetersPerSecond * std::pow(1.25f, stepCount);
-		settings.MoveSpeedMetersPerSecond = std::clamp(speed, settings.MinimumMoveSpeedMetersPerSecond, settings.MaximumMoveSpeedMetersPerSecond);
+		settings.MoveSpeedMetersPerSecond *= std::pow(1.25f, stepCount);
 	}
 }

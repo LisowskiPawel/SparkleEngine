@@ -11,12 +11,11 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
-#include <cfloat>
 #include <cmath>
 #include <optional>
 #include <utility>
 
-static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float speed, float minimum, float maximum, const char* format)
+static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float speed, const char* format)
 {
 	ImGui::PushID(label);
 	ImGui::TableNextRow();
@@ -35,17 +34,11 @@ static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float spe
 		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
 		ImGui::SetNextItemWidth(-1.0f);
 		ImGui::PushID(axis);
-		bChanged |= ImGui::DragFloat("##Value", &value.x + axis, speed, minimum, maximum, format);
+		bChanged |= ImGui::DragFloat("##Value", &value.x + axis, speed, 0.0f, 0.0f, format);
 		ImGui::PopID();
 	}
 	ImGui::PopID();
 	return bChanged;
-}
-
-// A typed value is kept in range as well, and a quantity of light has no upper bound.
-static bool EditQuantity(const char* label, float& value, float speed)
-{
-	return ImGui::DragFloat(label, &value, speed, 0.0f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 }
 
 static DirectX::XMFLOAT3 Scale(const DirectX::XMFLOAT3& value, float factor) noexcept
@@ -64,9 +57,9 @@ static void DrawTransformProperties(EntityId entity, const Transform& current, E
 	DirectX::XMFLOAT3 location = current.GetTranslation();
 	DirectX::XMFLOAT3 rotationDegrees = Scale(current.GetRotationEuler(), DirectX::XMConvertToDegrees(1.0f));
 	DirectX::XMFLOAT3 scale = current.GetScale();
-	const bool bMoved = EditVectorRow("Location", location, 0.05f, -500.0f, 500.0f, "%.3f");
-	const bool bRotated = EditVectorRow("Rotation", rotationDegrees, 0.1f, -360.0f, 360.0f, "%.2f");
-	const bool bScaled = EditVectorRow("Scale", scale, 0.01f, 0.001f, 100.0f, "%.3f");
+	const bool bMoved = EditVectorRow("Location", location, 0.05f, "%.3f");
+	const bool bRotated = EditVectorRow("Rotation", rotationDegrees, 0.1f, "%.2f");
+	const bool bScaled = EditVectorRow("Scale", scale, 0.01f, "%.3f");
 	ImGui::EndTable();
 
 	const bool bPlacementChanged = bMoved || bRotated;
@@ -79,13 +72,13 @@ static void DrawTransformProperties(EntityId entity, const Transform& current, E
 
 static bool EditDirection(const char* label, DirectX::XMFLOAT3& direction)
 {
-	return ImGui::DragFloat3(label, &direction.x, 0.01f, -1.0f, 1.0f, "%.3f");
+	return ImGui::DragFloat3(label, &direction.x, 0.01f);
 }
 
-static bool EditAngle(const char* label, float& radians, float maxDegrees, const char* format)
+static bool EditAngle(const char* label, float& radians, const char* format)
 {
 	float degrees = DirectX::XMConvertToDegrees(radians);
-	if (!ImGui::DragFloat(label, &degrees, 0.1f, 0.0f, maxDegrees, format))
+	if (!ImGui::DragFloat(label, &degrees, 0.1f, 0.0f, 0.0f, format))
 	{
 		return false;
 	}
@@ -99,7 +92,7 @@ static bool EditRotation(DirectX::XMFLOAT3& direction)
 	const float currentPitch = std::atan2(direction.y, std::hypot(direction.x, direction.z));
 	const float currentYaw = std::atan2(direction.x, direction.z);
 	float degrees[] = {DirectX::XMConvertToDegrees(currentPitch), DirectX::XMConvertToDegrees(currentYaw)};
-	if (!ImGui::DragFloat2("Pitch / Yaw (deg)", degrees, 0.1f, -360.0f, 360.0f, "%.2f"))
+	if (!ImGui::DragFloat2("Pitch / Yaw (deg)", degrees, 0.1f, 0.0f, 0.0f, "%.2f"))
 	{
 		return false;
 	}
@@ -112,7 +105,7 @@ static bool EditRotation(DirectX::XMFLOAT3& direction)
 static bool EditIntensity(float& intensity, LocalLightUnit& unit)
 {
 	int selected = static_cast<int>(unit);
-	bool bChanged = EditQuantity("Intensity", intensity, 10.0f);
+	bool bChanged = ImGui::DragFloat("Intensity", &intensity, 10.0f);
 	bChanged |= ImGui::Combo("Intensity Unit", &selected, "Candela\0Lumen\0Nit (cd/m^2)\0");
 	unit = static_cast<LocalLightUnit>(selected);
 	return bChanged;
@@ -127,17 +120,17 @@ static float RescaleIntensity(float intensity, float previousCandelaPerUnit, flo
 
 static bool EditExtent(float& attenuationRange, float& sourceRadius)
 {
-	bool bChanged = ImGui::DragFloat("Range (m)", &attenuationRange, 0.05f, 0.0f, 500.0f, "%.3f");
-	bChanged |= ImGui::DragFloat("Radius (m)", &sourceRadius, 0.01f, 0.0f, 25.0f, "%.3f");
+	bool bChanged = ImGui::DragFloat("Range (m)", &attenuationRange, 0.05f);
+	bChanged |= ImGui::DragFloat("Radius (m)", &sourceRadius, 0.01f);
 	return bChanged;
 }
 
 static bool EditDirectional(DirectionalLightDesc& light, bool& bCastShadow)
 {
-	bool bChanged = EditQuantity("Illuminance (lux)", light.illuminance, 100.0f);
+	bool bChanged = ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f);
 	bChanged |= EditDirection("Direction", light.direction);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
-	bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, 30.0f, "%.3f");
+	bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, "%.3f");
 	return bChanged;
 }
 
@@ -157,8 +150,8 @@ static bool EditSpot(SpotLightDesc& light)
 	light.intensity = RescaleIntensity(light.intensity, previousCandelaPerUnit, GetCandelaPerUnit(light));
 	bChanged |= EditExtent(light.attenuationRange, light.sourceRadius);
 	bChanged |= EditDirection("Direction", light.direction);
-	bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, 180.0f, "%.2f");
-	bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, 180.0f, "%.2f");
+	bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, "%.2f");
+	bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, "%.2f");
 	return bChanged;
 }
 
@@ -169,8 +162,8 @@ static bool EditRect(RectLightDesc& light, bool& bCastShadow)
 	light.intensity = RescaleIntensity(light.intensity, previousCandelaPerUnit, GetCandelaPerUnit(light));
 	bChanged |= EditDirection("Direction", light.direction);
 	bChanged |= EditDirection("Tangent", light.tangent);
-	bChanged |= ImGui::DragFloat("Width (m)", &light.width, 0.05f, 0.0f, 100.0f, "%.3f");
-	bChanged |= ImGui::DragFloat("Height (m)", &light.height, 0.05f, 0.0f, 100.0f, "%.3f");
+	bChanged |= ImGui::DragFloat("Width (m)", &light.width, 0.05f);
+	bChanged |= ImGui::DragFloat("Height (m)", &light.height, 0.05f);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
 	return bChanged;
 }
@@ -199,8 +192,8 @@ static void DrawLightProperties(const SceneLightDesc& current, EntityId entity, 
 	bool bChanged = false;
 	if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		bChanged = ImGui::ColorEdit3("Color", &draft.common.color.x, ImGuiColorEditFlags_Float);
-		bChanged |= ImGui::DragFloat("Temperature (K)", &draft.common.temperatureKelvin, 10.0f, 0.0f, 15000.0f, "%.0f");
+		bChanged = ImGui::ColorEdit3("Color", &draft.common.color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+		bChanged |= ImGui::DragFloat("Temperature (K)", &draft.common.temperatureKelvin, 10.0f, 0.0f, 0.0f, "%.0f");
 		ImGui::SetItemTooltip("Tints the color as a black body. Zero uses the color alone.");
 	}
 	DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&draft.payload);
@@ -233,9 +226,9 @@ static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransa
 	}
 
 	CameraDesc draft = camera.Description;
-	bool bChanged = ImGui::DragFloat("Field of View (deg)", &draft.fovYDegrees, 0.1f, 1.0f, 179.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-	bChanged |= ImGui::DragFloat("Near Clip (m)", &draft.nearZ, 0.01f, 0.001f, draft.farZ, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-	bChanged |= ImGui::DragFloat("Far Clip (m)", &draft.farZ, 1.0f, draft.nearZ, 100000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+	bool bChanged = ImGui::DragFloat("Field of View (deg)", &draft.fovYDegrees, 0.1f, 0.0f, 0.0f, "%.1f");
+	bChanged |= ImGui::DragFloat("Near Clip (m)", &draft.nearZ, 0.01f);
+	bChanged |= ImGui::DragFloat("Far Clip (m)", &draft.farZ, 1.0f);
 	if (bChanged)
 	{
 		history.Execute(SetCameraDescriptionCommand{camera.Entity, draft}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
@@ -257,9 +250,9 @@ static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionH
 
 static bool EditSkyRendering(SceneSkyDesc& sky)
 {
-	bool bChanged = ImGui::ColorEdit3("Color", &sky.color.x, ImGuiColorEditFlags_Float);
-	bChanged |= EditQuantity("Luminance (cd/m^2)", sky.image.luminance, 10.0f);
-	bChanged |= ImGui::SliderAngle("Rotation", &sky.rotationRadians, -180.0f, 180.0f);
+	bool bChanged = ImGui::ColorEdit3("Color", &sky.color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	bChanged |= ImGui::DragFloat("Luminance (cd/m^2)", &sky.image.luminance, 10.0f);
+	bChanged |= EditAngle("Rotation", sky.rotationRadians, "%.0f deg");
 	bChanged |= ImGui::InputText("Texture", &sky.image.texturePath);
 	return bChanged;
 }

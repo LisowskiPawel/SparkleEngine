@@ -12,7 +12,7 @@ static float GetCandelaPerUnit(LocalLightUnit unit, float projectedSolidAngle, f
 	switch (unit)
 	{
 		case LocalLightUnit::Lumen:
-			return projectedSolidAngle > 0.0f ? 1.0f / projectedSolidAngle : 0.0f;
+			return 1.0f / projectedSolidAngle;
 		case LocalLightUnit::Nit:
 			return projectedArea;
 		default:
@@ -41,9 +41,8 @@ float GetCandelaPerUnit(const RectLightDesc& light) noexcept
 // Krystek 1985, "An algorithm to calculate correlated colour temperature": the Planckian locus in CIE 1960 (u, v).
 static DirectX::XMFLOAT3 GetBlackbodyColor(float kelvin) noexcept
 {
-	const float t = std::clamp(kelvin, 1000.0f, 15000.0f);
-	const float u = (0.860117757f + 1.54118254e-4f * t + 1.28641212e-7f * t * t) / (1.0f + 8.42420235e-4f * t + 7.08145163e-7f * t * t);
-	const float v = (0.317398726f + 4.22806245e-5f * t + 4.20481691e-8f * t * t) / (1.0f - 2.89741816e-5f * t + 1.61456053e-7f * t * t);
+	const float u = (0.860117757f + 1.54118254e-4f * kelvin + 1.28641212e-7f * kelvin * kelvin) / (1.0f + 8.42420235e-4f * kelvin + 7.08145163e-7f * kelvin * kelvin);
+	const float v = (0.317398726f + 4.22806245e-5f * kelvin + 4.20481691e-8f * kelvin * kelvin) / (1.0f - 2.89741816e-5f * kelvin + 1.61456053e-7f * kelvin * kelvin);
 	// (u, v) to XYZ of luminance one, then to linear Rec. 709.
 	const float x = 1.5f * u / v;
 	const float z = (4.0f - u - 10.0f * v) / (2.0f * v);
@@ -55,7 +54,7 @@ static DirectX::XMFLOAT3 GetBlackbodyColor(float kelvin) noexcept
 
 DirectX::XMFLOAT3 GetEmittedColor(const SceneLightCommonDesc& light) noexcept
 {
-	if (light.temperatureKelvin <= 0.0f)
+	if (light.temperatureKelvin == 0.0f)
 	{
 		return light.color;
 	}
