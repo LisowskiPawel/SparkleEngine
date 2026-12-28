@@ -1,55 +1,58 @@
-#include "PCH.h"
+// The storage one acceleration structure is built into, with the scratch space its build needs.
+
 #include "Scene/RayTracing/RayTracingBuildBuffers.h"
 
+#include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Math/MathUtils.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogRayTracingBuildBuffers, "Renderer.RayTracing");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBuildBuffersLogger, "Renderer.RayTracing");
 
 static std::uint64_t AlignBufferSize(std::uint64_t size, std::uint64_t alignment) noexcept
 {
 	return alignment ? MathUtils::AlignUp(size, alignment) : size;
 }
 
-bool RayTracingBuildBuffers::Prepare(DynamicRhi& hardware, RhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
+bool RayTracingBuildBuffers::Reserve(DynamicRhi& dynamicRhi, RhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
 {
 	const bool bReplaceScratch = !Scratch || m_scratchCapacity < scratchBytes;
 	const bool bReplaceStructure = !Structure || m_structureCapacity < structureBytes;
 	const bool bBottomLevel = type == RhiRayTracingAccelerationStructureType::BottomLevel;
-	auto& resources = hardware.GetResourceService();
-	auto& rayTracing = hardware.GetRayTracingService();
-	const auto& capabilities = hardware.GetCapabilities().RayTracing;
+	RhiResourceService& resources = dynamicRhi.GetResourceService();
+	RhiRayTracingService& rayTracing = dynamicRhi.GetRayTracingService();
+	const RhiRayTracingCapabilities& capabilities = dynamicRhi.GetCapabilities().RayTracing;
 	if (bReplaceScratch)
 	{
 		resources.ReleaseOwnedResource(Scratch);
-	}
-	if (bReplaceStructure)
-	{
-		resources.ReleaseOwnedResource(Structure);
-	}
-	if (bReplaceScratch)
-	{
 		m_scratchCapacity = AlignBufferSize(scratchBytes, capabilities.ScratchBufferByteAlignment);
 		Scratch = rayTracing.CreateRayTracingScratchBuffer(m_scratchCapacity, bBottomLevel ? L"RayTracingBlasScratch" : L"RayTracingTlasScratch");
 	}
 	if (bReplaceStructure)
 	{
+		resources.ReleaseOwnedResource(Structure);
 		m_structureCapacity = AlignBufferSize(structureBytes, capabilities.AccelerationStructureByteAlignment);
 		Structure = rayTracing.CreateRayTracingAccelerationStructureBuffer(m_structureCapacity, type, bBottomLevel ? L"RayTracingBlas" : L"RayTracingTlas");
 	}
 	if (!Scratch || !Structure)
 	{
 		const char* message = bBottomLevel ? "BLAS scratch or acceleration-structure allocation failed." : "TLAS scratch or acceleration-structure allocation failed.";
-		Diagnostics::Fatal(LogRayTracingBuildBuffers, __FILE__, __LINE__, message);
+		Diagnostics::Fatal(g_rayTracingBuildBuffersLogger, __FILE__, __LINE__, message);
 	}
 	return bReplaceStructure;
 }
 
-void RayTracingBuildBuffers::Release(DynamicRhi& hardware) noexcept
+void RayTracingBuildBuffers::ReleaseScratch(DynamicRhi& dynamicRhi) noexcept
 {
-	auto& resources = hardware.GetResourceService();
+	dynamicRhi.GetResourceService().ReleaseOwnedResource(Scratch);
+	Scratch = {};
+	m_scratchCapacity = 0;
+}
+
+void RayTracingBuildBuffers::Release(DynamicRhi& dynamicRhi) noexcept
+{
+	RhiResourceService& resources = dynamicRhi.GetResourceService();
 	resources.ReleaseOwnedResource(Scratch);
 	resources.ReleaseOwnedResource(Structure);
 	*this = {};

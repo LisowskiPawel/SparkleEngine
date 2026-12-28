@@ -1,17 +1,17 @@
+// Samples a material for a rasterized pixel through its own bound textures and filtered lookups.
+
 #pragma once
 
-#include "/Engine/Resources/MaterialShaderData.hlsli"
-#include "/Engine/Resources/Samplers.hlsli"
-
-#include "/Engine/Geometry/Basis.hlsli"
-#include "/Engine/Material/MaterialAlpha.hlsli"
 #include "/Engine/Material/MaterialSurface.hlsli"
-#include "/Engine/Material/MaterialTextureSlots.hlsli"
+#include "/Engine/Resources/ViewUniformData.hlsli"
 
-Texture2D RasterMaterialTextures[MaterialTextures::TextureSlotCount] : register(t0, space1);
+// Follows the scene tables of this register space, which a pixel shader that also traces rays reads beside it.
+Texture2D RasterMaterialTextures[MaterialTextures::TextureSlotCount] : register(t4101, space1);
+SamplerState SamplerAniso16xWrap;
 
 namespace RasterMaterial
 {
+	// glTF 2.0 alpha coverage: a masked pixel is kept when its alpha reaches the cutoff.
 	void ApplyAlphaMode(MaterialShaderData material, float alpha)
 	{
 		if (material.AlphaMode == MaterialAlpha::Mask)
@@ -28,23 +28,28 @@ namespace RasterMaterial
 		}
 		const MaterialTextureMappingData mapping = material.TextureMappings[slot];
 		const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
-		return RasterMaterialTextures[slot].Sample(SamplerAniso16xWrap, mappedUv);
+		return RasterMaterialTextures[slot].SampleBias(SamplerAniso16xWrap, mappedUv, TextureMipBias);
 	}
 
-	MaterialSurfaceSample Sample(MaterialShaderData material, float2 uv)
+	MaterialSurfaceSample Sample(MaterialShaderData material, float2 uv, float4 vertexColor)
 	{
 		using namespace MaterialTextures;
 		float4 texels[TextureSlotCount];
 		texels[TextureSlotBaseColor] = SampleTexture(material, TextureSlotBaseColor, uv);
-		const float4 baseColor = texels[TextureSlotBaseColor] * material.BaseColor;
+		const float4 baseColor = texels[TextureSlotBaseColor] * material.BaseColor * vertexColor;
 		ApplyAlphaMode(material, baseColor.a);
 
 		const bool bEvaluateEmissive = EmissiveEnabled != 0u;
 		[unroll]
 		for (uint slot = TextureSlotNormal; slot < TextureSlotCount; ++slot)
 		{
-			const bool bSampleSlot = slot != TextureSlotEmissive || bEvaluateEmissive;
-			texels[slot] = bSampleSlot ? SampleTexture(material, slot, uv) : 1.0f.xxxx;
+			texels[slot] = slot != TextureSlotEmissive ? SampleTexture(material, slot, uv) : 1.0f.xxxx;
+		}
+		if (bEvaluateEmissive && HasTexture(material.TextureFlags, TextureSlotEmissive))
+		{
+			// A smaller mip mixes a lamp's light into the unlit parts beside it in the texture. Rays read the largest one too.
+			const float2 emissiveUv = TransformUv(uv, material.TextureMappings[TextureSlotEmissive]);
+			texels[TextureSlotEmissive] = RasterMaterialTextures[TextureSlotEmissive].SampleLevel(SamplerAniso16xWrap, emissiveUv, 0.0f);
 		}
 		return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
 	}

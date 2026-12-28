@@ -1,9 +1,11 @@
-#pragma once
+// Rasterizes the meshes the view sees into the GBuffer.
 
-struct RenderFrame;
+#pragma once
 
 class FrameGraph;
 class GpuMeshCache;
-struct RenderFrameGraphResources;
+struct GBufferTextures;
+struct RenderFrame;
+struct SceneGraphResources;
 
-void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, GpuMeshCache& gpuMeshCache, const RenderFrameGraphResources& resources);
+void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const SceneGraphResources& scene, const GBufferTextures& gbuffer);

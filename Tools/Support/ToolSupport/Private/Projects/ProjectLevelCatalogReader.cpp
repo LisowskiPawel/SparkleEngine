@@ -1,6 +1,6 @@
 // Loads the project's level catalog and records which levels are selected for cooking.
 
-#include "Projects/ProjectLevelCatalogValidator.h"
+#include "ToolSupport/Public/ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <format>
+#include <iterator>
 #include <utility>
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(RequiredSourceAnimation, sourceIndex, name, channelCount)
@@ -16,7 +17,6 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ProjectLevelCatalogEntry, id, di
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 	ProjectAssetPack,
 	id,
-	displayName,
 	rootPath,
 	extractionPath,
 	requiredRelativePath,
@@ -26,20 +26,10 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 	archiveName,
 	archiveSha256,
 	license,
-	archiveBytes)
-
-static constexpr std::size_t kMaximumCatalogBytes = 1024 * 1024;
-
-static void RequireKnownFields(const nlohmann::json& entry, const nlohmann::json& known)
-{
-	for (const auto& field : entry.items())
-	{
-		if (!known.contains(field.key()))
-		{
-			throw Diagnostics::Error(std::format("Unsupported catalog field '{}'.", field.key()));
-		}
-	}
-}
+	archiveBytes,
+	addOnPackId,
+	prepareModule,
+	preparedPath)
 
 static void ResolveProjectPath(std::filesystem::path& path, const std::filesystem::path& projectRoot)
 {
@@ -55,52 +45,78 @@ static void ResolveProjectPath(std::filesystem::path& path, const std::filesyste
 	}
 }
 
-static void ReadLevels(const nlohmann::json& entries, const std::filesystem::path& root, ProjectLevelCatalog& catalog)
+// Identities become file names of levels, locks and downloads.
+static void RequireSafeIdentity(std::string_view id)
 {
-	for (const auto& entry : entries)
+	if (id.empty() || Paths::MakeSafePathComponent(id) != id || id.starts_with('.'))
 	{
-		auto level = entry.get<ProjectLevelCatalogEntry>();
-		RequireKnownFields(entry, level);
-		ResolveProjectPath(level.sceneSourcePath, root);
-		ResolveProjectPath(level.thumbnailPath, root);
-		catalog.levels.push_back(std::move(level));
+		throw Diagnostics::Error(std::format("Catalog entry '{}' needs an identity of letters, digits, '-' and '_'.", id));
 	}
 }
 
-static void ReadAssetPacks(const nlohmann::json& entries, const std::filesystem::path& root, ProjectLevelCatalog& catalog)
+static ProjectLevelCatalogEntry ReadLevel(const nlohmann::json& entry, const std::filesystem::path& root)
 {
-	for (const auto& entry : entries)
+	auto level = entry.get<ProjectLevelCatalogEntry>();
+	RequireSafeIdentity(level.id);
+	level.sourcePath = root / "Levels" / (level.id + ".level");
+	ResolveProjectPath(level.sceneSourcePath, root);
+	ResolveProjectPath(level.thumbnailPath, root);
+	return level;
+}
+
+static ProjectAssetPack ReadAssetPack(const nlohmann::json& entry, const std::filesystem::path& root)
+{
+	auto pack = entry.get<ProjectAssetPack>();
+	RequireSafeIdentity(pack.id);
+	ResolveProjectPath(pack.rootPath, root);
+	ResolveProjectPath(pack.extractionPath, root);
+	ResolveProjectPath(pack.sourceFilesManifestPath, root);
+	ResolveProjectPath(pack.preparedPath, root);
+	return pack;
+}
+
+// Acquiring a pack replaces its whole extraction directory, which must not hold anything else.
+static void RequireExclusiveExtraction(const ProjectLevelCatalog& catalog, const std::filesystem::path& root)
+{
+	for (auto pack = catalog.assetPacks.begin(); pack != catalog.assetPacks.end(); ++pack)
 	{
-		auto pack = entry.get<ProjectAssetPack>();
-		RequireKnownFields(entry, pack);
-		ResolveProjectPath(pack.rootPath, root);
-		ResolveProjectPath(pack.extractionPath, root);
-		ResolveProjectPath(pack.sourceFilesManifestPath, root);
-		if (!catalog.assetPacks.try_emplace(pack.id, pack).second)
+		const std::filesystem::path& extraction = pack->second.extractionPath;
+		const bool bOwnDirectory = !extraction.empty() && !Paths::IsUnderRoot(root, extraction);
+		if (!bOwnDirectory || !Paths::IsUnderRoot(pack->second.GetRequiredPath(), extraction))
 		{
-			throw Diagnostics::Error(std::format("Asset pack identity '{}' is duplicated.", pack.id));
+			throw Diagnostics::Error(std::format("Asset pack '{}' needs its content in an extraction directory of its own.", pack->first));
+		}
+		for (auto other = std::next(pack); other != catalog.assetPacks.end(); ++other)
+		{
+			const std::filesystem::path& otherExtraction = other->second.extractionPath;
+			if (Paths::IsUnderRoot(otherExtraction, extraction) || Paths::IsUnderRoot(extraction, otherExtraction))
+			{
+				throw Diagnostics::Error(std::format("Asset packs '{}' and '{}' extract into the same directory.", pack->first, other->first));
+			}
 		}
 	}
 }
 
-static ProjectLevelCatalog ReadCatalog(const nlohmann::json& document, const std::filesystem::path& root)
-{
-	ProjectLevelCatalog catalog;
-	ReadLevels(document.at("levels"), root, catalog);
-	ReadAssetPacks(document.at("assetPacks"), root, catalog);
-	ValidateProjectLevelCatalog(catalog, root);
-	return catalog;
-}
-
 ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& projectRoot)
 {
-	const auto root = Paths::Normalize(projectRoot);
-	const auto path = root / kProjectLevelCatalogFile;
+	const std::filesystem::path root = Paths::Normalize(projectRoot);
+	const std::filesystem::path path = root / kProjectLevelCatalogFile;
 	try
 	{
-		const auto text = Files::ReadFileText(path, kMaximumCatalogBytes);
+		const std::string text = Files::ReadFileText(path);
 		const auto document = nlohmann::json::parse(text);
-		return ReadCatalog(document, root);
+		ProjectLevelCatalog catalog;
+		for (const nlohmann::json& entry : document.at("levels"))
+		{
+			catalog.levels.push_back(ReadLevel(entry, root));
+		}
+		for (const nlohmann::json& entry : document.at("assetPacks"))
+		{
+			ProjectAssetPack pack = ReadAssetPack(entry, root);
+			catalog.assetPacks.emplace(pack.id, std::move(pack));
+		}
+		RequireExclusiveExtraction(catalog, root);
+		return catalog;
 	}
 	catch (const std::exception& failure)
 	{
@@ -110,16 +126,16 @@ ProjectLevelCatalog LoadProjectLevelCatalog(const std::filesystem::path& project
 
 void SelectProjectLevelForCooking(const std::filesystem::path& projectRoot, std::string_view levelId)
 {
-	const auto catalog = LoadProjectLevelCatalog(projectRoot);
-	const auto& level = catalog.GetLevel(levelId);
-	if (const auto missing = catalog.FindMissingLevelSourceInput(level))
+	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(projectRoot);
+	const ProjectLevelCatalogEntry& level = catalog.GetLevel(levelId);
+	if (const std::optional<std::filesystem::path> missing = catalog.FindMissingSource(level))
 	{
 		throw Diagnostics::Error("Missing required source input: " + missing->string());
 	}
 	if (!level.bSelected)
 	{
-		const auto path = projectRoot / kProjectLevelCatalogFile;
-		const auto text = Files::ReadFileText(path, kMaximumCatalogBytes);
+		const std::filesystem::path path = projectRoot / kProjectLevelCatalogFile;
+		const std::string text = Files::ReadFileText(path);
 		const auto levelIndex = static_cast<std::size_t>(&level - catalog.levels.data());
 		auto document = nlohmann::ordered_json::parse(text);
 		document["levels"][levelIndex]["bSelected"] = true;

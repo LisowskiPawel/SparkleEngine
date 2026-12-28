@@ -1,13 +1,17 @@
+// Where a ray may start on a surface: bounds the error of the surface position and moves the origin past it.
+
 #pragma once
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/RayTracing/RayTracingEvaluatedTriangle.hlsli"
 
+// The object-space hit point, its world transform and the bound on their rounding error follow van Antwerpen 2023,
+// "Solving Self-Intersection Artifacts in DirectX Raytracing" (NVIDIA technical blog), constants included.
 namespace RayEndpoints
 {
 	static const float ReconstructionError = 0x1.0p-24f;
-	static const float TriangleIntersectionError = 0x1.8p-23f;
-	static const float TransformError = 0x1.0p-23f;
+	static const float TriangleIntersectionError = 0x1.800006p-23f;
+	static const float TransformError = 0x1.000004p-23f;
 
 	float3 TransformPosition(float3 position, row_major float4x4 transform)
 	{

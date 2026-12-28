@@ -1,11 +1,11 @@
+// Fills the GBuffer by tracing one primary ray per pixel against the scene.
+
 #pragma once
-
-struct RenderFrame;
-
-#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
 class RayTracingScene;
-struct RenderFrameGraphResources;
+struct GBufferTextures;
+struct RenderFrame;
+struct SceneGraphResources;
 
-void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, const RenderFrameGraphResources& resources);
+void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene, const GBufferTextures& gbuffer);

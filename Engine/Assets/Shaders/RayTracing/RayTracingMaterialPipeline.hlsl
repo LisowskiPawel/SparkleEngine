@@ -1,3 +1,5 @@
+// The hit group and miss shader of scene rays: they report the closest surface and resolve alpha-masked candidates.
+
 #include "/Engine/RayTracing/RayTracingMaterialSampling.hlsli"
 #include "/Engine/RayTracing/RayTracingTraceResult.hlsli"
 

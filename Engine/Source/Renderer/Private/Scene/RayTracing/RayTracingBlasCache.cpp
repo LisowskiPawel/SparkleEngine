@@ -1,29 +1,21 @@
-#include "PCH.h"
-#include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+// The bottom-level acceleration structures of the scene: one per static mesh, one per skinned mesh instance.
 
 #include "Scene/RayTracing/RayTracingBlasCache.h"
-#include "Scene/RayTracing/RayTracingBlasGeometryBuilder.h"
 
+#include "Core/Public/Diagnostics/Verify.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
+#include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "Meshes/GpuMesh.h"
-#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
-#include "ShaderData/MeshInstanceShaderData.h"
-
-#include <utility>
+#include "RHI/Public/RayTracing/RhiRayTracingService.h"
+#include "RHI/Public/Resources/RhiResourceService.h"
+#include "Scene/Frame/RenderSceneFrame.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBlasCacheLogger, "Renderer.RayTracing");
 
-bool RayTracingBlasCache::BlasHandle::IsValid() const noexcept
-{
-	return resource && gpuAddress != 0;
-}
-
-RayTracingBlasCache::RayTracingBlasCache(DynamicRhi& rhi, const GpuMeshCache& meshes) noexcept :
-	m_rhi(rhi),
+RayTracingBlasCache::RayTracingBlasCache(DynamicRhi& dynamicRhi, const GpuMeshCache& meshes) noexcept :
+	m_dynamicRhi(dynamicRhi),
 	m_meshes(meshes)
 {
 }
@@ -37,78 +29,167 @@ void RayTracingBlasCache::BeginFrame() noexcept
 {
 	for (auto& [key, entry] : m_entries)
 	{
-		entry.bTouchedThisFrame = false;
+		entry.bUsedThisFrame = false;
 	}
 }
 
-RayTracingBlasCache::BlasHandle RayTracingBlasCache::EnsureBlas(
+RayTracingBlas RayTracingBlasCache::EnsureBlas(
 	RhiCommandList& commandList,
-	const PreparedRenderScene& preparedScene,
-	const MeshDraw& draw,
-	std::uint32_t gpuSceneSlot,
-	PassExecutionDiagnostics* diagnostics) noexcept
+	const MeshInstance& instance,
+	std::span<const DirectX::XMFLOAT4X4> jointMatrices,
+	PassExecutionDiagnostics& diagnostics) noexcept
 {
-	const GpuMesh* mesh = m_meshes.Resolve(draw.Geometry.Mesh);
-	if (!mesh || !mesh->IsValid())
+	const GpuMesh* mesh = m_meshes.Resolve(instance.Mesh);
+	if (mesh == nullptr)
 	{
-		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache could not resolve a valid GPU mesh.");
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache could not resolve the GPU mesh of a mesh instance.");
 	}
 
-	const bool bSkinned = draw.Geometry.MeshKind == SceneMeshKind::Skeletal;
-	const EntryKey key{.Mesh = draw.Geometry.Mesh, .SkinnedSlot = bSkinned ? std::optional{gpuSceneSlot} : std::nullopt};
+	const bool bSkinned = instance.MeshKind == SceneMeshKind::Skeletal;
+	const EntryKey key{.Mesh = instance.Mesh, .SkinnedSlot = bSkinned ? std::optional{instance.Object.GetValue()} : std::nullopt};
 	Entry& entry = m_entries[key];
-	entry.bTouchedThisFrame = true;
-	if (bSkinned)
+	entry.bUsedThisFrame = true;
+
+	// A skinned instance is rebuilt for every pose; a static mesh never changes once it is built.
+	const bool bBuild = bSkinned || !entry.Buffers.Structure;
+	if (bBuild)
 	{
-		const auto geometry = BuildSkinnedGeometry(preparedScene, draw, *mesh, entry);
-		return BuildBlas(commandList, geometry, entry, diagnostics);
+		const RhiRayTracingGeometryDesc geometry = bSkinned ? BuildSkinnedGeometry(*mesh, instance, jointMatrices, entry) : mesh->GetRayTracingGeometry();
+		BuildBlas(commandList, geometry, entry, diagnostics);
+	}
+	if (bBuild && !bSkinned)
+	{
+		entry.Buffers.ReleaseScratch(m_dynamicRhi);
 	}
 
-	const auto geometry = mesh->GetRayTracingGeometry();
-	if (entry.buffers.Structure && AreRayTracingBlasGeometriesEqual(entry.geometry, geometry))
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	const RayTracingBlas blas{
+		.Resource = resources.GetResourceHandle(entry.Buffers.Structure),
+		.GpuAddress = resources.GetAccelerationStructureAddress(entry.Buffers.Structure),
+		.bBuiltThisFrame = bBuild};
+	if (!blas.Resource || blas.GpuAddress == 0)
 	{
-		return BuildHandle(entry);
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache entry has no GPU resource or address.");
 	}
-	return BuildBlas(commandList, geometry, entry, diagnostics);
+	return blas;
 }
 
-RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildBlas(RhiCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics* diagnostics) noexcept
+void RayTracingBlasCache::BuildBlas(RhiCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics& diagnostics) noexcept
 {
-	const RhiRayTracingAccelerationStructurePrebuildInfo prebuildInfo = m_rhi.GetRayTracingService().GetBlasPrebuildInfo(geometry);
-	if (prebuildInfo.ResultDataMaxSizeInBytes == 0 || prebuildInfo.ScratchDataSizeInBytes == 0)
+	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetRayTracingService().GetBlasPrebuildInfo(geometry);
+	if (prebuild.ResultDataMaxSizeInBytes == 0 || prebuild.ScratchDataSizeInBytes == 0)
 	{
 		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS prebuild sizing produced an unusable resource layout.");
 	}
+	entry.Buffers.Reserve(m_dynamicRhi, RhiRayTracingAccelerationStructureType::BottomLevel, prebuild.ScratchDataSizeInBytes, prebuild.ResultDataMaxSizeInBytes);
 
-	entry.buffers.Prepare(m_rhi, RhiRayTracingAccelerationStructureType::BottomLevel, prebuildInfo.ScratchDataSizeInBytes, prebuildInfo.ResultDataMaxSizeInBytes);
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	const RhiResourceHandle scratch = resources.GetResourceHandle(entry.Buffers.Scratch);
+	const RhiResourceHandle structure = resources.GetResourceHandle(entry.Buffers.Structure);
+	const ScopedGpuEvent gpuScope = diagnostics.BeginGpuScope("BLAS Build");
+	commandList.BuildBlas(geometry, scratch, structure);
+}
 
-	entry.geometry = geometry;
-	auto& resources = m_rhi.GetResourceService();
-	const auto scratch = resources.GetResourceHandle(entry.buffers.Scratch);
-	const auto structure = resources.GetResourceHandle(entry.buffers.Structure);
-
+// Linear blend skinning: the weighted sum of the vertex transformed by each joint that influences it.
+static DirectX::XMFLOAT3 SkinPosition(
+	const DirectX::XMFLOAT3& position,
+	const VertexSkinInfluence& influence,
+	std::span<const DirectX::XMFLOAT4X4> jointMatrices,
+	std::uint32_t jointMatrixOffset) noexcept
+{
+	const DirectX::XMVECTOR sourcePosition = DirectX::XMLoadFloat3(&position);
+	DirectX::XMVECTOR skinnedPosition = DirectX::XMVectorZero();
+	float totalWeight = 0.0f;
+	for (std::size_t influenceIndex = 0u; influenceIndex < std::size(influence.jointWeights); ++influenceIndex)
 	{
-		auto blasGpuScope = diagnostics != nullptr ? diagnostics->BeginGpuScope("BLAS Build") : ScopedGpuEvent{};
+		const float weight = influence.jointWeights[influenceIndex];
+		if (weight <= 0.0f)
+		{
+			continue;
+		}
 
-		commandList.BuildBlas(geometry, scratch, structure);
+		const std::size_t jointMatrixIndex = static_cast<std::size_t>(jointMatrixOffset) + influence.jointIndices[influenceIndex];
+		if (jointMatrixIndex >= jointMatrices.size())
+		{
+			Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS vertex references a joint matrix outside the render scene.");
+		}
+		const DirectX::XMMATRIX jointMatrix = DirectX::XMLoadFloat4x4(&jointMatrices[jointMatrixIndex]);
+		const DirectX::XMVECTOR transformedPosition = DirectX::XMVector3Transform(sourcePosition, jointMatrix);
+		const DirectX::XMVECTOR weightedPosition = DirectX::XMVectorScale(transformedPosition, weight);
+		skinnedPosition = DirectX::XMVectorAdd(skinnedPosition, weightedPosition);
+		totalWeight += weight;
 	}
-	BlasHandle handle = BuildHandle(entry);
-	handle.bBuiltThisFrame = true;
-	return handle;
+	if (totalWeight <= 0.0f)
+	{
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS vertex has no positive joint influence.");
+	}
+
+	DirectX::XMFLOAT3 result;
+	DirectX::XMStoreFloat3(&result, skinnedPosition);
+	return result;
+}
+
+// Poses a skinned mesh on the CPU so its acceleration structure can be built from the posed vertices.
+static void ComputeSkinnedPositions(const GpuMesh& mesh, std::span<const DirectX::XMFLOAT4X4> jointMatrices, std::uint32_t jointMatrixOffset, std::vector<DirectX::XMFLOAT3>& positions) noexcept
+{
+	const std::span<const VertexData> vertices = mesh.GetVertices();
+	const std::span<const VertexSkinInfluence> skinInfluences = mesh.GetSkinInfluences();
+	const bool bSkinInfluencesAligned = !vertices.empty() && vertices.size() == skinInfluences.size();
+	if (!bSkinInfluencesAligned || jointMatrices.empty())
+	{
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS input has incomplete hit, skin-influence, or joint-matrix data.");
+	}
+
+	positions.clear();
+	positions.reserve(vertices.size());
+	for (std::size_t vertexIndex = 0; vertexIndex < vertices.size(); ++vertexIndex)
+	{
+		const DirectX::XMFLOAT3 skinnedPosition = SkinPosition(vertices[vertexIndex].position, skinInfluences[vertexIndex], jointMatrices, jointMatrixOffset);
+		positions.push_back(skinnedPosition);
+	}
+}
+
+RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(const GpuMesh& mesh, const MeshInstance& instance, std::span<const DirectX::XMFLOAT4X4> jointMatrices, Entry& entry) noexcept
+{
+	if (instance.JointMatrixOffset == kInvalidMeshInstanceJointMatrixOffset)
+	{
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS input has no joint-matrix range.");
+	}
+
+	ComputeSkinnedPositions(mesh, jointMatrices, instance.JointMatrixOffset, m_skinnedPositions);
+	ReplaceSkinnedVertexBuffer(m_skinnedPositions, entry);
+	RhiRayTracingGeometryDesc geometry = mesh.GetRayTracingGeometry();
+	geometry.VertexBuffer = {.Resource = m_dynamicRhi.GetResourceService().GetResourceHandle(entry.SkinnedVertexBuffer)};
+	geometry.VertexStrideInBytes = sizeof(DirectX::XMFLOAT3);
+	geometry.VertexCount = static_cast<std::uint32_t>(m_skinnedPositions.size());
+	return geometry;
+}
+
+void RayTracingBlasCache::ReplaceSkinnedVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept
+{
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	resources.ReleaseOwnedResource(entry.SkinnedVertexBuffer);
+
+	const RhiBufferResourceDesc desc{.SizeInBytes = positions.size_bytes(), .StrideInBytes = sizeof(DirectX::XMFLOAT3), .Kind = RhiBufferKind::Vertex, .bAllowRayTracingBuildInput = true};
+	entry.SkinnedVertexBuffer = resources.CreateHostUploadBuffer(desc, positions.data(), L"RayTracingSkinnedBlasVertices");
+	if (!entry.SkinnedVertexBuffer)
+	{
+		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS dynamic vertex-buffer allocation failed.");
+	}
 }
 
 void RayTracingBlasCache::EndFrame() noexcept
 {
-	for (auto it = m_entries.begin(); it != m_entries.end();)
+	for (auto entry = m_entries.begin(); entry != m_entries.end();)
 	{
-		if (it->second.bTouchedThisFrame)
+		if (entry->second.bUsedThisFrame)
 		{
-			++it;
+			++entry;
 			continue;
 		}
 
-		ReleaseEntryResources(it->second);
-		it = m_entries.erase(it);
+		Release(entry->second);
+		entry = m_entries.erase(entry);
 	}
 }
 
@@ -116,65 +197,13 @@ void RayTracingBlasCache::Clear() noexcept
 {
 	for (auto& [key, entry] : m_entries)
 	{
-		ReleaseEntryResources(entry);
+		Release(entry);
 	}
 	m_entries.clear();
 }
 
-void RayTracingBlasCache::ReleaseEntryResources(Entry& entry) noexcept
+void RayTracingBlasCache::Release(Entry& entry) noexcept
 {
-	entry.buffers.Release(m_rhi);
-	m_rhi.GetResourceService().ReleaseOwnedResource(entry.dynamicVertexBuffer);
-}
-
-RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(const PreparedRenderScene& preparedScene, const MeshDraw& draw, const GpuMesh& mesh, Entry& entry) noexcept
-{
-	if (draw.Skinning.JointMatrixOffset == kInvalidMeshInstanceJointMatrixOffset)
-	{
-		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS input has no joint-matrix range.");
-	}
-
-	ComputeRayTracingSkinnedPositions(preparedScene, draw, mesh, m_skinnedPositionScratch);
-	ReplaceDynamicVertexBuffer(m_skinnedPositionScratch, entry);
-	auto geometry = mesh.GetRayTracingGeometry();
-	const auto positions = m_rhi.GetResourceService().GetResourceHandle(entry.dynamicVertexBuffer);
-	geometry.VertexBuffer = {.Resource = positions};
-	geometry.VertexStrideInBytes = sizeof(DirectX::XMFLOAT3);
-	geometry.VertexCount = static_cast<std::uint32_t>(m_skinnedPositionScratch.size());
-	return geometry;
-}
-
-void RayTracingBlasCache::ReplaceDynamicVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept
-{
-	if (entry.dynamicVertexBuffer)
-	{
-		m_rhi.GetResourceService().ReleaseOwnedResource(entry.dynamicVertexBuffer);
-		entry.dynamicVertexBuffer = {};
-	}
-
-	RhiResourceService& resources = m_rhi.GetResourceService();
-	const RhiBufferResourceDesc desc{.SizeInBytes = positions.size_bytes(), .StrideInBytes = sizeof(DirectX::XMFLOAT3), .Kind = RhiBufferKind::Vertex, .bAllowRayTracingBuildInput = true};
-
-	entry.dynamicVertexBuffer = resources.CreateHostUploadBuffer(desc, positions.data(), L"RayTracingSkinnedBlasVertices");
-	if (!entry.dynamicVertexBuffer)
-	{
-		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "Skinned BLAS dynamic vertex-buffer allocation failed.");
-	}
-}
-
-RayTracingBlasCache::BlasHandle RayTracingBlasCache::BuildHandle(const Entry& entry) const noexcept
-{
-	if (!entry.buffers.Structure)
-	{
-		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache entry has no acceleration-structure storage.");
-	}
-
-	auto& resources = m_rhi.GetResourceService();
-	const BlasHandle handle{.resource = resources.GetResourceHandle(entry.buffers.Structure), .gpuAddress = resources.GetAccelerationStructureAddress(entry.buffers.Structure)};
-
-	if (!handle.IsValid())
-	{
-		Diagnostics::Fatal(g_rayTracingBlasCacheLogger, __FILE__, __LINE__, "BLAS cache entry has no GPU resource or address.");
-	}
-	return handle;
+	entry.Buffers.Release(m_dynamicRhi);
+	m_dynamicRhi.GetResourceService().ReleaseOwnedResource(entry.SkinnedVertexBuffer);
 }

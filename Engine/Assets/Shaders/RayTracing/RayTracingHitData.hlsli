@@ -1,7 +1,8 @@
+// The scene geometry buffers that ray hits read, and the triangle a hit lands on.
+
 #pragma once
 
 #include "/Engine/Resources/MaterialShaderData.hlsli"
-
 #include "/Engine/Resources/MeshInstanceShaderData.hlsli"
 
 // Matches the byte layout of VertexData used by cooked meshes and raster input.

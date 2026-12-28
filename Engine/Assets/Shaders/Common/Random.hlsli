@@ -1,22 +1,26 @@
+// Random number generation: a sequential stream for resampling decisions and a counter-based one for replayable paths.
+
 #pragma once
 
 namespace CommonRandom
 {
+	// PCG-RXS-M-XS-32: advances the state and returns its permuted word (Jarzynski and Olano 2020, "Hash Functions
+	// for GPU Rendering", JCGT 9(3), pcg).
+	uint NextWord(inout uint state)
+	{
+		state = state * 747796405u + 2891336453u;
+		const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+		return (word >> 22u) ^ word;
+	}
+
 	uint Hash(uint value)
 	{
-		value ^= 2747636419u;
-		value *= 2654435769u;
-		value ^= value >> 16u;
-		value *= 2654435769u;
-		value ^= value >> 16u;
-		value *= 2654435769u;
-		return value;
+		return NextWord(value);
 	}
 
 	float Random01(inout uint state)
 	{
-		state = Hash(state);
-		return (float)(state >> 8u) / 16777216.0f;
+		return (float) (NextWord(state) >> 8u) / 16777216.0f;
 	}
 
 	float2 Random02(inout uint state)
@@ -47,6 +51,8 @@ namespace CommonRandom
 		return uint4(product1.x ^ counter.y ^ key.x, product1.y, product0.x ^ counter.w ^ key.y, product0.y);
 	}
 
+	// Philox4x32-10: four independent words per counter, so a stored counter replays its samples exactly
+	// (Salmon et al. 2011, "Parallel Random Numbers: As Easy as 1, 2, 3").
 	uint4 Philox4x32(uint4 counter, uint2 key)
 	{
 		[unroll]
@@ -58,9 +64,9 @@ namespace CommonRandom
 		return counter;
 	}
 
+	// Excludes both endpoints, so a sample never selects a zero-probability event.
 	float OpenUnitInterval(uint word)
 	{
-		return ((float)(word >> 9u) + 0.5f) * 0x1.0p-23f;
+		return ((float) (word >> 9u) + 0.5f) * 0x1.0p-23f;
 	}
-
 }
