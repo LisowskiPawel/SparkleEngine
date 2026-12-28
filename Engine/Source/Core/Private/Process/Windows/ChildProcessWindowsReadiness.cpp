@@ -11,14 +11,11 @@ namespace Process
 	static void ReleaseReadyChild(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{};
 		const bool bJobReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
-		const bool bPortReleased = bJobReleased && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port)) != FALSE;
-		Windows::Require(bPortReleased, "Failed to transfer ready child ownership");
+		Windows::Require(bJobReleased, "Failed to transfer ready child ownership");
 
 		child.Job.reset();
 		result.bReady = true;
-		result.bTreeSettled = false;
 		result.ExitCode = 0;
 	}
 

@@ -11,13 +11,11 @@ namespace Process
 	{
 		Windows::Handle Process;
 		Windows::Handle Job;
-		Windows::Handle JobCompletion;
-		DWORD TerminationError = ERROR_IO_PENDING;
 	};
 
 	Windows::Handle OpenInheritableNullDevice(DWORD access);
 	void LaunchOwnedWindowsProcess(const ChildProcessRequest& request, const std::vector<EnvironmentOverride>& overrides, HANDLE output, WindowsOwnedProcess& child, ChildProcessResult& result);
-	bool TerminateOwnedWindowsProcess(WindowsOwnedProcess& child) noexcept;
+	DWORD TerminateProcessTree(const WindowsOwnedProcess& child) noexcept;
 	int ReadChildExitCode(const WindowsOwnedProcess& child);
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);
 	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);

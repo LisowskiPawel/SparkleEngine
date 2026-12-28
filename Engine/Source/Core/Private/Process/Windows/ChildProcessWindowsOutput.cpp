@@ -1,7 +1,6 @@
-// Supervises a child process to its exit while delivering its output to the caller and the log.
+// Supervises a child process to its exit while collecting its output.
 
 #include "Process/Windows/ChildProcessWindows.h"
-#include "Core/Public/Files/BinaryFileWriter.h"
 
 #include <array>
 #include <atomic>
@@ -53,7 +52,7 @@ namespace Process
 		return {};
 	}
 
-	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, WindowsOwnedProcess& child, Files::BinaryFileWriter* log, ChildProcessResult& result)
+	static void DrainChildOutput(const ChildProcessRequest& request, HANDLE pipe, const WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		std::stop_token stop = request.Cancellation;
 		std::array<char, 4096> buffer{};
@@ -63,7 +62,7 @@ namespace Process
 			{
 				result.bCancelled = true;
 				stop = {};
-				if (!TerminateOwnedWindowsProcess(child))
+				if (TerminateProcessTree(child) != ERROR_SUCCESS)
 				{
 					return;
 				}
@@ -82,14 +81,6 @@ namespace Process
 
 			const std::string_view output(buffer.data(), *count);
 			result.CapturedOutput.append(output);
-			if (request.OutputCallback && !output.empty())
-			{
-				request.OutputCallback(output);
-			}
-			if (log)
-			{
-				log->WriteBytes(output.data(), output.size());
-			}
 		}
 	}
 
@@ -98,19 +89,9 @@ namespace Process
 		Windows::Handle reader;
 		Windows::Handle writer;
 		CreateChildOutputPipe(reader, writer);
-		std::optional<Files::BinaryFileWriter> log;
-		if (!request.LogPath.empty())
-		{
-			log.emplace(request.LogPath);
-		}
-
 		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
 		writer.reset();
-		DrainChildOutput(request, reader.get(), child, log ? &*log : nullptr, result);
-		if (log)
-		{
-			log->Close();
-		}
+		DrainChildOutput(request, reader.get(), child, result);
 
 		const HANDLE waits[]{child.Process.get(), cancel};
 		const DWORD state = WaitForMultipleObjects(2, waits, FALSE, INFINITE);

@@ -1,7 +1,6 @@
 // Builds the runtime animations of one imported scene.
 
-#include "Animation/CookedAnimationAssetBuilder.h"
-#include "Animation/AnimationPreviewBaker.h"
+#include "SceneCookStages.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/FnvHash.h"
@@ -62,7 +61,7 @@ static ozz::animation::Animation PrepareAnimation(const ImportedAnimationClip& c
 	return std::move(*animation);
 }
 
-static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const ImportedAnimationClip& importedClip, const CookedSceneBuild& build)
+static CookedAnimationAssetBuild BuildAsset(std::string_view sourceId, const ImportedAnimationClip& importedClip, const CookedSceneBuild& build)
 {
 	const bool bValidName = importedClip.name.size() < 64 && importedClip.name.find('\0') == std::string::npos;
 	if (!bValidName)
@@ -71,18 +70,17 @@ static CookedAnimationAssetBuild BuildAsset(std::string_view sceneAssetId, const
 	}
 	const auto& skeleton = build.skeletonAssets[importedClip.targetSkeletonIndex];
 	return {
-		.assetId = Hash::Fnv1a64(std::format("{}#animation#{}", sceneAssetId, importedClip.sourceAnimationIndex)),
+		.assetId = Hash::Fnv1a64(std::format("{}#animation#{}", sourceId, importedClip.sourceAnimationIndex)),
 		.targetSkeletonAssetId = skeleton.assetId,
 		.durationSeconds = importedClip.durationSeconds,
-		.animation = PrepareAnimation(importedClip, skeleton)
-	};
+		.animation = PrepareAnimation(importedClip, skeleton)};
 }
 
-void BuildCookedAnimations(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
+void BuildCookedAnimations(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
 {
 	if (importedScene.animation)
 	{
-		const auto& asset = outBuild.animationAssets.emplace_back(BuildAsset(sceneAssetId, *importedScene.animation, outBuild));
+		const auto& asset = outBuild.animationAssets.emplace_back(BuildAsset(sourceId, *importedScene.animation, outBuild));
 		outBuild.scene.animationReferences.push_back({.animationAssetId = asset.assetId, .sourceInstanceId = outBuild.sourceInstanceId});
 	}
 }

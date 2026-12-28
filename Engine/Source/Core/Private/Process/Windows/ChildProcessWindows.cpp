@@ -29,14 +29,14 @@ namespace Process
 		}
 	}
 
-	static void SettleChildProcess(WindowsOwnedProcess& child, ChildProcessResult& result)
+	static void SettleChildProcess(const WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		const bool bChildOwned = child.Process && child.Job;
-		if (bChildOwned && !TerminateOwnedWindowsProcess(child))
+		const DWORD error = bChildOwned ? TerminateProcessTree(child) : ERROR_SUCCESS;
+		if (error != ERROR_SUCCESS)
 		{
-			result.bTreeSettled = false;
 			result.FailureReason += result.FailureReason.empty() ? "" : " ";
-			result.FailureReason += "Failed to settle the child process tree: " + Windows::DescribeError(child.TerminationError);
+			result.FailureReason += "Failed to settle the child process tree: " + Windows::DescribeError(error);
 		}
 	}
 

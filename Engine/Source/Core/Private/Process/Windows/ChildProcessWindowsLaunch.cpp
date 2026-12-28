@@ -101,11 +101,6 @@ namespace Process
 		limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
 		const bool bJobConfigured = child.Job && SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits));
 		Windows::Require(bJobConfigured, "Failed to establish child process tree ownership");
-
-		child.JobCompletion.reset(CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1));
-		JOBOBJECT_ASSOCIATE_COMPLETION_PORT port{child.Job.get(), child.JobCompletion.get()};
-		const bool bCompletionAssociated = child.JobCompletion && SetInformationJobObject(child.Job.get(), JobObjectAssociateCompletionPortInformation, &port, sizeof(port));
-		Windows::Require(bCompletionAssociated, "Failed to observe child process tree completion");
 	}
 
 	Windows::Handle OpenInheritableNullDevice(DWORD access)

@@ -2,9 +2,9 @@
 
 #pragma once
 
-#include "Core/Public/Events/EventHandle.h"
+#include "Core/Public/Events/ScopedEventHandle.h"
+#include "GameFramework/Public/Camera/CameraNavigation.h"
 #include "GameFramework/Public/GameFrameworkAPI.h"
-#include "GameFramework/Public/Scene/Camera/CameraInputIntent.h"
 #include "Platform/Public/Input/InputEvent.h"
 
 class InputSystem;
@@ -27,6 +27,6 @@ private:
 	void OnInput(const InputEvent& event);
 
 	InputSystem& m_inputSystem;
-	EventHandle m_inputHandle;
 	CameraInputIntent m_pending;
+	ScopedEventHandle m_inputHandle;
 };

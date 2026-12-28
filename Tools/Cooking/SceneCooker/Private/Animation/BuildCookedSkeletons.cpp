@@ -1,7 +1,6 @@
 // Builds the runtime skeletons of one imported scene.
 
-
-#include "Skeletons/CookedSceneSkeletonBuilder.h"
+#include "SceneCookStages.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/FnvHash.h"
@@ -27,8 +26,7 @@ static ozz::animation::offline::RawSkeleton::Joint& AppendEvaluationJoint(
 	joint.transform = {
 		{local.translation.x, local.translation.y, local.translation.z},
 		{local.rotation.x, local.rotation.y, local.rotation.z, local.rotation.w},
-		{local.scale.x, local.scale.y, local.scale.z}
-	};
+		{local.scale.x, local.scale.y, local.scale.z}};
 	return joint;
 }
 
@@ -84,12 +82,12 @@ static void PrepareEvaluationSkeleton(const ImportedSkeleton& importedSkeleton, 
 	asset.evaluation = std::move(*skeleton);
 }
 
-void BuildCookedSkeletons(const ImportedScene& importedScene, std::string_view sceneAssetId, CookedSceneBuild& outBuild)
+void BuildCookedSkeletons(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
 {
 	for (const ImportedSkeleton& importedSkeleton : importedScene.skeletons)
 	{
 		auto& skeletonAsset = outBuild.skeletonAssets.emplace_back();
-		skeletonAsset.assetId = Hash::Fnv1a64(std::format("{}#skeleton#{}", sceneAssetId, importedSkeleton.sourceSkinIndex));
+		skeletonAsset.assetId = Hash::Fnv1a64(std::format("{}#skeleton#{}", sourceId, importedSkeleton.sourceSkinIndex));
 		for (const ImportedJoint& joint : importedSkeleton.joints)
 		{
 			skeletonAsset.joints.push_back({.sourceNodeIndex = joint.sourceNodeIndex, .inverseBindMatrix = joint.inverseBindMatrix});

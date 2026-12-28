@@ -4,15 +4,7 @@
 
 #include <DirectXMath.h>
 
-#include <cstdint>
 #include <string>
-
-enum class CameraProjectionKind : std::uint8_t
-{
-	Perspective = 0,
-	Orthographic,
-	Unknown
-};
 
 struct CameraDesc
 {

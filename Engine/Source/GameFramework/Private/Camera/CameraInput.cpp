@@ -1,6 +1,6 @@
 // Turns player input into the camera's movement and look intent for one frame.
 
-#include "GameFramework/Public/Scene/Camera/CameraInput.h"
+#include "GameFramework/Public/Camera/CameraInput.h"
 
 #include "Platform/Public/Input/InputState.h"
 #include "Platform/Public/Input/InputSystem.h"
@@ -11,18 +11,17 @@
 CameraInput::CameraInput(InputSystem& inputSystem) :
 	m_inputSystem(inputSystem)
 {
-	m_inputHandle = m_inputSystem.Subscribe([this](const InputEvent& event) { OnInput(event); });
+	m_inputHandle = m_inputSystem.OnInput().Subscribe([this](const InputEvent& event) { OnInput(event); });
 }
 
 CameraInput::~CameraInput() noexcept
 {
-	m_inputSystem.Unsubscribe(m_inputHandle);
 	EndMouseLook();
 }
 
 CameraInputIntent CameraInput::Collect() noexcept
 {
-	const InputState& inputState = m_inputSystem.GetState(InputLayer::Gameplay);
+	const InputState& inputState = m_inputSystem.GetState();
 	const auto held = [&](Key primary, Key alternate)
 	{
 		return inputState.IsKeyDown(primary) || inputState.IsKeyDown(alternate);
