@@ -4,7 +4,8 @@
 
 void ParallelFor(enki::TaskScheduler* lane, std::uint32_t count, std::uint32_t minimumRange, const std::function<void(std::uint32_t begin, std::uint32_t end)>& body)
 {
-	if (lane == nullptr || count <= minimumRange)
+	const bool bRunInline = lane == nullptr || count <= minimumRange;
+	if (bRunInline)
 	{
 		body(0, count);
 		return;

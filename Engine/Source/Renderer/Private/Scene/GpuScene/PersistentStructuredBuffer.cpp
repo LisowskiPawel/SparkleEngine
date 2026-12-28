@@ -16,13 +16,17 @@ static constexpr std::array<std::byte, 256> kZeroedElement{};
 
 void PersistentStructuredBuffer::Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
-	assert(strideInBytes != 0u && strideInBytes <= kZeroedElement.size() && payload.size_bytes() % strideInBytes == 0u);
-	if (payload.empty())
+	const bool bValidStride = strideInBytes != 0u && strideInBytes <= kZeroedElement.size();
+	assert(bValidStride && payload.size_bytes() % strideInBytes == 0u);
+	const bool bPayloadEmpty = payload.empty();
+	if (bPayloadEmpty)
 	{
 		payload = std::span(kZeroedElement).first(strideInBytes);
 	}
 
-	if (!m_buffer || m_buffer.GetView().StrideInBytes != strideInBytes || payload.size_bytes() > m_contents.size())
+	const bool bNeedsNewLayout = !m_buffer || m_buffer.GetView().StrideInBytes != strideInBytes;
+	const bool bResizeRequired = bNeedsNewLayout || payload.size_bytes() > m_contents.size();
+	if (bResizeRequired)
 	{
 		Grow(resources, payload, strideInBytes, debugName);
 		return;
@@ -37,7 +41,8 @@ void PersistentStructuredBuffer::Grow(RhiResourceService& resources, std::span<c
 	std::vector<std::byte> contents(elementCapacity * strideInBytes);
 	std::ranges::copy(payload, contents.begin());
 	OwnedStructuredBuffer replacement(resources, contents, strideInBytes, debugName);
-	if (!replacement)
+	const bool bHasReplacement = static_cast<bool>(replacement);
+	if (!bHasReplacement)
 	{
 		Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer allocation or upload failed.");
 	}
@@ -52,7 +57,8 @@ void PersistentStructuredBuffer::WriteChangedElements(std::span<const std::byte>
 	const std::size_t stride = m_buffer.GetView().StrideInBytes;
 	for (std::size_t begin = 0u; begin < payload.size_bytes();)
 	{
-		if (std::memcmp(m_contents.data() + begin, payload.data() + begin, stride) == 0)
+		const bool bMissingMemcmp = std::memcmp(m_contents.data() + begin, payload.data() + begin, stride) == 0;
+		if (bMissingMemcmp)
 		{
 			begin += stride;
 			continue;
@@ -64,11 +70,14 @@ void PersistentStructuredBuffer::WriteChangedElements(std::span<const std::byte>
 			end += stride;
 		}
 		const std::span<const std::byte> changed = payload.subspan(begin, end - begin);
-		if (!m_buffer.Write(begin, changed))
+		const bool bWrite = m_buffer.Write(begin, changed);
+		if (!bWrite)
 		{
 			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer update failed.");
 		}
-		std::memcpy(m_contents.data() + begin, changed.data(), changed.size());
+		auto* const changedData = changed.data();
+		const auto changedSize = changed.size();
+		std::memcpy(m_contents.data() + begin, changedData, changedSize);
 		begin = end;
 	}
 }

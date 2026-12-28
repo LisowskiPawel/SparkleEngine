@@ -31,7 +31,11 @@ public:
 	OwnedStructuredBuffer(OwnedStructuredBuffer&& other) noexcept;
 	OwnedStructuredBuffer& operator=(OwnedStructuredBuffer&& other) noexcept;
 
-	explicit operator bool() const noexcept { return static_cast<bool>(m_view.Resource); }
+	explicit operator bool() const noexcept
+	{
+		const bool bHasResource = static_cast<bool>(m_view.Resource);
+		return bHasResource;
+	}
 
 	const StructuredBufferView& GetView() const noexcept { return m_view; }
 

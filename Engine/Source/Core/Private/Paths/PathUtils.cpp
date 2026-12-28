@@ -11,12 +11,14 @@ namespace Paths
 {
 	bool IsUnderRoot(const std::filesystem::path& path, const std::filesystem::path& root)
 	{
-		return TryMakeRelativeUnderRoot(path, root).has_value();
+		const bool bUnderRoot = TryMakeRelativeUnderRoot(path, root).has_value();
+		return bUnderRoot;
 	}
 
 	std::optional<std::filesystem::path> TryMakeRelativeUnderRoot(const std::filesystem::path& path, const std::filesystem::path& root)
 	{
-		if (path.empty() || root.empty())
+		const bool bMissingPath = path.empty() || root.empty();
+		if (bMissingPath)
 		{
 			return std::nullopt;
 		}
@@ -25,12 +27,14 @@ namespace Paths
 		std::error_code error;
 		std::filesystem::path relativePath = std::filesystem::relative(path, root, error);
 		const bool bContained = !relativePath.empty() && *relativePath.begin() != "..";
-		return bContained ? std::optional(std::move(relativePath)) : std::nullopt;
+		const auto makeRelativeUnderRoot = bContained ? std::optional(std::move(relativePath)) : std::nullopt;
+		return makeRelativeUnderRoot;
 	}
 
 	std::filesystem::path Normalize(const std::filesystem::path& path)
 	{
-		if (path.empty())
+		const bool bPathEmpty = path.empty();
+		if (bPathEmpty)
 		{
 			return {};
 		}
@@ -38,30 +42,47 @@ namespace Paths
 		std::filesystem::path normalized = std::filesystem::absolute(path);
 		std::error_code error;
 		const std::filesystem::path canonical = std::filesystem::weakly_canonical(normalized, error);
-		return error ? normalized.make_preferred() : canonical;
+		const auto normalize = error ? normalized.make_preferred() : canonical;
+		return normalize;
 	}
 
 	std::string MakeSafePathComponent(std::string_view value)
 	{
 		constexpr std::string_view allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.";
 		std::string result(value);
-		std::ranges::replace_if(result, [allowed](char character) { return allowed.find(character) == std::string_view::npos; }, '_');
+		std::ranges::replace_if(
+			result,
+			[allowed](char character)
+			{
+				const bool bMatches = allowed.find(character) == std::string_view::npos;
+				return bMatches;
+			},
+			'_');
 		return result;
 	}
 
 	static std::wstring ToLowercase(std::wstring text)
 	{
-		std::ranges::transform(text, text.begin(), [](wchar_t value) { return static_cast<wchar_t>(std::towlower(value)); });
+		std::ranges::transform(
+			text,
+			text.begin(),
+			[](wchar_t value)
+			{
+				auto convertedValue = static_cast<wchar_t>(std::towlower(value));
+				return convertedValue;
+			});
 		return text;
 	}
 
 	std::wstring MakePathKey(const std::filesystem::path& path)
 	{
-		return ToLowercase(Normalize(path).generic_wstring());
+		auto pathKey = ToLowercase(Normalize(path).generic_wstring());
+		return pathKey;
 	}
 
 	std::wstring GetLowercaseExtension(const std::filesystem::path& path)
 	{
-		return ToLowercase(path.extension().wstring());
+		auto lowercaseExtension = ToLowercase(path.extension().wstring());
+		return lowercaseExtension;
 	}
 }

@@ -22,8 +22,8 @@ enum class ResourceUsage : std::uint8_t
 
 struct PassResourceDeclaration final
 {
-	FrameGraphResourceHandle handle = {};
-	ResourceUsage usage = ResourceUsage::ShaderRead;
+	FrameGraphResourceHandle Handle = {};
+	ResourceUsage Usage = ResourceUsage::ShaderRead;
 };
 
 RhiResourceState GetRequiredState(ResourceUsage usage) noexcept;

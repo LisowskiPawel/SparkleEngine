@@ -66,13 +66,16 @@ static std::unique_ptr<RasterPipelines> CreateRasterPipelines(DynamicRhi& dynami
 
 static const RhiPipeline& AddRasterVariant(DynamicRhi& dynamicRhi, RasterPipelines& raster, const RhiGraphicsPipelineDesc& state)
 {
-	const std::wstring debugName = Strings::ToWide(raster.Name) + L"_GraphicsVariant_" + std::to_wstring(raster.Variants.size());
+	const auto variantCount = raster.Variants.size();
+	const std::wstring debugName = Strings::ToWide(raster.Name) + L"_GraphicsVariant_" + std::to_wstring(variantCount);
 	RhiGraphicsPipelineDesc desc = state;
 	desc.BindingLayout = raster.BindingLayout.get();
 	desc.VertexShader = &raster.Shaders[0];
 	desc.PixelShader = &raster.Shaders[1];
 	desc.DebugName = debugName.c_str();
-	return *raster.Variants.emplace_back(state, dynamicRhi.CreateGraphicsPipeline(desc)).Pipeline;
+	auto pipeline = dynamicRhi.CreateGraphicsPipeline(desc);
+	auto& addRasterVariant = *raster.Variants.emplace_back(state, std::move(pipeline)).Pipeline;
+	return addRasterVariant;
 }
 
 // Every pipeline made from one load of the cooked shaders.
@@ -91,36 +94,54 @@ public:
 	PipelineState GetOrCreateCompute(const ShaderRegistrationDesc& shader)
 	{
 		std::unique_ptr<ComputePipeline>& compute = m_compute[shader.TypeId];
-		if (!compute)
+		const bool bHasCompute = static_cast<bool>(compute);
+		if (!bHasCompute)
 		{
 			compute = CreateComputePipeline(m_dynamicRhi, m_shaders, shader);
 		}
-		return {*compute->BindingLayout, *compute->Pipeline};
+		PipelineState orCreateCompute = {*compute->BindingLayout, *compute->Pipeline};
+		return orCreateCompute;
 	}
 
 	PipelineState GetOrCreateGraphics(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const RhiGraphicsPipelineDesc& state)
 	{
 		std::unique_ptr<RasterPipelines>& raster = m_raster[{vertex.TypeId, pixel.TypeId}];
-		if (!raster)
+		const bool bHasRaster = static_cast<bool>(raster);
+		if (!bHasRaster)
 		{
 			raster = CreateRasterPipelines(m_dynamicRhi, m_shaders, vertex, pixel);
 		}
 		const auto variant = std::ranges::find(raster->Variants, state, &RasterPipelineVariant::State);
 		const RhiPipeline& pipeline = variant != raster->Variants.end() ? *variant->Pipeline : AddRasterVariant(m_dynamicRhi, *raster, state);
-		return {*raster->BindingLayout, pipeline};
+		PipelineState orCreateGraphics = {*raster->BindingLayout, pipeline};
+		return orCreateGraphics;
 	}
 
 	const RayTracingPipelineState& GetOrCreateRayTracing(const RayTracingPipelineInitializer& initializer)
 	{
-		const auto existing = std::ranges::find_if(m_rayTracing, [&initializer](const auto& pipeline) { return pipeline->GetInitializer() == initializer; });
-		return existing != m_rayTracing.end() ? **existing : *m_rayTracing.emplace_back(std::make_unique<RayTracingPipelineState>(m_dynamicRhi, m_shaders, m_number, initializer));
+		const auto existing = std::ranges::find_if(
+			m_rayTracing,
+			[&initializer](const auto& pipeline)
+			{
+				const bool bMatches = pipeline->GetInitializer() == initializer;
+				return bMatches;
+			});
+		const bool bFoundExisting = existing != m_rayTracing.end();
+		if (bFoundExisting)
+		{
+			return **existing;
+		}
+		auto pipeline = std::make_unique<RayTracingPipelineState>(m_dynamicRhi, m_shaders, m_number, initializer);
+		auto& orCreateRayTracing = *m_rayTracing.emplace_back(std::move(pipeline));
+		return orCreateRayTracing;
 	}
 
 	void CreatePipelinesOf(const ShaderGeneration& other)
 	{
 		for (const auto& [type, compute] : other.m_compute)
 		{
-			GetOrCreateCompute(GlobalShaderRegistry::RequireById(type));
+			const auto& registration = GlobalShaderRegistry::RequireById(type);
+			GetOrCreateCompute(registration);
 		}
 		for (const auto& [types, raster] : other.m_raster)
 		{
@@ -133,7 +154,8 @@ public:
 		}
 		for (const auto& pipeline : other.m_rayTracing)
 		{
-			GetOrCreateRayTracing(pipeline->GetInitializer());
+			const auto& initializer = pipeline->GetInitializer();
+			GetOrCreateRayTracing(initializer);
 		}
 	}
 
@@ -156,17 +178,20 @@ PipelineStateCache::~PipelineStateCache() noexcept = default;
 
 PipelineState PipelineStateCache::GetOrCreateComputePipeline(const ShaderRegistrationDesc& shader)
 {
-	return m_activeGeneration->GetOrCreateCompute(shader);
+	auto orCreateComputePipeline = m_activeGeneration->GetOrCreateCompute(shader);
+	return orCreateComputePipeline;
 }
 
 PipelineState PipelineStateCache::GetOrCreateGraphicsPipeline(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const RhiGraphicsPipelineDesc& state)
 {
-	return m_activeGeneration->GetOrCreateGraphics(vertex, pixel, state);
+	auto orCreateGraphicsPipeline = m_activeGeneration->GetOrCreateGraphics(vertex, pixel, state);
+	return orCreateGraphicsPipeline;
 }
 
 const RayTracingPipelineState& PipelineStateCache::GetOrCreateRayTracingPipeline(const RayTracingPipelineInitializer& initializer)
 {
-	return m_activeGeneration->GetOrCreateRayTracing(initializer);
+	auto& orCreateRayTracingPipeline = m_activeGeneration->GetOrCreateRayTracing(initializer);
+	return orCreateRayTracingPipeline;
 }
 
 void PipelineStateCache::ReloadShaders()
@@ -174,7 +199,8 @@ void PipelineStateCache::ReloadShaders()
 	PollRetiredGenerations();
 	try
 	{
-		auto replacement = std::make_unique<ShaderGeneration>(m_deviceResources.GetDynamicRhi(), m_activeGeneration->GetNumber() + 1);
+		auto& dynamicRhi = m_deviceResources.GetDynamicRhi();
+		auto replacement = std::make_unique<ShaderGeneration>(dynamicRhi, m_activeGeneration->GetNumber() + 1);
 		replacement->CreatePipelinesOf(*m_activeGeneration);
 		const RhiSubmissionState lastUse = m_deviceResources.CaptureLastSubmittedState();
 		m_retiredGenerations.push_back({lastUse, std::exchange(m_activeGeneration, std::move(replacement))});
@@ -187,5 +213,11 @@ void PipelineStateCache::ReloadShaders()
 
 void PipelineStateCache::PollRetiredGenerations() noexcept
 {
-	std::erase_if(m_retiredGenerations, [this](const RetiredGeneration& retired) { return m_deviceResources.IsSubmissionStateComplete(retired.LastUse); });
+	std::erase_if(
+		m_retiredGenerations,
+		[this](const RetiredGeneration& retired)
+		{
+			const bool bIsSubmissionStateComplete = m_deviceResources.IsSubmissionStateComplete(retired.LastUse);
+			return bIsSubmissionStateComplete;
+		});
 }

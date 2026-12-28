@@ -36,4 +36,4 @@ BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(PathLightingParameters, , SceneLightParame
 	SHADER_PARAMETER(std::uint32_t, PathTraceShadows)
 END_SHADER_PARAMETER_STRUCT()
 
-void BindPathLighting(PathLightingParameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources);
+void BindPathLighting(FrameGraph& graph, PathLightingParameters& parameters, const RenderFrame& frame);

@@ -16,7 +16,11 @@ public:
 	// An empty payload keeps one zeroed element, so the table can always be bound.
 	void Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
 
-	const StructuredBufferView& GetView() const noexcept { return m_buffer.GetView(); }
+	const StructuredBufferView& GetView() const noexcept
+	{
+		auto& view = m_buffer.GetView();
+		return view;
+	}
 
 private:
 	void Grow(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);

@@ -12,12 +12,14 @@ OwnedStructuredBuffer::OwnedStructuredBuffer(RhiResourceService& resources, std:
 	m_view{.SizeInBytes = contents.size(), .StrideInBytes = strideInBytes}
 {
 	const RhiBufferResourceDesc desc{.SizeInBytes = contents.size(), .StrideInBytes = strideInBytes, .Kind = RhiBufferKind::Structured};
-	m_view.Resource = resources.CreateHostUploadBuffer(desc, contents.data(), debugName);
+	auto* const contentsData = contents.data();
+	m_view.Resource = resources.CreateHostUploadBuffer(desc, contentsData, debugName);
 }
 
 OwnedStructuredBuffer::~OwnedStructuredBuffer() noexcept
 {
-	if (m_view.Resource)
+	const bool bHasResource = static_cast<bool>(m_view.Resource);
+	if (bHasResource)
 	{
 		m_resources->ReleaseOwnedResource(m_view.Resource);
 	}
@@ -38,5 +40,6 @@ OwnedStructuredBuffer& OwnedStructuredBuffer::operator=(OwnedStructuredBuffer&& 
 
 bool OwnedStructuredBuffer::Write(std::size_t offsetInBytes, std::span<const std::byte> contents) noexcept
 {
-	return m_view.Resource && m_resources->WriteBufferResource(m_view.Resource, offsetInBytes, contents.data(), contents.size());
+	const bool bWrite = m_view.Resource && m_resources->WriteBufferResource(m_view.Resource, offsetInBytes, contents.data(), contents.size());
+	return bWrite;
 }

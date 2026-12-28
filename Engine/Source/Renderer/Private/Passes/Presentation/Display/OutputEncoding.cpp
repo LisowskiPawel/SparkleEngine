@@ -20,7 +20,7 @@ IMPLEMENT_GLOBAL_SHADER(OutputEncodingCS, "/Engine/Passes/Presentation/Display/O
 
 FrameGraphTextureHandle AddOutputEncodingPass(FrameGraph& graph, RenderViewportExtent outputExtent, FrameGraphTextureHandle displayLinearColor)
 {
-	const FrameGraphTextureHandle encodedColor = graph.CreateTexture({.name = "EncodedSceneColor", .extent = outputExtent, .format = kRhiSdrColorFormat});
+	const FrameGraphTextureHandle encodedColor = graph.CreateTexture({.Name = "EncodedSceneColor", .Extent = outputExtent, .Format = kRhiSdrColorFormat});
 
 	auto* parameters = graph.AllocParameters<OutputEncodingCS>();
 	parameters->DisplayLinearColor = displayLinearColor;

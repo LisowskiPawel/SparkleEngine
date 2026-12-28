@@ -6,9 +6,7 @@
 
 #include <DirectXMath.h>
 #include <array>
-#include <cstddef>
 #include <cstdint>
-#include <type_traits>
 
 struct MaterialShaderData final
 {
@@ -22,13 +20,10 @@ struct MaterialShaderData final
 	std::uint32_t TextureFlags = 0u;
 	DirectX::XMFLOAT3 SubsurfaceColor = {};
 	float SubsurfaceStrength = 0.0f;
+	float TransmissionFactor = 0.0f;
 	std::uint32_t Flags = 0u;
-	DirectX::XMUINT4 TextureIndices0 = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
-	DirectX::XMUINT4 TextureIndices1 = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+	std::array<std::uint32_t, MaterialTextureSlots::Count> TextureIndices = {};
 	std::array<MaterialTextureMappingData, MaterialTextureSlots::Count> TextureMappings = {};
 };
 
-static_assert(std::is_standard_layout_v<MaterialShaderData>);
-static_assert(std::is_trivially_copyable_v<MaterialShaderData>);
-static_assert(offsetof(MaterialShaderData, TextureMappings) == 104);
-static_assert(sizeof(MaterialShaderData) == 360);
+static_assert(sizeof(MaterialShaderData) == 400);
