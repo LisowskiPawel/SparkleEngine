@@ -8,9 +8,9 @@ void Window::SetTitleBarDragRegion(float left, float top, float right, float bot
 	m_native->TitleBar = SDL_FRect{left, top, std::max(right - left, 0.0f), std::max(bottom - top, 0.0f)};
 }
 
-SDL_HitTestResult SDLCALL Window::NativeState::HitTest(SDL_Window*, const SDL_Point* point, void* userData) noexcept
+SDL_HitTestResult SDLCALL WindowNativeState::HitTest(SDL_Window*, const SDL_Point* point, void* userData) noexcept
 {
-	const auto& native = *static_cast<NativeState*>(userData);
+	const auto& native = *static_cast<WindowNativeState*>(userData);
 	const Window& owner = native.Owner;
 	if (owner.IsFullScreen())
 	{

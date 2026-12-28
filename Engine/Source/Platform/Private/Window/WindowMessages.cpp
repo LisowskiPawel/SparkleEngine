@@ -33,7 +33,7 @@ SdlWindowEvent::SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoc
 {
 }
 
-void Window::NativeState::ToggleFullscreen() noexcept
+void WindowNativeState::ToggleFullscreen() noexcept
 {
 	if (!SDL_SetWindowFullscreen(Handle, !Owner.IsFullScreen()))
 	{
@@ -43,7 +43,7 @@ void Window::NativeState::ToggleFullscreen() noexcept
 	Owner.RefreshNativeState();
 }
 
-void Window::NativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
+void WindowNativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
 {
 	const bool bInterruptsInput = event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED;
 	const bool bNewKeyPress = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
@@ -65,7 +65,7 @@ void Window::NativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
 	}
 }
 
-void Window::NativeState::PublishWindowEvent(const SDL_Event& event)
+void WindowNativeState::BroadcastWindowEvent(const SDL_Event& event)
 {
 	const bool bPointer = event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL;
 	const std::uint64_t& epoch = bPointer ? PointerEpoch : OtherEventEpoch;
@@ -98,7 +98,7 @@ void Window::PollEvents() noexcept
 		}
 
 		m_native->ApplyWindowEvent(event);
-		m_native->PublishWindowEvent(event);
+		m_native->BroadcastWindowEvent(event);
 	}
 }
 
@@ -107,14 +107,14 @@ void Window::WaitForEvent() noexcept
 	m_native->Thread.AssertAccess();
 	if (!SDL_WaitEvent(nullptr))
 	{
-		NativeState::ReportSdlFailure("SDL event wait");
+		WindowNativeState::ReportSdlFailure("SDL event wait");
 		RequestClose();
 	}
 }
 
 bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 {
-	Window::NativeState& native = *window.m_native;
+	WindowNativeState& native = *window.m_native;
 	SDL_Window* handle = GetSdlWindow(window);
 	if (bEnabled && SDL_GetKeyboardFocus() != handle)
 	{
@@ -126,7 +126,7 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 	native.bChangingRelativeMode = bPrevious;
 	if (!bSucceeded)
 	{
-		Window::NativeState::ReportSdlFailure("SDL relative mouse mode");
+		WindowNativeState::ReportSdlFailure("SDL relative mouse mode");
 		if (!bEnabled)
 		{
 			window.RequestClose();
@@ -136,9 +136,9 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 	return bSucceeded;
 }
 
-LRESULT CALLBACK Window::NativeState::ObserveCancellation(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR userData) noexcept
+LRESULT CALLBACK WindowNativeState::ObserveCancellation(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR userData) noexcept
 {
-	auto& native = *reinterpret_cast<NativeState*>(userData);
+	auto& native = *reinterpret_cast<WindowNativeState*>(userData);
 	const bool bLostCapture = message == WM_CAPTURECHANGED && reinterpret_cast<HWND>(lParam) != window;
 	const bool bInterruptedCapture = bLostCapture && !native.bChangingRelativeMode;
 	if (message == WM_CANCELMODE || bInterruptedCapture)

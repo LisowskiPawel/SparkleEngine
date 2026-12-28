@@ -41,7 +41,7 @@ void Window::ToggleMaximizeRestore() noexcept
 
 void Window::ApplyPendingShowCommand() noexcept
 {
-	const auto command = std::exchange(m_native->PendingShow, nullptr);
+	const WindowShowCommand command = std::exchange(m_native->PendingShow, nullptr);
 	if (command)
 	{
 		if (command == SDL_MinimizeWindow)
@@ -51,7 +51,7 @@ void Window::ApplyPendingShowCommand() noexcept
 
 		if (!command(m_native->Handle))
 		{
-			NativeState::ReportSdlFailure("SDL window show state");
+			WindowNativeState::ReportSdlFailure("SDL window show state");
 		}
 
 		RefreshNativeState();
@@ -64,7 +64,7 @@ void Window::RefreshNativeState() noexcept
 	int height = 0;
 	if (!SDL_GetWindowSizeInPixels(m_native->Handle, &width, &height))
 	{
-		NativeState::ReportSdlFailure("SDL drawable size");
+		WindowNativeState::ReportSdlFailure("SDL drawable size");
 		RequestClose();
 		return;
 	}
@@ -75,7 +75,7 @@ void Window::RefreshNativeState() noexcept
 	const auto pixelHeight = static_cast<std::uint32_t>(std::max(height, 0));
 	const bool bExtentChanged = GetWidth() != pixelWidth || GetHeight() != pixelHeight;
 	const bool bMinimized = IsMinimized();
-	const bool bVisibilityChanged = bMinimized != std::exchange(m_native->bPublishedMinimized, bMinimized);
+	const bool bVisibilityChanged = bMinimized != std::exchange(m_native->bLastMinimized, bMinimized);
 
 	m_clientWidth.store(pixelWidth, std::memory_order_release);
 	m_clientHeight.store(pixelHeight, std::memory_order_release);
@@ -90,7 +90,7 @@ void Window::RefreshNativeState() noexcept
 		const int minimumHeight = static_cast<int>(std::lround(240.0f * dpiScale));
 		if (!SDL_SetWindowMinimumSize(m_native->Handle, minimumWidth, minimumHeight))
 		{
-			NativeState::ReportSdlFailure("SDL minimum window extent");
+			WindowNativeState::ReportSdlFailure("SDL minimum window extent");
 		}
 
 		OnDpiScaleChanged.Broadcast(dpiScale);

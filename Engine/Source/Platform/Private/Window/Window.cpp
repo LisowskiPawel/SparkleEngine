@@ -20,7 +20,7 @@ static void RequireSdlOperation(bool bSucceeded, const char* operation)
 }
 
 Window::Window(std::string_view windowTitle) :
-	m_native(std::make_unique<NativeState>(*this))
+	m_native(std::make_unique<WindowNativeState>(*this))
 {
 	m_native->Initialize(windowTitle);
 	RefreshNativeState();
@@ -28,7 +28,7 @@ Window::Window(std::string_view windowTitle) :
 
 Window::~Window() = default;
 
-void Window::NativeState::Initialize(std::string_view title)
+void WindowNativeState::Initialize(std::string_view title)
 {
 	if (std::string_view(SDL_GetRevision()) != SDL_REVISION)
 	{
@@ -63,7 +63,7 @@ void Window::NativeState::Initialize(std::string_view title)
 	}
 }
 
-Window::NativeState::~NativeState()
+WindowNativeState::~WindowNativeState()
 {
 	Thread.AssertAccess();
 	if (bObservingCancellation)
@@ -80,7 +80,7 @@ Window::NativeState::~NativeState()
 	}
 }
 
-void Window::NativeState::ReportSdlFailure(const char* operation) noexcept
+void WindowNativeState::ReportSdlFailure(const char* operation) noexcept
 {
 	SPDLOG_LOGGER_ERROR(g_windowLogger, "{}: {}", operation, SDL_GetError());
 }
@@ -101,7 +101,7 @@ SDL_Window* GetSdlWindow(const Window& window) noexcept
 	return window.m_native->Handle;
 }
 
-Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window& window) noexcept
+Event<void(const SdlWindowEvent&)>& GetSdlWindowEvents(Window& window) noexcept
 {
 	window.m_native->Thread.AssertAccess();
 	return window.m_native->Events;

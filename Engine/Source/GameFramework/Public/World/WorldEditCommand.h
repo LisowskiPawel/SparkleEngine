@@ -1,10 +1,12 @@
+// The edits a client may submit to the world, and the answer it gets back.
+
 #pragma once
 
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
+#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 #include "Assets/Public/Scene/Transform.h"
 #include "GameFramework/Public/World/EntityId.h"
-#include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
 
 #include <optional>
 #include <string>
@@ -33,6 +35,11 @@ struct SetEntityVisibilityCommand final
 	bool bValue = true;
 };
 
+struct AddLightCommand final
+{
+	SceneLightDesc Value;
+};
+
 struct SetLightDescriptionCommand final
 {
 	EntityId Entity;
@@ -44,19 +51,12 @@ struct SetSkyEnvironmentCommand final
 	std::optional<SceneSkyDesc> Value;
 };
 
-using WorldEditPayload = std::variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand>;
+using WorldEditPayload = std::
+	variant<SetActiveCameraCommand, SetLocalTransformCommand, SetCameraDescriptionCommand, SetEntityVisibilityCommand, AddLightCommand, SetLightDescriptionCommand, SetSkyEnvironmentCommand>;
 
-enum class WorldEditResultStatus : std::uint8_t
-{
-	Accepted,
-	Stale,
-	Rejected
-};
-
+// A refused edit says why in its message.
 struct WorldEditResult final
 {
-	WorldEditResultStatus Status = WorldEditResultStatus::Rejected;
+	bool bAccepted = false;
 	std::string Message;
-
-	bool IsAccepted() const noexcept { return Status == WorldEditResultStatus::Accepted; }
 };

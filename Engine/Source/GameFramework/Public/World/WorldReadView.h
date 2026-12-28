@@ -3,25 +3,21 @@
 #pragma once
 
 #include "Assets/Public/AssetId.h"
-#include "GameFramework/Public/GameFrameworkAPI.h"
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
-#include "GameFramework/Public/Scene/Materials/MaterialHandle.h"
-#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
-#include "Assets/Public/Scene/Transform.h"
-#include "GameFramework/Public/World/EntityId.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "Assets/Public/Scene/Sky/SceneSkyDesc.h"
+#include "Assets/Public/Scene/Transform.h"
+#include "GameFramework/Public/GameFrameworkAPI.h"
+#include "GameFramework/Public/Rendering/MaterialHandle.h"
+#include "GameFramework/Public/World/EntityId.h"
+
+#include <DirectXMath.h>
 
 #include <cstdint>
-#include <DirectXMath.h>
 #include <memory>
 #include <optional>
 #include <span>
-
-namespace ECS
-{
-	class GameWorldState;
-}
 
 struct WorldCameraReadData final
 {
@@ -69,8 +65,8 @@ public:
 
 private:
 	struct Storage;
-	friend class ECS::GameWorldState;
 	friend class GameWorld;
+	friend class GameWorldState;
 
 	WorldReadView(std::shared_ptr<const Storage> storage, std::uint64_t generation) noexcept;
 

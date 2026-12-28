@@ -1,3 +1,5 @@
+// Locates the workspace a product runs from and the project and engine folders inside it.
+
 #pragma once
 
 #include "Assets/Public/AssetsAPI.h"

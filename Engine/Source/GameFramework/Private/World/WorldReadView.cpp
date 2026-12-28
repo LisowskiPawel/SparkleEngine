@@ -1,4 +1,7 @@
+// Exposes one immutable snapshot of the world's cameras, lights, meshes and sky.
+
 #include "GameFramework/Public/World/WorldReadView.h"
+
 #include "World/WorldReadViewStorage.h"
 
 #include <utility>
@@ -37,5 +40,5 @@ std::span<const WorldMeshReadData> WorldReadView::GetMeshes() const noexcept
 const std::optional<SceneSkyDesc>& WorldReadView::GetSkyEnvironment() const noexcept
 {
 	static const std::optional<SceneSkyDesc> Empty;
-	return m_storage != nullptr ? m_storage->Sky : Empty;
+	return m_storage ? m_storage->Sky : Empty;
 }

@@ -11,6 +11,7 @@
 
 struct SDL_Window;
 struct SdlWindowEvent;
+struct WindowNativeState;
 
 enum class InputCancellation : std::uint8_t
 {
@@ -19,7 +20,7 @@ enum class InputCancellation : std::uint8_t
 };
 
 // Native queries, mutation and synchronous callbacks belong to the creating main thread.
-// Drawable dimensions alone are published for rendering-thread readers.
+// Other threads may read the drawable dimensions only.
 class SPARKLE_PLATFORM_API Window final
 {
 public:
@@ -57,10 +58,11 @@ public:
 private:
 	friend SPARKLE_PLATFORM_API void* GetWin32WindowHandle(const Window&) noexcept;
 	friend SPARKLE_PLATFORM_API SDL_Window* GetSdlWindow(const Window&) noexcept;
-	friend SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&), 16>& GetSdlWindowEvents(Window&) noexcept;
-	friend SPARKLE_PLATFORM_API bool SetSdlWindowRelativeMode(Window&, bool) noexcept;
+	friend SPARKLE_PLATFORM_API Event<void(const SdlWindowEvent&)>& GetSdlWindowEvents(Window&) noexcept;
+	friend bool SetSdlWindowRelativeMode(Window&, bool) noexcept;
 
-	struct NativeState;
+	friend struct WindowNativeState;
+
 	void RefreshNativeState() noexcept;
 	void CancelInput(InputCancellation cancellation) noexcept;
 	void ApplyPendingShowCommand() noexcept;
@@ -68,6 +70,6 @@ private:
 	std::atomic<std::uint32_t> m_clientWidth{0};
 	std::atomic<std::uint32_t> m_clientHeight{0};
 	bool m_bShouldClose = false;
-	// Tear down the native callbacks before the published Window state.
-	std::unique_ptr<NativeState> m_native;
+	// Declared last so the native callbacks end before the state above.
+	std::unique_ptr<WindowNativeState> m_native;
 };

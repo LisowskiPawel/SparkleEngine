@@ -1,46 +1,23 @@
+// Records the Vulkan copies that move staged data into buffers and textures.
+
 #pragma once
 
 #include "RHI/Public/Resources/RhiUploadService.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
-
-class VulkanGpuMemoryAllocator;
-class VulkanCommandList;
-struct VulkanGpuAllocationRecord;
-
 class VulkanUploadService final : public RhiUploadService
 {
 public:
-	explicit VulkanUploadService(VulkanGpuMemoryAllocator& memoryAllocator);
-	~VulkanUploadService() noexcept;
-
-	VulkanUploadService(const VulkanUploadService&) = delete;
-	VulkanUploadService& operator=(const VulkanUploadService&) = delete;
-	VulkanUploadService(VulkanUploadService&&) = delete;
-	VulkanUploadService& operator=(VulkanUploadService&&) = delete;
-
-	bool UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName) override;
-	bool UploadTexture(RhiCommandList& commandList, RhiOwnedResourceHandle destination, const RhiTextureUploadDesc& textureUpload, RhiResourceState finalState, std::wstring_view debugName) override;
+	using RhiUploadService::RhiUploadService;
 
 private:
-	std::unique_ptr<VulkanGpuAllocationRecord> CreateStagingBuffer(VkDeviceSize size, std::wstring_view debugName);
-	void RetireStaging(VulkanCommandList& commandList, const VulkanGpuAllocationRecord& destination, std::unique_ptr<VulkanGpuAllocationRecord> staging) noexcept;
-	static void RecordBufferUpload(
-		VulkanCommandList& commandList,
-		const VulkanGpuAllocationRecord& destination,
-		const VulkanGpuAllocationRecord& stagingResource,
-		std::uint64_t sizeInBytes,
-		RhiResourceState finalState) noexcept;
-	static void RecordTextureUpload(
-		VulkanCommandList& commandList,
-		const VulkanGpuAllocationRecord& destination,
-		const VulkanGpuAllocationRecord& stagingResource,
+	std::uint64_t GetBufferCapacity(const GpuAllocationRecord& destination) const noexcept override;
+	void RecordBufferUpload(RhiCommandList& commandList, const GpuAllocationRecord& destination, const GpuAllocationRecord& staging, std::uint64_t sizeInBytes, RhiResourceState finalState) noexcept
+		override;
+	std::uint64_t GetTextureStagingSize(const GpuAllocationRecord& destination, const RhiTextureUploadDesc& textureUpload) const noexcept override;
+	bool RecordTextureUpload(
+		RhiCommandList& commandList,
+		const GpuAllocationRecord& destination,
+		const GpuAllocationRecord& staging,
 		const RhiTextureUploadDesc& textureUpload,
-		std::span<const VkBufferImageCopy> copyRegions,
-		RhiResourceState finalState) noexcept;
-
-	VulkanGpuMemoryAllocator& m_memoryAllocator;
+		RhiResourceState finalState) override;
 };
