@@ -1,0 +1,30 @@
+// The boundary between two dielectrics: the share of the light it reflects. What is not reflected refracts.
+
+#pragma once
+
+// Eta is the index of refraction on the side of the incident light over the index on the other side.
+namespace DielectricInterface
+{
+	// Index of refraction against air, the inverse of F0 = ((n - 1) / (n + 1))^2 (glTF KHR_materials_ior).
+	float IndexOfRefraction(float F0)
+	{
+		const float amplitude = sqrt(F0);
+		return (1.0f + amplitude) / (1.0f - amplitude);
+	}
+
+	// Exact reflectance for unpolarized light, one beyond the critical angle (PBRT-v4 9.3.5; NVIDIA RTXPT, Fresnel.hlsli,
+	// evalFresnelDielectric).
+	float Fresnel(float cosIncident, float eta)
+	{
+		const float sinTransmitted2 = eta * eta * (1.0f - cosIncident * cosIncident);
+		if (sinTransmitted2 >= 1.0f)
+		{
+			return 1.0f;
+		}
+
+		const float cosTransmitted = sqrt(1.0f - sinTransmitted2);
+		const float perpendicular = (eta * cosIncident - cosTransmitted) / (eta * cosIncident + cosTransmitted);
+		const float parallel = (eta * cosTransmitted - cosIncident) / (eta * cosTransmitted + cosIncident);
+		return 0.5f * (perpendicular * perpendicular + parallel * parallel);
+	}
+}

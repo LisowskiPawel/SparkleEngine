@@ -1,0 +1,60 @@
+[Level]
+Name = DiffuseTransmissionPlant
+SceneAsset = DiffuseTransmissionPlant/Publisher/glTF/DiffuseTransmissionPlant
+ImportSceneCameras = false
+
+[Cameras]
+Camera0Name = Two Fireflies
+Camera0Position = 0.03, 0.56, -0.6
+Camera0YawRadians = 0.0259
+Camera0PitchRadians = 0.253
+Camera0FovYDegrees = 40
+Camera0NearZ = 0.01
+Camera0FarZ = 500
+Camera1Name = Glow Through A Leaf
+Camera1Position = 0.2, 0.5, -0.26
+Camera1YawRadians = -0.2347
+Camera1PitchRadians = 0.385
+Camera1FovYDegrees = 40
+Camera1NearZ = 0.01
+Camera1FarZ = 500
+Camera2Name = Under The Leaves
+Camera2Position = -0.16, 0.43, -0.42
+Camera2YawRadians = 0.3442
+Camera2PitchRadians = 0.0566
+Camera2FovYDegrees = 40
+Camera2NearZ = 0.01
+Camera2FarZ = 500
+Camera3Name = Whole Plant
+Camera3Position = 0, 0.62, -1.35
+Camera3YawRadians = 0.0148
+Camera3PitchRadians = 0.1615
+Camera3FovYDegrees = 38
+Camera3NearZ = 0.01
+Camera3FarZ = 500
+Camera4Name = Leaf Veins
+Camera4Position = 0.02, 0.62, -0.42
+Camera4YawRadians = -0.054
+Camera4PitchRadians = 0.3132
+Camera4FovYDegrees = 40
+Camera4NearZ = 0.01
+Camera4FarZ = 500
+Camera5Name = Pot
+Camera5Position = 0.35, 0.5, -0.95
+Camera5YawRadians = -0.353
+Camera5PitchRadians = 0.2234
+Camera5FovYDegrees = 36
+Camera5NearZ = 0.01
+Camera5FarZ = 500
+Camera6Name = Other Side
+Camera6Position = 0.1, 0.6, 1.1
+Camera6YawRadians = -3.078
+Camera6PitchRadians = 0.1619
+Camera6FovYDegrees = 38
+Camera6NearZ = 0.01
+Camera6FarZ = 500
+
+[Sky]
+Enabled = true
+Luminance = 0.5
+Texture = Sky/Cornell_Striped_Studio_4K.stex

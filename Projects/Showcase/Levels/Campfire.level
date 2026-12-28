@@ -1,0 +1,75 @@
+[Level]
+Name = Campfire
+SceneAsset = Campfire/Publisher/Campfire/Campfire_scene_groundscaled
+ImportSceneLights = false
+
+[Cameras]
+Camera0Name = Fireside
+Camera0Position = 53.366, -26.043, -36.936
+Camera0YawRadians = -2.0344
+Camera0PitchRadians = 0.0112
+Camera0FovYDegrees = 50
+Camera0NearZ = 0.05
+Camera0FarZ = 4000
+Camera1Name = Low By The Fire
+Camera1Position = 49.966, -26.793, -38.636
+Camera1YawRadians = -2.1763
+Camera1PitchRadians = -0.0158
+Camera1FovYDegrees = 45
+Camera1NearZ = 0.05
+Camera1FarZ = 4000
+Camera2Name = Embers
+Camera2Position = 48.466, -26.193, -39.336
+Camera2YawRadians = -2.3562
+Camera2PitchRadians = 0.4228
+Camera2FovYDegrees = 45
+Camera2NearZ = 0.05
+Camera2FarZ = 4000
+Camera3Name = Under The Milky Way
+Camera3Position = 56.366, -26.443, -34.436
+Camera3YawRadians = -2.1225
+Camera3PitchRadians = -0.3283
+Camera3FovYDegrees = 65
+Camera3NearZ = 0.05
+Camera3FarZ = 4000
+Camera4Name = Rocks
+Camera4Position = 50.366, -25.943, -34.436
+Camera4YawRadians = -2.0344
+Camera4PitchRadians = 0.0192
+Camera4FovYDegrees = 50
+Camera4NearZ = 0.05
+Camera4FarZ = 4000
+Camera5Name = Across The Fire
+Camera5Position = 40.366, -25.843, -42.436
+Camera5YawRadians = 1.249
+Camera5PitchRadians = 0.0841
+Camera5FovYDegrees = 50
+Camera5NearZ = 0.05
+Camera5FarZ = 4000
+Camera6Name = Clearing
+Camera6Position = 61.366, -23.243, -30.436
+Camera6YawRadians = -2.1294
+Camera6PitchRadians = 0.1834
+Camera6FovYDegrees = 50
+Camera6NearZ = 0.05
+Camera6FarZ = 4000
+Camera7Name = Dry Grass
+Camera7Position = 51.066, -26.743, -36.236
+Camera7YawRadians = -2.3865
+Camera7PitchRadians = 0.0214
+Camera7FovYDegrees = 42
+Camera7NearZ = 0.05
+Camera7FarZ = 4000
+
+[Lighting]
+PointLight0Name = Campfire
+PointLight0Position = 47.366, -26.243, -40.436
+PointLight0Color = 1, 0.7157, 0.3515
+PointLight0Intensity = 10
+PointLight0IntensityUnit = Candela
+PointLight0Range = 25
+PointLight0Radius = 0.2
+PointLight0CastShadow = true
+
+[Sky]
+Enabled = false

@@ -1,0 +1,4 @@
+Ferris Wheel
+
+Made for SparkleEngine by Paweł Lisowski. No third-party models, textures or data.
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

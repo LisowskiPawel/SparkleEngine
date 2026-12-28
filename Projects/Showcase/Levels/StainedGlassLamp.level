@@ -1,0 +1,65 @@
+[Level]
+Name = StainedGlassLamp
+SceneAsset = StainedGlassLamp/Publisher/glTF/StainedGlassLamp
+ImportSceneLights = false
+
+[Cameras]
+Camera0Name = Lamp
+Camera0Position = 0.35, 0.45, 1.25
+Camera0YawRadians = -2.8686
+Camera0PitchRadians = 0.0692
+Camera0FovYDegrees = 38
+Camera0NearZ = 0.01
+Camera0FarZ = 500
+Camera1Name = Shade
+Camera1Position = 0.3, 0.55, 0.62
+Camera1YawRadians = -2.6909
+Camera1PitchRadians = 0.1442
+Camera1FovYDegrees = 38
+Camera1NearZ = 0.01
+Camera1FarZ = 500
+Camera2Name = Low View
+Camera2Position = -0.3, 0.12, 0.95
+Camera2YawRadians = 2.8357
+Camera2PitchRadians = -0.274
+Camera2FovYDegrees = 42
+Camera2NearZ = 0.01
+Camera2FarZ = 500
+Camera3Name = Gems
+Camera3Position = 0.12, 0.44, 0.55
+Camera3YawRadians = -3.009
+Camera3PitchRadians = 0.044
+Camera3FovYDegrees = 28
+Camera3NearZ = 0.01
+Camera3FarZ = 500
+Camera4Name = Bead Fringe
+Camera4Position = -0.2, 0.34, 0.48
+Camera4YawRadians = 2.7656
+Camera4PitchRadians = -0.1218
+Camera4FovYDegrees = 28
+Camera4NearZ = 0.01
+Camera4FarZ = 500
+Camera5Name = Under The Shade
+Camera5Position = 0.1, 0.12, 0.42
+Camera5YawRadians = -2.9078
+Camera5PitchRadians = -0.6073
+Camera5FovYDegrees = 55
+Camera5NearZ = 0.01
+Camera5FarZ = 500
+Camera6Name = Grill
+Camera6Position = 0.15, 0.95, 0.45
+Camera6YawRadians = -2.8198
+Camera6PitchRadians = 0.7006
+Camera6FovYDegrees = 38
+Camera6NearZ = 0.01
+Camera6FarZ = 500
+Camera7Name = Bronze Foot
+Camera7Position = 0.25, 0.22, 0.5
+Camera7YawRadians = -2.6779
+Camera7PitchRadians = 0.2454
+Camera7FovYDegrees = 38
+Camera7NearZ = 0.01
+Camera7FarZ = 500
+
+[Sky]
+Enabled = false

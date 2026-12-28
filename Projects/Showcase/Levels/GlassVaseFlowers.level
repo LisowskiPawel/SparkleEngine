@@ -1,0 +1,53 @@
+[Level]
+Name = GlassVaseFlowers
+SceneAsset = GlassVaseFlowers/Publisher/glTF/GlassVaseFlowers
+ImportSceneLights = false
+
+[Cameras]
+Camera0Name = Two Vases
+Camera0Position = -0.06, 0.12, 0.4
+Camera0YawRadians = 3.1416
+Camera0PitchRadians = 0.05
+Camera0FovYDegrees = 34
+Camera0NearZ = 0.01
+Camera0FarZ = 500
+Camera1Name = Refracting Vase
+Camera1Position = -0.17, 0.13, 0.27
+Camera1YawRadians = 2.9621
+Camera1PitchRadians = 0.0909
+Camera1FovYDegrees = 42
+Camera1NearZ = 0.01
+Camera1FarZ = 500
+Camera2Name = Petals
+Camera2Position = -0.15, 0.145, 0.19
+Camera2YawRadians = 2.9901
+Camera2PitchRadians = -0.1293
+Camera2FovYDegrees = 38
+Camera2NearZ = 0.01
+Camera2FarZ = 500
+Camera3Name = Through The Glass
+Camera3Position = -0.121, 0.095, 0.24
+Camera3YawRadians = 3.1416
+Camera3PitchRadians = 0.0416
+Camera3FovYDegrees = 38
+Camera3NearZ = 0.01
+Camera3FarZ = 500
+Camera4Name = Foot
+Camera4Position = -0.22, 0.07, 0.2
+Camera4YawRadians = 2.682
+Camera4PitchRadians = 0.1774
+Camera4FovYDegrees = 32
+Camera4NearZ = 0.01
+Camera4FarZ = 500
+Camera5Name = Side By Side
+Camera5Position = -0.32, 0.13, 0.26
+Camera5YawRadians = 2.3758
+Camera5PitchRadians = 0.0692
+Camera5FovYDegrees = 36
+Camera5NearZ = 0.01
+Camera5FarZ = 500
+
+[Sky]
+Enabled = true
+Luminance = 48
+Texture = Sky/Cornell_Striped_Studio_4K.stex
