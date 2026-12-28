@@ -20,7 +20,7 @@ static MeshInstanceData BuildMeshInstanceRow(const MeshInstance& instance) noexc
 	const bool bSkinned = instance.MeshKind == SceneMeshKind::Skeletal && instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 	const std::uint32_t skinnedFlag = bSkinned ? MeshInstanceFlag_Skinned : 0u;
 	const std::uint32_t mirroredFlag = instance.bMirrored ? MeshInstanceFlag_Mirrored : 0u;
-	return {
+	MeshInstanceData meshInstanceRow = {
 		.WorldMatrix = instance.WorldMatrix,
 		.PreviousWorldMatrix = instance.PreviousWorldMatrix,
 		.WorldInverseMatrix = worldInverseMatrix,
@@ -28,16 +28,19 @@ static MeshInstanceData BuildMeshInstanceRow(const MeshInstance& instance) noexc
 		.Flags = skinnedFlag | mirroredFlag,
 		.JointMatrixOffset = instance.JointMatrixOffset,
 		.GpuSceneSlot = instance.Object.GetValue()};
+	return meshInstanceRow;
 }
 
 void GpuSceneInstanceBuffers::WriteMeshInstanceRows(std::span<const MeshInstance> meshInstances)
 {
 	// Mesh instances are ordered by object slot, and an empty scene still binds one row.
 	const std::size_t requiredRowCount = meshInstances.empty() ? 1u : static_cast<std::size_t>(meshInstances.back().Object.GetValue()) + 1u;
-	if (requiredRowCount > m_meshInstanceRows.size())
+	const bool bRequiredRowCountAboveLimit = requiredRowCount > m_meshInstanceRows.size();
+	if (bRequiredRowCountAboveLimit)
 	{
 		m_meshInstanceRows.resize(requiredRowCount);
 	}
+
 	for (const MeshInstance& instance : meshInstances)
 	{
 		m_meshInstanceRows[instance.Object.GetValue()] = BuildMeshInstanceRow(instance);
@@ -62,9 +65,10 @@ GpuSceneInstanceBufferViews GpuSceneInstanceBuffers::Update(const RenderSceneFra
 	buffers.JointMatrices.Update(m_resources, std::as_bytes(jointMatrices), sizeof(JointMatrixData), L"SkinningJointMatrices");
 	buffers.PreviousJointMatrices.Update(m_resources, std::as_bytes(previousJointMatrices), sizeof(JointMatrixData), L"PreviousSkinningJointMatrices");
 
-	return {
+	GpuSceneInstanceBufferViews update = {
 		.MeshInstances = buffers.MeshInstances.GetView(),
 		.MeshInstanceSlots = buffers.MeshInstanceSlots.GetView(),
 		.JointMatrices = buffers.JointMatrices.GetView(),
 		.PreviousJointMatrices = buffers.PreviousJointMatrices.GetView()};
+	return update;
 }

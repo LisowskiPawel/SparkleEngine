@@ -10,7 +10,8 @@ namespace Formatting
 {
 	std::string FormatHexUInt64(std::uint64_t value)
 	{
-		return std::format("{:016X}", value);
+		auto formatHexUInt64 = std::format("{:016X}", value);
+		return formatHexUInt64;
 	}
 
 	bool TryParseHexUInt64(std::string_view text, std::uint64_t& outValue) noexcept
@@ -19,6 +20,7 @@ namespace Formatting
 		auto* const textBegin = text.data();
 		const std::from_chars_result result = std::from_chars(textBegin, end, outValue, 16);
 		const bool bComplete = result.ec == std::errc{} && result.ptr == end;
-		return bComplete && text.size() == 16;
+		const bool bParseHexUInt64 = bComplete && text.size() == 16;
+		return bParseHexUInt64;
 	}
 }

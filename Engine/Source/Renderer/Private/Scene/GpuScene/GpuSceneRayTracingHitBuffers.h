@@ -26,6 +26,7 @@ private:
 	OwnedStructuredBuffer m_skinInfluences;
 	OwnedStructuredBuffer m_indices;
 	OwnedStructuredBuffer m_instances;
+
 	// Which instances and meshes the buffers were built from; they are rebuilt only when that set changes.
 	std::optional<std::uint64_t> m_builtInstanceSetHash;
 };

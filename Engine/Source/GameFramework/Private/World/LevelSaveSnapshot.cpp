@@ -7,6 +7,7 @@
 LevelDesc GameWorldState::CaptureLevelSave(const LevelDesc& document) const
 {
 	LevelDesc description{.Name = document.Name, .SourcePath = document.SourcePath, .ActiveCamera = m_scene->ActiveCamera, .Sky = m_scene->Sky, .SceneAsset = document.SceneAsset};
+
 	// A saved level owns its cameras and lights, so those of the scene asset are not added again.
 	description.bImportSceneCameras = description.SceneAsset.empty();
 	description.bImportSceneLights = description.SceneAsset.empty();
@@ -45,5 +46,6 @@ LevelDesc GameWorldState::CaptureLevelSave(const LevelDesc& document) const
 				.Material = material < m_materialSources.size() ? m_materialSources[material] : Assets::InvalidAssetId,
 				.bVisible = mesh.bVisible});
 	}
+
 	return description;
 }

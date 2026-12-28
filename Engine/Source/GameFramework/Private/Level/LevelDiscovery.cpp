@@ -27,6 +27,7 @@ static void LoadLevelFile(const std::filesystem::path& path, LevelSession::Level
 			SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.Name);
 			return;
 		}
+
 		const bool bSceneAssetEmpty = description.SceneAsset.empty();
 		if (!bSceneAssetEmpty)
 		{
@@ -37,6 +38,7 @@ static void LoadLevelFile(const std::filesystem::path& path, LevelSession::Level
 				return;
 			}
 		}
+
 		levels.try_emplace(fileLevelName, std::move(description));
 	}
 	catch (const Diagnostics::Error& error)

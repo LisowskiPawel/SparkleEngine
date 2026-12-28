@@ -87,6 +87,7 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 	{
 		return requested->second;
 	}
+
 	const bool bHasRequestCapacity = m_streaming.HasRequestCapacity();
 	if (!bHasRequestCapacity)
 	{

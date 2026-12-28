@@ -34,8 +34,10 @@ namespace LevelParsing
 		// Reads the index out of a key such as "PointLight0Range" and qualifies the following fields with its "PointLight0".
 		// A key of another kind returns nothing.
 		std::optional<std::uint32_t> SelectIndexedEntry(std::string_view kind);
+
 		// Consumes a line that is a keyed record instead of a named field.
 		std::string_view ReadRecord() noexcept;
+
 		// Absent values are empty and stay out of the document.
 		void WriteField(std::string_view name, std::string_view text);
 
@@ -68,8 +70,10 @@ namespace LevelParsing
 	// The sections large enough to have their own files.
 	void SerializeCameras(LevelArchive& archive, LevelDesc& level);
 	void ValidateCameras(const LevelDesc& level);
+
 	void SerializeLights(LevelArchive& archive, LevelDesc& level);
 	void ValidateLights(const LevelDesc& level);
+
 	void SerializeObjects(LevelArchive& archive, LevelDesc& level);
 	void ValidateObjects(LevelDesc& level);
 }

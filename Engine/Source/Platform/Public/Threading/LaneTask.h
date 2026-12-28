@@ -13,6 +13,7 @@ class SPARKLE_PLATFORM_API LaneTask final
 public:
 	// A null lane is the serial path: Start runs the work on the caller.
 	LaneTask(enki::TaskScheduler* lane, std::function<void()> work);
+
 	// Waits for started work, because the work refers to state its owner is about to destroy.
 	~LaneTask() noexcept;
 

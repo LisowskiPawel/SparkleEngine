@@ -17,11 +17,13 @@ static void AddFooterField(QHBoxLayout& row, const QString& name, QWidget* contr
 	auto* layout = new QVBoxLayout(field);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
+
 	auto* label = new QLabel(name, field);
 	label->setObjectName("FooterFieldLabel");
 	control->setAccessibleName(name);
 	control->setFixedHeight(26);
 	label->setBuddy(control);
+
 	layout->addWidget(label);
 	layout->addWidget(control);
 	row.addWidget(field, 0, Qt::AlignVCenter);
@@ -58,9 +60,11 @@ QWidget* LauncherMainWindow::CreateFooter()
 	m_mode->addItem("Editor", true);
 	m_mode->addItem("Game", false);
 	AddFooterDivider(*row);
+
 	m_graphicsApi = AddFooterSelector(*row, "Graphics API", 92, 116);
 	m_graphicsApi->addItem("D3D12", "d3d12");
 	m_graphicsApi->addItem("Vulkan", "vulkan");
+
 	m_capture = AddFooterSelector(*row, "GPU Capture", 136, 136);
 	m_capture->setToolTip("Attach an installed GPU capture tool when the Editor starts.");
 	for (const ExternalCaptureTool& tool : ExternalCaptureTools)
@@ -73,6 +77,7 @@ QWidget* LauncherMainWindow::CreateFooter()
 	m_gpuCrashDebugging->setToolTip("Launch the diagnostic build with Aftermath and GPU breadcrumbs enabled.");
 	AddFooterField(*row, "GPU Crash Debugging", m_gpuCrashDebugging);
 	AddFooterDivider(*row);
+
 	m_configuration = AddFooterSelector(*row, "Configuration", 140, 180);
 	m_configuration->addItem("Development", "Development");
 	m_configuration->addItem("Debug", "Debug");
@@ -82,9 +87,11 @@ QWidget* LauncherMainWindow::CreateFooter()
 	{
 		connect(selector, &QComboBox::activated, this, &LauncherMainWindow::RefreshCaptureSelector);
 	}
+
 	connect(m_graphicsApi, &QComboBox::activated, this, &LauncherMainWindow::RefreshCatalog);
 	connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCaptureSelector);
 	connect(m_gpuCrashDebugging, &QCheckBox::toggled, this, &LauncherMainWindow::RefreshCatalog);
+
 	return footer;
 }
 
@@ -94,6 +101,7 @@ void LauncherMainWindow::RefreshCaptureSelector()
 	const bool bDevelopmentEditor = bEditor && m_configuration->currentData().toString() != "Shipping";
 	const bool bCaptureAvailable = bDevelopmentEditor && !m_gpuCrashDebugging->isChecked();
 	const bool bD3D12 = m_graphicsApi->currentData().toString() == "d3d12";
+
 	const auto captureModel = m_capture->model();
 	auto* model = static_cast<QStandardItemModel*>(captureModel);
 	for (int index = 0; index < m_capture->count(); ++index)

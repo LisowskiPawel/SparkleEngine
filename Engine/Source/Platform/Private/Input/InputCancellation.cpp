@@ -7,7 +7,8 @@ void InputSystemState::Cancel(InputCancellation scope)
 {
 	++PointerEpoch;
 	const InputState released = GameHeld;
-	if (scope == InputCancellation::All)
+	const bool bIsAll = scope == InputCancellation::All;
+	if (bIsAll)
 	{
 		Held = {};
 		GameHeld = {};
@@ -25,11 +26,13 @@ void InputSystemState::Cancel(InputCancellation scope)
 
 void InputSystemState::ReleaseGameInput(const InputState& released, InputCancellation scope)
 {
-	if (scope == InputCancellation::All)
+	const bool bIsAll = scope == InputCancellation::All;
+	if (bIsAll)
 	{
 		for (std::size_t index = 0; index < released.m_keys.size(); ++index)
 		{
-			if (released.m_keys[index])
+			const bool bHasKeys = static_cast<bool>(released.m_keys[index]);
+			if (bHasKeys)
 			{
 				GameInput.Broadcast(KeyboardEvent{static_cast<Key>(index)});
 			}
@@ -38,7 +41,8 @@ void InputSystemState::ReleaseGameInput(const InputState& released, InputCancell
 
 	for (std::size_t index = 0; index < released.m_buttons.size(); ++index)
 	{
-		if (released.m_buttons[index])
+		const bool bHasButtons = static_cast<bool>(released.m_buttons[index]);
+		if (bHasButtons)
 		{
 			GameInput.Broadcast(MouseButtonEvent{static_cast<MouseButton>(index)});
 		}

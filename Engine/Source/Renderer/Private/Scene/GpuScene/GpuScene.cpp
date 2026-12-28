@@ -13,9 +13,10 @@ GpuScene::GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) no
 
 GpuSceneBuffers GpuScene::Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	return {
+	GpuSceneBuffers update = {
 		.Lighting = m_lights.Update(frame, frameIndex),
 		.Geometry = m_instances.Update(frame, rasterInstanceSlots, frameIndex),
 		.Materials = frame.MaterialTable->GetMaterialBufferView(),
 		.RayTracing = m_hitGeometry.Update(frame)};
+	return update;
 }

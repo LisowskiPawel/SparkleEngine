@@ -16,6 +16,7 @@ GameWorldState::GameWorldState(const LevelDesc& level, LoadedScene&& loaded, std
 {
 	const SceneDesc& scene = loaded.Description;
 	AddCameras(level, scene);
+
 	for (const SceneLightDesc& light : level.Lights)
 	{
 		AddLight(light);
@@ -48,6 +49,7 @@ EntityId GameWorldState::CreateEntity()
 	{
 		throw Diagnostics::Error("The level exceeds the entity capacity.");
 	}
+
 	auto resolvedEntity = EntityId(m_nextEntitySlot++);
 	return resolvedEntity;
 }
@@ -65,6 +67,7 @@ void GameWorldState::AddCameras(const LevelDesc& level, const SceneDesc& scene)
 	{
 		std::ranges::for_each(scene.Cameras, [this](const CameraDesc& camera) { AddCamera(camera); });
 	}
+
 	const bool bGetComponents = static_cast<bool>(m_scene->Cameras.GetComponents().empty());
 	if (bGetComponents)
 	{
@@ -76,6 +79,7 @@ void GameWorldState::AddCameras(const LevelDesc& level, const SceneDesc& scene)
 	{
 		throw Diagnostics::Error("The camera the level opens with does not exist.");
 	}
+
 	EditScene().ActiveCamera = level.ActiveCamera;
 }
 
@@ -93,6 +97,7 @@ void GameWorldState::AddMeshes(const LevelDesc& level, const SceneDesc& scene, s
 	{
 		throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 	}
+
 	const auto fallbackMaterial = static_cast<std::uint32_t>(scene.MaterialAssetReferences.size());
 	for (const SceneMeshKind kind : {SceneMeshKind::Static, SceneMeshKind::Skeletal})
 	{
@@ -105,11 +110,13 @@ void GameWorldState::AddMeshes(const LevelDesc& level, const SceneDesc& scene, s
 			{
 				throw Diagnostics::Error("Scene load cancelled during world construction.");
 			}
+
 			const SceneInstanceDesc& instance = scene.Instances[record];
 			const SceneMeshReference& resource = scene.MeshAssetReferences[instance.MeshAssetIndex];
 			const bool bHasOverride = !overrides.empty() && overrides.front().SourceRecord == record;
 			const LevelObjectOverride* saved = bHasOverride ? &overrides.front() : nullptr;
 			overrides = overrides.subspan(bHasOverride ? 1 : 0);
+
 			const bool bMeshAssetKindDiffers = resource.MeshAssetKind != kind;
 			if (bMeshAssetKindDiffers)
 			{
@@ -123,6 +130,7 @@ void GameWorldState::AddMeshes(const LevelDesc& level, const SceneDesc& scene, s
 				.MeshAssetId = resource.MeshAssetId,
 				.Kind = kind,
 				.bVisible = saved ? saved->bVisible : true};
+
 			const MeshInstance binding{
 				.SourceInstanceId = instance.SourceInstanceId,
 				.SourceNodeIndex = instance.SourceNodeIndex,
@@ -143,6 +151,7 @@ void GameWorldState::AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::
 	{
 		m_materials.Values.emplace_back();
 	}
+
 	mesh.Material = MaterialHandle(material, m_materials.Generation);
 	m_scene->Meshes.Add(std::move(mesh));
 	m_meshBindings.push_back(binding);

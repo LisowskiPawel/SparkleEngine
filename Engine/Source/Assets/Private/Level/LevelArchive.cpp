@@ -41,6 +41,7 @@ namespace LevelParsing
 			const std::string message = std::format("Level field '{}' requires a canonical index.", m_key);
 			throw Diagnostics::Error(message);
 		}
+
 		SetPrefix(m_key.substr(0, nameBegin));
 		auto indexedEntry = ParseIndex(digits, m_key);
 		return indexedEntry;
@@ -69,6 +70,7 @@ namespace LevelParsing
 			WriteField(name, text);
 			return false;
 		}
+
 		const bool bSelected = m_key.starts_with(m_prefix) && m_key.substr(m_prefix.size()) == name;
 		m_bRecognized |= bSelected;
 		return bSelected;
@@ -142,6 +144,7 @@ namespace LevelParsing
 			const std::string message = std::format("Invalid {}.", field);
 			throw Diagnostics::Error(message);
 		}
+
 		return value;
 	}
 
@@ -154,6 +157,7 @@ namespace LevelParsing
 			const std::string message = std::format("Invalid {}.", field);
 			throw Diagnostics::Error(message);
 		}
+
 		DirectX::XMFLOAT3 float3 = {ParseFloat(components[0], field), ParseFloat(components[1], field), ParseFloat(components[2], field)};
 		return float3;
 	}
@@ -167,6 +171,7 @@ namespace LevelParsing
 			const std::string message = std::format("Invalid {}.", field);
 			throw Diagnostics::Error(message);
 		}
+
 		return bValue;
 	}
 
@@ -182,6 +187,7 @@ namespace LevelParsing
 			const std::string message = std::format("Invalid {}.", field);
 			throw Diagnostics::Error(message);
 		}
+
 		return index;
 	}
 

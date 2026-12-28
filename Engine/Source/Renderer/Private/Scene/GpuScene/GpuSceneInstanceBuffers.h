@@ -33,6 +33,7 @@ private:
 	void WriteMeshInstanceRows(std::span<const MeshInstance> meshInstances);
 
 	RhiResourceService& m_resources;
+
 	// One row per object slot, so a row keeps its place while other instances come and go.
 	std::vector<MeshInstanceData> m_meshInstanceRows;
 	// A frame in flight keeps reading its own tables while the next frame writes another set.

@@ -64,6 +64,7 @@ struct ImportedJoint
 	std::string Name;
 	std::uint32_t SourceNodeIndex = (std::numeric_limits<std::uint32_t>::max)();
 	std::uint32_t ParentJointIndex = (std::numeric_limits<std::uint32_t>::max)();
+
 	DirectX::XMFLOAT4X4 InverseBindMatrix = MathUtils::IdentityFloat4x4();
 	ImportedBindTransform BindLocal;
 	std::optional<ImportedBindTransform> ParentSpace;
@@ -115,11 +116,13 @@ struct ImportedScene
 	std::optional<ImportedAnimationClip> Animation;
 	std::vector<ImportedMaterial> Materials;
 	std::vector<ImportedSkeleton> Skeletons;
+
 	// Every file whose content the cooked scene depends on.
 	std::vector<std::filesystem::path> SourceFiles;
 
 	// Poses the camera from its world transform; roll and scale are not part of a camera description.
 	void AppendCamera(CameraDesc camera, DirectX::FXMMATRIX worldTransform);
+
 	std::uint32_t AppendMeshPrimitive(ImportedMeshPrimitive primitive);
 	std::optional<std::uint32_t> FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept;
 };

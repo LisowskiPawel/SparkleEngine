@@ -61,6 +61,7 @@ void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexc
 	{
 		return;
 	}
+
 	const auto found = m_levels.find(requestedLevelName);
 	const bool bMissingFound = found == m_levels.end();
 	if (bMissingFound)
@@ -69,6 +70,7 @@ void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexc
 		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "{}", m_lastLoadDiagnostic);
 		return;
 	}
+
 	LevelDesc* requestedLevel = &found->second;
 	const bool bAlreadyActive = requestedLevel == m_level && HasActiveLevel();
 	if (bAlreadyActive)
@@ -104,8 +106,10 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 		{
 			return;
 		}
+
 		CompleteLevelSave();
 	}
+
 	try
 	{
 		const bool bHasLoad = static_cast<bool>(m_load);
@@ -113,6 +117,7 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 		{
 			CompleteLevelChange();
 		}
+
 		const bool bStartLoading = m_pendingLevelChange && !m_load;
 		if (bStartLoading)
 		{
@@ -155,6 +160,7 @@ void LevelSession::CompleteLevelChange()
 	{
 		m_load->Cancel();
 	}
+
 	const bool bIsSettled = m_load->IsSettled();
 	if (!bIsSettled)
 	{
@@ -170,6 +176,7 @@ void LevelSession::CompleteLevelChange()
 
 	std::unique_ptr<GameWorldState> world = settled->TakeWorld();
 	m_gameWorld.InstallLevel(std::move(world));
+
 	const std::chrono::duration<double> loadTime = std::chrono::steady_clock::now() - m_loadStart;
 	SPDLOG_LOGGER_INFO(g_levelSessionLogger, "Level '{}' opened in {:.2f} s.", m_level->Name, loadTime.count());
 	m_lastLoadDiagnostic.clear();
@@ -199,6 +206,7 @@ bool LevelSession::SaveActiveLevel() noexcept
 		LevelDesc description = m_gameWorld.CaptureLevelSave(*m_level);
 		m_save = std::make_unique<LevelSaveOperation>(std::move(description), ioLane);
 		m_save->Submit();
+
 		// Without workers the document is already written.
 		const bool bSaveActiveLevel = ioLane ? true : CompleteLevelSave();
 		return bSaveActiveLevel;
@@ -227,6 +235,7 @@ bool LevelSession::CompleteLevelSave() noexcept
 	{
 		m_lastLoadDiagnostic = "Unknown level save failure.";
 	}
+
 	SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "{}", m_lastLoadDiagnostic);
 	return false;
 }

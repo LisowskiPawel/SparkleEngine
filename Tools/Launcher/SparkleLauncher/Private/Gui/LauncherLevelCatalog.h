@@ -17,6 +17,7 @@ class LauncherLevelCatalog final : public QScrollArea
 
 public:
 	explicit LauncherLevelCatalog(const std::filesystem::path& workspace, QWidget* parent);
+
 	void Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi);
 	void SetBusy(bool bBusy);
 

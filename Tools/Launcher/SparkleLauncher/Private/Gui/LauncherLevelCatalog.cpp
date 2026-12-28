@@ -36,22 +36,27 @@ public:
 	{
 		constexpr const char* statuses[] = {"Ready", "Sync required", "Cook required", "Unavailable"};
 		m_status = QString::fromLatin1(statuses[static_cast<std::size_t>(readiness)]);
+
 		const bool bHasDownloadBytes = downloadBytes != 0;
 		if (bHasDownloadBytes)
 		{
 			m_status += QStringLiteral("    %1 MiB download").arg(downloadBytes / (1024.0 * 1024.0), 0, 'f', 1);
 		}
+
 		const bool bArtNull = m_art.isNull();
 		if (bArtNull)
 		{
 			m_art.load(":/SparkleLauncher/Ui/ScenePlaceholder.png");
 		}
+
 		Primary->setObjectName("MapCardActionButton");
 		Primary->setAccessibleName(Primary->text() + " " + m_title);
+
 		Source->setObjectName("MapCardSourceButton");
 		Source->setAccessibleName("Source for " + m_title);
 		Source->setVisible(!sourceUrl.isEmpty());
 		connect(Source, &QPushButton::clicked, this, [url = std::move(sourceUrl)] { QDesktopServices::openUrl(url); });
+
 		for (QPushButton* button : {Source, Primary})
 		{
 			button->setProperty("levelId", Id);
@@ -86,8 +91,10 @@ protected:
 	{
 		QPainter painter(this);
 		painter.fillRect(rect(), QColor("#1b1e1c"));
+
 		const QRect art(0, 0, ArtworkWidth(), height());
 		DrawCoverPixmap(painter, art, m_art);
+
 		painter.setPen(underMouse() ? m_accent : QColor("#343934"));
 		const auto outline = rect().adjusted(0, 0, -1, -1);
 		painter.drawRect(outline);
@@ -97,11 +104,13 @@ protected:
 		const auto titleOrigin = heading.topLeft();
 		const QRect accent(titleOrigin, QSize(2, 22));
 		painter.fillRect(accent, m_accent);
+
 		QFont textFont = font();
 		textFont.setPointSizeF(10.5);
 		textFont.setBold(true);
 		painter.setFont(textFont);
 		painter.setPen(QColor("#f4f6f3"));
+
 		const QRect title = heading.adjusted(11, 0, 0, 0);
 		const auto titleWidth = title.width();
 		const QString elidedTitle = painter.fontMetrics().elidedText(m_title, Qt::ElideRight, titleWidth);
@@ -114,6 +123,7 @@ protected:
 		const QRect status(body.left(), Primary->y() - 23, body.width(), 16);
 		const QRect description(body.left(), heading.bottom() + 7, body.width(), std::max(0, status.top() - heading.bottom() - 14));
 		painter.drawText(description, Qt::TextWordWrap | Qt::AlignTop, m_description);
+
 		painter.setPen(m_accent);
 		painter.drawText(status, Qt::AlignVCenter, m_status);
 	}
@@ -145,6 +155,7 @@ class LevelGrid final : public QWidget
 {
 public:
 	using QWidget::QWidget;
+
 	QList<LevelCard*> Cards;
 
 	void LayoutCards()
@@ -153,15 +164,18 @@ public:
 		constexpr int minimumCardWidth = 400;
 		constexpr int maximumCardWidth = 620;
 		constexpr double cardAspectRatio = 2.42;
+
 		const int count = static_cast<int>(Cards.size());
 		const int columns = std::clamp((width() + spacing) / (minimumCardWidth + spacing), 1, std::max(1, count));
 		const int cellWidth = std::min(maximumCardWidth, (width() - (columns - 1) * spacing) / columns);
 		const auto rowHeight = std::round(cellWidth / cardAspectRatio);
 		const int cellHeight = static_cast<int>(rowHeight);
+
 		for (int index = 0; index < count; ++index)
 		{
 			Cards[index]->setGeometry(index % columns * (cellWidth + spacing), index / columns * (cellHeight + spacing), cellWidth, cellHeight);
 		}
+
 		const int rows = (count + columns - 1) / columns;
 		setFixedHeight(std::max(0, rows * (cellHeight + spacing) - spacing));
 	}
@@ -184,6 +198,7 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 	auto* pageLayout = new QVBoxLayout(page);
 	pageLayout->setContentsMargins(0, 0, 0, 32);
 	pageLayout->setSpacing(0);
+
 	const auto card = CreateLevelHeroCard(page);
 	pageLayout->addWidget(card);
 
@@ -224,6 +239,7 @@ static QUrl ResolveSourceUrl(const LauncherLevel& level)
 	{
 		return {};
 	}
+
 	const AssetPack& source = level.AssetPacks.front();
 	const auto sourceUrlText = QString::fromStdString(source.SourcePageUrl);
 	auto sourceUrl = QUrl(sourceUrlText);
@@ -236,6 +252,7 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	const bool bCardFocused = focus && m_grid->isAncestorOf(focus);
 	const QString focusedId = bCardFocused ? focus->property("levelId").toString() : QString();
 	const bool bSourceFocused = bCardFocused && focus->objectName() == "MapCardSourceButton";
+
 	qDeleteAll(m_grid->Cards);
 	m_grid->Cards.clear();
 	QPushButton* restoreFocus = nullptr;
@@ -245,15 +262,18 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	{
 		const bool bSharedContentReady = HasPreparedSharedContent(cooked, graphicsApi);
 		const bool bCanSync = CanSyncLevels(m_workspace);
+
 		for (const LauncherLevel& level : ListLauncherLevels(m_workspace))
 		{
 			const auto status = GetLevelStatus(level, cooked, bSharedContentReady, bCanSync);
 			const bool bSync = status.Readiness == LevelReadiness::SyncRequired;
 			const QUrl sourceUrl = ResolveSourceUrl(level);
+
 			auto* card = new LevelCard(level, sourceUrl, status.Readiness, status.DownloadBytes, m_grid);
 			m_grid->Cards.push_back(card);
 			card->show();
 			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync, local = status.bNeedsLocalFiles]() { emit LevelRequested(card->Id, bSync, local); });
+
 			const bool bIdMatches = card->Id == focusedId;
 			if (bIdMatches)
 			{
@@ -266,11 +286,13 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 		const char* reason = failure.what();
 		error = QString::fromUtf8(reason) + "\nCheck the Launcher level recipes and reload the scene list.";
 	}
+
 	m_error->setText(error);
 	m_error->setVisible(!error.isEmpty());
 	m_reload->setVisible(!error.isEmpty());
 	m_grid->LayoutCards();
 	SetBusy(m_bBusy);
+
 	const bool bHasRestoreFocus = static_cast<bool>(restoreFocus);
 	if (bHasRestoreFocus)
 	{

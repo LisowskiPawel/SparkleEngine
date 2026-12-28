@@ -22,6 +22,7 @@ GpuMeshBuffer::~GpuMeshBuffer() noexcept
 	{
 		m_dynamicRhi->GetDescriptorService().ReleaseResourceView(m_view);
 	}
+
 	const bool bHasResource = static_cast<bool>(m_resource);
 	if (bHasResource)
 	{

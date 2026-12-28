@@ -28,6 +28,7 @@ static void BuildLocalBounds(const MeshData& meshData, GpuMeshPreparedData& outp
 {
 	output.LocalBoundsMin = meshData.Vertices.front().Position;
 	output.LocalBoundsMax = output.LocalBoundsMin;
+
 	for (const VertexData& vertex : std::span(meshData.Vertices).subspan(1))
 	{
 		output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.Position.x);

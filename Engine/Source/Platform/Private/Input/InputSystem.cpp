@@ -21,6 +21,7 @@ void InputSystem::SubscribeToWindow(Window& window)
 	m_state->Cancel(InputCancellation::All);
 	m_state->WindowEventHandle.reset();
 	m_state->WindowCancellationHandle.reset();
+
 	m_state->BoundWindow = &window;
 	Event<void(const SdlWindowEvent&)>& events = GetSdlWindowEvents(window);
 	m_state->WindowEventHandle = events.Subscribe([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); });
@@ -39,27 +40,34 @@ const InputState& InputSystem::GetState() const noexcept
 
 bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 {
-	if (bEnabled == m_state->bCaptured)
+	const bool bEnabledMatches = bEnabled == m_state->bCaptured;
+	if (bEnabledMatches)
 	{
 		return true;
 	}
+
 	if (!bEnabled)
 	{
-		return m_state->ReleaseRelativeMode();
+		const bool bSetRelativeMouseMode = m_state->ReleaseRelativeMode();
+		return bSetRelativeMouseMode;
 	}
 
 	Window* window = m_state->BoundWindow;
-	if (window == nullptr || window->ShouldClose())
+	const bool bWindowUnavailable = window == nullptr || window->ShouldClose();
+	if (bWindowUnavailable)
 	{
 		return false;
 	}
 
 	const std::uint64_t epoch = m_state->PointerEpoch;
-	if (!SetSdlWindowRelativeMode(*window, true))
+	const bool bSetSdlWindowRelativeMode = SetSdlWindowRelativeMode(*window, true);
+	if (!bSetSdlWindowRelativeMode)
 	{
 		return false;
 	}
-	if (epoch != m_state->PointerEpoch)
+
+	const bool bEpochDiffers = epoch != m_state->PointerEpoch;
+	if (bEpochDiffers)
 	{
 		SetSdlWindowRelativeMode(*window, false);
 		return false;
@@ -71,7 +79,8 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 
 bool InputSystemState::ReleaseRelativeMode()
 {
-	return !std::exchange(bCaptured, false) || SetSdlWindowRelativeMode(*BoundWindow, false);
+	const bool bReleaseRelativeMode = !std::exchange(bCaptured, false) || SetSdlWindowRelativeMode(*BoundWindow, false);
+	return bReleaseRelativeMode;
 }
 
 bool InputSystem::IsMouseCaptured() const noexcept

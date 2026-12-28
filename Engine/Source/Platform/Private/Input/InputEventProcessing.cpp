@@ -7,21 +7,32 @@
 
 void InputSystemState::TrackEvent(const InputEvent& event, InputState& state) noexcept
 {
-	if (const auto* key = std::get_if<KeyboardEvent>(&event))
 	{
-		state.m_keys[static_cast<std::size_t>(key->KeyCode)] = key->bPressed;
-	}
-	else if (const auto* button = std::get_if<MouseButtonEvent>(&event))
-	{
-		state.m_buttons[static_cast<std::size_t>(button->Button)] = button->bPressed;
+		const auto* key = std::get_if<KeyboardEvent>(&event);
+		const bool bHasKey = static_cast<bool>(key);
+		if (bHasKey)
+		{
+			state.m_keys[static_cast<std::size_t>(key->KeyCode)] = key->bPressed;
+		}
+		else
+		{
+			const auto* button = std::get_if<MouseButtonEvent>(&event);
+			const bool bHasButton = static_cast<bool>(button);
+			if (bHasButton)
+			{
+				state.m_buttons[static_cast<std::size_t>(button->Button)] = button->bPressed;
+			}
+		}
 	}
 }
 
 void InputSystemState::Route(const InputEvent& event, InputFocus receiver)
 {
 	TrackEvent(event, Held);
+
 	const InputFocus target = bCaptured ? Focused : receiver;
-	if (target == InputFocus::Game)
+	const bool bIsGame = target == InputFocus::Game;
+	if (bIsGame)
 	{
 		TrackEvent(event, GameHeld);
 		GameInput.Broadcast(event);
@@ -33,7 +44,8 @@ void InputSystemState::RouteKeyboardEvent(const SDL_KeyboardEvent& event)
 	const auto code = static_cast<unsigned>(event.scancode);
 	const Key keyCode = code < static_cast<unsigned>(Key::Count) ? static_cast<Key>(code) : Key::Unknown;
 	const bool bWasPressed = Held.IsKeyDown(keyCode);
-	if (event.down || bWasPressed)
+	const bool bUpdateKey = event.down || bWasPressed;
+	if (bUpdateKey)
 	{
 		Route(KeyboardEvent{keyCode, event.down}, Focused);
 	}
@@ -50,19 +62,25 @@ void InputSystemState::RouteMouseButtonEvent(const SDL_MouseButtonEvent& event)
 
 	const MouseButton button = buttons[event.button - SDL_BUTTON_LEFT];
 	const SDL_FPoint position{event.x, event.y};
-	if (event.down)
+	const bool bPressed = static_cast<bool>(event.down);
+	if (bPressed)
 	{
 		const std::uint64_t epoch = PointerEpoch;
 		const InputFocus pressedFocus = bCaptured ? Focused : ResolvePointFocus(position);
 		Focus(pressedFocus);
-		if (epoch != PointerEpoch)
+		const bool bEpochDiffers = epoch != PointerEpoch;
+		if (bEpochDiffers)
 		{
 			return;
 		}
 	}
-	else if (!Held.m_buttons[static_cast<std::size_t>(button)])
+	else
 	{
-		return;
+		const bool bButtons = static_cast<bool>(Held.m_buttons[static_cast<std::size_t>(button)]);
+		if (!bButtons)
+		{
+			return;
+		}
 	}
 
 	Route(MouseButtonEvent{button, event.down}, Focused);
@@ -79,7 +97,9 @@ void InputSystemState::RouteMouseWheelEvent(const SdlWindowEvent& message)
 	const SDL_MouseWheelEvent& event = message.Value.wheel;
 	const SDL_FPoint position{event.mouse_x, event.mouse_y};
 	const float direction = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
-	if (event.y != 0.0f)
+
+	const bool bHasY = event.y != 0.0f;
+	if (bHasY)
 	{
 		const InputFocus receiver = ResolvePointFocus(position);
 		Route(MouseWheelEvent{event.y * direction, false}, receiver);
@@ -96,7 +116,8 @@ void InputSystemState::RouteMouseWheelEvent(const SdlWindowEvent& message)
 void InputSystemState::HandleWindowEvent(const SdlWindowEvent& message)
 {
 	const bool bWindowClosing = BoundWindow->ShouldClose();
-	if (bWindowClosing || message.IsCanceled())
+	const bool bCancelRequested = bWindowClosing || message.IsCanceled();
+	if (bCancelRequested)
 	{
 		return;
 	}

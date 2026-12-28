@@ -31,6 +31,7 @@ static QString FindCMakeExecutable()
 	{
 		return installed;
 	}
+
 	const QString configured = qEnvironmentVariable("SPARKLE_CMAKE_EXE");
 	const auto cMakeExecutable = configured.isEmpty() ? qEnvironmentVariable("ProgramFiles") + "/CMake/bin/cmake.exe" : configured;
 	return cMakeExecutable;
@@ -44,10 +45,12 @@ static void RunStep(const Process::ChildProcessRequest& process, std::string_vie
 	{
 		return;
 	}
+
 	if (result.bExecutableNotFound)
 	{
 		throw Diagnostics::Error(std::string(missingProgram));
 	}
+
 	constexpr std::size_t shownCharacters = 2000;
 	const std::string& output = result.CapturedOutput;
 	const auto outputSize = output.size();
@@ -64,6 +67,7 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 	process.WorkingDirectory = workspace;
 	process.ExecutablePath = FindCMakeExecutable().toStdWString();
 	process.Cancellation = stop;
+
 	const auto manifestPathText = pack.ManifestPath.generic_wstring();
 	const auto cacheRootText = cacheRoot.generic_wstring();
 	const auto rootPathText = pack.RootPath.generic_wstring();
@@ -85,6 +89,7 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop, const std::string& localUrl)
 {
 	const LauncherLevel level = LoadLauncherLevel(workspace, levelId);
+
 	// Install supporting packs first. The primary scene makes a level eligible for cooking.
 	for (const AssetPack& pack : level.AssetPacks | std::views::reverse)
 	{

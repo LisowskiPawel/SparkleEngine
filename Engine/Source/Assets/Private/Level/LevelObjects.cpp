@@ -21,6 +21,7 @@ namespace LevelParsing
 			const std::string message = std::format("Invalid scene object {} identity.", field);
 			throw Diagnostics::Error(message);
 		}
+
 		return id;
 	}
 
@@ -34,6 +35,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Scene object needs a source instance, node, record and mesh asset, followed by transform, visibility and material.");
 		}
+
 		const bool bObjectsSizeMatches = level.Objects.size() == MaximumLevelObjects;
 		if (bObjectsSizeMatches)
 		{
@@ -62,6 +64,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Scene object transform must have a finite inverse.");
 		}
+
 		level.Objects.push_back(object);
 	}
 
@@ -98,6 +101,7 @@ namespace LevelParsing
 		{
 			const Transform& transform = object.LocalTransform;
 			const std::string identity = std::format("{:016X}:{}:{}:{:016X}", object.SourceInstance, object.SourceNode, object.SourceRecord, object.MeshAssetId);
+
 			const auto translation = transform.GetTranslation();
 			const auto rotationEuler = transform.GetRotationEuler();
 			const auto scale = transform.GetScale();
@@ -105,6 +109,7 @@ namespace LevelParsing
 			const std::string rotationEulerText = FormatFloat3(rotationEuler);
 			const std::string scaleText = FormatFloat3(scale);
 			const std::string placement = std::format("{}|{}|{}", translationText, rotationEulerText, scaleText);
+
 			const std::string serializedObject = std::format("{}|{}|{:016X}", placement, object.bVisible, object.Material);
 			archive.WriteField(identity, serializedObject);
 		}

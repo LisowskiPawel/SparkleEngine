@@ -18,7 +18,8 @@ static ImGuiContext* ReplaceCurrentContext(ImGuiContext* context) noexcept
 
 void ImGuiRendererBackend::Initialize()
 {
-	if (m_context != nullptr)
+	const bool bHasContext = m_context != nullptr;
+	if (bHasContext)
 	{
 		return;
 	}
@@ -31,10 +32,12 @@ void ImGuiRendererBackend::Initialize()
 	}
 
 	ImGuiContext* const previousContext = ReplaceCurrentContext(m_context);
-	if (!InitializeNative())
+	const bool bInitializeNative = InitializeNative();
+	if (!bInitializeNative)
 	{
 		Diagnostics::Fatal(g_imguiRendererBackendLogger, __FILE__, __LINE__, "The native ImGui renderer failed to initialize.");
 	}
+
 	ImGui::SetCurrentContext(previousContext);
 }
 
@@ -69,7 +72,8 @@ void ImGuiRendererBackend::RenderDrawData(RhiCommandList& commandList, ImDrawDat
 
 void ImGuiRendererBackend::Shutdown() noexcept
 {
-	if (m_context == nullptr)
+	const bool bMissingContext = m_context == nullptr;
+	if (bMissingContext)
 	{
 		return;
 	}
@@ -81,5 +85,6 @@ void ImGuiRendererBackend::Shutdown() noexcept
 	{
 		ImGui::DestroyContext(m_context);
 	}
+
 	m_context = nullptr;
 }

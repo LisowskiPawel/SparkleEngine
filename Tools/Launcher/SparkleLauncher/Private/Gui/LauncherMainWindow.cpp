@@ -30,6 +30,7 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 	auto* layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
+
 	m_catalog = new LauncherLevelCatalog(m_workspace, this);
 	layout->addWidget(m_catalog, 1);
 	const auto footer = CreateFooter();
@@ -49,6 +50,7 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 				RefreshCatalog();
 			}
 		});
+
 	QFile style(":/SparkleLauncher/Ui/Launcher.qss");
 	const bool bOpen = static_cast<bool>(style.open(QIODevice::ReadOnly));
 	if (bOpen)
@@ -95,8 +97,10 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 		{
 			return;
 		}
+
 		localUrl = QUrl::fromLocalFile(folder + "/").toEncoded().toStdString();
 	}
+
 	const bool bEditor = m_mode->currentData().toBool();
 	const QString role = bEditor ? "Editor" : "Game";
 	const QString profile = m_configuration->currentData().toString() + role;
@@ -130,6 +134,7 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 			{
 				error = failure.what();
 			}
+
 			const bool bStopRequested = stop.stop_requested();
 			if (bStopRequested)
 			{
@@ -142,6 +147,7 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 				{
 					m_catalog->SetBusy(false);
 					RefreshCatalog();
+
 					const bool bErrorEmpty = error.isEmpty();
 					if (!bErrorEmpty)
 					{

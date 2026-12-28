@@ -22,6 +22,7 @@ struct LauncherLevel final
 	std::string Id;
 	std::string DisplayName;
 	std::string Description;
+
 	std::filesystem::path RecipeDirectory;
 	std::filesystem::path SourcePath;
 	std::filesystem::path AssetDirectory;

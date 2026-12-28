@@ -41,6 +41,7 @@ static float GetLinearUpscaleRatio()
 		case UpscalerQualityMode::UltraPerformance:
 			return 3.0f;
 	}
+
 	throw Diagnostics::Error("Unknown linear upscaling quality mode.");
 }
 
@@ -49,6 +50,7 @@ RenderViewportExtent ResolveLinearRenderExtent(RenderViewportExtent outputExtent
 	const float ratio = GetLinearUpscaleRatio();
 	const auto width = static_cast<std::uint32_t>(static_cast<float>(outputExtent.Width) / ratio);
 	const auto height = static_cast<std::uint32_t>(static_cast<float>(outputExtent.Height) / ratio);
+
 	// A texture needs at least one texel on each axis, even for a one-pixel viewport.
 	return {(std::max) (1u, width), (std::max) (1u, height)};
 }

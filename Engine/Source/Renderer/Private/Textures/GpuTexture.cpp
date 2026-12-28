@@ -52,7 +52,8 @@ GpuTexture CreateGpuTexture(DynamicRhi& dynamicRhi, RhiCommandList& commandList,
 
 void ReleaseGpuTexture(DynamicRhi& dynamicRhi, GpuTexture& texture) noexcept
 {
-	if (texture)
+	const bool bHasTexture = static_cast<bool>(texture);
+	if (bHasTexture)
 	{
 		dynamicRhi.GetDescriptorService().ReleaseResourceView(texture.ShaderResourceView);
 		dynamicRhi.GetResourceService().ReleaseOwnedResource(texture.Resource);

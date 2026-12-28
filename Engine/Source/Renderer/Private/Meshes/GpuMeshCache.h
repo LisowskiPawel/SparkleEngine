@@ -42,6 +42,7 @@ public:
 
 private:
 	class MeshRequest;
+
 	// The asset's generation keeps a reloaded mesh from resolving to the buffers of its predecessor.
 	using MeshKey = std::pair<std::uint64_t, std::uint32_t>;
 	using MeshesByHandle = std::unordered_map<std::uint64_t, std::unique_ptr<GpuMesh>>;
@@ -49,14 +50,17 @@ private:
 	void AdmitUploadedMeshes();
 
 	DynamicRhi& m_dynamicRhi;
+
 	// One zeroed element that every static mesh binds, because shaders read influences only for skinned instances.
 	GpuMeshBuffer m_staticSkinInfluences;
 	std::uint64_t m_nextHandle = 1;
 	std::map<MeshKey, GpuMeshHandle> m_requestedMeshes;
 	MeshesByHandle m_residentMeshes;
+
 	// On the GPU, but not drawn until they are admitted to the resident meshes.
 	MeshesByHandle m_uploadedMeshes;
 	std::uint64_t m_residentBytes = 0;
+
 	// Destroyed first: its requests refer to the members above.
 	AssetStreaming m_streaming;
 };

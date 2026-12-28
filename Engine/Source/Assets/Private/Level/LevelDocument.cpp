@@ -32,6 +32,7 @@ namespace LevelParsing
 				documents.push_back(path);
 			}
 		}
+
 		std::ranges::sort(documents);
 		return documents;
 	}
@@ -40,11 +41,13 @@ namespace LevelParsing
 	{
 		std::string name = sceneAsset.generic_string();
 		archive.Serialize("SceneAsset", name);
+
 		const bool bInvalidName = !name.empty() && !Paths::IsSceneAssetName(name);
 		if (bInvalidName)
 		{
 			throw Diagnostics::Error("SceneAsset must be a single relative asset name without a file extension.");
 		}
+
 		sceneAsset = std::move(name);
 	}
 
@@ -53,11 +56,13 @@ namespace LevelParsing
 		archive.Serialize("Name", level.Name);
 		SerializeSceneAsset(archive, level.SceneAsset);
 		archive.Serialize("ActiveCamera", level.ActiveCamera);
+
 		const bool bSerializeCameraImport = archive.IsLoading() || !level.bImportSceneCameras;
 		if (bSerializeCameraImport)
 		{
 			archive.Serialize("ImportSceneCameras", level.bImportSceneCameras);
 		}
+
 		const bool bSerializeLightImport = archive.IsLoading() || !level.bImportSceneLights;
 		if (bSerializeLightImport)
 		{
@@ -79,6 +84,7 @@ namespace LevelParsing
 		archive.Serialize("Luminance", sky.Image.Luminance);
 		archive.Serialize("RotationRadians", sky.RotationRadians);
 		archive.Serialize("Texture", sky.Image.TexturePath);
+
 		const bool bInvalidSkyTexture = !sky.Image.TexturePath.empty() && !Filesystem::IsCookedTextureReference(sky.Image.TexturePath);
 		if (bInvalidSkyTexture)
 		{
@@ -126,6 +132,7 @@ namespace LevelParsing
 			const std::string message = std::format("Unsupported or duplicate level section '{}'.", name);
 			throw Diagnostics::Error(message);
 		}
+
 		m_section = &*section;
 		m_seenFields.clear();
 	}
@@ -137,6 +144,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Level field appears outside a supported section.");
 		}
+
 		const bool bEmplace = static_cast<bool>(m_seenFields.emplace(key).second);
 		if (!bEmplace)
 		{
@@ -187,6 +195,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Level has no name.");
 		}
+
 		ValidateCameras(level);
 		ValidateLights(level);
 		ValidateObjects(level);
@@ -203,11 +212,13 @@ namespace LevelParsing
 			{
 				throw Diagnostics::Error("Level document exceeds its text limit.");
 			}
+
 			for (const auto line : text | std::views::split('\n'))
 			{
 				++lineNumber;
 				reader.ReadLine(std::string_view(line.begin(), line.end()));
 			}
+
 			ValidateLevel(reader.Level);
 			reader.Level.SourcePath = sourcePath;
 		}
@@ -219,6 +230,7 @@ namespace LevelParsing
 			const std::string message = std::format("{} ({}:{})", reason, sourcePathText, lineNumber);
 			throw Diagnostics::Error(message);
 		}
+
 		return std::move(reader.Level);
 	}
 
@@ -243,6 +255,7 @@ namespace LevelParsing
 				output += std::format("[{}]\n{}\n", section.Name, fields);
 			}
 		}
+
 		return output;
 	}
 

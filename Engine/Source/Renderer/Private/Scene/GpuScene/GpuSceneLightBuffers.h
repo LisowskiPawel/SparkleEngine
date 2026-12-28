@@ -49,6 +49,7 @@ private:
 	};
 
 	RhiResourceService& m_resources;
+
 	// A frame in flight keeps reading its own tables while the next frame writes another set.
 	std::array<FrameBuffers, kRhiMaxFrameSlotCount> m_frames;
 	PreviousLights m_previousLights;

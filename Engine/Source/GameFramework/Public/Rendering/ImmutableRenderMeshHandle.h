@@ -25,7 +25,8 @@ public:
 	bool IsValid() const noexcept
 	{
 		const bool bHasIdentity = m_assetId != Assets::InvalidAssetId && m_generation != 0;
-		return bHasIdentity && m_resource != nullptr;
+		const bool bValid = bHasIdentity && m_resource != nullptr;
+		return bValid;
 	}
 
 	Assets::AssetId GetAssetId() const noexcept { return m_assetId; }

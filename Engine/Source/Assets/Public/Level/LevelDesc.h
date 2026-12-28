@@ -18,11 +18,13 @@ struct LevelDesc
 	std::string Name;
 	// Empty for a level that has no document to save to.
 	std::filesystem::path SourcePath;
+
 	std::vector<CameraDesc> Cameras;
 	// The camera the level opens with, counted over its own cameras and then those imported from the scene asset.
 	std::uint32_t ActiveCamera = 0;
 	std::optional<SceneSkyDesc> Sky;
 	std::vector<SceneLightDesc> Lights;
+
 	std::filesystem::path SceneAsset;
 	bool bImportSceneCameras = true;
 	bool bImportSceneLights = true;

@@ -29,5 +29,6 @@ private:
 	QComboBox* m_capture = nullptr;
 	QComboBox* m_configuration = nullptr;
 	QCheckBox* m_gpuCrashDebugging = nullptr;
+
 	std::jthread m_worker;
 };

@@ -29,6 +29,7 @@ bool CanWriteLevelDocument(const std::filesystem::path& path)
 	{
 		return false;
 	}
+
 	const std::filesystem::path& workspace = Filesystem::GetWorkspaceRootPath();
 	std::error_code error;
 	const std::filesystem::path& project = Filesystem::GetProjectPath();
@@ -62,7 +63,9 @@ void LevelSaveOperation::WriteSourceDocument()
 	{
 		throw Diagnostics::Error("Level saving requires a source project document.");
 	}
+
 	LevelParsing::ValidateSkyTexture(m_description.Sky);
+
 	// The cooked scene stays locked until the document that refers to it is written.
 	std::optional<Files::DirectoryReadLock> files;
 	const bool bSceneAssetEmpty = m_description.SceneAsset.empty();
@@ -73,6 +76,7 @@ void LevelSaveOperation::WriteSourceDocument()
 		const SceneDesc scene = LoadSceneDescription(*files, m_description.SceneAsset);
 		KeepChangedSceneObjects(m_description, scene);
 	}
+
 	SerializeAndReplace();
 }
 
@@ -86,9 +90,11 @@ static void ReplaceLevelDocument(const std::filesystem::path& path, std::string_
 	{
 		throw Diagnostics::Error("Could not acquire the source document for saving.");
 	}
+
 	const std::unique_ptr<void, decltype(&CloseHandle)> lock(file, &CloseHandle);
 	const std::filesystem::path temporaryPath = Files::BuildTemporaryPath(path);
 	Files::CleanupTemporaryFile(temporaryPath);
+
 	try
 	{
 		Files::WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)), FileWriteMode::CreateDurable);
@@ -124,5 +130,6 @@ void LevelSaveOperation::Accept(LevelDesc& level)
 	{
 		std::rethrow_exception(m_failure);
 	}
+
 	level = std::move(m_description);
 }

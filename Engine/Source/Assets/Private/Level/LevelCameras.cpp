@@ -26,6 +26,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Camera indices must be contiguous.");
 		}
+
 		auto& camera = index == cameras.size() ? cameras.emplace_back() : cameras[index];
 		return camera;
 	}
@@ -66,6 +67,7 @@ namespace LevelParsing
 				const std::string message = std::format("Camera {} needs a field of view between 0 and 180 degrees.", index);
 				throw Diagnostics::Error(message);
 			}
+
 			const bool bInvalidClipRange = camera.NearZ <= 0.0f || camera.FarZ <= camera.NearZ;
 			if (bInvalidClipRange)
 			{

@@ -10,7 +10,8 @@
 const ImportedTextureSource* ImportedMaterial::FindTexture(ImportedTextureSlot slot) const noexcept
 {
 	const auto found = std::ranges::find(TextureSources, slot, &ImportedTextureSource::Slot);
-	return found != TextureSources.end() ? &*found : nullptr;
+	const auto texture = found != TextureSources.end() ? &*found : nullptr;
+	return texture;
 }
 
 void ImportedScene::AppendCamera(CameraDesc camera, DirectX::FXMMATRIX worldTransform)
@@ -27,7 +28,8 @@ void ImportedScene::AppendCamera(CameraDesc camera, DirectX::FXMMATRIX worldTran
 std::uint32_t ImportedScene::AppendMeshPrimitive(ImportedMeshPrimitive primitive)
 {
 	MeshPrimitives.push_back(std::move(primitive));
-	return static_cast<std::uint32_t>(MeshPrimitives.size() - 1);
+	const std::uint32_t appendMeshPrimitive = static_cast<std::uint32_t>(MeshPrimitives.size() - 1);
+	return appendMeshPrimitive;
 }
 
 std::optional<std::uint32_t> ImportedScene::FindMeshPrimitive(std::uint32_t sourceMeshIndex, std::uint32_t sourcePrimitiveIndex) const noexcept
@@ -35,10 +37,16 @@ std::optional<std::uint32_t> ImportedScene::FindMeshPrimitive(std::uint32_t sour
 	const auto found = std::ranges::find_if(
 		MeshPrimitives,
 		[sourceMeshIndex, sourcePrimitiveIndex](const ImportedMeshPrimitive& primitive)
-		{ return primitive.SourceMeshIndex == sourceMeshIndex && primitive.SourcePrimitiveIndex == sourcePrimitiveIndex; });
-	if (found == MeshPrimitives.end())
+		{
+			const bool bMatches = primitive.SourceMeshIndex == sourceMeshIndex && primitive.SourcePrimitiveIndex == sourcePrimitiveIndex;
+			return bMatches;
+		});
+	const bool bMissingFound = found == MeshPrimitives.end();
+	if (bMissingFound)
 	{
 		return std::nullopt;
 	}
-	return static_cast<std::uint32_t>(found - MeshPrimitives.begin());
+
+	auto meshPrimitive = static_cast<std::uint32_t>(found - MeshPrimitives.begin());
+	return meshPrimitive;
 }

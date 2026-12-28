@@ -8,9 +8,11 @@ void InputSystem::BeginInputRoutingFrame(bool bInteractionDisabled, bool bTextIn
 {
 	m_state->Viewport = {};
 	m_state->bInteractionDisabled = bInteractionDisabled;
+
 	const bool bFirstFrame = !std::exchange(m_state->bEditorRouting, true);
 	const bool bEditorOwnsInteraction = bInteractionDisabled || bTextInputActive;
-	if (bFirstFrame || bEditorOwnsInteraction)
+	const bool bResetInteraction = bFirstFrame || bEditorOwnsInteraction;
+	if (bResetInteraction)
 	{
 		m_state->Focus(InputFocus::Editor);
 	}
@@ -31,13 +33,15 @@ InputFocus InputSystemState::ResolvePointFocus(SDL_FPoint position) const noexce
 	const bool bWithinX = position.x >= Viewport.x && position.x < Viewport.x + Viewport.w;
 	const bool bWithinY = position.y >= Viewport.y && position.y < Viewport.y + Viewport.h;
 	const bool bInViewport = bWithinX && bWithinY;
-	return bInViewport && !bInteractionDisabled ? InputFocus::Game : InputFocus::Editor;
+	const auto pointFocus = bInViewport && !bInteractionDisabled ? InputFocus::Game : InputFocus::Editor;
+	return pointFocus;
 }
 
 void InputSystemState::Focus(InputFocus focus)
 {
 	const InputFocus previous = std::exchange(Focused, focus);
-	if (previous == focus)
+	const bool bPreviousMatches = previous == focus;
+	if (bPreviousMatches)
 	{
 		return;
 	}

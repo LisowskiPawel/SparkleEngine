@@ -25,6 +25,7 @@ public:
 
 	// Tells the interposer whether the current swap chain goes through it.
 	void NotifyInterposerPresentationReady(bool bReady) noexcept;
+
 	// The interposer needs the native device and swap chain while it shuts down.
 	void ShutdownInterposer() noexcept;
 

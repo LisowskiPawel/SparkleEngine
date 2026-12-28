@@ -17,10 +17,12 @@ class SPARKLE_PLATFORM_API InputSystem final
 public:
 	InputSystem();
 	~InputSystem();
+
 	InputSystem(const InputSystem&) = delete;
 	InputSystem& operator=(const InputSystem&) = delete;
 
 	void SubscribeToWindow(Window& window); // The window outlives this binding.
+
 	// The keys held down while the game received input.
 	const InputState& GetState() const noexcept;
 

@@ -27,8 +27,10 @@ struct InputSystemState final
 	void RouteMouseButtonEvent(const SDL_MouseButtonEvent& event);
 	void RouteMouseMotionEvent(const SDL_MouseMotionEvent& event);
 	void RouteMouseWheelEvent(const SdlWindowEvent& message);
+
 	static void TrackEvent(const InputEvent& event, InputState& state) noexcept;
 	void Route(const InputEvent& event, InputFocus receiver);
+
 	InputFocus ResolvePointFocus(SDL_FPoint position) const noexcept;
 	void Focus(InputFocus focus);
 	void Cancel(InputCancellation scope);
@@ -36,16 +38,19 @@ struct InputSystemState final
 	bool ReleaseRelativeMode();
 
 	Event<void(const InputEvent&)> GameInput;
+
 	// Everything the window reports held, whoever receives it.
 	InputState Held;
 	// What the game was told is held; empty while the editor has focus.
 	InputState GameHeld;
+
 	std::uint64_t PointerEpoch = 0;
 	InputFocus Focused = InputFocus::Game;
 	SDL_FRect Viewport{};
 	bool bEditorRouting = false;
 	bool bInteractionDisabled = false;
 	bool bCaptured = false;
+
 	Window* BoundWindow = nullptr;
 	ScopedEventHandle WindowEventHandle;
 	ScopedEventHandle WindowCancellationHandle;

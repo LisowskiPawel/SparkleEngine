@@ -12,7 +12,8 @@ Texture2D IndirectSpecular;
 Texture2D GBufferDeviceZ;
 Texture2D GBufferEmissive;
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const bool bIsSkyDeviceZ = SceneDepthEncoding::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord].r);

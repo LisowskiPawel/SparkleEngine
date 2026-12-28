@@ -32,11 +32,13 @@ namespace LevelParsing
 			{
 				continue;
 			}
+
 			const bool bMissingIndex = index == 0;
 			if (bMissingIndex)
 			{
 				return light;
 			}
+
 			--index;
 		}
 
@@ -45,6 +47,7 @@ namespace LevelParsing
 		{
 			throw Diagnostics::Error("Light indices must be contiguous for each light kind.");
 		}
+
 		auto& resolvedLight = lights.emplace_back(SceneLightDesc{.Common = {}, .Payload = defaults});
 		return resolvedLight;
 	}
@@ -54,6 +57,7 @@ namespace LevelParsing
 		static constexpr std::array<std::string_view, 3> names{"Candela", "Lumen", "Nit"};
 		std::string name{names[static_cast<std::size_t>(unit)]};
 		archive.Serialize("IntensityUnit", name);
+
 		const auto match = std::ranges::find(names, name);
 		const bool bMissingMatch = match == names.end();
 		if (bMissingMatch)
@@ -61,6 +65,7 @@ namespace LevelParsing
 			const std::string message = std::format("Light intensity unit '{}' is not Candela, Lumen or Nit.", name);
 			throw Diagnostics::Error(message);
 		}
+
 		unit = static_cast<LocalLightUnit>(match - names.begin());
 	}
 
@@ -96,6 +101,7 @@ namespace LevelParsing
 						SerializeUnit(archive, spot->Unit);
 						archive.Serialize("Range", spot->AttenuationRange);
 						archive.Serialize("Radius", spot->SourceRadius);
+
 						archive.Serialize("Direction", spot->Direction);
 						archive.Serialize("InnerAngleRadians", spot->InnerAngleRadians);
 						archive.Serialize("OuterAngleRadians", spot->OuterAngleRadians);
@@ -108,6 +114,7 @@ namespace LevelParsing
 						{
 							archive.Serialize("Intensity", rect->Intensity);
 							SerializeUnit(archive, rect->Unit);
+
 							archive.Serialize("Direction", rect->Direction);
 							archive.Serialize("Tangent", rect->Tangent);
 							archive.Serialize("Width", rect->Width);
@@ -123,6 +130,7 @@ namespace LevelParsing
 	{
 		DirectX::XMFLOAT4X4& transform = light.Common.WorldTransform;
 		DirectX::XMFLOAT3 position{transform._41, transform._42, transform._43};
+
 		archive.Serialize("Name", light.Common.Name);
 		archive.Serialize("Position", position);
 		archive.Serialize("Color", light.Common.Color);
@@ -130,6 +138,7 @@ namespace LevelParsing
 		archive.Serialize("Visible", light.Common.bVisible);
 		SerializePayload(archive, light.Payload);
 		archive.Serialize("CastShadow", light.Common.bCastShadow);
+
 		transform._41 = position.x;
 		transform._42 = position.y;
 		transform._43 = position.z;
@@ -176,6 +185,7 @@ namespace LevelParsing
 			{
 				throw Diagnostics::Error("Level contains an unsupported light payload.");
 			}
+
 			const std::string lightPrefix = std::format("{}{}", type->Prefix, counts[type - kLightTypes.begin()]++);
 			archive.SetPrefix(lightPrefix);
 			SerializeLight(archive, light);
@@ -187,6 +197,7 @@ namespace LevelParsing
 		for (std::size_t index = 0; index < level.Lights.size(); ++index)
 		{
 			const SceneLightPayload& payload = level.Lights[index].Payload;
+
 			{
 				const auto* spot = std::get_if<SpotLightDesc>(&payload);
 				const bool bInvalidSpotAngles = spot && spot->InnerAngleRadians > spot->OuterAngleRadians;
@@ -196,6 +207,7 @@ namespace LevelParsing
 					throw Diagnostics::Error(message);
 				}
 			}
+
 			{
 				const auto* rect = std::get_if<RectLightDesc>(&payload);
 				const bool bHasRect = static_cast<bool>(rect);

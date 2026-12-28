@@ -14,6 +14,7 @@ struct LevelObjectOverride final
 	// Record order comes from the scene asset before runtime instance grouping.
 	std::uint32_t SourceRecord = 0;
 	Assets::AssetId MeshAssetId = Assets::InvalidAssetId;
+
 	Transform LocalTransform;
 	Assets::AssetId Material = Assets::InvalidAssetId;
 	bool bVisible = true;

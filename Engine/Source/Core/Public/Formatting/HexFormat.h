@@ -11,6 +11,7 @@
 namespace Formatting
 {
 	SPARKLE_CORE_API std::string FormatHexUInt64(std::uint64_t value);
+
 	// Reads the exact form written by FormatHexUInt64: 16 hexadecimal digits without a prefix.
 	SPARKLE_CORE_API bool TryParseHexUInt64(std::string_view text, std::uint64_t& outValue) noexcept;
 }

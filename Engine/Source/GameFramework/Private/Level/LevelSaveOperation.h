@@ -33,6 +33,7 @@ private:
 
 	LevelDesc m_description;
 	std::exception_ptr m_failure;
+
 	// Declared last: its destructor waits until the document is written.
 	LaneTask m_task;
 };

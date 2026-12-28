@@ -24,16 +24,19 @@ static Process::ChildProcessRequest BuildLevelLaunchRequest(const LevelLaunch& l
 	request.WorkingDirectory = SparkleTools::ShowcaseDirectory(level.Workspace);
 	request.Environment.push_back({"SPARKLE_STARTUP_LEVEL", level.LevelId});
 	request.Arguments = {"--graphics-api", level.GraphicsApi};
+
 	const bool bSupportsCapture = level.Profile == "DebugEditor" || level.Profile == "DevelopmentEditor";
 	if (bSupportsCapture)
 	{
 		request.Arguments.emplace_back("--capture-provider");
 		request.Arguments.emplace_back(DescribeExternalCaptureTool(level.Capture).Argument);
 	}
+
 	if (level.bGpuCrashDebugging)
 	{
 		request.Arguments.emplace_back("-gpucrashdebugging");
 	}
+
 	request.ReadinessValue = level.LevelId;
 	request.Cancellation = stop;
 	return request;
@@ -43,9 +46,11 @@ static void RequireLevelContent(const LevelLaunch& level, const SparkleTools::To
 {
 	const LauncherLevel entry = LoadLauncherLevel(level.Workspace, level.LevelId);
 	const std::filesystem::path cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
+
 	// A build without a variant leaves its products directly in the artifact directory, which the script calls ".".
 	const auto& variant = outputs.Variant;
 	const std::string cookCommand = std::format("Projects/Showcase/CookContent.bat DevelopmentEditor {}", variant.empty() ? "." : variant);
+
 	const bool bHasPreparedLevelScene = HasPreparedLevelScene(cooked, entry);
 	if (!bHasPreparedLevelScene)
 	{
@@ -53,6 +58,7 @@ static void RequireLevelContent(const LevelLaunch& level, const SparkleTools::To
 		throw Diagnostics::Error(
 			bSourceCheckout ? std::format("Run {} for this level, then open it again.", cookCommand) : "Use a prepared Showcase installation or the matching source checkout to cook this level.");
 	}
+
 	const bool bHasPreparedSharedContent = HasPreparedSharedContent(cooked, level.GraphicsApi);
 	if (!bHasPreparedSharedContent)
 	{
@@ -68,10 +74,12 @@ void OpenLevel(const LevelLaunch& level, std::stop_token stop)
 	{
 		throw Diagnostics::Error("Set GPU Capture to None before opening with GPU crash debugging.");
 	}
+
 	const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(level.Workspace, level.bGpuCrashDebugging);
 	const char* target = level.Profile.ends_with("Editor") ? "ShowcaseEditor" : "ShowcaseGame";
 	const Process::ChildProcessRequest request = BuildLevelLaunchRequest(level, outputs, target, stop);
 	RequireLevelContent(level, outputs);
+
 	const bool bIsRegularFile = std::filesystem::is_regular_file(request.ExecutablePath);
 	if (!bIsRegularFile)
 	{

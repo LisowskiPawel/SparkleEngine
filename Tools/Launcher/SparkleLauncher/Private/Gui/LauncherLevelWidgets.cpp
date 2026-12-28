@@ -21,6 +21,7 @@ void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& sou
 	const double scale = std::max(target.width() / source.width(), target.height() / source.height());
 	const QSizeF cropSize = target.size() / scale;
 	const QPointF cropOrigin((source.width() - cropSize.width()) / 2, (source.height() - cropSize.height()) / 2);
+
 	painter.save();
 	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 	const QRectF sourceRect = QRectF(cropOrigin, cropSize);
@@ -39,9 +40,11 @@ public:
 		auto* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(56, 48, 56, 36);
 		layout->setSpacing(14);
+
 		auto* title = new QLabel("Explore Sparkle", this);
 		title->setStyleSheet("color: white; font-size: 24pt; font-weight: bold;");
 		layout->addWidget(title);
+
 		auto* guidance = new QLabel("Choose a scene to open in Editor or Game.", this);
 		guidance->setStyleSheet("color: white; font-size: 10.25pt;");
 		layout->addWidget(guidance);
@@ -72,9 +75,11 @@ protected:
 		copyShade.setColorAt(0, QColor(0, 0, 0, 132));
 		copyShade.setColorAt(0.52, QColor(0, 0, 0, 72));
 		copyShade.setColorAt(1, Qt::transparent);
+
 		const int panelHeight = height();
 		const QRectF shadedArea(0, 0, divider, panelHeight);
 		painter.fillRect(shadedArea, copyShade);
+
 		painter.setPen(QColor(118, 185, 0, 105));
 		const QPointF dividerTop(divider, 0);
 		const QPointF dividerBottom(divider, panelHeight);

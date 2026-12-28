@@ -15,6 +15,7 @@ static const SceneInstanceDesc& ResolveSourceObject(const SceneDesc& scene, cons
 	{
 		throw Diagnostics::Error("Saved scene object record is outside the cooked scene.");
 	}
+
 	const SceneInstanceDesc& instance = scene.Instances[object.SourceRecord];
 	const SceneMeshReference& mesh = scene.MeshAssetReferences[instance.MeshAssetIndex];
 	const bool bSourceMatches = object.SourceInstance == instance.SourceInstanceId && object.SourceNode == instance.SourceNodeIndex;
@@ -23,6 +24,7 @@ static const SceneInstanceDesc& ResolveSourceObject(const SceneDesc& scene, cons
 	{
 		throw Diagnostics::Error("Saved scene object does not match its cooked source or mesh.");
 	}
+
 	return instance;
 }
 
@@ -33,12 +35,14 @@ static MaterialHandle ResolveSavedMaterial(const SceneDesc& scene, Assets::Asset
 	{
 		return {};
 	}
+
 	const auto found = std::ranges::find(scene.MaterialAssetReferences, material);
 	const bool bMissingFound = found == scene.MaterialAssetReferences.end();
 	if (bMissingFound)
 	{
 		throw Diagnostics::Error("Saved material is unavailable in the cooked scene.");
 	}
+
 	auto savedMaterial = MaterialHandle(static_cast<std::uint32_t>(found - scene.MaterialAssetReferences.begin()));
 	return savedMaterial;
 }
@@ -72,6 +76,7 @@ void KeepChangedSceneObjects(LevelDesc& level, const SceneDesc& scene)
 			{
 				return false;
 			}
+
 			const Transform baked(DirectX::XMLoadFloat4x4(&instance.WorldTransform));
 			const Transform& local = object.LocalTransform;
 			const auto translation = local.GetTranslation();
@@ -81,6 +86,7 @@ void KeepChangedSceneObjects(LevelDesc& level, const SceneDesc& scene)
 			{
 				return false;
 			}
+
 			const auto rotation = local.GetRotationEuler();
 			const auto bakedRotation = baked.GetRotationEuler();
 			const bool bIsSameVector = SameVector(rotation, bakedRotation);
@@ -88,6 +94,7 @@ void KeepChangedSceneObjects(LevelDesc& level, const SceneDesc& scene)
 			{
 				return false;
 			}
+
 			const auto scale = local.GetScale();
 			const auto bakedScale = baked.GetScale();
 			const bool bMatches = SameVector(scale, bakedScale);

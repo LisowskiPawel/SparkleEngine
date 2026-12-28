@@ -26,32 +26,39 @@ static std::uint64_t HashInstanceSet(std::span<const MeshInstance> meshInstances
 		hash = Hash::ContinueFnv1a64Value(hash, objectValue);
 		hash = Hash::ContinueFnv1a64Value(hash, instance.Mesh.Value);
 	}
-	return Hash::FinalizeFnv1a64(hash);
+
+	const std::uint64_t hashInstanceSet = Hash::FinalizeFnv1a64(hash);
+	return hashInstanceSet;
 }
 
 GpuSceneHitGeometryBufferViews GpuSceneRayTracingHitBuffers::Update(const RenderSceneFrame& frame)
 {
 	const std::uint64_t instanceSetHash = HashInstanceSet(frame.MeshInstances);
-	if (m_builtInstanceSetHash != instanceSetHash)
+	const bool bBuiltInstanceSetHashDiffers = m_builtInstanceSetHash != instanceSetHash;
+	if (bBuiltInstanceSetHashDiffers)
 	{
 		Rebuild(frame);
 		m_builtInstanceSetHash = instanceSetHash;
 	}
 
-	return {.Vertices = m_vertices.GetView(), .SkinInfluences = m_skinInfluences.GetView(), .Indices = m_indices.GetView(), .Instances = m_instances.GetView()};
+	GpuSceneHitGeometryBufferViews update = {.Vertices = m_vertices.GetView(), .SkinInfluences = m_skinInfluences.GetView(), .Indices = m_indices.GetView(), .Instances = m_instances.GetView()};
+	return update;
 }
 
 void GpuSceneRayTracingHitBuffers::Rebuild(const RenderSceneFrame& frame)
 {
 	const RayTracingHitGeometry geometry = BuildRayTracingHitGeometry(frame.MeshInstances, m_meshes);
+
 	// Each buffer is written once; the one it replaces is released after the frames that still read it.
 	m_vertices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Vertices)), sizeof(geometry.Vertices[0]), L"RayTracingHitVertices");
 	m_skinInfluences = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.SkinInfluences)), sizeof(geometry.SkinInfluences[0]), L"RayTracingHitSkinInfluences");
 	m_indices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Indices)), sizeof(geometry.Indices[0]), L"RayTracingHitIndices");
 	m_instances = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Instances)), sizeof(geometry.Instances[0]), L"RayTracingHitInstances");
+
 	const bool bMissingVertexData = !m_vertices || !m_skinInfluences;
 	const bool bMissingGeometry = !m_indices || !m_instances;
-	if (bMissingVertexData || bMissingGeometry)
+	const bool bMissingMeshData = bMissingVertexData || bMissingGeometry;
+	if (bMissingMeshData)
 	{
 		Diagnostics::Fatal(g_gpuSceneRayTracingHitBuffersLogger, __FILE__, __LINE__, "Ray-tracing hit geometry allocation or upload failed.");
 	}

@@ -24,10 +24,15 @@ struct GpuTexture final
 	PixelFormat Format = PixelFormat::Unknown;
 	std::uint64_t EstimatedByteSize = 0;
 
-	constexpr explicit operator bool() const noexcept { return Resource && ShaderResourceView; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bMatches = Resource && ShaderResourceView;
+		return bMatches;
+	}
 };
 
 // Records the upload of the pixels; the texture is usable once that work has completed.
 GpuTexture CreateGpuTexture(DynamicRhi& dynamicRhi, RhiCommandList& commandList, const std::filesystem::path& name, const RhiTextureUploadDesc& pixels);
+
 // The GPU may still be reading the texture: its memory is freed only after that.
 void ReleaseGpuTexture(DynamicRhi& dynamicRhi, GpuTexture& texture) noexcept;
