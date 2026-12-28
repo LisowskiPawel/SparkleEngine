@@ -2,8 +2,8 @@
 
 #pragma once
 
-#include "Assets/Public/Scene/Camera/CameraDesc.h"
-#include "GameFramework/Public/Scene/Camera/CameraNavigationSettings.h"
+#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
+#include "GameFramework/Public/Camera/CameraNavigation.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <filesystem>

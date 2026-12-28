@@ -1,8 +1,9 @@
-// The editor's immediate-mode UI session: its look, its fonts and the window input it reacts to.
+// The editor's immediate-mode UI session: its look, its fonts, the window input it reacts to and the frame it hands the renderer.
 
 #include "ImGui/EditorImGuiContext.h"
 
 #include "Assets/Public/Workspace/UserStatePaths.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include "Icons/EditorGlyphs.h"
 #include "Platform/Public/Window/Window.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"
@@ -12,7 +13,64 @@
 #include <imgui.h>
 
 #include <filesystem>
+#include <span>
 #include <stdexcept>
+
+static void AppendTextureUpload(UiRenderPacket& packet, const ImTextureData& texture, UiTextureHandle handle)
+{
+	IM_ASSERT(texture.Format == ImTextureFormat_RGBA32);
+	const std::span<const std::byte> pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(texture.GetSizeInBytes())));
+	packet.TextureUploads.push_back(
+		{.Texture = handle,
+			.Width = static_cast<std::uint32_t>(texture.Width),
+			.Height = static_cast<std::uint32_t>(texture.Height),
+			.PixelOffset = static_cast<std::uint32_t>(packet.TexturePixels.size()),
+			.PixelCount = static_cast<std::uint32_t>(pixels.size())});
+	packet.TexturePixels.insert(packet.TexturePixels.end(), pixels.begin(), pixels.end());
+}
+
+static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextureData*>& textures)
+{
+	for (ImTextureData* texture : textures)
+	{
+		const UiTextureHandle handle{static_cast<std::uint64_t>(texture->UniqueID)};
+		if (texture->Status == ImTextureStatus_WantDestroy)
+		{
+			packet.TextureReleases.push_back(handle);
+			texture->SetTexID(ImTextureID_Invalid);
+			texture->SetStatus(ImTextureStatus_Destroyed);
+		}
+		else if (texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates)
+		{
+			AppendTextureUpload(packet, *texture, handle);
+			texture->SetTexID(static_cast<ImTextureID>(handle.Value));
+			texture->SetStatus(ImTextureStatus_OK);
+		}
+	}
+}
+
+static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
+{
+	const auto vertexBase = static_cast<std::int32_t>(packet.Vertices.size());
+	const auto indexBase = static_cast<std::uint32_t>(packet.Indices.size());
+
+	for (const ImDrawVert& vertex : drawList.VtxBuffer)
+	{
+		packet.Vertices.push_back(UiDrawVertex{.Position = {vertex.pos.x, vertex.pos.y}, .Uv = {vertex.uv.x, vertex.uv.y}, .Color = vertex.col});
+	}
+	packet.Indices.insert(packet.Indices.end(), drawList.IdxBuffer.begin(), drawList.IdxBuffer.end());
+	for (const ImDrawCmd& command : drawList.CmdBuffer)
+	{
+		packet.Commands.push_back(
+			UiDrawCommand{
+				.ClipRect = {command.ClipRect.x, command.ClipRect.y, command.ClipRect.z, command.ClipRect.w},
+				.TextureHandle = {static_cast<std::uint64_t>(command.GetTexID())},
+				.ElementCount = command.ElemCount,
+				.IndexOffset = indexBase + command.IdxOffset,
+				.VertexOffset = vertexBase + static_cast<std::int32_t>(command.VtxOffset),
+				.Kind = command.UserCallback == ImDrawCallback_ResetRenderState ? UiDrawCommandKind::ResetRenderState : UiDrawCommandKind::Draw});
+	}
+}
 
 EditorImGuiContext::EditorImGuiContext(Window& window) :
 	m_window(window)
@@ -20,8 +78,8 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-	m_iniPath = (Filesystem::GetUserStateRootPath() / "Settings" / "EditorLayout.ini").string();
+	const std::filesystem::path layoutPath = Filesystem::GetUserStateRootPath() / "Settings" / "EditorLayout.ini";
+	m_iniPath = Strings::ToNarrow(layoutPath.native());
 	io.IniFilename = m_iniPath.c_str();
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
 	io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;
@@ -143,8 +201,28 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 
 void EditorImGuiContext::BeginFrame(bool bMouseCaptured)
 {
+	// While the camera owns the mouse its flight keys must not also move the UI's keyboard selection.
 	ImGuiConfigFlags& flags = ImGui::GetIO().ConfigFlags;
-	flags = bMouseCaptured ? flags | ImGuiConfigFlags_NoMouseCursorChange : flags & ~ImGuiConfigFlags_NoMouseCursorChange;
+	flags &= ~(ImGuiConfigFlags_NoMouseCursorChange | ImGuiConfigFlags_NavEnableKeyboard);
+	flags |= bMouseCaptured ? ImGuiConfigFlags_NoMouseCursorChange : ImGuiConfigFlags_NavEnableKeyboard;
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
+}
+
+UiRenderPacket EditorImGuiContext::EndFrame()
+{
+	ImGui::Render();
+	const ImDrawData& drawData = *ImGui::GetDrawData();
+	UiRenderPacket packet{
+		.DisplayPosition = {drawData.DisplayPos.x, drawData.DisplayPos.y},
+		.DisplaySize = {drawData.DisplaySize.x, drawData.DisplaySize.y},
+		.FramebufferScale = {drawData.FramebufferScale.x, drawData.FramebufferScale.y}};
+	AppendTextureUpdates(packet, *drawData.Textures);
+	packet.Vertices.reserve(drawData.TotalVtxCount);
+	packet.Indices.reserve(drawData.TotalIdxCount);
+	for (const ImDrawList* drawList : drawData.CmdLists)
+	{
+		AppendDrawList(packet, *drawList);
+	}
+	return packet;
 }

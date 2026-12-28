@@ -4,9 +4,11 @@
 
 #include "GameFramework/Public/World/WorldEditCommand.h"
 
-#include <functional>
 #include <optional>
 #include <vector>
+
+class GameWorld;
+class WorldReadView;
 
 enum class SceneEditInteraction : std::uint8_t
 {
@@ -17,14 +19,13 @@ enum class SceneEditInteraction : std::uint8_t
 class EditorTransactionHistory final
 {
 public:
-	using SubmitFunction = std::function<WorldEditResult(WorldEditPayload, std::uint64_t)>;
-
-	explicit EditorTransactionHistory(SubmitFunction submit);
+	// An edit is submitted against the world the user sees, so one made on a replaced level is refused. Both outlive the history.
+	EditorTransactionHistory(GameWorld& gameWorld, const WorldReadView& shownWorld);
 
 	void Execute(WorldEditPayload forward, WorldEditPayload inverse, SceneEditInteraction interaction = SceneEditInteraction::Discrete);
 	void Undo();
 	void Redo();
-	void InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept;
+	void Reset() noexcept;
 
 	void FinishInteraction() noexcept { m_bCoalescing = false; }
 
@@ -41,10 +42,10 @@ private:
 
 	bool Apply(const WorldEditPayload& payload);
 
-	SubmitFunction m_submit;
+	GameWorld& m_gameWorld;
+	const WorldReadView& m_shownWorld;
 	std::vector<Transaction> m_transactions;
 	std::size_t m_position = 0;
 	std::optional<std::string> m_editFailure;
-	std::uint64_t m_worldGeneration = 0;
 	bool m_bCoalescing = false;
 };

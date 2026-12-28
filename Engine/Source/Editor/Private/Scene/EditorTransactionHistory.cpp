@@ -1,6 +1,8 @@
 // The undo and redo history of the user's edits to the world.
 
-#include "Scene/Transactions/EditorTransactionHistory.h"
+#include "Scene/EditorTransactionHistory.h"
+
+#include "GameFramework/Public/World/GameWorld.h"
 
 #include <utility>
 #include <type_traits>
@@ -27,25 +29,21 @@ static bool AffectsSameTarget(const WorldEditPayload& left, const WorldEditPaylo
 		left);
 }
 
-EditorTransactionHistory::EditorTransactionHistory(SubmitFunction submit) :
-	m_submit(std::move(submit))
+EditorTransactionHistory::EditorTransactionHistory(GameWorld& gameWorld, const WorldReadView& shownWorld) :
+	m_gameWorld(gameWorld),
+	m_shownWorld(shownWorld)
 {
 }
 
 bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 {
-	WorldEditResult result = m_submit(payload, m_worldGeneration);
-	m_editFailure = result.IsAccepted() ? std::nullopt : std::optional(std::move(result.Message));
+	WorldEditResult result = m_gameWorld.SubmitEdit(payload, m_shownWorld.GetGeneration());
+	m_editFailure = result.bAccepted ? std::nullopt : std::optional(std::move(result.Message));
 	return !m_editFailure;
 }
 
-void EditorTransactionHistory::InvalidateForWorldGeneration(std::uint64_t worldGeneration) noexcept
+void EditorTransactionHistory::Reset() noexcept
 {
-	if (m_worldGeneration == worldGeneration)
-	{
-		return;
-	}
-	m_worldGeneration = worldGeneration;
 	FinishInteraction();
 	m_transactions.clear();
 	m_position = 0;

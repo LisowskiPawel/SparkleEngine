@@ -1,10 +1,10 @@
 // Shows a full-colour icon, such as an external tool's logo, as an editor button.
 
-#include "Icons/EditorIconService.h"
+#include "Icons/EditorIconButton.h"
 
 #include <cstring>
 
-EditorIconService::~EditorIconService() noexcept
+EditorIconButton::~EditorIconButton() noexcept
 {
 	if (m_atlas)
 	{
@@ -12,7 +12,7 @@ EditorIconService::~EditorIconService() noexcept
 	}
 }
 
-bool EditorIconService::DrawButton(const char* label, std::span<const std::uint8_t, 4096> pixels)
+bool EditorIconButton::Draw(const char* label, std::span<const std::uint8_t, 4096> pixels)
 {
 	constexpr int extent = 32;
 	constexpr int rowBytes = extent * 4;

@@ -21,18 +21,16 @@ template <typename TState, typename TVisitor> static void VisitSettings(TState& 
 	visit("OrthographicHeightMeters", state.OrthographicHeightMeters);
 	visit("OverrideExposureMode", state.Exposure.bOverrideMode);
 	visit("ExposureMode", state.Exposure.Values.Mode);
-	visit("OverrideExposureMeteringMethod", state.Exposure.bOverrideMeteringMethod);
-	visit("ExposureMeteringMethod", state.Exposure.Values.MeteringMethod);
-	visit("OverrideManualExposure", state.Exposure.bOverrideManualExposure);
-	visit("ManualExposure", state.Exposure.Values.ManualExposure);
+	visit("OverrideManualEV100", state.Exposure.bOverrideManualEv100);
+	visit("ManualEV100", state.Exposure.Values.ManualEv100);
 	visit("OverrideExposureCompensation", state.Exposure.bOverrideCompensation);
 	visit("ExposureCompensation", state.Exposure.Values.Compensation);
 	visit("OverrideExposureTargetLuminance", state.Exposure.bOverrideTargetLuminance);
 	visit("ExposureTargetLuminance", state.Exposure.Values.TargetLuminance);
-	visit("OverrideExposureMinimum", state.Exposure.bOverrideMinimum);
-	visit("ExposureMinimum", state.Exposure.Values.Minimum);
-	visit("OverrideExposureMaximum", state.Exposure.bOverrideMaximum);
-	visit("ExposureMaximum", state.Exposure.Values.Maximum);
+	visit("OverrideMinimumEV100", state.Exposure.bOverrideMinimumEv100);
+	visit("MinimumEV100", state.Exposure.Values.MinimumEv100);
+	visit("OverrideMaximumEV100", state.Exposure.bOverrideMaximumEv100);
+	visit("MaximumEV100", state.Exposure.Values.MaximumEv100);
 	visit("OverrideExposureAdaptationSpeedUp", state.Exposure.bOverrideAdaptationSpeedUp);
 	visit("ExposureAdaptationSpeedUp", state.Exposure.Values.AdaptationSpeedUp);
 	visit("OverrideExposureAdaptationSpeedDown", state.Exposure.bOverrideAdaptationSpeedDown);
@@ -59,15 +57,17 @@ template <typename TValue> static void ParseSetting(std::string_view text, TValu
 
 static void ReadViewportSettings(std::istream& input, EditorViewportSettingsState& state)
 {
+	using enum Strings::SectionedTextLineKind;
+
 	bool bInSettingsSection = false;
 	for (std::string line; std::getline(input, line);)
 	{
 		const Strings::SectionedTextLine parsed = Strings::ReadSectionedTextLine(line);
-		if (parsed.Kind == Strings::SectionedTextLineKind::Section)
+		if (parsed.Kind == Section)
 		{
 			bInSettingsSection = parsed.Key == "[EditorViewport]";
 		}
-		else if (bInSettingsSection && parsed.Kind == Strings::SectionedTextLineKind::Field)
+		else if (bInSettingsSection && parsed.Kind == Field)
 		{
 			VisitSettings(
 				state,

@@ -27,7 +27,6 @@ bool EngineLoop::BeginFrame()
 	for (;;)
 	{
 		m_window.PollEvents();
-		m_input.ProcessDeferredEvents();
 
 		const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 		m_frameDelta = now - std::exchange(m_lastFrameTime, now);
@@ -46,12 +45,15 @@ bool EngineLoop::BeginFrame()
 		}
 
 		m_window.WaitForEvent();
+		// No time passes for the world while there is nothing to draw on.
+		m_lastFrameTime = std::chrono::steady_clock::now();
 	}
 }
 
 void EngineLoop::Simulate(const RenderViewCameraData* viewCamera)
 {
 	m_renderer->BeginSimulationFrame(m_frameId);
+	m_timeOfDay.Update(m_world);
 	m_world.Update(GetDeltaSeconds());
 	m_renderer->EndSimulationFrame(m_frameId);
 

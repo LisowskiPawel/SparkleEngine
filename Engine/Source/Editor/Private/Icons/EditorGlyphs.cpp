@@ -6,6 +6,7 @@
 #include "Core/Public/Strings/StringUtils.h"
 
 #include <filesystem>
+#include <format>
 #include <imgui.h>
 
 namespace EditorGlyphs
@@ -27,11 +28,6 @@ namespace EditorGlyphs
 
 	std::string Label(std::string_view glyph, std::string_view text)
 	{
-		std::string label;
-		label.reserve(glyph.size() + 1 + text.size());
-		label.append(glyph);
-		label += ' ';
-		label.append(text);
-		return label;
+		return std::format("{} {}", glyph, text);
 	}
 }

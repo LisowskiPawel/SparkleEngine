@@ -6,11 +6,11 @@
 #include <cstdint>
 #include <span>
 
-class EditorIconService final
+class EditorIconButton final
 {
 public:
-	~EditorIconService() noexcept;
-	bool DrawButton(const char* label, std::span<const std::uint8_t, 4096> pixels);
+	~EditorIconButton() noexcept;
+	bool Draw(const char* label, std::span<const std::uint8_t, 4096> pixels);
 
 private:
 	ImFontAtlas* m_atlas = nullptr;

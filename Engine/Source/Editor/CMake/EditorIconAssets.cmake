@@ -2,7 +2,7 @@
 
 set(icon_directory "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Icons/ExternalTools")
 set(catalog "#pragma once\n#include <array>\n#include <cstdint>\nnamespace EditorIconAssets {\n")
-foreach (tool IN ITEMS pix renderdoc)
+foreach (tool IN ITEMS pix renderdoc nsight)
     set(icon "${icon_directory}/${tool}.rgba")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${icon}")
     file(SIZE "${icon}" bytes)

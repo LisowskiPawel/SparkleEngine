@@ -1,13 +1,14 @@
-// The editor's main menu: the level, shader and panel actions a user reaches from the top of the window.
+// The editor's main menu bar: the level, shader and panel actions and the window controls at the top of the window.
 
 #include "Workspace/EditorUiImplementation.h"
 #include "Icons/EditorGlyphs.h"
 
 #include "GameFramework/Public/Level/LevelSession.h"
-#include "Workspace/TitleBarWindowControls.h"
 #include "Platform/Public/Window/Window.h"
 
 #include <imgui.h>
+
+#include <algorithm>
 
 static void DrawOpenLevelMenu(LevelSession& levels)
 {
@@ -57,6 +58,55 @@ void EditorUiImplementation::DrawShaderMenu()
 	}
 	m_bShaderReloadRequested |= ImGui::MenuItem(EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Cooked Shaders").c_str());
 	ImGui::EndMenu();
+}
+
+// Lets the user drag, minimize, maximize and close the editor window from its menu bar.
+static void DrawTitleBarWindowControls(Window& window) noexcept
+{
+	if (window.IsFullScreen())
+	{
+		return;
+	}
+
+	const float buttonHeight = ImGui::GetFrameHeight();
+	const float buttonWidth = buttonHeight * 1.35f;
+	const float gap = ImGui::GetStyle().ItemSpacing.x;
+	const float controlsWidth = 3.0f * (buttonWidth + gap);
+	ImGui::SameLine();
+	const float dragRegionWidth = (std::max) (1.0f, ImGui::GetContentRegionAvail().x - controlsWidth);
+
+	const ImVec2 dragStart = ImGui::GetCursorScreenPos();
+	window.SetTitleBarDragRegion(dragStart.x, dragStart.y, dragStart.x + dragRegionWidth, dragStart.y + buttonHeight);
+	ImGui::Dummy(ImVec2(dragRegionWidth, buttonHeight));
+
+	const ImVec2 buttonSize(buttonWidth, buttonHeight);
+	ImGui::SameLine();
+	if (ImGui::Button("\xe2\x88\x92##Minimize", buttonSize))
+	{
+		window.Minimize();
+	}
+	ImGui::SetItemTooltip("Minimize");
+
+	ImGui::SameLine();
+	const bool bMaximized = window.IsMaximized();
+	static const std::string restore = EditorGlyphs::Label(EditorGlyphs::WindowRestore, "###Maximize");
+	static const std::string maximize = EditorGlyphs::Label(EditorGlyphs::WindowMaximize, "###Maximize");
+	const std::string& maximizeLabel = bMaximized ? restore : maximize;
+	if (ImGui::Button(maximizeLabel.c_str(), buttonSize))
+	{
+		window.ToggleMaximizeRestore();
+	}
+	ImGui::SetItemTooltip("%s", bMaximized ? "Restore" : "Maximize");
+
+	ImGui::SameLine();
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.68f, 0.19f, 0.22f, 1.0f));
+	const bool bClose = ImGui::Button("\xc3\x97##Close", buttonSize);
+	ImGui::PopStyleColor();
+	if (bClose)
+	{
+		window.RequestClose();
+	}
+	ImGui::SetItemTooltip("Close");
 }
 
 float EditorUiImplementation::DrawMenuBar()

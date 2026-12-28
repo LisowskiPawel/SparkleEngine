@@ -9,7 +9,6 @@
 #include "Scene/SceneOutlinerPanel.h"
 #include "Settings/SettingsPanel.h"
 #include "Viewport/ViewportPanel.h"
-#include "EditorWorkspaceLayout.h"
 
 class EditorUiImplementation final
 {
@@ -21,17 +20,16 @@ public:
 private:
 	friend class EditorUi;
 
-	void BeginInputRouting(bool bDisableInteraction);
+	void RefreshScene();
+	void HandleShortcuts(bool bLevelChanging);
+	void BeginInputRouting(bool bLevelChanging);
 	float DrawMenuBar();
 	void DrawShaderMenu();
-	void DrawWorkspace(const ViewportPresentationSnapshot& presentation, bool bDisableInteraction);
-	void BuildCenterWorkspace(const ViewportPresentationSnapshot& presentation, float mainMenuBarHeight, bool bDisableInteraction);
+	void DrawPanels(const ViewportPresentationSnapshot& presentation, float menuHeight);
 	void DrawLevelStatus(bool bLoading) noexcept;
 
-	void HandleShortcuts(bool bDisableInteraction);
-
 	EditorImGuiContext m_imguiContext;
-	CVarControlExecutor m_consoleVariables;
+	ConsoleVariableControlExecutor m_consoleVariables;
 	EditorConsolePanel m_consolePanel;
 	EditorSceneSession m_scene;
 	SettingsPanel m_settingsPanel;
@@ -40,7 +38,8 @@ private:
 	LevelSession& m_levelSession;
 	Window& m_window;
 	InputSystem& m_inputSystem;
-	EditorWorkspaceLayout m_layout;
+	float m_outlinerWidth = 320.0f;
+	float m_inspectorWidth = 560.0f;
 	bool m_bShaderReloadRequested = false;
 	bool m_bViewportCaptureRequested = false;
 };

@@ -1,7 +1,15 @@
-// The boundary between the editor workspace and its host application.
+// The editor workspace: owns every panel and decides what one frame of the editor shows.
 
 #include "Workspace/EditorUiImplementation.h"
 
+#include "GameFramework/Public/Level/LevelSession.h"
+#include "Platform/Public/Input/InputSystem.h"
+#include "Scene/SceneInspectorPanel.h"
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <string_view>
 #include <utility>
 
 EditorUi::EditorUi(EditorHostServices hostServices) :
@@ -13,7 +21,7 @@ EditorUi::~EditorUi() noexcept = default;
 
 RenderViewCameraData EditorUi::UpdateViewportCamera(float deltaSeconds)
 {
-	m_implementation->m_scene.Refresh();
+	m_implementation->RefreshScene();
 	return m_implementation->m_viewportPanel.UpdateCamera(m_implementation->m_scene.GetWorld(), deltaSeconds);
 }
 
@@ -24,11 +32,6 @@ void EditorUi::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole
 	{
 		m_implementation->m_consolePanel.RequestFocus();
 	}
-}
-
-bool EditorUi::ConsumeShaderReloadRequest() noexcept
-{
-	return std::exchange(m_implementation->m_bShaderReloadRequested, false);
 }
 
 EditorFrame EditorUi::BuildFrame(const ViewportPresentationSnapshot& presentation)
@@ -44,18 +47,171 @@ EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) 
 			.Variables = m_consoleVariables,
 			.CompileShaders = std::move(hostServices.CompileShaders),
 			.ReloadShaders =
-			[this]
+				[this]
 			{
 				m_bShaderReloadRequested = true;
 				return ConsoleOutputRecord::Success();
-			}
-		}),
-	m_scene(std::move(hostServices.AcquireWorldReadView), std::move(hostServices.SubmitWorldEdit)),
+			}}),
+	m_scene(hostServices.World),
 	m_settingsPanel(m_consoleVariables, std::move(hostServices.RequestRestart)),
 	m_sceneOutlinerPanel(m_scene),
-	m_viewportPanel(hostServices.Input, m_consoleVariables, std::move(hostServices.ExternalCapture)),
+	m_viewportPanel(hostServices.Input, m_consoleVariables, hostServices.ViewportRenderer),
 	m_levelSession(hostServices.Levels),
 	m_window(hostServices.HostWindow),
 	m_inputSystem(hostServices.Input)
 {
+}
+
+EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapshot& presentation)
+{
+	m_imguiContext.BeginFrame(m_inputSystem.IsMouseCaptured());
+	EditorTransactionHistory& history = m_scene.GetHistory();
+	if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+	{
+		history.FinishInteraction();
+	}
+
+	RefreshScene();
+	const bool bLevelChanging = m_levelSession.IsLevelChangeInProgress();
+	HandleShortcuts(bLevelChanging);
+	BeginInputRouting(bLevelChanging);
+	const float menuHeight = DrawMenuBar();
+	// Nothing in the panels can be changed while a level loads; the menu stays usable so another level can be requested.
+	ImGui::BeginDisabled(bLevelChanging);
+	DrawPanels(presentation, menuHeight);
+	ImGui::EndDisabled();
+	DrawLevelStatus(bLevelChanging);
+	if (!ImGui::IsAnyItemActive())
+	{
+		history.FinishInteraction();
+	}
+
+	UiRenderPacket ui = m_imguiContext.EndFrame();
+	return {
+		.Ui = std::move(ui),
+		.Viewport = m_viewportPanel.GetRenderRequest(),
+		.bCaptureViewport = std::exchange(m_bViewportCaptureRequested, false),
+		.bReloadShaders = std::exchange(m_bShaderReloadRequested, false)};
+}
+
+void EditorUiImplementation::RefreshScene()
+{
+	const bool bCameraReplaced = m_scene.Refresh();
+	if (bCameraReplaced)
+	{
+		m_viewportPanel.MoveToLevelCamera(m_scene.GetWorld());
+	}
+}
+
+void EditorUiImplementation::HandleShortcuts(bool bLevelChanging)
+{
+	if (ImGui::GetIO().WantTextInput)
+	{
+		return;
+	}
+	if (ImGui::IsKeyPressed(ImGuiKey_GraveAccent, false))
+	{
+		m_consolePanel.ToggleOpen();
+	}
+	if (bLevelChanging || !m_scene.GetWorld().IsValid())
+	{
+		return;
+	}
+
+	EditorTransactionHistory& history = m_scene.GetHistory();
+	if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
+	{
+		history.Undo();
+	}
+	else if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal))
+	{
+		history.Redo();
+	}
+}
+
+void EditorUiImplementation::BeginInputRouting(bool bLevelChanging)
+{
+	const ImGuiIO& io = ImGui::GetIO();
+	const bool bPopupOpen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+	// A press in the viewport must not hand the keyboard to the game while the user types in a text field.
+	const bool bGameInputBlocked = bLevelChanging || bPopupOpen || io.WantTextInput;
+	// Keyboard navigation can claim a focused viewport even while camera look owns the pointer.
+	const bool bUiKeyboardCapture = io.WantCaptureKeyboard && !m_inputSystem.IsMouseCaptured();
+	m_inputSystem.BeginInputRoutingFrame(bGameInputBlocked, bUiKeyboardCapture);
+}
+
+enum class SidePanel : std::uint8_t
+{
+	Left,
+	Right
+};
+
+// A side panel fills the height below the menu bar; the user resizes its width, which is returned through widthPixels.
+static void BeginSidePanel(const char* title, SidePanel side, float topInsetPixels, float& widthPixels) noexcept
+{
+	const ImVec2 display = ImGui::GetIO().DisplaySize;
+	const bool bLeft = side == SidePanel::Left;
+	const float minWidth = bLeft ? 220.0f : 320.0f;
+	const float maxFraction = bLeft ? 0.5f : 0.7f;
+	const float maxWidth = (std::max) (minWidth + 1.0f, display.x * maxFraction);
+	widthPixels = std::clamp(widthPixels, minWidth, maxWidth);
+	const float height = (std::max) (1.0f, display.y - topInsetPixels);
+	const float x = bLeft ? 0.0f : display.x - widthPixels;
+
+	ImGui::SetNextWindowPos(ImVec2(x, topInsetPixels), ImGuiCond_Always);
+	ImGui::SetNextWindowSize(ImVec2(widthPixels, height), ImGuiCond_Once);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(minWidth, height), ImVec2(maxWidth, height));
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings;
+	ImGui::Begin(title, nullptr, flags);
+	widthPixels = ImGui::GetWindowWidth();
+}
+
+void EditorUiImplementation::DrawPanels(const ViewportPresentationSnapshot& presentation, float menuHeight)
+{
+	BeginSidePanel("Scene Outliner", SidePanel::Left, menuHeight, m_outlinerWidth);
+	m_sceneOutlinerPanel.Draw();
+	ImGui::End();
+
+	const ImGuiIO& io = ImGui::GetIO();
+	const float centerHeight = (std::max) (0.0f, io.DisplaySize.y - menuHeight);
+	const float viewportWidth = (std::max) (ViewportPanel::MinimumExtent, io.DisplaySize.x - m_outlinerWidth - m_inspectorWidth);
+	const float consoleHeight = m_consolePanel.GetDockHeight(centerHeight);
+	const ImVec2 position(m_outlinerWidth, menuHeight);
+	const ImVec2 size(viewportWidth, centerHeight - consoleHeight);
+	m_viewportPanel.Draw(position, size, m_levelSession.GetActiveLevelName(), presentation);
+	const ImVec2 consolePosition(position.x, position.y + size.y);
+	m_consolePanel.Draw(consolePosition, ImVec2(size.x, consoleHeight));
+
+	BeginSidePanel("Inspector", SidePanel::Right, menuHeight, m_inspectorWidth);
+	DrawSceneInspector(m_scene);
+	ImGui::End();
+	m_settingsPanel.Draw();
+}
+
+// Tells the user that a level is loading or why the last load failed.
+void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
+{
+	const std::string_view diagnostic = m_levelSession.GetLastLoadDiagnostic();
+	if (!bLoading && diagnostic.empty())
+	{
+		return;
+	}
+
+	const ImGuiViewport& viewport = *ImGui::GetMainViewport();
+	const float width = (std::min) (560.0f * ImGui::GetStyle().FontScaleDpi, viewport.WorkSize.x);
+	ImGui::SetNextWindowPos(viewport.GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+	ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
+	const char* title = bLoading ? "Loading level##LevelLoading" : "Level operation##LevelFailure";
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse
+		| ImGuiWindowFlags_NoFocusOnAppearing;
+	bool bOpen = true;
+	if (ImGui::Begin(title, bLoading ? nullptr : &bOpen, flags) && !diagnostic.empty())
+	{
+		ImGui::TextWrapped("%.*s", static_cast<int>(diagnostic.size()), diagnostic.data());
+	}
+	ImGui::End();
+	if (!bOpen)
+	{
+		m_levelSession.DismissLastLoadDiagnostic();
+	}
 }

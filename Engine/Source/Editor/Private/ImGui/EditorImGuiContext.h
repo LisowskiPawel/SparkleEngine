@@ -1,8 +1,9 @@
-// The editor's immediate-mode UI session: its look, its fonts and the window input it reacts to.
+// The editor's immediate-mode UI session: its look, its fonts, the window input it reacts to and the frame it hands the renderer.
 
 #pragma once
 
 #include "Core/Public/Events/ScopedEventHandle.h"
+#include "Renderer/Public/UI/UiRenderPacket.h"
 
 #include <cstdint>
 #include <string>
@@ -17,10 +18,10 @@ public:
 	~EditorImGuiContext() noexcept;
 	EditorImGuiContext(const EditorImGuiContext&) = delete;
 	EditorImGuiContext& operator=(const EditorImGuiContext&) = delete;
-	EditorImGuiContext(EditorImGuiContext&&) = delete;
-	EditorImGuiContext& operator=(EditorImGuiContext&&) = delete;
 
 	void BeginFrame(bool bMouseCaptured);
+	// Finishes the frame and returns it in the form the renderer draws.
+	UiRenderPacket EndFrame();
 
 private:
 	void ApplyDpiScale(float dpiScale) noexcept;

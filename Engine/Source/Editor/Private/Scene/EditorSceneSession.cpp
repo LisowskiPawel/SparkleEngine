@@ -2,54 +2,39 @@
 
 #include "Scene/EditorSceneSession.h"
 
-#include <algorithm>
+#include "GameFramework/Public/World/GameWorld.h"
+
 #include <utility>
 
-EditorSceneSession::EditorSceneSession(std::function<WorldReadView()> acquireReadView, EditorTransactionHistory::SubmitFunction submit) :
-	m_acquireReadView(std::move(acquireReadView)),
-	m_history(std::move(submit))
+EditorSceneSession::EditorSceneSession(GameWorld& gameWorld) :
+	m_gameWorld(gameWorld),
+	m_history(gameWorld, m_world)
 {
-	Refresh();
 }
 
-void EditorSceneSession::Refresh()
+bool EditorSceneSession::Refresh()
 {
-	WorldReadView view = m_acquireReadView();
+	WorldReadView view = m_gameWorld.AcquireReadView();
 	if (!view.IsValid() || m_world.SharesSnapshotWith(view))
 	{
-		return;
+		return false;
 	}
 
-	const bool bWorldChanged = m_world.GetGeneration() != view.GetGeneration();
+	const bool bLevelReplaced = m_world.GetGeneration() != view.GetGeneration();
+	const WorldCameraReadData* previousCamera = m_world.GetActiveCamera();
+	const EntityId previousCameraEntity = previousCamera ? previousCamera->Entity : EntityId{};
 	m_world = std::move(view);
-	m_history.InvalidateForWorldGeneration(m_world.GetGeneration());
-	if (bWorldChanged || !Contains(m_selection))
+	const WorldCameraReadData* camera = m_world.GetActiveCamera();
+	const EntityId cameraEntity = camera ? camera->Entity : EntityId{};
+	if (bLevelReplaced)
 	{
-		const std::span<const WorldCameraReadData> cameras = m_world.GetCameras();
-		m_selection = cameras.empty() ? SceneObjectSelection{} : SceneObjectSelection{SceneObjectType::Camera, cameras.front().Entity};
+		m_history.Reset();
 	}
-}
-
-// The lookups rely on the world listing its objects in ascending entity order.
-const WorldCameraReadData* EditorSceneSession::FindCamera(EntityId entity) const noexcept
-{
-	const std::span<const WorldCameraReadData> cameras = m_world.GetCameras();
-	const auto camera = std::ranges::lower_bound(cameras, entity, {}, &WorldCameraReadData::Entity);
-	return camera != cameras.end() && camera->Entity == entity ? &*camera : nullptr;
-}
-
-const WorldLightReadData* EditorSceneSession::FindLight(EntityId entity) const noexcept
-{
-	const std::span<const WorldLightReadData> lights = m_world.GetLights();
-	const auto light = std::ranges::lower_bound(lights, entity, {}, &WorldLightReadData::Entity);
-	return light != lights.end() && light->Entity == entity ? &*light : nullptr;
-}
-
-const WorldMeshReadData* EditorSceneSession::FindMesh(EntityId entity) const noexcept
-{
-	const std::span<const WorldMeshReadData> meshes = m_world.GetMeshes();
-	const auto mesh = std::ranges::lower_bound(meshes, entity, {}, &WorldMeshReadData::Entity);
-	return mesh != meshes.end() && mesh->Entity == entity ? &*mesh : nullptr;
+	if (bLevelReplaced || !Contains(m_selection))
+	{
+		m_selection = camera ? SceneObjectSelection{SceneObjectType::Camera, cameraEntity} : SceneObjectSelection{};
+	}
+	return bLevelReplaced || cameraEntity != previousCameraEntity;
 }
 
 bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const noexcept
@@ -57,11 +42,11 @@ bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const n
 	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
-			return FindCamera(selection.Entity) != nullptr;
+			return FindSceneObject(m_world.GetCameras(), selection.Entity) != nullptr;
 		case SceneObjectType::Light:
-			return FindLight(selection.Entity) != nullptr;
+			return FindSceneObject(m_world.GetLights(), selection.Entity) != nullptr;
 		case SceneObjectType::Mesh:
-			return FindMesh(selection.Entity) != nullptr;
+			return FindSceneObject(m_world.GetMeshes(), selection.Entity) != nullptr;
 		case SceneObjectType::Sky:
 			return m_world.IsValid();
 		default:
