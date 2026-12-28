@@ -4,33 +4,23 @@
 
 #include "Scene/SceneObjectPresentation.h"
 
-#include <cstdint>
 #include <string>
 
 class EditorSceneSession;
-
-enum class SceneOutlinerFilter : std::uint8_t
-{
-	All,
-	Cameras,
-	Lights,
-	Meshes
-};
 
 class SceneOutlinerPanel final
 {
 public:
 	explicit SceneOutlinerPanel(EditorSceneSession& scene) noexcept;
 
-	void BuildUI(float topInsetPixels, float& widthPixels, bool bDisableInteraction);
+	// Draws into the side panel the workspace has begun.
+	void Draw();
 
 private:
-	void BuildToolbar();
-	void BuildSceneRows();
-	bool BeginSection(SceneOutlinerFilter filter, const char* label) const;
+	void DrawSearch();
+	void DrawSceneRows();
 	void DrawEntry(const SceneObjectPresentation::Entry& entry);
 
 	EditorSceneSession& m_scene;
-	SceneOutlinerFilter m_activeFilter = SceneOutlinerFilter::All;
-	std::string m_filterText;
+	std::string m_searchText;
 };

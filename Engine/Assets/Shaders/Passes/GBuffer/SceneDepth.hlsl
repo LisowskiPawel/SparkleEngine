@@ -1,5 +1,7 @@
+// Stores the view depth of every pixel in metres, read back from the depth buffer.
+
+#include "/Engine/Passes/GBuffer/SceneDepthEncoding.hlsli"
 #include "/Engine/Resources/ViewCameraUniformData.hlsli"
-#include "/Engine/Passes/GBuffer/SceneDepthUtils.hlsli"
 
 Texture2D<float> GBufferDeviceZ;
 RWTexture2D<float> SceneDepth;
@@ -8,5 +10,5 @@ RWTexture2D<float> SceneDepth;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	SceneDepth[pixelCoord] = SceneDepthUtils::LinearizeDeviceZ(GBufferDeviceZ[pixelCoord], NearZ, FarZ);
+	SceneDepth[pixelCoord] = SceneDepthEncoding::LinearizeDeviceZ(GBufferDeviceZ[pixelCoord], ProjectionMTX);
 }

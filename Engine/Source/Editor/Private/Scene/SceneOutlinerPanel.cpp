@@ -5,7 +5,6 @@
 #include "Core/Public/Strings/StringUtils.h"
 #include "Icons/EditorGlyphs.h"
 #include "Scene/EditorSceneSession.h"
-#include "EditorWorkspaceLayout.h"
 
 #include <cfloat>
 
@@ -17,30 +16,23 @@ SceneOutlinerPanel::SceneOutlinerPanel(EditorSceneSession& scene) noexcept :
 {
 }
 
-void SceneOutlinerPanel::BuildToolbar()
+void SceneOutlinerPanel::DrawSearch()
 {
 	ImGui::SetNextItemWidth(-FLT_MIN);
 	static const std::string searchHint = EditorGlyphs::Label(EditorGlyphs::Search, "Search scene");
-	ImGui::InputTextWithHint("##SceneFilter", searchHint.c_str(), &m_filterText);
-
-	constexpr const char* filters[] = {"All", "Cameras", "Lights", "Meshes"};
-	int filter = static_cast<int>(m_activeFilter);
-	ImGui::SetNextItemWidth(-FLT_MIN);
-	ImGui::Combo("##ObjectTypes", &filter, filters, IM_ARRAYSIZE(filters));
-	m_activeFilter = static_cast<SceneOutlinerFilter>(filter);
+	ImGui::InputTextWithHint("##SceneSearch", searchHint.c_str(), &m_searchText);
 }
 
-bool SceneOutlinerPanel::BeginSection(SceneOutlinerFilter filter, const char* label) const
+static bool BeginSection(const char* label)
 {
-	const bool bShown = m_activeFilter == SceneOutlinerFilter::All || m_activeFilter == filter;
 	const std::string heading = EditorGlyphs::Label(EditorGlyphs::FolderOpen, label);
-	return bShown && ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+	return ImGui::CollapsingHeader(heading.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
 }
 
 void SceneOutlinerPanel::DrawEntry(const SceneObjectPresentation::Entry& entry)
 {
-	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.Label, m_filterText);
-	const bool bMatchesSearch = bLabelMatches || Strings::ContainsIgnoreCase(entry.TypeLabel, m_filterText);
+	const bool bLabelMatches = Strings::ContainsIgnoreCase(entry.Label, m_searchText);
+	const bool bMatchesSearch = bLabelMatches || Strings::ContainsIgnoreCase(entry.TypeLabel, m_searchText);
 	if (!bMatchesSearch)
 	{
 		return;
@@ -86,62 +78,49 @@ void SceneOutlinerPanel::DrawEntry(const SceneObjectPresentation::Entry& entry)
 	ImGui::PopID();
 }
 
-void SceneOutlinerPanel::BuildSceneRows()
+void SceneOutlinerPanel::DrawSceneRows()
 {
 	const WorldReadView& world = m_scene.GetWorld();
+	const auto drawEntries = [this](const auto& objects)
+	{
+		for (std::size_t index = 0; index < objects.size(); ++index)
+		{
+			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(objects[index], index);
+			DrawEntry(entry);
+		}
+	};
 	if (ImGui::BeginChild("Objects"))
 	{
-		if (BeginSection(SceneOutlinerFilter::Cameras, "Cameras"))
+		if (BeginSection("Cameras"))
 		{
-			const std::span<const WorldCameraReadData> cameras = world.GetCameras();
-			for (std::size_t index = 0; index < cameras.size(); ++index)
-			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(cameras[index], index);
-				DrawEntry(entry);
-			}
+			drawEntries(world.GetCameras());
 		}
-		if (BeginSection(SceneOutlinerFilter::All, "Sky"))
+		if (BeginSection("Sky"))
 		{
 			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment());
 			DrawEntry(entry);
 		}
-		if (BeginSection(SceneOutlinerFilter::Lights, "Lights"))
+		if (BeginSection("Lights"))
 		{
-			const std::span<const WorldLightReadData> lights = world.GetLights();
-			for (std::size_t index = 0; index < lights.size(); ++index)
-			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(lights[index], index);
-				DrawEntry(entry);
-			}
+			drawEntries(world.GetLights());
 		}
-		if (BeginSection(SceneOutlinerFilter::Meshes, "Meshes"))
+		if (BeginSection("Meshes"))
 		{
-			const std::span<const WorldMeshReadData> meshes = world.GetMeshes();
-			for (std::size_t index = 0; index < meshes.size(); ++index)
-			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(meshes[index], index);
-				DrawEntry(entry);
-			}
+			drawEntries(world.GetMeshes());
 		}
 	}
 	ImGui::EndChild();
 }
 
-void SceneOutlinerPanel::BuildUI(float topInsetPixels, float& widthPixels, bool bDisableInteraction)
+void SceneOutlinerPanel::Draw()
 {
-	EditorWorkspaceLayout::BeginScenePanel("Scene Outliner", ScenePanelSide::Left, topInsetPixels, widthPixels);
 	ImGui::SeparatorText("Scene Outliner");
 	if (!m_scene.GetWorld().IsValid())
 	{
 		ImGui::TextDisabled("Scene outliner unavailable");
-		ImGui::End();
 		return;
 	}
 
-	ImGui::BeginDisabled(bDisableInteraction);
-	BuildToolbar();
-	BuildSceneRows();
-	ImGui::EndDisabled();
-
-	ImGui::End();
+	DrawSearch();
+	DrawSceneRows();
 }

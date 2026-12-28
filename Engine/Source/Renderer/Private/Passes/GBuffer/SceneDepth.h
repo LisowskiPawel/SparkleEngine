@@ -1,10 +1,9 @@
+// Derives linear scene depth from the GBuffer's device depth.
+
 #pragma once
 
+class FrameGraph;
+struct GBufferTextures;
 struct RenderFrame;
 
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-
-class FrameGraph;
-struct RenderFrameGraphResources;
-
-void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer);

@@ -5,15 +5,12 @@
 #include "Icons/EditorGlyphs.h"
 #include "GameFramework/Public/World/WorldReadView.h"
 
+#include <utility>
+
 namespace SceneObjectPresentation
 {
-	struct LightPresentation final
-	{
-		const char* Label;
-		const char* Icon;
-	};
-
-	static LightPresentation DescribeLight(SceneLightKind kind) noexcept
+	// Returns the kind's type label and its glyph.
+	static std::pair<const char*, const char*> DescribeLight(SceneLightKind kind) noexcept
 	{
 		switch (kind)
 		{

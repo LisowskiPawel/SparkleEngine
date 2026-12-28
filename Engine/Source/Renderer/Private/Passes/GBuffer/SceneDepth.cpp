@@ -1,18 +1,32 @@
+// Derives linear scene depth from the GBuffer's device depth.
+
 #include "Passes/GBuffer/SceneDepth.h"
 
-#include "Passes/RenderFrame.h"
-#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/GBuffer/SceneDepthShader.h"
-#include "View/RenderView.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Passes/GBuffer/GBufferResources.h"
+#include "Passes/RenderFrame.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
-void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+class SceneDepthCS final : public GlobalShader<SceneDepthCS>
 {
-	auto& parameters = graph.AllocParameters<SceneDepthCS>();
-	parameters->GBufferDeviceZ = resources.Transient.GBuffer.DeviceZ;
-	parameters->SceneDepth = resources.Transient.Scene.SceneDepth;
+public:
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferDeviceZ)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, SceneDepth)
+		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
+	END_SHADER_PARAMETER_STRUCT()
+};
+
+IMPLEMENT_GLOBAL_SHADER(SceneDepthCS, "/Engine/Passes/GBuffer/SceneDepth.hlsl", "main", Compute);
+
+void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer)
+{
+	auto* parameters = graph.AllocParameters<SceneDepthCS>();
+	parameters->GBufferDeviceZ = gbuffer.DeviceZ;
+	parameters->SceneDepth = gbuffer.SceneDepth;
 	parameters->ViewCamera = frame.View.cameraUniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
 	graph.Dispatch<SceneDepthCS>(parameters, groupCount, RhiQueueType::Compute);
 }

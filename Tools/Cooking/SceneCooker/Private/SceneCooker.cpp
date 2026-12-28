@@ -1,13 +1,12 @@
-// Builds the cooked form of one imported scene.
+// Turns one imported scene into the cooked files of that scene.
 
 #include "SceneCooker/Public/SceneCooker.h"
-#include "SceneCooker/Public/CookedSceneBuild.h"
-#include "Animation/CookedAnimationAssetBuilder.h"
-#include "MaterialCooker/Public/MaterialCooker.h"
-#include "Skeletons/CookedSceneSkeletonBuilder.h"
-#include "SourceImporters/Public/Types/ImportedScene.h"
+
+#include "SceneCookStages.h"
+
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Hash/FnvHash.h"
+#include "MaterialCooker/Public/MaterialCooker.h"
 
 #include <format>
 #include <utility>
@@ -16,9 +15,9 @@ static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitiv
 {
 	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
-		const auto id = Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index));
-		const auto kind = primitives[index].geometry.HasSkinInfluences() ? SceneMeshKind::Skeletal : SceneMeshKind::Static;
-		scene.meshAssetReferences.push_back({id, kind});
+		const std::uint64_t id = Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index));
+		const bool bSkinned = !primitives[index].skinInfluences.empty();
+		scene.meshAssetReferences.push_back({id, bSkinned ? SceneMeshKind::Skeletal : SceneMeshKind::Static});
 	}
 }
 
@@ -31,6 +30,22 @@ static void AppendMaterialReferences(std::size_t materialCount, std::string_view
 	}
 }
 
+// The engine places an instance by translation, rotation and scale, so a sheared one could not appear where its scene puts it.
+static void RequirePlaceable(std::span<const SceneInstanceDesc> instances)
+{
+	for (const SceneInstanceDesc& instance : instances)
+	{
+		DirectX::XMVECTOR scale;
+		DirectX::XMVECTOR rotation;
+		DirectX::XMVECTOR translation;
+		const DirectX::XMMATRIX transform = DirectX::XMLoadFloat4x4(&instance.worldTransform);
+		if (!DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform))
+		{
+			throw Diagnostics::Error(std::format("Scene node {} is sheared; bake its transform before export.", instance.sourceNodeIndex));
+		}
+	}
+}
+
 CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId)
 {
 	CookedSceneBuild build;
@@ -40,6 +55,7 @@ CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_vie
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
 
+	RequirePlaceable(importedScene.meshInstances);
 	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.scene);
 	build.materials = MaterialCooker::BuildMaterials(importedScene.materials);
 	AppendMaterialReferences(build.materials.size(), sourceId, build.scene);

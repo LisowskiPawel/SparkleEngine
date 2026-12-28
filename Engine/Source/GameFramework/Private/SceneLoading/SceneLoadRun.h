@@ -2,50 +2,43 @@
 
 #pragma once
 
-#include "Assets/Public/AssetLoadBudget.h"
 #include "Assets/Public/Level/LevelDesc.h"
-#include "Core/Public/Files/DirectoryReadLock.h"
-#include "SceneLoading/LoadedScene.h"
+#include "Platform/Public/Threading/LaneTask.h"
 #include "World/GameWorldState.h"
 
-#include <TaskScheduler.h>
-
-#include <atomic>
 #include <exception>
 #include <memory>
-#include <optional>
 #include <stop_token>
 
 class SceneLoadRun final
 {
 public:
-	SceneLoadRun(enki::TaskScheduler* io, enki::TaskScheduler* cpu, const LevelDesc& level, std::uint32_t sceneIdentity);
+	// A null lane loads inside Start.
+	SceneLoadRun(enki::TaskScheduler* ioLane, const LevelDesc& level, std::uint32_t sceneIdentity);
+	// Cancels the load and waits for its worker to settle.
 	~SceneLoadRun() noexcept;
 
-	void Start();
-	void Cancel() noexcept;
-	bool IsSettled() const noexcept;
-	std::unique_ptr<ECS::GameWorldState> TakeWorld();
+	// A load blocks on files, so it runs on a lane worker and never on a thread that waits on the lane.
+	void Start() { m_task.Start(0); }
+
+	void Cancel() noexcept { m_cancel.request_stop(); }
+
+	bool IsSettled() const noexcept { return m_task.IsComplete(); }
+
+	// Rethrows the load's failure; a cancelled load has no world.
+	std::unique_ptr<GameWorldState> TakeWorld();
 
 private:
-	void Load(bool bPrimary) noexcept;
-	void LoadDescription();
-	void LoadMeshRange(bool bPrimary);
-	void FinishRange() noexcept;
+	void Load() noexcept;
+	void BuildWorld();
 
-	enki::TaskScheduler* m_io;
-	enki::TaskScheduler* m_cpu;
-	// LevelSession keeps the registry document stable until both workers settle.
+	enki::TaskScheduler* m_ioLane;
+	// LevelSession keeps the registry document stable until the worker settles.
 	const LevelDesc& m_level;
 	std::uint32_t m_sceneIdentity;
 	std::stop_source m_cancel;
-	std::optional<Files::DirectoryReadLock> m_files;
-	Assets::AssetLoadBudget m_budget;
-	LoadedScene m_scene;
-	std::unique_ptr<ECS::GameWorldState> m_world;
-	std::exception_ptr m_primaryFailure;
-	std::exception_ptr m_secondaryFailure;
-	enki::LambdaPinnedTask m_primary{[this] { Load(true); }};
-	enki::LambdaPinnedTask m_secondary{[this] { Load(false); }};
-	std::atomic<unsigned int> m_remainingRanges = 1;
+	std::unique_ptr<GameWorldState> m_world;
+	std::exception_ptr m_failure;
+	// Declared last so the worker settles before the state above is destroyed.
+	LaneTask m_task;
 };

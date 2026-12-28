@@ -5,7 +5,7 @@
 #include "Assets/Public/AssetId.h"
 #include "Assets/Public/Scene/Camera/CameraDesc.h"
 #include "Assets/Public/Scene/Lighting/SceneLightDesc.h"
-#include "Assets/Public/Scene/Meshes/SceneMeshKind.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "Core/Public/Math/MathUtils.h"
 
 #include <DirectXMath.h>

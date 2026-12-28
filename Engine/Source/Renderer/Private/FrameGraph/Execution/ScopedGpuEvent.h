@@ -1,3 +1,5 @@
+// A GPU debugger scope that lasts as long as the object.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiCommandList.h"
@@ -7,17 +9,16 @@
 class ScopedGpuEvent final
 {
 public:
-	ScopedGpuEvent() noexcept = default;
-	ScopedGpuEvent(RhiCommandList& commands, std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept;
+	// An empty label opens no scope.
+	ScopedGpuEvent(RhiCommandList& commandList, std::string_view label, RhiDiagnosticLabelColor color) noexcept;
 	~ScopedGpuEvent() noexcept;
 
 	ScopedGpuEvent(const ScopedGpuEvent&) = delete;
 	ScopedGpuEvent& operator=(const ScopedGpuEvent&) = delete;
-	ScopedGpuEvent(ScopedGpuEvent&& other) noexcept;
-	ScopedGpuEvent& operator=(ScopedGpuEvent&& other) noexcept;
+	ScopedGpuEvent(ScopedGpuEvent&&) = delete;
+	ScopedGpuEvent& operator=(ScopedGpuEvent&&) = delete;
 
 private:
-	void Reset() noexcept;
-
-	RhiCommandList* m_commands = nullptr;
+	RhiCommandList& m_commandList;
+	bool m_bOpen;
 };

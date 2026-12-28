@@ -1,10 +1,19 @@
+// Replaces the scene color with the debug view the view mode asks for.
+
 #pragma once
 
-struct RenderFrame;
-
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
-struct RenderFrameGraphResources;
+struct DirectLightingTextures;
+struct GBufferTextures;
+struct IndirectLightingTextures;
+struct RenderFrame;
 
-void AddSceneVisualizationPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
+void AddSceneVisualizationPasses(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	const GBufferTextures& gbuffer,
+	const DirectLightingTextures& direct,
+	const IndirectLightingTextures& indirect,
+	FrameGraphTextureHandle sceneColor);
