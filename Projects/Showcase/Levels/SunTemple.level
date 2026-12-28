@@ -1,6 +1,6 @@
 [Level]
 Name = SunTemple
-SceneAsset = SunTemple/SunTemple_v4/SunTemple/SunTemple
+SceneAsset = SunTemple
 ImportSceneLights = false
 
 [Cameras]

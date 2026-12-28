@@ -1,6 +1,6 @@
 [Level]
 Name = ABeautifulGame
-SceneAsset = ABeautifulGame/ABeautifulGame
+SceneAsset = ABeautifulGame
 
 [Cameras]
 Camera0Name = Opening Position

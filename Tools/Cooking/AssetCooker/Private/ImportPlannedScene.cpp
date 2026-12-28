@@ -5,7 +5,6 @@
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
-#include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
@@ -131,18 +130,16 @@ static void RemoveVertexColors(ImportedScene& scene)
 	}
 }
 
-static void ApplyMaterialOverrides(const std::filesystem::path& overridesPath, const std::filesystem::path& scenePath, ImportedScene& scene)
+static void ApplyMaterialOverrides(const std::filesystem::path& overridesPath, const std::string& levelId, ImportedScene& scene)
 {
-	const std::wstring sceneKey = Paths::MakePathKey(scenePath);
-	const std::string text = Files::ReadFileText(overridesPath);
-	const nlohmann::json overrides = nlohmann::json::parse(text);
-	for (const nlohmann::json& entry : overrides)
+	const auto overrides = nlohmann::json::parse(Files::ReadFileText(overridesPath));
+	const auto groups = overrides.find(levelId);
+	if (groups == overrides.end())
 	{
-		const std::filesystem::path path = Filesystem::GetProjectPath() / entry.at("scene").get<std::string>();
-		if (Paths::MakePathKey(path) != sceneKey)
-		{
-			continue;
-		}
+		return;
+	}
+	for (const nlohmann::json& entry : *groups)
+	{
 		if (entry.value("ignoreVertexColors", false))
 		{
 			RemoveVertexColors(scene);
@@ -160,7 +157,7 @@ ImportedScene ImportPlannedScene(const SceneCookEntry& entry)
 	const std::filesystem::path overridesPath = Filesystem::GetProjectPath() / "MaterialOverrides.json";
 	try
 	{
-		ApplyMaterialOverrides(overridesPath, entry.sourcePath, scene);
+		ApplyMaterialOverrides(overridesPath, entry.levelId, scene);
 	}
 	catch (const std::exception& error)
 	{

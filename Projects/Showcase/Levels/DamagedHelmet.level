@@ -1,6 +1,6 @@
 [Level]
 Name = DamagedHelmet
-SceneAsset = DamagedHelmet/DamagedHelmet
+SceneAsset = DamagedHelmet
 
 [Cameras]
 Camera0Name = Three Quarter Left

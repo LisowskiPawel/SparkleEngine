@@ -1,6 +1,6 @@
 [Level]
 Name = CornellBox
-SceneAsset = CornellBox/CornellBox2026
+SceneAsset = CornellBox
 ImportSceneCameras = false
 
 [Cameras]

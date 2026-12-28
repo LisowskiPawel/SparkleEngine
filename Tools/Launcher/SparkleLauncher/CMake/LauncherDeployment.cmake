@@ -1,7 +1,7 @@
 # Stages the files the Launcher needs beside its executable to run outside the build tree.
 
-sparkle_stage_runtime_files(SparkleLauncher Visuals FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Visuals/showcase-hero.png|Visuals/showcase-hero.png")
+sparkle_stage_runtime_files(SparkleLauncher Notices FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/Assets/NOTICE.md|NOTICE.md")
 get_target_property(qmake Qt6::qmake IMPORTED_LOCATION)
 cmake_path(GET qmake PARENT_PATH qt_bin)
 unset(windeployqt CACHE)

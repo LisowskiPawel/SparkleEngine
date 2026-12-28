@@ -9,13 +9,19 @@ sparkle_configure_host_tool_target(SparkleLauncher)
 target_include_directories(SparkleLauncher PRIVATE Private)
 target_link_libraries(SparkleLauncher PRIVATE SparkleCore SparkleAssets SparkleRHIContracts ToolSupport Qt6::Widgets)
 set_target_properties(SparkleLauncher PROPERTIES AUTOMOC ON)
-qt_add_resources(SparkleLauncher SparkleLauncherUiResources
+
+file(GLOB thumbnails CONFIGURE_DEPENDS "Assets/Thumbnails/*.jpg" "Assets/Thumbnails/*.png")
+# The Sponza preview is development-only.
+list(REMOVE_ITEM thumbnails "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Thumbnails/Sponza.jpg")
+qt_add_resources(SparkleLauncher SparkleLauncherAssets
     PREFIX "/SparkleLauncher"
-    BASE "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui"
-        FILES "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/footer-chevron.xpm"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/Launcher.qss"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/SparkleLauncher.ico"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Ui/scene-placeholder.png")
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/Assets"
+    FILES ${thumbnails}
+        Assets/Ui/FooterChevron.xpm
+        Assets/Ui/Launcher.qss
+        Assets/Ui/ScenePlaceholder.png
+        Assets/Ui/ShowcaseHero.png
+        Assets/Ui/SparkleLauncher.ico)
 
 sparkle_set_target_artifact_directories(SparkleLauncher "${_sparkle_product_root}/Tools/SparkleLauncher/Binaries" launcher)
 sparkle_configure_product_identity(SparkleLauncher "Sparkle Launcher")

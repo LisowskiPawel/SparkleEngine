@@ -1,6 +1,6 @@
 [Level]
 Name = GlassVaseFlowers
-SceneAsset = GlassVaseFlowers/Publisher/glTF/GlassVaseFlowers
+SceneAsset = GlassVaseFlowers
 ImportSceneLights = false
 
 [Cameras]

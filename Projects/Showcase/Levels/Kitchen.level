@@ -1,6 +1,6 @@
 [Level]
 Name = Kitchen
-SceneAsset = Kitchen/Publisher/kitchen
+SceneAsset = Kitchen
 ImportSceneLights = false
 
 [Cameras]

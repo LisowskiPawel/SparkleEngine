@@ -1,6 +1,6 @@
 [Level]
 Name = LPSHead
-SceneAsset = LPSHead/LPSHead
+SceneAsset = LPSHead
 
 [Cameras]
 Camera0Name = Portrait

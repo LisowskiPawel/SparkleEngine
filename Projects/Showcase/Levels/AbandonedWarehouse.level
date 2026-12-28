@@ -1,6 +1,6 @@
 [Level]
 Name = AbandonedWarehouse
-SceneAsset = AbandonedWarehouse/Publisher/AbandonedWarehouse
+SceneAsset = AbandonedWarehouse
 ImportSceneLights = false
 
 [Cameras]

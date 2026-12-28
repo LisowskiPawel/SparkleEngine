@@ -1,4 +1,4 @@
-// Prepares a level for cooking: downloads the asset packs it still needs, joins them where a recipe says so, and selects it.
+// Downloads missing packs, runs the level recipe and records the local cook selection.
 
 #include "Levels/LevelAcquisition.h"
 
@@ -45,31 +45,19 @@ static void AcquirePack(const std::filesystem::path& workspace, const ProjectAss
 {
 	const std::filesystem::path cacheRoot = Filesystem::ResolveWorkspaceStateRoot("LauncherState", workspace) / "ContentArchives" / SparkleTools::kShowcaseName;
 	const std::filesystem::path syncScript = workspace / kAssetSyncScript;
-	const std::filesystem::path rootRelativeToExtraction = pack.rootPath.lexically_relative(pack.extractionPath);
 
 	Process::ChildProcessRequest process;
 	process.WorkingDirectory = workspace;
 	process.ExecutablePath = FindCMakeExecutable().toStdWString();
 	process.Cancellation = stop;
 	process.Arguments = {
-		"-DSPARKLE_PACK_ID=" + pack.id,
-		"-DSPARKLE_PACK_URL=" + pack.sourceUrl,
-		"-DSPARKLE_PACK_ARCHIVE_NAME=" + pack.archiveName,
-		"-DSPARKLE_PACK_ARCHIVE_SHA256=" + pack.archiveSha256,
-		"-DSPARKLE_PACK_SOURCE_PAGE=" + pack.sourcePageUrl,
-		"-DSPARKLE_PACK_LICENSE=" + pack.license,
+		"-DSPARKLE_PACK_MANIFEST=" + Strings::ToNarrow(pack.manifestPath.generic_wstring()),
 		"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
-		"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.extractionPath.generic_wstring()),
-		"-DSPARKLE_PACK_ROOT_RELATIVE=" + Strings::ToNarrow(rootRelativeToExtraction.generic_wstring()),
+		"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.rootPath.generic_wstring()),
 		"-DSPARKLE_PACK_REQUIRED_RELATIVE=" + Strings::ToNarrow(pack.requiredRelativePath.generic_wstring()),
 		"-P",
 		Strings::ToNarrow(syncScript.generic_wstring()),
 	};
-
-	if (!pack.sourceFilesManifestPath.empty())
-	{
-		process.Arguments.insert(process.Arguments.end() - 2, "-DSPARKLE_PACK_FILES_MANIFEST=" + Strings::ToNarrow(pack.sourceFilesManifestPath.generic_wstring()));
-	}
 
 	RunStep(process, "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.", "Asset pack acquisition failed.");
 }
@@ -82,7 +70,7 @@ static void PrepareScene(const std::filesystem::path& workspace, const ProjectLe
 	process.ExecutablePath = python.isEmpty() ? L"python.exe" : python.toStdWString();
 	process.Cancellation = stop;
 	process.Arguments = {"-m", level.prepareModule};
-	RunStep(process, "Install Python 3 to prepare this scene.", "Scene preparation failed.");
+	RunStep(process, "Install Python 3.10 or later to prepare this scene.", "Scene preparation failed.");
 }
 
 void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop)
@@ -95,9 +83,12 @@ void SyncLevel(const std::filesystem::path& workspace, const std::string& levelI
 	const std::filesystem::path showcase = SparkleTools::ShowcaseDirectory(workspace);
 	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(showcase);
 	const ProjectLevelCatalogEntry& level = catalog.GetLevel(levelId);
-	for (const ProjectAssetPack* pack : catalog.FindPacksToAcquire(level))
+	for (const ProjectAssetPack& pack : level.assetPacks)
 	{
-		AcquirePack(workspace, *pack, stop);
+		if (pack.missingFile && !stop.stop_requested())
+		{
+			AcquirePack(workspace, pack, stop);
+		}
 	}
 	if (level.NeedsPreparation() && !stop.stop_requested())
 	{

@@ -1,6 +1,6 @@
 [Level]
 Name = BistroInteriorWine
-SceneAsset = Bistro/Bistro_v5_2/BistroInterior_Wine
+SceneAsset = BistroInteriorWine
 ImportSceneLights = false
 
 [Cameras]

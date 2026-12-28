@@ -14,19 +14,9 @@
 /.vs/
 *.pdb
 
-# Launcher Sync owns Showcase downloads and generated media. Keep only the recipes and notices.
+# Launcher Sync installs optional packs and records this checkout's cook selection.
+/Projects/Showcase/Assets/
 /Projects/Showcase/SelectedLevels.json
-/Projects/Showcase/Assets/**
-!/Projects/Showcase/Assets/Meshes/
-!/Projects/Showcase/Assets/Meshes/*/
-!/Projects/Showcase/Assets/Meshes/*/Conversion/
-!/Projects/Showcase/Assets/Textures/
-!/Projects/Showcase/Assets/Textures/*/
-!/Projects/Showcase/Assets/Meshes/*/SourceFiles.txt
-!/Projects/Showcase/Assets/Meshes/*/COPYRIGHT.txt
-!/Projects/Showcase/Assets/Meshes/*/README.md
-!/Projects/Showcase/Assets/Meshes/*/Conversion/README.md
-!/Projects/Showcase/Assets/Textures/*/SourceFiles.txt
 
 # Keep shader debug include files tracked.
 !Engine/Assets/Shaders/Debug/

@@ -22,4 +22,5 @@ sparkle_configure_showcase_product(ShowcaseGame game "Sparkle Game")
 
 sparkle_stage_runtime_files(ShowcaseEditor Fonts FILES
         "${SPARKLE_REPOSITORY_ROOT}/Engine/Source/Editor/Assets/Icons/SparkleEditorIcons.ttf|Fonts/SparkleEditorIcons.ttf"
-        "${SPARKLE_REPOSITORY_ROOT}/Engine/Source/Editor/Assets/Icons/FontLicense.txt|Fonts/FontLicense.txt")
+        "${SPARKLE_REPOSITORY_ROOT}/Engine/Source/Editor/Assets/Icons/SparkleEditorIcons.license.txt|Fonts/SparkleEditorIcons.license.txt"
+        "${SPARKLE_REPOSITORY_ROOT}/Engine/Source/Editor/Assets/Icons/NOTICE.md|Fonts/NOTICE.md")

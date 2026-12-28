@@ -1,6 +1,6 @@
 [Level]
 Name = Sponza
-SceneAsset = Sponza/Publisher/glTF/Sponza
+SceneAsset = Sponza
 
 [Cameras]
 Camera0Name = Courtyard

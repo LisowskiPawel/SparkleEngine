@@ -200,14 +200,6 @@ static DirectX::XMFLOAT3 ComputeVolumeExtinction(const MaterialProperties& prope
 	return {computeChannel(color.x), computeChannel(color.y), computeChannel(color.z)};
 }
 
-// The shaders reserve zero for empty space, so the source's zero, which stands above all others, becomes the largest value
-// (NVIDIA Falcor, InteriorList.slang).
-static std::uint32_t ResolveNestedPriority(const MaterialProperties& properties) noexcept
-{
-	constexpr std::uint32_t highestPriority = 15u;
-	return properties.nestedPriority == 0u ? highestPriority : properties.nestedPriority;
-}
-
 static std::uint32_t ResolveMaterialFlags(const MaterialProperties& properties) noexcept
 {
 	const std::uint32_t doubleSidedFlag = IsDoubleSided(properties) ? MaterialShaderFlags::DoubleSided : 0u;
@@ -230,7 +222,7 @@ static MaterialShaderData BuildMaterialShaderData(const MaterialProperties& prop
 		.Transmission = properties.transmission,
 		.DiffuseTransmission = properties.diffuseTransmission,
 		.VolumeExtinction = ComputeVolumeExtinction(properties),
-		.NestedPriority = ResolveNestedPriority(properties),
+		.nestedPriority = properties.nestedPriority,
 		.Flags = ResolveMaterialFlags(properties)};
 }
 

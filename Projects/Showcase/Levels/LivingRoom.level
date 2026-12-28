@@ -1,6 +1,6 @@
 [Level]
 Name = LivingRoom
-SceneAsset = LivingRoom/Publisher/living_room
+SceneAsset = LivingRoom
 ImportSceneLights = false
 
 [Cameras]

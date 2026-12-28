@@ -1,6 +1,6 @@
 [Level]
 Name = BistroExterior
-SceneAsset = Bistro/Bistro_v5_2/BistroExterior
+SceneAsset = BistroExterior
 ImportSceneLights = false
 
 [Cameras]

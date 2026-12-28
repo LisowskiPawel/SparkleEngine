@@ -1,6 +1,6 @@
 [Level]
 Name = Campfire
-SceneAsset = Campfire/Publisher/Campfire/Campfire_scene_groundscaled
+SceneAsset = Campfire
 ImportSceneLights = false
 
 [Cameras]

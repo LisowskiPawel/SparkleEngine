@@ -1,6 +1,6 @@
 [Level]
 Name = BrutalistHall
-SceneAsset = BrutalistHall/Publisher/BrutalistHall
+SceneAsset = BrutalistHall
 ImportSceneLights = false
 
 [Cameras]

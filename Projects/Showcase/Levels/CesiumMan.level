@@ -1,6 +1,6 @@
 [Level]
 Name = CesiumMan
-SceneAsset = CesiumMan/CesiumMan
+SceneAsset = CesiumMan
 
 [Cameras]
 Camera0Name = Three Quarter Left

@@ -1,0 +1,10 @@
+{
+  "sourcePageUrl": "https://developer.nvidia.com/orca/beeple-zero-day",
+  "sourceUrl": "https://developer.nvidia.com/beeple",
+  "license": "CC BY 4.0; credit Mike Winkelmann, Zero-Day, ORCA",
+  "archive": {
+    "name": "ZeroDay_v1.zip",
+    "bytes": 1137877895,
+    "sha256": "a9d040fe9720ee88937778659205fd76bad4499431a37156aaeeba382f08d592"
+  }
+}

@@ -12,8 +12,8 @@ namespace DielectricInterface
 		return (1.0f + amplitude) / (1.0f - amplitude);
 	}
 
-	// Exact reflectance for unpolarized light, one beyond the critical angle (PBRT-v4 9.3.5; NVIDIA RTXPT, Fresnel.hlsli,
-	// evalFresnelDielectric).
+	// NVIDIA RTXPT 303b408ab8, Fresnel.hlsli (evalFresnelDielectric) and AMD RadeonProRender-Baikal
+	// 2d5a5d0eb2, bxdf.cl (FresnelDielectric). Callers orient the normal toward the incident ray.
 	float Fresnel(float cosIncident, float eta)
 	{
 		const float sinTransmitted2 = eta * eta * (1.0f - cosIncident * cosIncident);

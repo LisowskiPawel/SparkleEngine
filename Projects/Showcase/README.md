@@ -1,7 +1,7 @@
 # Showcase walkthrough
 
 Open the source workspace in Sparkle Launcher. In **Quick Start**, select Editor or Game and D3D12 or Vulkan, then
-select a supplied scene and choose **Open**. Editor also offers **File > Open Level**. **File > Reload Level** restores
+start with **Empty** or [sync and cook a map](#preparation-and-notices) before choosing **Open**. Editor also offers **File > Open Level**. **File > Reload Level** restores
 the saved level, and **Window > Settings > Reset rendering defaults** restores the rendering settings.
 
 Use **Empty** to check startup and camera input without an imported map. Hold the right mouse button over the viewport to look. Use **WASD** or the arrow keys to move, **E/Space** to rise, **Q/C** to descend, **Shift** to move faster, and the wheel to adjust speed. **Esc** releases mouse look. **F11** or **Alt+Enter** switches between the window and borderless fullscreen.
@@ -46,8 +46,9 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 ## Preparation and notices
 
 In Quick Start, select a map and choose **Sync** when the action is available. Sync acquires missing source content
-where supported and selects that map for cooking. After Sync, the action changes to **Open**. Quick Start shows what
-still needs preparation for the selected API or scene. Use **Source** for maps with publisher links.
+and selects that map for cooking. A fresh checkout cooks only **Empty** and the shared engine textures and skies.
+After Sync, the action changes to **Open**. Quick Start shows what still needs preparation for the selected API or
+scene. Use **Source** for maps with publisher links.
 
 For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then
 run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is
@@ -56,23 +57,17 @@ that profile as the first argument. The script runs ShaderCompiler, texture cook
 and publishes under
 `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned
 dependencies only. Allow active builds and cooks to settle and close running products before
-using [Clean.bat](../../Clean.bat). To exclude a previously synced scene from later cooks, set its `bSelected` field to
-`false` in [Levels.json](Levels.json).
+using [Clean.bat](../../Clean.bat). Sync stores the selected map IDs in the ignored local file
+`SelectedLevels.json`. Remove an ID from this array to skip that map in future cooks. Delete the file to return to
+Empty alone. Neither action removes local downloads or existing cooked files.
 
 In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching
 ShaderCompiler directly. Symbol exports go into `Cooked/ShaderSymbols` alongside the runtime shader directory. The
 engine matches those exports to the cooked shaders during a diagnostic launch.
 
-To see what a frame costs, choose RenderDoc, PIX or Nsight Graphics under **GPU Capture** in the Launcher. The viewport then
-shows a button of that tool, which captures the next frame. PIX needs D3D12; the other two work with both APIs. The same without
-a click, with a report of the tool's replay beside the capture:
-
-```powershell
-Tools\Support\GpuCapture\CaptureFrame.ps1 -Tool RenderDoc -GraphicsApi Vulkan -Level BistroExterior
-```
-
-RenderDoc and PIX list every event with its pass and GPU time; for the times, PIX asks for an administrator or a member of the
-Windows group Performance Log Users. Nsight Graphics measures the whole frame and compares its picture with the captured one.
+To inspect a frame, choose RenderDoc, PIX or Nsight Graphics under **GPU Capture** in the Launcher.
+Use the capture button in the viewport to record the next frame. PIX needs D3D12. RenderDoc and Nsight Graphics
+work with both APIs. Open the capture in the selected tool to inspect pass timings.
 
 Every pass, resource and pipeline carries its name in builds with GPU validation, that is all but Shipping. Set
 `r.Diagnostics.MarkerVerbosity` to 2 for markers inside the passes, and use **Recompile with Symbols** to read HLSL in the tool.
@@ -83,15 +78,18 @@ For GPU crash debugging, build the selected product and `SparkleCookTools` in th
 checkbox or pass `-gpucrashdebugging` to the diagnostic executable. Open engine-written dumps directly in Nsight
 Graphics.
 
-The catalog maps each level ID to `Levels/<id>.level` and lists scene source paths and required packs. Each pack defines
-an HTTPS acquisition source and an owned extraction directory. Bistro shares one pinned archive across both levels, and
-Classic Sponza uses a file manifest. Modern Sponza uses a prepared glTF with Intel's base atrium and Colorful Curtains
-exports. Cornell Box 2026 cooks from its tracked GLB, PNG textures and EXR sky. LPS Head uses its tracked GLB and the
-publisher's JPEG, with OBJ needed to regenerate the
-GLB. [Catalog](Levels.json) · [Cornell Box 2026 conversion](Assets/Meshes/CornellBox/Conversion/README.md) · [LPS Head conversion](Assets/Meshes/LPSHead/Conversion/README.md)
+[Levels.json](Levels.json) lists each map's packs and optional preparation step. **Sync** installs each map under
+`Assets/<LevelId>/`. Scene paths are relative to that directory. A single pack owns the level directory. If a level
+uses multiple packs, each owns a separate subdirectory so a replacement leaves the others intact. The four studio
+levels each have a `Studio/` directory, and the cooker produces one shared sky texture.
 
-The other synced scenes come as a pinned archive or, with a file manifest, file by file from one commit of the publisher's
-repository.
+Keep per-file hashes in [AssetPacks](AssetPacks)/`<PackId>.files` or pin an archive in the catalog.
+The Launcher caches downloaded archives outside the checkout in `ContentArchives/Showcase`. The two Bistro maps
+reuse one ZIP, as do the three Zero-Day maps. [ThirdParty](../../ThirdParty/README.md) owns library and SDK dependencies.
+
+Sync runs Python 3.10 or later for [Cornell Box](AssetPacks/CornellBox.md),
+[LPS Head](AssetPacks/LPSHead.md), Modern Sponza and
+[Ferris Wheel](AssetPacks/FerrisWheel.md). Ferris Wheel is generated locally without a download.
 
 Modern Sponza joins two of Intel's archives, the base atrium (3.99 GB) and the Colorful Curtains (0.79 GB). **Sync** downloads both and then runs [PrepareModernSponza.py](AssetConversion/PrepareModernSponza.py), which needs Python 3. The recipe checks both publisher glTF revisions and uses their existing buffers and textures. [Intel source packs](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html)
 
@@ -99,11 +97,11 @@ Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLaun
 
 | Content | Source and asset notices |
 | --- | --- |
-| Cornell Box 2026 and LPS Head | Carry the asset notices and conversion credits. [Cornell Box 2026 notice](Assets/Meshes/CornellBox/COPYRIGHT.txt) · [LPS Head notice](Assets/Meshes/LPSHead/COPYRIGHT.txt) |
-| Cesium Man and A Beautiful Game | Carry the model notices, including the Cesium mark terms for the supplied character. [Cesium Man notice](Assets/Meshes/CesiumMan/COPYRIGHT.txt) · [A Beautiful Game notice](Assets/Meshes/ABeautifulGame/COPYRIGHT.txt). Changed here: each level adds a sun; the models are unchanged. |
-| Classic Sponza | Keep model bytes, cooked derivatives and thumbnail out of public packages pending the publisher-terms review. [Acquisition and rights](Assets/Meshes/Sponza/README.md) |
+| Cornell Box 2026 and LPS Head | Carry the asset notices and conversion credits. [Cornell Box 2026 notice](AssetPacks/CornellBox.copyright.txt) · [LPS Head notice](AssetPacks/LPSHead.copyright.txt) |
+| Cesium Man and A Beautiful Game | Carry the model notices, including the Cesium mark terms for the supplied character. [Cesium Man notice](AssetPacks/CesiumMan.copyright.txt) · [A Beautiful Game notice](AssetPacks/ABeautifulGame.copyright.txt). Changed here: each level adds a sun; the models are unchanged. |
+| Classic Sponza | Keep model bytes, cooked derivatives and thumbnail out of public packages pending the publisher-terms review. [Acquisition and rights](AssetPacks/Sponza.md) |
 | Bistro | Carry the acquired Bistro license and Amazon Lumberyard credit in any reviewed distribution. [NVIDIA ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro). Changed here: [glass, liquids and leaves](MaterialOverrides.json) and lamp lights in the [exterior](Levels/BistroExterior.level) and [interior](Levels/BistroInteriorWine.level). |
-| Ferris Wheel | CC0 1.0, made for this engine. The script that generated the model is not part of the repository. [Scene notes](Assets/Meshes/FerrisWheel/README.md) |
+| Ferris Wheel | CC0 1.0, made for this engine. [Scene notes](AssetPacks/FerrisWheel.md) |
 | Brutalist Hall | MIT. Credit Advanced Micro Devices. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: [the bulbs of the hanging lamps glow](MaterialOverrides.json). |
 | Sun Temple | Non-commercial use only, shared alike: CC BY-NC-SA 4.0. Credit Epic Games. Keep its previews out of paid or commercial work. [NVIDIA ORCA](https://developer.nvidia.com/ue4-sun-temple). Changed here: [glow of the fire pits and rocks that are no metal](MaterialOverrides.json) and [level lights at the fires](Levels/SunTemple.level). |
 | Abandoned Warehouse | CC BY 4.0. Credit denis_cliofas and, for the tank, TooManyDemons. [Cauldron-Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media). Changed here: level lights added at the hanging lamps. |
@@ -116,5 +114,5 @@ Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLaun
 | Commercial Refrigerator | CC BY 4.0. Credit Eric Chadwick, Darmstadt Graphics Group, and Sean Thomas. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator). Changed here: [its light is as bright as a lit sign](MaterialOverrides.json). |
 | Diffuse Transmission Plant | CC BY 4.0. Credit Eric Chadwick, Darmstadt Graphics Group; original by Rico Cilliers, CC0. [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/DiffuseTransmissionPlant). |
 | Modern Sponza | Use the acquired base and Curtains locally. Their archive notices describe narrower use terms than the download page. Keep the sources, derivatives and previews out of public packages pending reconciliation. [Intel GPU Research Samples](https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html). Changed here: [window glass, lamp glass and bulbs](MaterialOverrides.json), with the values of Intel's own FBX file, and dirt decals that are no metal. |
-| Damaged Helmet | Non-commercial use only: CC BY-NC 4.0. Credit theblueturtle_ for the model and ctxwing for the rebuild and the glTF conversion (CC BY 4.0). Keep it out of paid or commercial work. [Download page](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/DamagedHelmet) · [Damaged Helmet notice](Assets/Meshes/DamagedHelmet/COPYRIGHT.txt). Changed here: the [helmet's lights](MaterialOverrides.json) are brighter. |
-| Launcher artwork | Review the terms of each picture. [Thumbnail attribution](Launcher/Thumbnails/README.md) |
+| Damaged Helmet | Non-commercial use only: CC BY-NC 4.0. Credit theblueturtle_ for the model and ctxwing for the rebuild and the glTF conversion (CC BY 4.0). Keep it out of paid or commercial work. [Download page](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/DamagedHelmet) · [Damaged Helmet notice](AssetPacks/DamagedHelmet.copyright.txt). Changed here: the [helmet's lights](MaterialOverrides.json) are brighter. |
+| Launcher artwork | Review the terms of each picture. [Thumbnail attribution](../../Tools/Launcher/SparkleLauncher/Assets/Thumbnails/README.md) |

@@ -1,0 +1,5 @@
+Cornell Box 2026 by Jakub Bokšanský, based on the original Cornell Box by Cornell University.
+
+The scene, its textures and the Cornell Striped Studio environment map are released under CC0 1.0 Universal.
+https://boksajak.github.io/blog/CornellBox2026
+https://creativecommons.org/publicdomain/zero/1.0/

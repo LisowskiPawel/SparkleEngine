@@ -1,6 +1,6 @@
 [Level]
 Name = FerrisWheel
-SceneAsset = FerrisWheel/FerrisWheel
+SceneAsset = FerrisWheel
 ImportSceneLights = false
 
 [Cameras]

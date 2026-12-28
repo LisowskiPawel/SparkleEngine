@@ -1,6 +1,6 @@
 [Level]
 Name = StainedGlassLamp
-SceneAsset = StainedGlassLamp/Publisher/glTF/StainedGlassLamp
+SceneAsset = StainedGlassLamp
 ImportSceneLights = false
 
 [Cameras]
