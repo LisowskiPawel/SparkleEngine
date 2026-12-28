@@ -1,4 +1,4 @@
-﻿// Decides which input layer receives pointer and keyboard events.
+// Decides whether the game or the editor's interface receives pointer and keyboard events.
 
 #include "Input/InputSystemState.h"
 #include "Platform/Public/Window/Window.h"
@@ -9,10 +9,10 @@ void InputSystem::BeginInputRoutingFrame(bool bInteractionDisabled, bool bTextIn
 	m_state->Viewport = {};
 	m_state->bInteractionDisabled = bInteractionDisabled;
 	const bool bFirstFrame = !std::exchange(m_state->bEditorRouting, true);
-	const bool bUiOwnsInteraction = bInteractionDisabled || bTextInputActive;
-	if (bFirstFrame || bUiOwnsInteraction)
+	const bool bEditorOwnsInteraction = bInteractionDisabled || bTextInputActive;
+	if (bFirstFrame || bEditorOwnsInteraction)
 	{
-		m_state->Focus(InputLayer::UI);
+		m_state->Focus(InputFocus::Editor);
 	}
 }
 
@@ -21,28 +21,28 @@ void InputSystem::SetViewportInputRegion(float left, float top, float right, flo
 	m_state->Viewport = {left, top, right - left, bottom - top};
 }
 
-InputLayer InputSystemState::ResolvePointLayer(MousePosition position) const noexcept
+InputFocus InputSystemState::ResolvePointFocus(SDL_FPoint position) const noexcept
 {
 	if (!bEditorRouting)
 	{
-		return FocusedLayer;
+		return Focused;
 	}
-	const bool bWithinX = position.X >= Viewport.x && position.X < Viewport.x + Viewport.w;
-	const bool bWithinY = position.Y >= Viewport.y && position.Y < Viewport.y + Viewport.h;
+
+	const bool bWithinX = position.x >= Viewport.x && position.x < Viewport.x + Viewport.w;
+	const bool bWithinY = position.y >= Viewport.y && position.y < Viewport.y + Viewport.h;
 	const bool bInViewport = bWithinX && bWithinY;
-	return bInViewport && !bInteractionDisabled ? InputLayer::Gameplay : InputLayer::UI;
+	return bInViewport && !bInteractionDisabled ? InputFocus::Game : InputFocus::Editor;
 }
 
-void InputSystemState::Focus(InputLayer layer)
+void InputSystemState::Focus(InputFocus focus)
 {
-	const auto previous = std::exchange(FocusedLayer, layer);
-	if (previous == layer)
+	const InputFocus previous = std::exchange(Focused, focus);
+	if (previous == focus)
 	{
 		return;
 	}
-	const auto index = static_cast<std::size_t>(previous);
-	const InputState canceled = std::exchange(Layers[index], InputState{});
-	++LayerEpochs[index];
+
+	const InputState released = std::exchange(GameHeld, InputState{});
 	ReleaseRelativeMode();
-	Release(canceled, previous, InputCancellation::All);
+	ReleaseGameInput(released, InputCancellation::All);
 }

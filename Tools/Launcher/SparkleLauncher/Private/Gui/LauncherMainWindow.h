@@ -7,31 +7,27 @@
 #include <filesystem>
 #include <thread>
 
+class LauncherLevelCatalog;
 class QCheckBox;
 class QComboBox;
 
-namespace SparkleLauncher
+class LauncherMainWindow final : public QWidget
 {
-	class LauncherLevelCatalog;
+public:
+	explicit LauncherMainWindow(std::filesystem::path workspace);
 
-	class LauncherMainWindow final : public QWidget
-	{
-	public:
-		explicit LauncherMainWindow(std::filesystem::path workspace);
+private:
+	QWidget* CreateFooter();
+	void RefreshCaptureSelector();
+	void RefreshCatalog();
+	void RequestLevel(const QString& id, bool bSync);
 
-	private:
-		QWidget* CreateFooter();
-		void RefreshCaptureSelector();
-		void RefreshCatalog();
-		void RequestLevel(const QString& id, bool bSync);
-
-		std::filesystem::path m_workspace;
-		LauncherLevelCatalog* m_catalog = nullptr;
-		QComboBox* m_mode = nullptr;
-		QComboBox* m_graphicsApi = nullptr;
-		QComboBox* m_capture = nullptr;
-		QComboBox* m_configuration = nullptr;
-		QCheckBox* m_gpuCrashDebugging = nullptr;
-		std::jthread m_worker;
-	};
-}
+	std::filesystem::path m_workspace;
+	LauncherLevelCatalog* m_catalog = nullptr;
+	QComboBox* m_mode = nullptr;
+	QComboBox* m_graphicsApi = nullptr;
+	QComboBox* m_capture = nullptr;
+	QComboBox* m_configuration = nullptr;
+	QCheckBox* m_gpuCrashDebugging = nullptr;
+	std::jthread m_worker;
+};

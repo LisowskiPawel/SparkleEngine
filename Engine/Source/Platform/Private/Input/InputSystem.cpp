@@ -1,8 +1,7 @@
-﻿// Binds the input system to a window and owns relative mouse mode.
+// Binds the input system to a window and owns relative mouse mode.
 
 #include "Input/InputSystemState.h"
-#include "Platform/Public/Window/SdlWindowInterop.h"
-#include "Platform/Public/Window/Window.h"
+#include "Window/WindowNativeState.h"
 #include <utility>
 
 InputSystem::InputSystem() :
@@ -23,15 +22,19 @@ void InputSystem::SubscribeToWindow(Window& window)
 	m_state->WindowEventHandle.reset();
 	m_state->WindowCancellationHandle.reset();
 	m_state->BoundWindow = &window;
-	auto& events = GetSdlWindowEvents(window);
+	Event<void(const SdlWindowEvent&)>& events = GetSdlWindowEvents(window);
 	m_state->WindowEventHandle = events.Subscribe([this](const SdlWindowEvent& event) { m_state->HandleWindowEvent(event); });
 	m_state->WindowCancellationHandle = window.OnInputCanceled.Subscribe([this](InputCancellation scope) { m_state->Cancel(scope); });
 }
 
-const InputState& InputSystem::GetState(InputLayer layer) const noexcept
+Event<void(const InputEvent&)>& InputSystem::OnInput() noexcept
 {
-	const auto index = static_cast<std::size_t>(layer);
-	return index < m_state->Layers.size() ? m_state->Layers[index] : m_state->Layers.front();
+	return m_state->GameInput;
+}
+
+const InputState& InputSystem::GetState() const noexcept
+{
+	return m_state->GameHeld;
 }
 
 bool InputSystem::SetRelativeMouseMode(bool bEnabled)
@@ -44,12 +47,14 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 	{
 		return m_state->ReleaseRelativeMode();
 	}
+
 	Window* window = m_state->BoundWindow;
 	if (window == nullptr || window->ShouldClose())
 	{
 		return false;
 	}
-	const auto epoch = m_state->PointerEpoch;
+
+	const std::uint64_t epoch = m_state->PointerEpoch;
 	if (!SetSdlWindowRelativeMode(*window, true))
 	{
 		return false;
@@ -59,6 +64,7 @@ bool InputSystem::SetRelativeMouseMode(bool bEnabled)
 		SetSdlWindowRelativeMode(*window, false);
 		return false;
 	}
+
 	m_state->bCaptured = true;
 	return true;
 }

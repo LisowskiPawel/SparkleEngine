@@ -1,11 +1,15 @@
+// Reads and writes the named fields of a level document, so a section states its fields once for both directions.
+
 #include "Level/LevelArchive.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <vector>
 
 namespace LevelParsing
 {
@@ -18,6 +22,23 @@ namespace LevelParsing
 	LevelArchive::LevelArchive(std::string& output) noexcept :
 		m_output(&output)
 	{
+	}
+
+	std::optional<std::uint32_t> LevelArchive::SelectIndexedEntry(std::string_view kind)
+	{
+		if (!m_key.starts_with(kind))
+		{
+			return std::nullopt;
+		}
+
+		const std::size_t nameBegin = (std::min) (m_key.find_first_not_of("0123456789", kind.size()), m_key.size());
+		const std::string_view digits = m_key.substr(kind.size(), nameBegin - kind.size());
+		if (digits.size() > 1 && digits.front() == '0')
+		{
+			throw Diagnostics::Error(std::format("Level field '{}' requires a canonical index.", m_key));
+		}
+		SetPrefix(m_key.substr(0, nameBegin));
+		return ParseIndex(digits, m_key);
 	}
 
 	std::string_view LevelArchive::ReadRecord() noexcept
@@ -34,8 +55,13 @@ namespace LevelParsing
 		}
 	}
 
-	bool LevelArchive::SelectField(std::string_view name) noexcept
+	bool LevelArchive::SerializeText(std::string_view name, std::string_view text)
 	{
+		if (!IsLoading())
+		{
+			WriteField(name, text);
+			return false;
+		}
 		const bool bSelected = m_key.starts_with(m_prefix) && m_key.substr(m_prefix.size()) == name;
 		m_bRecognized |= bSelected;
 		return bSelected;
@@ -43,11 +69,8 @@ namespace LevelParsing
 
 	void LevelArchive::Serialize(std::string_view name, float& value)
 	{
-		if (!IsLoading())
-		{
-			WriteField(name, std::format("{:.9g}", value));
-		}
-		else if (SelectField(name))
+		const std::string text = std::format("{:.9g}", value);
+		if (SerializeText(name, text))
 		{
 			value = ParseFloat(m_text, m_key);
 		}
@@ -55,23 +78,24 @@ namespace LevelParsing
 
 	void LevelArchive::Serialize(std::string_view name, bool& value)
 	{
-		if (!IsLoading())
-		{
-			WriteField(name, value ? "true" : "false");
-		}
-		else if (SelectField(name))
+		if (SerializeText(name, value ? "true" : "false"))
 		{
 			value = ParseBool(m_text, m_key);
 		}
 	}
 
+	void LevelArchive::Serialize(std::string_view name, std::uint32_t& value)
+	{
+		const std::string text = std::to_string(value);
+		if (SerializeText(name, text))
+		{
+			value = ParseIndex(m_text, m_key);
+		}
+	}
+
 	void LevelArchive::Serialize(std::string_view name, std::string& value)
 	{
-		if (!IsLoading())
-		{
-			WriteField(name, value);
-		}
-		else if (SelectField(name))
+		if (SerializeText(name, value))
 		{
 			value = Strings::UnquoteCopy(m_text);
 		}
@@ -79,12 +103,8 @@ namespace LevelParsing
 
 	void LevelArchive::Serialize(std::string_view name, DirectX::XMFLOAT3& value)
 	{
-		if (!IsLoading())
-		{
-			const auto text = FormatFloat3(value);
-			WriteField(name, text);
-		}
-		else if (SelectField(name))
+		const std::string text = FormatFloat3(value);
+		if (SerializeText(name, text))
 		{
 			value = ParseFloat3(m_text, m_key);
 		}
@@ -92,15 +112,15 @@ namespace LevelParsing
 
 	float ParseFloat(std::string_view text, std::string_view field)
 	{
-		auto number = Strings::TrimAsciiWhitespace(text);
+		std::string_view number = Strings::TrimAsciiWhitespace(text);
 		if (number.starts_with('+') && !number.starts_with("+-"))
 		{
 			number.remove_prefix(1);
 		}
 
 		float value = 0.0f;
-		const auto* end = number.data() + number.size();
-		const auto parsed = std::from_chars(number.data(), end, value);
+		const char* end = number.data() + number.size();
+		const std::from_chars_result parsed = std::from_chars(number.data(), end, value);
 		const bool bParsed = parsed.ec == std::errc{} && parsed.ptr == end;
 		if (!bParsed || !std::isfinite(value))
 		{
@@ -111,7 +131,7 @@ namespace LevelParsing
 
 	DirectX::XMFLOAT3 ParseFloat3(std::string_view text, std::string_view field)
 	{
-		const auto components = Strings::Split(text, ',');
+		const std::vector<std::string_view> components = Strings::Split(text, ',');
 		if (components.size() != 3)
 		{
 			throw Diagnostics::Error(std::format("Invalid {}.", field));
@@ -132,8 +152,8 @@ namespace LevelParsing
 	std::uint32_t ParseIndex(std::string_view text, std::string_view field)
 	{
 		std::uint32_t index = 0;
-		const auto* end = text.data() + text.size();
-		const auto parsed = std::from_chars(text.data(), end, index);
+		const char* end = text.data() + text.size();
+		const std::from_chars_result parsed = std::from_chars(text.data(), end, index);
 		if (parsed.ec != std::errc{} || parsed.ptr != end)
 		{
 			throw Diagnostics::Error(std::format("Invalid {}.", field));

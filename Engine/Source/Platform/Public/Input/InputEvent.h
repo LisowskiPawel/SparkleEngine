@@ -1,4 +1,6 @@
-﻿#pragma once
+// The input events the engine delivers: keys, mouse buttons, pointer motion and wheel steps.
+
+#pragma once
 
 #include <cstdint>
 #include <variant>
@@ -13,6 +15,7 @@ enum class Key : std::uint16_t
 	E = 8,
 	Q = 20,
 	S = 22,
+	T = 23,
 	W = 26,
 	Escape = 41,
 	Space = 44,
@@ -34,12 +37,6 @@ enum class MouseButton : std::uint8_t
 	Count
 };
 
-struct MousePosition final
-{
-	float X = 0.0f;
-	float Y = 0.0f;
-};
-
 struct MouseDelta final
 {
 	float X = 0.0f;
@@ -50,26 +47,22 @@ struct KeyboardEvent final
 {
 	Key KeyCode = Key::Unknown;
 	bool bPressed = false;
-	bool bRepeat = false;
 };
 
 struct MouseButtonEvent final
 {
 	MouseButton Button = MouseButton::Left;
-	MousePosition Position;
 	bool bPressed = false;
 };
 
 struct MouseMoveEvent final
 {
-	MousePosition Position;
 	MouseDelta Delta;
 };
 
 struct MouseWheelEvent final
 {
 	float Delta = 0.0f;
-	MousePosition Position;
 	bool bHorizontal = false;
 };
 

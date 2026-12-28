@@ -7,7 +7,6 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Level/LevelArchive.h"
-#include "Level/LevelSections.h"
 
 #include <algorithm>
 #include <array>
@@ -31,36 +30,19 @@ namespace LevelParsing
 		sceneAsset = std::move(name);
 	}
 
-	static void SerializeSceneCamera(LevelArchive& archive, std::optional<std::uint32_t>& sceneCamera)
-	{
-		std::string camera = sceneCamera ? std::to_string(*sceneCamera) : std::string{};
-		archive.Serialize("SceneCamera", camera);
-		if (!camera.empty())
-		{
-			sceneCamera = ParseIndex(camera, "scene camera record");
-		}
-	}
-
 	static void SerializeLevel(LevelArchive& archive, LevelDesc& level)
 	{
 		archive.Serialize("Name", level.name);
 		SerializeSceneAsset(archive, level.sceneAsset);
-		SerializeSceneCamera(archive, level.sceneCamera);
+		archive.Serialize("ActiveCamera", level.activeCamera);
+		if (archive.IsLoading() || !level.bImportSceneCameras)
+		{
+			archive.Serialize("ImportSceneCameras", level.bImportSceneCameras);
+		}
 		if (archive.IsLoading() || !level.bImportSceneLights)
 		{
 			archive.Serialize("ImportSceneLights", level.bImportSceneLights);
 		}
-	}
-
-	static void SerializeCamera(LevelArchive& archive, LevelDesc& level)
-	{
-		auto& camera = level.camera;
-		archive.Serialize("Position", camera.position);
-		archive.Serialize("YawRadians", camera.yawRadians);
-		archive.Serialize("PitchRadians", camera.pitchRadians);
-		archive.Serialize("FovYDegrees", camera.fovYDegrees);
-		archive.Serialize("NearZ", camera.nearZ);
-		archive.Serialize("FarZ", camera.farZ);
 	}
 
 	static void SerializeSky(LevelArchive& archive, LevelDesc& level)
@@ -70,12 +52,13 @@ namespace LevelParsing
 			return;
 		}
 
-		auto& sky = level.sky ? *level.sky : level.sky.emplace();
+		SceneSkyDesc& sky = level.sky ? *level.sky : level.sky.emplace();
 		archive.Serialize("Enabled", sky.bEnabled);
 		archive.Serialize("Color", sky.color);
-		archive.Serialize("Brightness", sky.brightness);
-		archive.Serialize("Texture", sky.texturePath);
-		if (!sky.texturePath.empty() && !Filesystem::IsCookedTextureReference(sky.texturePath))
+		archive.Serialize("Luminance", sky.image.luminance);
+		archive.Serialize("RotationRadians", sky.rotationRadians);
+		archive.Serialize("Texture", sky.image.texturePath);
+		if (!sky.image.texturePath.empty() && !Filesystem::IsCookedTextureReference(sky.image.texturePath))
 		{
 			throw Diagnostics::Error("Sky texture must be a relative cooked texture reference.");
 		}
@@ -89,7 +72,7 @@ namespace LevelParsing
 
 	static constexpr std::array kSections{
 		LevelSection{"Level", SerializeLevel},
-		LevelSection{"Camera", SerializeCamera},
+		LevelSection{"Cameras", SerializeCameras},
 		LevelSection{"Sky", SerializeSky},
 		LevelSection{"Lighting", SerializeLights},
 		LevelSection{"Objects", SerializeObjects},
@@ -113,7 +96,7 @@ namespace LevelParsing
 
 	void LevelReader::StartSection(std::string_view header)
 	{
-		const auto name = Strings::TrimAsciiWhitespace(header.substr(1, header.size() - 2));
+		const std::string_view name = Strings::TrimAsciiWhitespace(header.substr(1, header.size() - 2));
 		const auto section = std::ranges::find(kSections, name, &LevelSection::Name);
 		if (section == kSections.end() || !m_seenSections.emplace(name).second)
 		{
@@ -150,7 +133,7 @@ namespace LevelParsing
 			throw Diagnostics::Error("Level line exceeds its text limit or contains a NUL byte.");
 		}
 
-		const auto token = Strings::ReadSectionedTextLine(line);
+		const Strings::SectionedTextLine token = Strings::ReadSectionedTextLine(line);
 		using enum Strings::SectionedTextLineKind;
 		switch (token.Kind)
 		{
@@ -169,19 +152,11 @@ namespace LevelParsing
 
 	static void ValidateLevel(LevelDesc& level)
 	{
-		const auto& camera = level.camera;
 		if (level.name.empty())
 		{
 			throw Diagnostics::Error("Level has no name.");
 		}
-		if (camera.fovYDegrees <= 0.0f || camera.fovYDegrees >= 180.0f)
-		{
-			throw Diagnostics::Error("Camera FOV must be between 0 and 180 degrees.");
-		}
-		if (camera.nearZ <= 0.0f || camera.farZ <= camera.nearZ)
-		{
-			throw Diagnostics::Error("Camera clip planes must be positive and ordered.");
-		}
+		ValidateCameras(level);
 		ValidateLights(level);
 		ValidateObjects(level);
 	}
@@ -220,7 +195,7 @@ namespace LevelParsing
 	std::string WriteLevelDescription(LevelDesc level)
 	{
 		std::string output;
-		for (const auto& section : kSections)
+		for (const LevelSection& section : kSections)
 		{
 			std::string fields;
 			LevelArchive archive(fields);
@@ -235,10 +210,10 @@ namespace LevelParsing
 
 	void ValidateSkyTexture(const std::optional<SceneSkyDesc>& sky)
 	{
-		const bool bHasReference = sky && !sky->texturePath.empty();
-		if (bHasReference && !Filesystem::ResolveCookedTexturePath(sky->texturePath))
+		const bool bHasReference = sky && !sky->image.texturePath.empty();
+		if (bHasReference && !Filesystem::ResolveCookedTexturePath(sky->image.texturePath))
 		{
-			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->texturePath);
+			throw Diagnostics::Error("Cooked level sky texture is unavailable: " + sky->image.texturePath);
 		}
 	}
 }

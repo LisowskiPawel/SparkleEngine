@@ -1,4 +1,4 @@
-﻿// The private state of the input system and the operations that route, deliver and cancel input.
+// The private state of the input system and the operations that route, deliver and cancel input.
 
 #pragma once
 
@@ -6,10 +6,6 @@
 #include "Platform/Public/Input/InputState.h"
 #include "Core/Public/Events/ScopedEventHandle.h"
 #include <SDL3/SDL_rect.h>
-#include <array>
-#include <deque>
-#include <optional>
-#include <vector>
 
 enum class InputCancellation : std::uint8_t;
 struct SdlWindowEvent;
@@ -17,21 +13,11 @@ struct SDL_KeyboardEvent;
 struct SDL_MouseButtonEvent;
 struct SDL_MouseMotionEvent;
 
-struct InputSubscription final
+// Who receives input: the editor's interface, which reads the window's events itself, or the game's subscribers.
+enum class InputFocus : std::uint8_t
 {
-	InputCallback Callback;
-	EventHandle Handle;
-	InputLayer Layer;
-	DispatchMode Mode;
-
-	bool Matches(InputLayer layer, DispatchMode mode) const noexcept;
-};
-
-struct DeferredInputEvent final
-{
-	InputEvent Event;
-	InputLayer Layer;
-	std::uint64_t Epoch;
+	Editor,
+	Game
 };
 
 struct InputSystemState final
@@ -41,23 +27,21 @@ struct InputSystemState final
 	void RouteMouseButtonEvent(const SDL_MouseButtonEvent& event);
 	void RouteMouseMotionEvent(const SDL_MouseMotionEvent& event);
 	void RouteMouseWheelEvent(const SdlWindowEvent& message);
-	void TrackEvent(const InputEvent& event, InputState& state) noexcept;
-	void Publish(const InputEvent& event, InputLayer layer);
-	void Dispatch(const InputEvent& event, InputLayer layer, std::optional<DispatchMode> mode);
-	InputLayer ResolvePointLayer(MousePosition position) const noexcept;
-	void Focus(InputLayer layer);
+	static void TrackEvent(const InputEvent& event, InputState& state) noexcept;
+	void Route(const InputEvent& event, InputFocus receiver);
+	InputFocus ResolvePointFocus(SDL_FPoint position) const noexcept;
+	void Focus(InputFocus focus);
 	void Cancel(InputCancellation scope);
-	void Release(const InputState& state, InputLayer layer, InputCancellation scope);
+	void ReleaseGameInput(const InputState& released, InputCancellation scope);
 	bool ReleaseRelativeMode();
 
-	std::vector<std::shared_ptr<InputSubscription>> Subscriptions;
-	std::deque<DeferredInputEvent> Deferred;
-	std::uint32_t NextSubscriptionId = 0;
-	bool bDraining = false;
-	std::array<InputState, static_cast<std::size_t>(InputLayer::Count)> Layers;
-	std::array<std::uint64_t, static_cast<std::size_t>(InputLayer::Count)> LayerEpochs{};
+	Event<void(const InputEvent&)> GameInput;
+	// Everything the window reports held, whoever receives it.
+	InputState Held;
+	// What the game was told is held; empty while the editor has focus.
+	InputState GameHeld;
 	std::uint64_t PointerEpoch = 0;
-	InputLayer FocusedLayer = InputLayer::Gameplay;
+	InputFocus Focused = InputFocus::Game;
 	SDL_FRect Viewport{};
 	bool bEditorRouting = false;
 	bool bInteractionDisabled = false;

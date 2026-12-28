@@ -1,10 +1,9 @@
-﻿// Turns native window events into the engine's input events.
+// Turns native window events into the engine's input events.
 
 #include "Input/InputSystemState.h"
 #include "Platform/Public/Window/SdlWindowInterop.h"
 #include "Platform/Public/Window/Window.h"
 #include <SDL3/SDL_events.h>
-#include <algorithm>
 
 void InputSystemState::TrackEvent(const InputEvent& event, InputState& state) noexcept
 {
@@ -15,42 +14,28 @@ void InputSystemState::TrackEvent(const InputEvent& event, InputState& state) no
 	else if (const auto* button = std::get_if<MouseButtonEvent>(&event))
 	{
 		state.m_buttons[static_cast<std::size_t>(button->Button)] = button->bPressed;
-		state.m_position = button->Position;
-	}
-	else if (const auto* move = std::get_if<MouseMoveEvent>(&event))
-	{
-		state.m_position = move->Position;
-	}
-	else
-	{
-		state.m_position = std::get<MouseWheelEvent>(event).Position;
 	}
 }
 
-void InputSystemState::Publish(const InputEvent& event, InputLayer layer)
+void InputSystemState::Route(const InputEvent& event, InputFocus receiver)
 {
-	const auto target = bCaptured ? FocusedLayer : layer;
-	const auto index = static_cast<std::size_t>(target);
-	TrackEvent(event, Layers.front());
-	TrackEvent(event, Layers[index]);
-
-	const bool bHasDeferred = std::ranges::any_of(Subscriptions, [target](const auto& entry) { return entry->Matches(target, DispatchMode::Deferred); });
-	if (bHasDeferred)
+	TrackEvent(event, Held);
+	const InputFocus target = bCaptured ? Focused : receiver;
+	if (target == InputFocus::Game)
 	{
-		Deferred.push_back({event, target, LayerEpochs[index]});
+		TrackEvent(event, GameHeld);
+		GameInput.Broadcast(event);
 	}
-	Dispatch(event, target, DispatchMode::Immediate);
 }
 
 void InputSystemState::RouteKeyboardEvent(const SDL_KeyboardEvent& event)
 {
 	const auto code = static_cast<unsigned>(event.scancode);
-	const auto keyCode = code < static_cast<unsigned>(Key::Count) ? static_cast<Key>(code) : Key::Unknown;
-	const KeyboardEvent key{keyCode, event.down, event.repeat};
-	const bool bWasPressed = Layers.front().IsKeyDown(keyCode);
-	if (key.bPressed || bWasPressed)
+	const Key keyCode = code < static_cast<unsigned>(Key::Count) ? static_cast<Key>(code) : Key::Unknown;
+	const bool bWasPressed = Held.IsKeyDown(keyCode);
+	if (event.down || bWasPressed)
 	{
-		Publish(key, FocusedLayer);
+		Route(KeyboardEvent{keyCode, event.down}, Focused);
 	}
 }
 
@@ -64,46 +49,47 @@ void InputSystemState::RouteMouseButtonEvent(const SDL_MouseButtonEvent& event)
 	}
 
 	const MouseButton button = buttons[event.button - SDL_BUTTON_LEFT];
-	const MousePosition position{event.x, event.y};
+	const SDL_FPoint position{event.x, event.y};
 	if (event.down)
 	{
-		const auto epoch = PointerEpoch;
-		Focus(bCaptured ? FocusedLayer : ResolvePointLayer(position));
+		const std::uint64_t epoch = PointerEpoch;
+		const InputFocus pressedFocus = bCaptured ? Focused : ResolvePointFocus(position);
+		Focus(pressedFocus);
 		if (epoch != PointerEpoch)
 		{
 			return;
 		}
 	}
-	else if (!Layers.front().IsMouseButtonDown(button))
+	else if (!Held.m_buttons[static_cast<std::size_t>(button)])
 	{
 		return;
 	}
 
-	Publish(MouseButtonEvent{button, position, event.down}, FocusedLayer);
+	Route(MouseButtonEvent{button, event.down}, Focused);
 }
 
 void InputSystemState::RouteMouseMotionEvent(const SDL_MouseMotionEvent& event)
 {
-	const MousePosition position{event.x, event.y};
-	const auto layer = FocusedLayer == InputLayer::UI ? InputLayer::UI : ResolvePointLayer(position);
-	Publish(MouseMoveEvent{position, {event.xrel, event.yrel}}, layer);
+	const InputFocus receiver = Focused == InputFocus::Editor ? InputFocus::Editor : ResolvePointFocus({event.x, event.y});
+	Route(MouseMoveEvent{{event.xrel, event.yrel}}, receiver);
 }
 
 void InputSystemState::RouteMouseWheelEvent(const SdlWindowEvent& message)
 {
-	const auto& event = message.Value.wheel;
-	const MousePosition position{event.mouse_x, event.mouse_y};
+	const SDL_MouseWheelEvent& event = message.Value.wheel;
+	const SDL_FPoint position{event.mouse_x, event.mouse_y};
 	const float direction = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
 	if (event.y != 0.0f)
 	{
-		const auto layer = ResolvePointLayer(position);
-		Publish(MouseWheelEvent{event.y * direction, position, false}, layer);
+		const InputFocus receiver = ResolvePointFocus(position);
+		Route(MouseWheelEvent{event.y * direction, false}, receiver);
 	}
+
 	const bool bRouteHorizontal = event.x != 0.0f && !message.IsCanceled();
 	if (bRouteHorizontal)
 	{
-		const auto layer = ResolvePointLayer(position);
-		Publish(MouseWheelEvent{event.x * direction, position, true}, layer);
+		const InputFocus receiver = ResolvePointFocus(position);
+		Route(MouseWheelEvent{event.x * direction, true}, receiver);
 	}
 }
 

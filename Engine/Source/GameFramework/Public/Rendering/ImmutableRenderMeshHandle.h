@@ -3,20 +3,26 @@
 #pragma once
 
 #include "Assets/Public/AssetId.h"
-#include "GameFramework/Public/GameFrameworkAPI.h"
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 
 struct Mesh;
 
-class SPARKLE_GAMEFRAMEWORK_API ImmutableRenderMeshHandle final
+class ImmutableRenderMeshHandle final
 {
 public:
 	ImmutableRenderMeshHandle() noexcept = default;
 
-	ImmutableRenderMeshHandle(Assets::AssetId assetId, std::uint32_t generation, std::shared_ptr<const Mesh> resource) noexcept;
-	bool IsValid() const noexcept;
+	ImmutableRenderMeshHandle(Assets::AssetId assetId, std::uint32_t generation, std::shared_ptr<const Mesh> resource) noexcept :
+		m_assetId(assetId),
+		m_generation(generation),
+		m_resource(std::move(resource))
+	{
+	}
+
+	bool IsValid() const noexcept { return m_assetId != Assets::InvalidAssetId && m_generation != 0 && m_resource != nullptr; }
 
 	Assets::AssetId GetAssetId() const noexcept { return m_assetId; }
 
@@ -26,7 +32,6 @@ public:
 
 private:
 	Assets::AssetId m_assetId = Assets::InvalidAssetId;
-
 	std::uint32_t m_generation = 0;
 	std::shared_ptr<const Mesh> m_resource;
 };
