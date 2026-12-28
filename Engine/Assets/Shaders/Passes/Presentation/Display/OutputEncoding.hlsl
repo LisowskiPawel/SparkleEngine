@@ -1,3 +1,5 @@
+// Encodes display-linear colour with the sRGB transfer function for presentation.
+
 #include "/Engine/Common/Color.hlsli"
 
 Texture2D DisplayLinearColor;

@@ -1,0 +1,103 @@
+// Decides which of the frame's mesh instances a view draws, and whether each draws as opaque, alpha tested or blended.
+
+#include "View/MeshInstanceVisibility.h"
+
+#include "Platform/Public/Threading/ParallelFor.h"
+#include "Platform/Public/Threading/TaskLanes.h"
+#include "Scene/Frame/RenderSceneFrame.h"
+
+#include <DirectXCollision.h>
+
+#include <array>
+#include <span>
+
+using FrustumPlanes = std::array<DirectX::XMFLOAT4, 6>;
+
+// Gribb and Hartmann, "Fast Extraction of Viewing Frustum Planes from the World-View-Projection Matrix" (2001), for
+// row vectors and a clip-space depth range of zero to one. The planes face inward.
+static FrustumPlanes ExtractFrustumPlanes(const DirectX::XMFLOAT4X4& m) noexcept
+{
+	FrustumPlanes planes{
+		DirectX::XMFLOAT4(m._14 + m._11, m._24 + m._21, m._34 + m._31, m._44 + m._41),
+		DirectX::XMFLOAT4(m._14 - m._11, m._24 - m._21, m._34 - m._31, m._44 - m._41),
+		DirectX::XMFLOAT4(m._14 + m._12, m._24 + m._22, m._34 + m._32, m._44 + m._42),
+		DirectX::XMFLOAT4(m._14 - m._12, m._24 - m._22, m._34 - m._32, m._44 - m._42),
+		DirectX::XMFLOAT4(m._13, m._23, m._33, m._43),
+		DirectX::XMFLOAT4(m._14 - m._13, m._24 - m._23, m._34 - m._33, m._44 - m._43)};
+	for (DirectX::XMFLOAT4& plane : planes)
+	{
+		const DirectX::XMVECTOR planeVector = DirectX::XMLoadFloat4(&plane);
+		const float normalLength = DirectX::XMVectorGetX(DirectX::XMVector3Length(planeVector));
+		if (normalLength > 0.0001f)
+		{
+			const DirectX::XMVECTOR normalizedPlane = DirectX::XMVectorScale(planeVector, 1.0f / normalLength);
+			DirectX::XMStoreFloat4(&plane, normalizedPlane);
+		}
+	}
+	return planes;
+}
+
+// A box is outside a plane when its centre lies farther behind the plane than the box reaches towards it
+// (Akenine-Moller, Haines and Hoffman, "Real-Time Rendering", plane/box intersection).
+static bool IntersectsFrustum(const FrustumPlanes& frustum, const MeshInstance& instance) noexcept
+{
+	const DirectX::XMVECTOR localMin = DirectX::XMLoadFloat3(&instance.LocalBoundsMin);
+	const DirectX::XMVECTOR localMax = DirectX::XMLoadFloat3(&instance.LocalBoundsMax);
+	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
+	DirectX::BoundingBox localBounds;
+	DirectX::BoundingBox::CreateFromPoints(localBounds, localMin, localMax);
+	DirectX::BoundingBox worldBounds;
+	localBounds.Transform(worldBounds, world);
+
+	const DirectX::XMVECTOR center = DirectX::XMLoadFloat3(&worldBounds.Center);
+	const DirectX::XMVECTOR extents = DirectX::XMLoadFloat3(&worldBounds.Extents);
+	for (const DirectX::XMFLOAT4& plane : frustum)
+	{
+		const DirectX::XMVECTOR planeVector = DirectX::XMLoadFloat4(&plane);
+		const DirectX::XMVECTOR planeNormalMagnitude = DirectX::XMVectorAbs(planeVector);
+		const float centerDistance = DirectX::XMVectorGetX(DirectX::XMPlaneDotCoord(planeVector, center));
+		const float reach = DirectX::XMVectorGetX(DirectX::XMVector3Dot(planeNormalMagnitude, extents));
+		if (centerDistance + reach < 0.0f)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static MeshInstanceViewRelevance ResolveDrawnRelevance(const RenderMaterial& material) noexcept
+{
+	if (material.transparency == MaterialTransparency::Blended)
+	{
+		return MeshInstanceViewRelevance::Blended;
+	}
+	return material.alphaMode == AlphaMode::Mask ? MeshInstanceViewRelevance::AlphaTested : MeshInstanceViewRelevance::Opaque;
+}
+
+void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderSceneFrame& scene, std::vector<MeshInstanceViewRelevance>& relevance)
+{
+	const FrustumPlanes frustum = ExtractFrustumPlanes(worldToClip);
+	const std::span<const MeshInstance> instances = scene.MeshInstances;
+	const std::span<const RenderMaterial> materials = scene.MaterialTable->GetMaterials();
+	const std::uint32_t instanceCount = static_cast<std::uint32_t>(instances.size());
+	constexpr std::uint32_t minimumInstancesPerTask = 128u;
+	relevance.resize(instances.size());
+	ParallelFor(
+		tasks.GetFrameCritical(),
+		instanceCount,
+		minimumInstancesPerTask,
+		[&](std::uint32_t begin, std::uint32_t end)
+		{
+			for (std::uint32_t index = begin; index < end; ++index)
+			{
+				// An animation moves a skinned mesh out of its bounds, which describe the bind pose.
+				const bool bHasFixedShape = instances[index].MeshKind == SceneMeshKind::Static;
+				if (bHasFixedShape && !IntersectsFrustum(frustum, instances[index]))
+				{
+					relevance[index] = MeshInstanceViewRelevance::Rejected;
+					continue;
+				}
+				relevance[index] = ResolveDrawnRelevance(materials[instances[index].MaterialSlot]);
+			}
+		});
+}

@@ -5,7 +5,6 @@
 #include <DirectXMath.h>
 
 #include <cstdint>
-#include <type_traits>
 
 namespace MaterialTextureSlots
 {
@@ -17,7 +16,8 @@ namespace MaterialTextureSlots
 	constexpr std::uint32_t Emissive = 5;
 	constexpr std::uint32_t SubsurfaceColor = 6;
 	constexpr std::uint32_t SubsurfaceStrength = 7;
-	constexpr std::uint32_t Count = 8;
+	constexpr std::uint32_t Transmission = 8;
+	constexpr std::uint32_t Count = 9;
 }
 
 struct MaterialTextureMappingData final
@@ -28,6 +28,4 @@ struct MaterialTextureMappingData final
 	std::uint32_t AddressModes = 0u;
 };
 
-static_assert(std::is_standard_layout_v<MaterialTextureMappingData>);
-static_assert(std::is_trivially_copyable_v<MaterialTextureMappingData>);
 static_assert(sizeof(MaterialTextureMappingData) == 32);

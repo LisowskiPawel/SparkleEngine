@@ -13,7 +13,7 @@
       "description": "Inspect atrium lighting and the colorful curtains.",
       "sceneSourcePath": "Assets/Meshes/ModernSponza/ModernSponza.gltf",
       "assetPackId": "ModernSponza",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "BistroExterior",
@@ -22,7 +22,7 @@
       "sceneSourcePath": "Assets/Meshes/Bistro/Bistro_v5_2/BistroExterior.fbx",
       "thumbnailPath": "Launcher/Thumbnails/BistroExterior.jpg",
       "assetPackId": "Bistro",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "BistroInteriorWine",
@@ -31,7 +31,7 @@
       "sceneSourcePath": "Assets/Meshes/Bistro/Bistro_v5_2/BistroInterior_Wine.fbx",
       "thumbnailPath": "Launcher/Thumbnails/BistroInteriorWine.jpg",
       "assetPackId": "Bistro",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "Sponza",
@@ -57,7 +57,7 @@
       "sceneSourcePath": "Assets/Meshes/DamagedHelmet/DamagedHelmet.gltf",
       "thumbnailPath": "Launcher/Thumbnails/DamagedHelmet.jpg",
       "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DamagedHelmet",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "LPSHead",
@@ -66,7 +66,7 @@
       "sceneSourcePath": "Assets/Meshes/LPSHead/LPSHead.glb",
       "thumbnailPath": "Launcher/Thumbnails/LPSHead.jpg",
       "assetPackId": "LPSHead",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "CornellBox",
@@ -75,7 +75,7 @@
       "sceneSourcePath": "Assets/Meshes/CornellBox/CornellBox2026.glb",
       "thumbnailPath": "Launcher/Thumbnails/CornellBox.jpg",
       "sourcePageUrl": "https://boksajak.github.io/blog/CornellBox2026",
-      "bSelected": false
+      "bSelected": true
     },
     {
       "id": "CesiumMan",
@@ -89,13 +89,137 @@
       },
       "thumbnailPath": "Launcher/Thumbnails/CesiumMan.jpg",
       "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
+      "bSelected": true
+    },
+    {
+      "id": "Kitchen",
+      "displayName": "Kitchen",
+      "description": "Inspect glass, steel and lacquer under lamps and daylight.",
+      "sceneSourcePath": "Assets/Meshes/Kitchen/Publisher/kitchen.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/Kitchen.jpg",
+      "assetPackId": "Kitchen",
+      "bSelected": false
+    },
+    {
+      "id": "LivingRoom",
+      "displayName": "Living Room",
+      "description": "Inspect a room lit through its windows alone.",
+      "sceneSourcePath": "Assets/Meshes/LivingRoom/Publisher/living_room.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/LivingRoom.jpg",
+      "assetPackId": "LivingRoom",
+      "bSelected": false
+    },
+    {
+      "id": "ZeroDayMeasureOne",
+      "displayName": "Zero-Day: Measure One",
+      "description": "Inspect a machine tunnel lit only by glowing panels.",
+      "sceneSourcePath": "Assets/Meshes/ZeroDay/MEASURE_ONE/MEASURE_ONE.fbx",
+      "assetPackId": "ZeroDay",
+      "bSelected": false
+    },
+    {
+      "id": "ZeroDayMeasureSeven",
+      "displayName": "Zero-Day: Measure Seven",
+      "description": "Inspect metal and reflections under ten thousand emissive triangles.",
+      "sceneSourcePath": "Assets/Meshes/ZeroDay/MEASURE_SEVEN/MEASURE_SEVEN.fbx",
+      "thumbnailPath": "Launcher/Thumbnails/ZeroDayMeasureSeven.jpg",
+      "assetPackId": "ZeroDay",
+      "bSelected": false
+    },
+    {
+      "id": "ZeroDayColoredLights",
+      "displayName": "Zero-Day: Colored Lights",
+      "description": "Compare Measure Seven under panels of many colors.",
+      "sceneSourcePath": "Assets/Meshes/ZeroDay/MEASURE_SEVEN/MEASURE_SEVEN_COLORED_LIGHTS.fbx",
+      "assetPackId": "ZeroDay",
+      "bSelected": false
+    },
+    {
+      "id": "AbandonedWarehouse",
+      "displayName": "Abandoned Warehouse",
+      "description": "Inspect rust, rubble and ivy in light from broken windows.",
+      "sceneSourcePath": "Assets/Meshes/AbandonedWarehouse/Publisher/AbandonedWarehouse.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/AbandonedWarehouse.jpg",
+      "assetPackId": "AbandonedWarehouse",
+      "bSelected": false
+    },
+    {
+      "id": "SunTemple",
+      "displayName": "Sun Temple",
+      "description": "Inspect marble, gilded bronze and firelight in a domed hall.",
+      "sceneSourcePath": "Assets/Meshes/SunTemple/SunTemple_v4/SunTemple/SunTemple.fbx",
+      "thumbnailPath": "Launcher/Thumbnails/SunTemple.jpg",
+      "assetPackId": "SunTemple",
+      "bSelected": false
+    },
+    {
+      "id": "BrutalistHall",
+      "displayName": "Brutalist Hall",
+      "description": "Inspect daylight and long shadows on raw concrete and brass.",
+      "sceneSourcePath": "Assets/Meshes/BrutalistHall/Publisher/BrutalistHall.gltf",
+      "thumbnailPath": "Launcher/Thumbnails/BrutalistHall.jpg",
+      "assetPackId": "BrutalistHall",
+      "bSelected": false
+    },
+    {
+      "id": "FerrisWheel",
+      "displayName": "Ferris Wheel",
+      "description": "Inspect four thousand lamps, half of them moving, over a wet fairground.",
+      "sceneSourcePath": "Assets/Meshes/FerrisWheel/FerrisWheel.gltf",
+      "requiredAnimation": {
+        "sourceIndex": 0,
+        "name": "Night Ride",
+        "channelCount": 42
+      },
+      "thumbnailPath": "Launcher/Thumbnails/FerrisWheel.jpg",
+      "bSelected": false
+    },
+    {
+      "id": "Campfire",
+      "displayName": "Campfire",
+      "description": "Inspect the light of a campfire in a clearing under the Milky Way.",
+      "sceneSourcePath": "Assets/Meshes/Campfire/Publisher/Campfire/Campfire_scene_groundscaled.gltf",
+      "assetPackId": "Campfire",
+      "bSelected": false
+    },
+    {
+      "id": "StainedGlassLamp",
+      "displayName": "Stained Glass Lamp",
+      "description": "Inspect light that takes the color of the glass it passes.",
+      "thumbnailPath": "Launcher/Thumbnails/StainedGlassLamp.jpg",
+      "sceneSourcePath": "Assets/Meshes/StainedGlassLamp/Publisher/glTF/StainedGlassLamp.gltf",
+      "assetPackId": "StainedGlassLamp",
+      "bSelected": false
+    },
+    {
+      "id": "GlassVaseFlowers",
+      "displayName": "Glass Vase Flowers",
+      "description": "Compare blended glass with glass that refracts.",
+      "sceneSourcePath": "Assets/Meshes/GlassVaseFlowers/Publisher/glTF/GlassVaseFlowers.gltf",
+      "assetPackId": "GlassVaseFlowers",
+      "bSelected": false
+    },
+    {
+      "id": "CommercialRefrigerator",
+      "displayName": "Commercial Refrigerator",
+      "description": "Inspect bottles behind a lit glass door.",
+      "sceneSourcePath": "Assets/Meshes/CommercialRefrigerator/Publisher/glTF/CommercialRefrigerator.gltf",
+      "assetPackId": "CommercialRefrigerator",
+      "bSelected": false
+    },
+    {
+      "id": "DiffuseTransmissionPlant",
+      "displayName": "Diffuse Transmission Plant",
+      "description": "Inspect the light of two fireflies that passes through thin leaves.",
+      "thumbnailPath": "Launcher/Thumbnails/DiffuseTransmissionPlant.jpg",
+      "sceneSourcePath": "Assets/Meshes/DiffuseTransmissionPlant/Publisher/glTF/DiffuseTransmissionPlant.gltf",
+      "assetPackId": "DiffuseTransmissionPlant",
       "bSelected": false
     }
   ],
   "assetPacks": [
     {
       "id": "Bistro",
-      "displayName": "Bistro",
       "rootPath": "Assets/Meshes/Bistro/Bistro_v5_2",
       "extractionPath": "Assets/Meshes/Bistro",
       "requiredRelativePath": "BistroExterior.fbx",
@@ -108,7 +232,6 @@
     },
     {
       "id": "LPSHead",
-      "displayName": "LPS Head",
       "rootPath": "Assets/Meshes/LPSHead/Publisher",
       "extractionPath": "Assets/Meshes/LPSHead/Publisher",
       "requiredRelativePath": "head.OBJ",
@@ -121,7 +244,6 @@
     },
     {
       "id": "ModernSponza",
-      "displayName": "Modern Sponza",
       "rootPath": "Assets/Meshes/ModernSponza/Base/main_sponza",
       "extractionPath": "Assets/Meshes/ModernSponza/Base",
       "requiredRelativePath": "NewSponza_Main_glTF_003.gltf",
@@ -130,11 +252,25 @@
       "archiveName": "main_sponza.zip",
       "archiveBytes": 3987608266,
       "archiveSha256": "b8bb853884ab1566b3beb35666bd09882a4e0dc16661e4684e103792cf0229b9",
+      "license": "Local acquisition only pending review of embedded credits_license.txt and publisher terms",
+      "addOnPackId": "ModernSponzaCurtains",
+      "prepareModule": "Projects.Showcase.AssetConversion.PrepareModernSponza",
+      "preparedPath": "Assets/Meshes/ModernSponza/ModernSponza.gltf"
+    },
+    {
+      "id": "ModernSponzaCurtains",
+      "rootPath": "Assets/Meshes/ModernSponza/AddOns/Curtains/pkg_a_curtains",
+      "extractionPath": "Assets/Meshes/ModernSponza/AddOns/Curtains",
+      "requiredRelativePath": "NewSponza_Curtains_glTF.gltf",
+      "sourceUrl": "https://cdrdv2.intel.com/v1/dl/getContent/726650",
+      "sourcePageUrl": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
+      "archiveName": "pkg_a_curtains.zip",
+      "archiveBytes": 786898766,
+      "archiveSha256": "3ba96e967c8f5ad0a133309cedb342e3563f9cccb42d04e188f55c0f2125bb65",
       "license": "Local acquisition only pending review of embedded credits_license.txt and publisher terms"
     },
     {
       "id": "Sponza",
-      "displayName": "Classic Sponza (publisher acquisition)",
       "rootPath": "Assets/Meshes/Sponza/Publisher",
       "extractionPath": "Assets/Meshes/Sponza/Publisher",
       "requiredRelativePath": ".sparkle-acquisition.txt",
@@ -142,6 +278,120 @@
       "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/edc7c9e67c639d230715049ee31f9a96a6babbbe/Models/Sponza",
       "sourceFilesManifestPath": "Assets/Meshes/Sponza/SourceFiles.txt",
       "license": "Model/image/binary files: CRYENGINE agreement; metadata: CC BY 4.0; acquisition only, bundled redistribution unqualified"
+    },
+    {
+      "id": "Kitchen",
+      "rootPath": "Assets/Meshes/Kitchen/Publisher",
+      "extractionPath": "Assets/Meshes/Kitchen/Publisher",
+      "requiredRelativePath": "kitchen.gltf",
+      "sourceUrl": "https://media.githubusercontent.com/media/NVIDIA-RTX/RTXPT-Assets/a56be4ed65029d2733fd02f00f4027ffd541eda8/Models/Kitchen/",
+      "sourcePageUrl": "https://github.com/NVIDIA-RTX/RTXPT-Assets/tree/a56be4ed65029d2733fd02f00f4027ffd541eda8/Models/Kitchen",
+      "sourceFilesManifestPath": "Assets/Meshes/Kitchen/SourceFiles.txt",
+      "license": "CC BY; credit Jay-Artist, modified by Kate Anderson"
+    },
+    {
+      "id": "LivingRoom",
+      "rootPath": "Assets/Meshes/LivingRoom/Publisher",
+      "extractionPath": "Assets/Meshes/LivingRoom/Publisher",
+      "requiredRelativePath": "living_room.gltf",
+      "sourceUrl": "https://media.githubusercontent.com/media/NVIDIA-RTX/RTXPT-Assets/a56be4ed65029d2733fd02f00f4027ffd541eda8/Models/living_room/",
+      "sourcePageUrl": "https://github.com/NVIDIA-RTX/RTXPT-Assets/tree/a56be4ed65029d2733fd02f00f4027ffd541eda8/Models/living_room",
+      "sourceFilesManifestPath": "Assets/Meshes/LivingRoom/SourceFiles.txt",
+      "license": "CC BY 3.0; credit Jay-Artist and the McGuire Computer Graphics Archive"
+    },
+    {
+      "id": "ZeroDay",
+      "rootPath": "Assets/Meshes/ZeroDay",
+      "extractionPath": "Assets/Meshes/ZeroDay",
+      "requiredRelativePath": "MEASURE_ONE/MEASURE_ONE.fbx",
+      "sourceUrl": "https://developer.nvidia.com/beeple",
+      "sourcePageUrl": "https://developer.nvidia.com/orca/beeple-zero-day",
+      "archiveName": "ZeroDay_v1.zip",
+      "archiveBytes": 1137877895,
+      "archiveSha256": "a9d040fe9720ee88937778659205fd76bad4499431a37156aaeeba382f08d592",
+      "license": "CC BY 4.0; credit Mike Winkelmann, Zero-Day, ORCA"
+    },
+    {
+      "id": "AbandonedWarehouse",
+      "rootPath": "Assets/Meshes/AbandonedWarehouse/Publisher",
+      "extractionPath": "Assets/Meshes/AbandonedWarehouse/Publisher",
+      "requiredRelativePath": "AbandonedWarehouse.gltf",
+      "sourceUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/raw/de9ae2e9787a64e455d60996c35c043e1b8a537d/AbandonedWarehouse/",
+      "sourcePageUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/tree/de9ae2e9787a64e455d60996c35c043e1b8a537d/AbandonedWarehouse",
+      "sourceFilesManifestPath": "Assets/Meshes/AbandonedWarehouse/SourceFiles.txt",
+      "license": "CC BY 4.0; credit denis_cliofas and TooManyDemons"
+    },
+    {
+      "id": "SunTemple",
+      "rootPath": "Assets/Meshes/SunTemple/SunTemple_v4",
+      "extractionPath": "Assets/Meshes/SunTemple",
+      "requiredRelativePath": "SunTemple/SunTemple.fbx",
+      "sourceUrl": "https://developer.nvidia.com/sun-temple",
+      "sourcePageUrl": "https://developer.nvidia.com/ue4-sun-temple",
+      "archiveName": "SunTemple_v4.zip",
+      "archiveBytes": 352668025,
+      "archiveSha256": "672b2ee05f5c7f3b51b56602d7ffe1cb2ce17a7df4038109dda942872aec16ac",
+      "license": "CC BY-NC-SA 4.0; credit Epic Games, Unreal Engine Sun Temple, ORCA"
+    },
+    {
+      "id": "BrutalistHall",
+      "rootPath": "Assets/Meshes/BrutalistHall/Publisher",
+      "extractionPath": "Assets/Meshes/BrutalistHall/Publisher",
+      "requiredRelativePath": "BrutalistHall.gltf",
+      "sourceUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/raw/de9ae2e9787a64e455d60996c35c043e1b8a537d/Brutalism/",
+      "sourcePageUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/tree/de9ae2e9787a64e455d60996c35c043e1b8a537d/Brutalism",
+      "sourceFilesManifestPath": "Assets/Meshes/BrutalistHall/SourceFiles.txt",
+      "license": "MIT, credit Advanced Micro Devices; two props CC0"
+    },
+    {
+      "id": "Campfire",
+      "rootPath": "Assets/Meshes/Campfire/Publisher",
+      "extractionPath": "Assets/Meshes/Campfire/Publisher",
+      "requiredRelativePath": "Campfire/Campfire_scene_groundscaled.gltf",
+      "sourceUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/raw/de9ae2e9787a64e455d60996c35c043e1b8a537d/",
+      "sourcePageUrl": "https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media/tree/de9ae2e9787a64e455d60996c35c043e1b8a537d/Campfire",
+      "sourceFilesManifestPath": "Assets/Meshes/Campfire/SourceFiles.txt",
+      "license": "MIT, credit Advanced Micro Devices; wood texture CC0"
+    },
+    {
+      "id": "StainedGlassLamp",
+      "rootPath": "Assets/Meshes/StainedGlassLamp/Publisher",
+      "extractionPath": "Assets/Meshes/StainedGlassLamp/Publisher",
+      "requiredRelativePath": "glTF/StainedGlassLamp.gltf",
+      "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/StainedGlassLamp/",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/StainedGlassLamp",
+      "sourceFilesManifestPath": "Assets/Meshes/StainedGlassLamp/SourceFiles.txt",
+      "license": "CC BY 4.0; credit Eric Chadwick, Wayfair"
+    },
+    {
+      "id": "GlassVaseFlowers",
+      "rootPath": "Assets/Meshes/GlassVaseFlowers/Publisher",
+      "extractionPath": "Assets/Meshes/GlassVaseFlowers/Publisher",
+      "requiredRelativePath": "glTF/GlassVaseFlowers.gltf",
+      "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/GlassVaseFlowers/",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/GlassVaseFlowers",
+      "sourceFilesManifestPath": "Assets/Meshes/GlassVaseFlowers/SourceFiles.txt",
+      "license": "CC0 1.0"
+    },
+    {
+      "id": "CommercialRefrigerator",
+      "rootPath": "Assets/Meshes/CommercialRefrigerator/Publisher",
+      "extractionPath": "Assets/Meshes/CommercialRefrigerator/Publisher",
+      "requiredRelativePath": "glTF/CommercialRefrigerator.gltf",
+      "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator/",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator",
+      "sourceFilesManifestPath": "Assets/Meshes/CommercialRefrigerator/SourceFiles.txt",
+      "license": "CC BY 4.0; credit Eric Chadwick, Darmstadt Graphics Group, and Sean Thomas"
+    },
+    {
+      "id": "DiffuseTransmissionPlant",
+      "rootPath": "Assets/Meshes/DiffuseTransmissionPlant/Publisher",
+      "extractionPath": "Assets/Meshes/DiffuseTransmissionPlant/Publisher",
+      "requiredRelativePath": "glTF/DiffuseTransmissionPlant.gltf",
+      "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/DiffuseTransmissionPlant/",
+      "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/DiffuseTransmissionPlant",
+      "sourceFilesManifestPath": "Assets/Meshes/DiffuseTransmissionPlant/SourceFiles.txt",
+      "license": "CC BY 4.0 and CC0; credit Eric Chadwick, Darmstadt Graphics Group, and Rico Cilliers"
     }
   ]
 }

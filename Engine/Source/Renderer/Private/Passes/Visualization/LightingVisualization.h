@@ -1,10 +1,12 @@
+// Shows one lighting term as the scene color, for the direct and indirect lighting view modes.
+
 #pragma once
 
-struct RenderFrame;
-
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
-struct RenderFrameGraphResources;
+struct DirectLightingTextures;
+struct IndirectLightingTextures;
+struct RenderFrame;
 
-void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor);

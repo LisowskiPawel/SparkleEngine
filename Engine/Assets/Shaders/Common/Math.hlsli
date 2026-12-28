@@ -1,21 +1,23 @@
+// Vector operations any shader may need: safe normalisation and orthonormal frames.
+
 #pragma once
-
-#include "/Engine/Common/Constants.hlsli"
-
-float Pow5(float x)
-{
-	const float x2 = x * x;
-	return x2 * x2 * x;
-}
 
 float3 SafeNormalize(float3 v)
 {
 	const float len = length(v);
-	return len > EPSILON ? v / len : float3(0.0f, 0.0f, 1.0f);
+	return len > 1.0e-6f ? v / len : float3(0.0f, 0.0f, 1.0f);
 }
 
-float3 SafeNormalize(float3 v, float3 fallback)
+// Rows are tangent, bitangent and normal, so mul(local, basis) rotates a local vector into the frame
+// (Duff et al. 2017, "Building an Orthonormal Basis, Revisited", JCGT 6(1)).
+float3x3 BuildOrthonormalBasis(float3 normal)
 {
-	const float lengthSquared = dot(v, v);
-	return lengthSquared > 1.0e-8f ? v * rsqrt(lengthSquared) : fallback;
+	const float3 axis = SafeNormalize(normal);
+	const float signValue = axis.z >= 0.0f ? 1.0f : -1.0f;
+	const float basisA = -1.0f / (signValue + axis.z);
+	const float basisB = axis.x * axis.y * basisA;
+
+	const float3 tangent = float3(1.0f + signValue * axis.x * axis.x * basisA, signValue * basisB, -signValue * axis.x);
+	const float3 bitangent = float3(basisB, signValue + axis.y * axis.y * basisA, -axis.y);
+	return float3x3(tangent, bitangent, axis);
 }

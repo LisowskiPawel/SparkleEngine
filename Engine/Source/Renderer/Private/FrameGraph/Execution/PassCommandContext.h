@@ -1,13 +1,14 @@
+// What a pass receives while it records: its command list, its diagnostics and the frame's resources.
+
 #pragma once
 
-#include "FrameGraph/Execution/FrameGraphPassResources.h"
-
-class RenderCommandContext;
+class FrameGraphPassResources;
 class PassExecutionDiagnostics;
+class RhiCommandList;
 
 struct PassCommandContext final
 {
-	RenderCommandContext& Commands;
+	RhiCommandList& CommandList;
 	PassExecutionDiagnostics& Diagnostics;
-	FrameGraphPassResources Resources;
+	const FrameGraphPassResources& Resources;
 };

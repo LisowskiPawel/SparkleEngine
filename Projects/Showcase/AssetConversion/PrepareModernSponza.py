@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from .Publication import publish_conversion
+from .AtomicWrite import write_file_atomically
 
 
 def read_export(root: Path, relative: str, expected_hash: str) -> dict:
@@ -61,7 +61,7 @@ def main() -> None:
     base["scenes"][0]["nodes"].extend(index + offset["nodes"] for index in curtains["scenes"][0]["nodes"])
     for name in collections:
         base[name].extend(curtains[name])
-    publish_conversion(root / "ModernSponza.gltf", json.dumps(base, separators=(",", ":")).encode())
+    write_file_atomically(root / "ModernSponza.gltf", json.dumps(base, separators=(",", ":")).encode())
 
 
 if __name__ == "__main__":

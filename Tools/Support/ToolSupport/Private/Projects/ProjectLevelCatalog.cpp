@@ -1,10 +1,19 @@
+// The levels and source asset packs a project offers to its tools.
+
 #include "ToolSupport/Public/ProjectLevelCatalog.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Paths/PathUtils.h"
 
 #include <algorithm>
 #include <format>
 #include <system_error>
+
+static bool IsMissing(const std::filesystem::path& file)
+{
+	std::error_code error;
+	return !std::filesystem::is_regular_file(file, error);
+}
 
 const ProjectLevelCatalogEntry& ProjectLevelCatalog::GetLevel(std::string_view id) const
 {
@@ -16,33 +25,52 @@ const ProjectLevelCatalogEntry& ProjectLevelCatalog::GetLevel(std::string_view i
 	return *level;
 }
 
-std::optional<std::filesystem::path> ProjectAssetPack::FindMissingInput() const
+std::optional<std::filesystem::path> ProjectLevelCatalog::FindMissingSource(const ProjectLevelCatalogEntry& level) const
 {
-	const auto required = rootPath / requiredRelativePath;
-	std::error_code error;
-	if (!std::filesystem::is_regular_file(required, error))
+	if (IsMissing(level.sourcePath))
 	{
-		return required;
+		return level.sourcePath;
+	}
+	if (!level.sceneSourcePath.empty() && IsMissing(level.sceneSourcePath))
+	{
+		return level.sceneSourcePath;
+	}
+	const auto pack = assetPacks.find(level.assetPackId);
+	if (pack != assetPacks.end() && IsMissing(pack->second.GetRequiredPath()))
+	{
+		return pack->second.GetRequiredPath();
 	}
 	return std::nullopt;
 }
 
-std::optional<std::filesystem::path> ProjectLevelCatalog::FindMissingLevelSourceInput(const ProjectLevelCatalogEntry& level) const
+std::vector<const ProjectAssetPack*> ProjectLevelCatalog::FindPacksToAcquire(const ProjectLevelCatalogEntry& level) const
 {
-	std::error_code error;
-	if (!std::filesystem::is_regular_file(level.sourcePath, error))
+	const std::optional<std::filesystem::path> missing = FindMissingSource(level);
+	const auto pack = assetPacks.find(level.assetPackId);
+	if (!missing || pack == assetPacks.end())
 	{
-		return level.sourcePath;
+		return {};
 	}
-	if (!level.sceneSourcePath.empty() && !std::filesystem::is_regular_file(level.sceneSourcePath, error))
+	const bool bSuppliedByPack = Paths::IsUnderRoot(*missing, pack->second.extractionPath);
+	if (!bSuppliedByPack && !FindPackToPrepare(level))
 	{
-		return level.sceneSourcePath;
+		return {};
 	}
-	return FindMissingAssetPackInput(level.assetPackId);
+
+	std::vector<const ProjectAssetPack*> packs;
+	for (const auto& candidate : {pack, assetPacks.find(pack->second.addOnPackId)})
+	{
+		if (candidate != assetPacks.end() && IsMissing(candidate->second.GetRequiredPath()))
+		{
+			packs.push_back(&candidate->second);
+		}
+	}
+	return packs;
 }
 
-std::optional<std::filesystem::path> ProjectLevelCatalog::FindMissingAssetPackInput(std::string_view assetPackId) const
+const ProjectAssetPack* ProjectLevelCatalog::FindPackToPrepare(const ProjectLevelCatalogEntry& level) const
 {
-	const auto pack = assetPacks.find(assetPackId);
-	return pack == assetPacks.end() ? std::nullopt : pack->second.FindMissingInput();
+	const auto pack = assetPacks.find(level.assetPackId);
+	const bool bPrepared = pack != assetPacks.end() && !pack->second.prepareModule.empty() && pack->second.preparedPath == level.sceneSourcePath;
+	return bPrepared && IsMissing(level.sceneSourcePath) ? &pack->second : nullptr;
 }

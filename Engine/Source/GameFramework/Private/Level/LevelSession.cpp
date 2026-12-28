@@ -1,24 +1,27 @@
 // Owns which level is active and runs level changes and saves to completion.
 
 #include "GameFramework/Public/Level/LevelSession.h"
-#include "Assets/Public/Workspace/WorkspacePaths.h"
 
+#include "Assets/Public/Workspace/WorkspacePaths.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "GameFramework/Public/World/GameWorld.h"
-#include "Level/LevelRegistry.h"
+#include "Level/LevelDiscovery.h"
 #include "Level/LevelSaveOperation.h"
 #include "Platform/Public/Threading/TaskLanes.h"
 #include "SceneLoading/SceneLoadRun.h"
-#include "World/GameWorldState.h"
 
-#include <utility>
-#include <format>
 #include <exception>
+#include <format>
+#include <ranges>
+#include <utility>
+
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_levelSessionLogger, "GameFramework.LevelSession");
 
 LevelSession::LevelSession(GameWorld& world, const TaskLanes& tasks) :
-    m_gameWorld(world),
-    m_levelRegistry(std::make_unique<LevelRegistry>(Filesystem::GetProjectPath())),
-    m_tasks(tasks)
+	m_gameWorld(world),
+	m_levels(DiscoverLevels(Filesystem::GetProjectPath())),
+	m_tasks(tasks)
 {
 	std::string startupLevel;
 	Environment::TryGetVariable("SPARKLE_STARTUP_LEVEL", startupLevel);
@@ -29,7 +32,8 @@ LevelSession::~LevelSession() noexcept = default;
 
 std::vector<std::string> LevelSession::GetRegisteredLevelNames() const
 {
-	return m_levelRegistry->GetLevelNames();
+	const auto names = std::views::keys(m_levels);
+	return {names.begin(), names.end()};
 }
 
 std::string_view LevelSession::GetActiveLevelName() const noexcept
@@ -39,7 +43,7 @@ std::string_view LevelSession::GetActiveLevelName() const noexcept
 
 bool LevelSession::HasActiveLevel() const noexcept
 {
-	return m_gameWorld.m_state != nullptr;
+	return m_level != nullptr && m_load == nullptr;
 }
 
 bool LevelSession::IsLevelChangeInProgress() const noexcept
@@ -53,12 +57,14 @@ void LevelSession::RequestLevelChange(std::string_view requestedLevelName) noexc
 	{
 		return;
 	}
-	LevelDesc* requestedLevel = m_levelRegistry->FindLevel(requestedLevelName);
-	if (!requestedLevel)
+	const auto found = m_levels.find(requestedLevelName);
+	if (found == m_levels.end())
 	{
 		m_lastLoadDiagnostic = std::format("Requested level '{}' has no valid level document.", requestedLevelName);
+		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "{}", m_lastLoadDiagnostic);
 		return;
 	}
+	LevelDesc* requestedLevel = &found->second;
 	if (requestedLevel == m_level && HasActiveLevel())
 	{
 		m_pendingLevelChange = nullptr;
@@ -81,10 +87,6 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 {
 	if (m_save)
 	{
-		if (m_pendingLevelChange)
-		{
-			m_save->Cancel();
-		}
 		if (!m_save->IsSettled())
 		{
 			return;
@@ -103,8 +105,9 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 			m_lastLoadDiagnostic.clear();
 			m_gameWorld.RetireLevel();
 
-			const auto identity = m_gameWorld.GetNextLevelIdentity();
-			auto load = std::make_unique<SceneLoadRun>(m_tasks.GetBlockingIo(), m_tasks.GetBackground(), *m_level, identity);
+			m_loadStart = std::chrono::steady_clock::now();
+			const std::uint32_t identity = m_gameWorld.GetNextLevelIdentity();
+			auto load = std::make_unique<SceneLoadRun>(m_tasks.GetBlockingIo(), *m_level, identity);
 			load->Start();
 			m_load = std::move(load);
 			CompleteLevelChange();
@@ -112,10 +115,12 @@ void LevelSession::ProcessPendingLevelChange() noexcept
 	}
 	catch (const std::exception& error)
 	{
+		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "Level load failed. {}", error.what());
 		RejectLevelLoad(error.what());
 	}
 	catch (...)
 	{
+		SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "Level load failed for an unknown reason.");
 		RejectLevelLoad("Unknown scene load failure.");
 	}
 }
@@ -139,15 +144,17 @@ void LevelSession::CompleteLevelChange()
 		return;
 	}
 
-	auto settled = std::move(m_load);
+	std::unique_ptr<SceneLoadRun> settled = std::move(m_load);
 	if (bCancel)
 	{
 		RejectLevelLoad({});
 		return;
 	}
 
-	auto world = settled->TakeWorld();
+	std::unique_ptr<GameWorldState> world = settled->TakeWorld();
 	m_gameWorld.InstallLevel(std::move(world));
+	const std::chrono::duration<double> loadTime = std::chrono::steady_clock::now() - m_loadStart;
+	SPDLOG_LOGGER_INFO(g_levelSessionLogger, "Level '{}' opened in {:.2f} s.", m_level->name, loadTime.count());
 	m_lastLoadDiagnostic.clear();
 	m_levelChanged.Broadcast(std::string_view(m_level->name));
 }
@@ -169,11 +176,12 @@ bool LevelSession::SaveActiveLevel() noexcept
 			return false;
 		}
 
-		enki::TaskScheduler* io = m_tasks.GetBlockingIo();
-		auto description = m_gameWorld.m_state->CaptureLevelSave(*m_level);
-		m_save = std::make_unique<LevelSaveOperation>(std::move(description), io);
+		enki::TaskScheduler* ioLane = m_tasks.GetBlockingIo();
+		LevelDesc description = m_gameWorld.CaptureLevelSave(*m_level);
+		m_save = std::make_unique<LevelSaveOperation>(std::move(description), ioLane);
 		m_save->Submit();
-		return io ? true : CompleteLevelSave();
+		// Without workers the document is already written.
+		return ioLane ? true : CompleteLevelSave();
 	}
 	catch (const std::exception& error)
 	{
@@ -184,7 +192,7 @@ bool LevelSession::SaveActiveLevel() noexcept
 
 bool LevelSession::CompleteLevelSave() noexcept
 {
-	auto settled = std::move(m_save);
+	std::unique_ptr<LevelSaveOperation> settled = std::move(m_save);
 	try
 	{
 		settled->Accept(*m_level);
@@ -199,5 +207,6 @@ bool LevelSession::CompleteLevelSave() noexcept
 	{
 		m_lastLoadDiagnostic = "Unknown level save failure.";
 	}
+	SPDLOG_LOGGER_ERROR(g_levelSessionLogger, "{}", m_lastLoadDiagnostic);
 	return false;
 }

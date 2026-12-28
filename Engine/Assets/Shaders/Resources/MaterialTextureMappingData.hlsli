@@ -1,3 +1,5 @@
+// How one material texture is addressed: its UV transform, strength and address modes.
+
 #pragma once
 
 struct MaterialTextureMappingData

@@ -1,3 +1,5 @@
+// Names the pixel formats that the engine uses on every API.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -16,7 +18,6 @@ enum class PixelFormat : std::uint16_t
 	D32_Float = 40,
 	R32_Float = 41,
 	R32_UInt = 42,
-	D24_UNorm_S8_UInt = 45,
 	BC1_UNorm = 71,
 	BC1_UNorm_Srgb = 72,
 	BC2_UNorm = 74,
@@ -35,12 +36,6 @@ enum class PixelFormat : std::uint16_t
 };
 
 SPARKLE_RHI_API const char* PixelFormatName(PixelFormat format) noexcept;
-SPARKLE_RHI_API bool PixelFormatHasColorAspect(PixelFormat format) noexcept;
-SPARKLE_RHI_API bool IsColorAttachmentPixelFormat(PixelFormat format) noexcept;
-SPARKLE_RHI_API bool IsDepthStencilPixelFormat(PixelFormat format) noexcept;
-SPARKLE_RHI_API bool PixelFormatHasStencilAspect(PixelFormat format) noexcept;
 SPARKLE_RHI_API bool IsSrgbPixelFormat(PixelFormat format) noexcept;
 SPARKLE_RHI_API PixelFormat PixelFormatToLinear(PixelFormat format) noexcept;
-SPARKLE_RHI_API std::uint32_t PixelFormatBytesPerTexel(PixelFormat format) noexcept;
-SPARKLE_RHI_API std::uint64_t PixelFormatRowBytes(PixelFormat format, std::uint32_t width) noexcept;
 SPARKLE_RHI_API PixelFormat PixelFormatFromSerializedTextureFormat(std::uint32_t value) noexcept;

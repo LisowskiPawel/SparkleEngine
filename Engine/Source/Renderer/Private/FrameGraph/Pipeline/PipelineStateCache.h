@@ -1,21 +1,27 @@
+// The pipelines the frame's passes run with, created on first use from the cooked shaders and replaced as a whole when shaders reload.
+
 #pragma once
 
-#include "FrameGraph/Pipeline/PipelineState.h"
-#include "FrameGraph/Pipeline/RayTracingPipelineState.h"
 #include "RHI/Public/Commands/RhiQueue.h"
 
 #include <memory>
-#include <string_view>
 #include <vector>
 
-struct RhiGraphicsPipelineDesc;
-class RhiDeviceResources;
 class DynamicRhi;
+class RayTracingPipelineState;
+class RhiBindingLayout;
+class RhiDeviceResources;
+class RhiPipeline;
+class ShaderGeneration;
+struct RayTracingPipelineInitializer;
+struct RhiGraphicsPipelineDesc;
+struct ShaderRegistrationDesc;
 
-namespace RenderPassRuntimeStorage
+struct PipelineState final
 {
-	struct ShaderGeneration;
-}
+	const RhiBindingLayout& BindingLayout;
+	const RhiPipeline& Pipeline;
+};
 
 class PipelineStateCache final
 {
@@ -27,30 +33,25 @@ public:
 	PipelineStateCache& operator=(const PipelineStateCache&) = delete;
 	PipelineStateCache(PipelineStateCache&&) = delete;
 	PipelineStateCache& operator=(PipelineStateCache&&) = delete;
-	std::uint64_t GetShaderGeneration() const noexcept;
 
+	// Throws and keeps the active pipelines when any of them cannot be made from the new shaders.
 	void ReloadShaders();
 	void PollRetiredGenerations() noexcept;
 
-	PipelineState GetOrCreateComputePipeline(const ShaderRegistrationDesc& registration) const noexcept;
-	PipelineState GetOrCreateGraphicsPipeline(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const RhiGraphicsPipelineDesc& state) const noexcept;
-	const RayTracingPipelineState& GetOrCreateRayTracingPipeline(const RayTracingPipelineInitializer& composition) const noexcept;
+	// Each throws when the pipeline cannot be created.
+	PipelineState GetOrCreateComputePipeline(const ShaderRegistrationDesc& shader);
+	PipelineState GetOrCreateGraphicsPipeline(const ShaderRegistrationDesc& vertex, const ShaderRegistrationDesc& pixel, const RhiGraphicsPipelineDesc& state);
+	const RayTracingPipelineState& GetOrCreateRayTracingPipeline(const RayTracingPipelineInitializer& initializer);
 
 private:
-	struct RetiredShaderRuntimeGeneration final
+	// Pipelines of a replaced generation stay alive until the GPU has finished the frames that used them.
+	struct RetiredGeneration final
 	{
 		RhiSubmissionState LastUse;
-		std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> Runtime;
+		std::unique_ptr<ShaderGeneration> Generation;
 	};
 
-	std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> OpenGeneration(std::uint64_t generation) const;
-	std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> CreateReplacementGeneration(std::uint64_t generation) const;
-	void ActivateGeneration(std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> replacement);
-	static void ValidateGenerationContracts(const RenderPassRuntimeStorage::ShaderGeneration& generation);
-	[[noreturn]] void HandleRuntimeCreationFailure(std::string_view errorMessage) const;
-
 	RhiDeviceResources& m_deviceResources;
-	DynamicRhi& m_rhi;
-	mutable std::unique_ptr<RenderPassRuntimeStorage::ShaderGeneration> m_activeGeneration;
-	std::vector<RetiredShaderRuntimeGeneration> m_retiredGenerations;
+	std::unique_ptr<ShaderGeneration> m_activeGeneration;
+	std::vector<RetiredGeneration> m_retiredGenerations;
 };

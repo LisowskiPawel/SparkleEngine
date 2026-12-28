@@ -1,4 +1,6 @@
-#include "/Engine/Passes/GBuffer/SceneDepthUtils.hlsli"
+// Sums emission, direct and indirect lighting into the scene colour of every surface pixel.
+
+#include "/Engine/Passes/GBuffer/SceneDepthEncoding.hlsli"
 
 RWTexture2D<float4> SceneColor;
 Texture2D DirectDiffuse;
@@ -6,7 +8,6 @@ Texture2D DirectSpecular;
 Texture2D DirectSubsurface;
 Texture2D IndirectDiffuse;
 Texture2D IndirectSpecular;
-Texture2D GBufferBaseColor;
 Texture2D GBufferDeviceZ;
 Texture2D GBufferEmissive;
 
@@ -14,7 +15,7 @@ Texture2D GBufferEmissive;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (SceneDepthUtils::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord].r))
+	if (SceneDepthEncoding::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord].r))
 	{
 		return;
 	}
@@ -22,5 +23,5 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	float3 radiance = GBufferEmissive[pixelCoord].rgb;
 	radiance += DirectDiffuse[pixelCoord].rgb + DirectSpecular[pixelCoord].rgb + DirectSubsurface[pixelCoord].rgb;
 	radiance += IndirectDiffuse[pixelCoord].rgb + IndirectSpecular[pixelCoord].rgb;
-	SceneColor[pixelCoord] = float4(radiance, GBufferBaseColor[pixelCoord].a);
+	SceneColor[pixelCoord] = float4(radiance, 1.0f);
 }

@@ -1,3 +1,5 @@
+// The mesh instance and skinning records shared with the CPU, and the scene buffers that hold them.
+
 #pragma once
 
 struct MeshInstanceData
@@ -12,6 +14,8 @@ struct MeshInstanceData
 };
 
 static const uint MeshInstanceFlag_Skinned = 1u << 0u;
+// Set when the world matrix turns the instance into its mirror image.
+static const uint MeshInstanceFlag_Mirrored = 1u << 1u;
 static const uint InvalidMeshInstanceJointMatrixOffset = 0xFFFFFFFFu;
 
 struct VertexSkinInfluenceData

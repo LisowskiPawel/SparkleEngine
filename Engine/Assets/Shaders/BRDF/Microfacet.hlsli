@@ -1,0 +1,71 @@
+// The GGX microfacet reflection lobe: its normal distribution, Smith masking-shadowing and visible-normal sampling.
+
+#pragma once
+
+#include "/Engine/Common/Constants.hlsli"
+
+// Directions are unit length and point away from the surface. Alpha is the glTF perceptual roughness squared
+// (glTF 2.0 appendix B.3.2).
+namespace Microfacet
+{
+	// Trowbridge-Reitz density (PBRT-v4 9.6.1). sin^2 comes from |N x H|^2, which stays exact as H approaches N
+	// (Filament, "Physically Based Rendering in Filament" 4.4.1). A mirror has no density.
+	float Distribution(float3 normal, float3 halfVector, float alpha)
+	{
+		if (alpha == 0.0f)
+		{
+			return 0.0f;
+		}
+
+		const float NoH = saturate(dot(normal, halfVector));
+		const float3 tangentHalfVector = cross(normal, halfVector);
+		const float sinTheta2 = dot(tangentHalfVector, tangentHalfVector);
+		const float ratio = alpha / (sinTheta2 + alpha * alpha * NoH * NoH);
+		return ratio * ratio * INV_PI;
+	}
+
+	// Smith masking of one direction, G1 = 1 / (1 + Lambda) (Heitz 2014, "Understanding the Masking-Shadowing
+	// Function in Microfacet-Based BRDFs", GGX Lambda; PBRT-v4 9.6.2).
+	float Masking(float NoX, float alpha)
+	{
+		const float NoX2 = NoX * NoX;
+		const float tanTheta2 = (1.0f - NoX2) / NoX2;
+		return 2.0f / (1.0f + sqrt(1.0f + alpha * alpha * tanTheta2));
+	}
+
+	// Height-correlated masking-shadowing over 4 NoL NoV (Heitz 2014; PBRT-v4 9.6.3), in the form of Lagarde and
+	// de Rousiers 2014, "Moving Frostbite to Physically Based Rendering", V_SmithGGXCorrelated.
+	float Visibility(float NoV, float NoL, float alpha)
+	{
+		const float alpha2 = alpha * alpha;
+		const float lambdaV = NoL * sqrt(NoV * NoV * (1.0f - alpha2) + alpha2);
+		const float lambdaL = NoV * sqrt(NoL * NoL * (1.0f - alpha2) + alpha2);
+		return 0.5f / max(lambdaV + lambdaL, 1.0e-6f);
+	}
+
+	// Half vector drawn from the normals visible along the view direction, in the frame whose Z axis is the normal
+	// (Heitz 2018, "Sampling the GGX Distribution of Visible Normals", JCGT 7(4), listing 1).
+	float3 SampleVisibleNormal(float3 localView, float alpha, float2 sample)
+	{
+		const float3 stretchedView = normalize(float3(alpha * localView.xy, localView.z));
+		const float length2 = dot(stretchedView.xy, stretchedView.xy);
+		const float3 basis1 = length2 > 0.0f ? float3(-stretchedView.y, stretchedView.x, 0.0f) * rsqrt(length2) : float3(1.0f, 0.0f, 0.0f);
+		const float3 basis2 = cross(stretchedView, basis1);
+
+		const float radius = sqrt(sample.x);
+		const float phi = TWO_PI * sample.y;
+		const float diskX = radius * cos(phi);
+		const float blend = 0.5f * (1.0f + stretchedView.z);
+		const float diskY = lerp(sqrt(max(0.0f, 1.0f - diskX * diskX)), radius * sin(phi), blend);
+		const float projectedZ = sqrt(max(0.0f, 1.0f - diskX * diskX - diskY * diskY));
+		const float3 visibleNormal = diskX * basis1 + diskY * basis2 + projectedZ * stretchedView;
+		return normalize(float3(alpha * visibleNormal.xy, max(visibleNormal.z, 0.0f)));
+	}
+
+	// Solid-angle density of the direction that mirrors the view about a sampled visible normal:
+	// D_v(H) / (4 VoH) = D(H) G1(V) / (4 NoV) (Heitz 2018, section 2; PBRT-v4 9.6.4 and 9.6.5).
+	float VisibleNormalReflectionPdf(float3 normal, float3 halfVector, float NoV, float alpha)
+	{
+		return Distribution(normal, halfVector, alpha) * Masking(NoV, alpha) / (4.0f * NoV);
+	}
+}

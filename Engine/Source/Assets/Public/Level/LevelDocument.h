@@ -1,3 +1,5 @@
+// Loads and saves an authored level description.
+
 #pragma once
 
 #include "Assets/Public/AssetsAPI.h"

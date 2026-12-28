@@ -1,3 +1,5 @@
+// Which view modes carry HDR scene color: those are tone mapped and may be resolved by the configured upscaler.
+
 #include "Passes/Presentation/PresentationPolicy.h"
 
 #include "Core/Public/Diagnostics/Error.h"
@@ -8,7 +10,6 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 	{
 		case RenderViewMode::Lit:
 		case RenderViewMode::Wireframe:
-		case RenderViewMode::GBufferEmissive:
 		case RenderViewMode::DirectDiffuse:
 		case RenderViewMode::DirectSpecular:
 		case RenderViewMode::DirectSubsurface:
@@ -20,6 +21,7 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 		case RenderViewMode::GBufferWorldTangent:
 		case RenderViewMode::GBufferRoughness:
 		case RenderViewMode::GBufferMetallic:
+		case RenderViewMode::GBufferEmissive:
 		case RenderViewMode::GBufferAmbientOcclusion:
 		case RenderViewMode::GBufferSubsurfaceColor:
 		case RenderViewMode::GBufferSubsurfaceStrength:
@@ -29,10 +31,4 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 		default:
 			throw Diagnostics::Error("Presentation graph construction received an invalid view mode.");
 	}
-}
-
-SceneUpscalingMethod ResolveSceneUpscalingMethod(RenderViewMode viewMode)
-{
-	const bool bUseLinearUpscaling = !IsSceneColorHdr(viewMode);
-	return bUseLinearUpscaling ? SceneUpscalingMethod::Linear : SceneUpscalingMethod::ConfiguredProvider;
 }

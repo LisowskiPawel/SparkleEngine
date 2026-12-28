@@ -9,18 +9,15 @@
 #include <stop_token>
 #include <string>
 
-namespace SparkleLauncher
+struct LevelLaunch final
 {
-	struct LevelLaunch final
-	{
-		std::filesystem::path Workspace;
-		std::string LevelId;
-		std::string Profile;
-		std::string GraphicsApi;
-		ExternalCaptureProvider Capture = ExternalCaptureProvider::None;
-		bool bGpuCrashDebugging = false;
-	};
+	std::filesystem::path Workspace;
+	std::string LevelId;
+	std::string Profile;
+	std::string GraphicsApi;
+	ExternalCaptureProvider Capture = ExternalCaptureProvider::None;
+	bool bGpuCrashDebugging = false;
+};
 
-	SparkleTools::ToolOutputPaths ResolveLevelOutputs(const std::filesystem::path& workspace, bool bGpuCrashDebugging);
-	void OpenLevel(const LevelLaunch& level, std::stop_token stop);
-}
+SparkleTools::ToolOutputPaths ResolveLevelOutputs(const std::filesystem::path& workspace, bool bGpuCrashDebugging);
+void OpenLevel(const LevelLaunch& level, std::stop_token stop);

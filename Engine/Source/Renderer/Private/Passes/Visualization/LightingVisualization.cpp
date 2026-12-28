@@ -1,23 +1,41 @@
+// Shows one lighting term as the scene color, for the direct and indirect lighting view modes.
+
 #include "Passes/Visualization/LightingVisualization.h"
 
-#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/SceneShaderParameters.h"
-#include "Passes/Visualization/LightingVisualizationShader.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Passes/Lighting/Restir/Direct/RestirDirectLightingResources.h"
+#include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingResources.h"
+#include "Passes/RenderFrame.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
-void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources)
+class LightingVisualizationCS final : public GlobalShader<LightingVisualizationCS>
 {
-	const auto& lighting = resources.Transient.Lighting;
-	auto& parameters = graph.AllocParameters<LightingVisualizationCS>();
-	parameters->SceneColor = resources.Transient.Scene.SceneColor;
-	parameters->GBufferBaseColor = resources.Transient.GBuffer.BaseColor;
-	parameters->DirectDiffuse = lighting.DirectDiffuse;
-	parameters->DirectSpecular = lighting.DirectSpecular;
-	parameters->DirectSubsurface = lighting.DirectSubsurface;
-	parameters->IndirectDiffuse = lighting.IndirectDiffuse;
-	parameters->IndirectSpecular = lighting.IndirectSpecular;
-	BindSceneShaderParameters(frame, parameters, resources);
+public:
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, SceneColor)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, DirectDiffuse)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, DirectSpecular)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, DirectSubsurface)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, IndirectDiffuse)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, IndirectSpecular)
+		SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
+	END_SHADER_PARAMETER_STRUCT()
+};
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
+IMPLEMENT_GLOBAL_SHADER(LightingVisualizationCS, "/Engine/Passes/Visualization/LightingVisualization.hlsl", "main", Compute);
+
+void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor)
+{
+	auto* parameters = graph.AllocParameters<LightingVisualizationCS>();
+	parameters->SceneColor = sceneColor;
+	parameters->DirectDiffuse = direct.Diffuse;
+	parameters->DirectSpecular = direct.Specular;
+	parameters->DirectSubsurface = direct.Subsurface;
+	parameters->IndirectDiffuse = indirect.Diffuse;
+	parameters->IndirectSpecular = indirect.Specular;
+	parameters->View = frame.View.uniform;
+
+	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
 	graph.Dispatch<LightingVisualizationCS>(parameters, groupCount);
 }

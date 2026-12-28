@@ -1,14 +1,14 @@
 // Loads and saves what an authored level changes on the objects of its scene.
 
-#include "Level/LevelSections.h"
+#include "Level/LevelArchive.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "Level/LevelArchive.h"
 
 #include <algorithm>
 #include <format>
+#include <vector>
 
 namespace LevelParsing
 {
@@ -25,8 +25,8 @@ namespace LevelParsing
 	static void ReadObject(std::string_view identity, std::string_view fields, LevelDesc& level)
 	{
 		constexpr std::size_t MaximumLevelObjects = 1u << 20u;
-		const auto key = Strings::Split(identity, ':');
-		const auto values = Strings::Split(fields, '|');
+		const std::vector<std::string_view> key = Strings::Split(identity, ':');
+		const std::vector<std::string_view> values = Strings::Split(fields, '|');
 		if (key.size() != 4 || values.size() != 5)
 		{
 			throw Diagnostics::Error("Scene object needs a source instance, node, record and mesh asset, followed by transform, visibility and material.");
@@ -50,7 +50,7 @@ namespace LevelParsing
 			throw Diagnostics::Error("Scene object requires nonzero source instance and mesh identities.");
 		}
 
-		const auto inverse = DirectX::XMMatrixInverse(nullptr, object.LocalTransform.GetWorldMatrix());
+		const DirectX::XMMATRIX inverse = DirectX::XMMatrixInverse(nullptr, object.LocalTransform.GetWorldMatrix());
 		if (DirectX::XMMatrixIsNaN(inverse) || DirectX::XMMatrixIsInfinite(inverse))
 		{
 			throw Diagnostics::Error("Scene object transform must have a finite inverse.");
@@ -60,8 +60,8 @@ namespace LevelParsing
 
 	void ValidateObjects(LevelDesc& level)
 	{
-		const bool bOverridesScene = level.sceneCamera || !level.bImportSceneLights;
-		const bool bRequiresScene = bOverridesScene || !level.objects.empty();
+		const bool bImportsWholeScene = level.bImportSceneCameras && level.bImportSceneLights;
+		const bool bRequiresScene = !bImportsWholeScene || !level.objects.empty();
 		if (bRequiresScene && level.sceneAsset.empty())
 		{
 			throw Diagnostics::Error("Scene overrides require a cooked scene asset.");
@@ -86,9 +86,9 @@ namespace LevelParsing
 
 		for (const LevelObjectOverride& object : level.objects)
 		{
-			const auto& transform = object.LocalTransform;
-			const auto identity = std::format("{:016X}:{}:{}:{:016X}", object.SourceInstance, object.SourceNode, object.SourceRecord, object.MeshAssetId);
-			const auto placement = std::format("{}|{}|{}", FormatFloat3(transform.GetTranslation()), FormatFloat3(transform.GetRotationEuler()), FormatFloat3(transform.GetScale()));
+			const Transform& transform = object.LocalTransform;
+			const std::string identity = std::format("{:016X}:{}:{}:{:016X}", object.SourceInstance, object.SourceNode, object.SourceRecord, object.MeshAssetId);
+			const std::string placement = std::format("{}|{}|{}", FormatFloat3(transform.GetTranslation()), FormatFloat3(transform.GetRotationEuler()), FormatFloat3(transform.GetScale()));
 			archive.WriteField(identity, std::format("{}|{}|{:016X}", placement, object.bVisible, object.Material));
 		}
 	}

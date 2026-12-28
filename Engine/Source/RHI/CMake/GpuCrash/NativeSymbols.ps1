@@ -1,3 +1,4 @@
+# Matches a native binary with the symbols built for it.
 Set-StrictMode -Version Latest
 
 function Get-NativeSymbolIdentity

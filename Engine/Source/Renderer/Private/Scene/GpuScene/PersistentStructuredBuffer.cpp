@@ -1,127 +1,74 @@
-#include "PCH.h"
+// A GPU table that lives across frames and is sent only the elements that changed since the last frame.
+
 #include "Scene/GpuScene/PersistentStructuredBuffer.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
 #include <cstring>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_persistentStructuredBufferLogger, "Renderer.PersistentStructuredBuffer");
 
-void PersistentStructuredBuffer::Update(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
+static constexpr std::array<std::byte, 256> kZeroedElement{};
+
+void PersistentStructuredBuffer::Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
-	assert(strideInBytes != 0u && payload.size_bytes() % strideInBytes == 0u);
+	assert(strideInBytes != 0u && strideInBytes <= kZeroedElement.size() && payload.size_bytes() % strideInBytes == 0u);
 	if (payload.empty())
 	{
-		UpdateEmpty(resourceService, strideInBytes, debugName);
-		return;
+		payload = std::span(kZeroedElement).first(strideInBytes);
 	}
 
-	if (!m_buffer || m_buffer.GetStrideInBytes() != strideInBytes || payload.size_bytes() > m_shadow.size())
+	if (!m_buffer || m_buffer.GetView().StrideInBytes != strideInBytes || payload.size_bytes() > m_contents.size())
 	{
-		Grow(resourceService, payload, strideInBytes, debugName);
+		Grow(resources, payload, strideInBytes, debugName);
 		return;
 	}
-
-	WriteDirtyRanges(payload);
+	WriteChangedElements(payload);
 }
 
-GpuSceneBufferView PersistentStructuredBuffer::GetBinding() const noexcept
+void PersistentStructuredBuffer::Grow(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
-	return GpuSceneBufferView::FromBuffer(m_buffer);
-}
-
-void PersistentStructuredBuffer::Reset() noexcept
-{
-	m_buffer.Reset();
-	m_shadow.clear();
-}
-
-void PersistentStructuredBuffer::Grow(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
-{
-	const std::size_t capacity = ResolveCapacity(payload.size_bytes(), strideInBytes);
-	std::vector<std::byte> shadow(capacity);
-	std::copy(payload.begin(), payload.end(), shadow.begin());
-	OwnedStructuredBuffer replacement = OwnedStructuredBuffer::Upload(resourceService, shadow.data(), shadow.size(), strideInBytes, debugName);
+	// Doubling the capacity keeps a growing scene from replacing the buffer every frame.
+	const std::size_t elementCapacity = std::bit_ceil(payload.size_bytes() / strideInBytes);
+	std::vector<std::byte> contents(elementCapacity * strideInBytes);
+	std::ranges::copy(payload, contents.begin());
+	OwnedStructuredBuffer replacement(resources, contents, strideInBytes, debugName);
 	if (!replacement)
 	{
 		Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer allocation or upload failed.");
 	}
 
-	// ReleaseOwnedResource retires the replaced allocation against its recorded GPU submissions; growth never requires device idle.
+	// The replaced buffer is released only after the frames that still read it have finished on the GPU.
 	m_buffer = std::move(replacement);
-	m_shadow = std::move(shadow);
+	m_contents = std::move(contents);
 }
 
-void PersistentStructuredBuffer::UpdateEmpty(RhiResourceService& resourceService, std::uint32_t strideInBytes, std::wstring_view debugName)
+void PersistentStructuredBuffer::WriteChangedElements(std::span<const std::byte> payload)
 {
-	if (!m_buffer || m_buffer.GetStrideInBytes() != strideInBytes)
+	const std::size_t stride = m_buffer.GetView().StrideInBytes;
+	for (std::size_t begin = 0u; begin < payload.size_bytes();)
 	{
-		Grow(resourceService, {}, strideInBytes, debugName);
-		return;
-	}
-
-	const auto firstNonZero = std::find_if(m_shadow.begin(), m_shadow.begin() + strideInBytes, [](std::byte value) { return value != std::byte{}; });
-	if (firstNonZero == m_shadow.begin() + strideInBytes)
-	{
-		return;
-	}
-
-	std::vector<std::byte> zeroElement(strideInBytes);
-	if (!m_buffer.Write(0u, zeroElement.data(), zeroElement.size()))
-	{
-		Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer zero-element update failed.");
-	}
-	std::copy(zeroElement.begin(), zeroElement.end(), m_shadow.begin());
-}
-
-void PersistentStructuredBuffer::WriteDirtyRanges(std::span<const std::byte> payload)
-{
-	const auto stride = m_buffer.GetStrideInBytes();
-	const std::size_t elementCount = payload.size_bytes() / stride;
-	std::size_t elementIndex = 0;
-	while (elementIndex < elementCount)
-	{
-		const std::size_t elementOffset = elementIndex * stride;
-		if (std::memcmp(m_shadow.data() + elementOffset, payload.data() + elementOffset, stride) == 0)
+		if (std::memcmp(m_contents.data() + begin, payload.data() + begin, stride) == 0)
 		{
-			++elementIndex;
+			begin += stride;
 			continue;
 		}
 
-		const std::size_t firstDirtyElement = elementIndex;
-		do
+		std::size_t end = begin + stride;
+		while (end < payload.size_bytes() && std::memcmp(m_contents.data() + end, payload.data() + end, stride) != 0)
 		{
-			++elementIndex;
-			if (elementIndex == elementCount)
-			{
-				break;
-			}
-			const std::size_t nextOffset = elementIndex * stride;
-			if (std::memcmp(m_shadow.data() + nextOffset, payload.data() + nextOffset, stride) == 0)
-			{
-				break;
-			}
-		} while (true);
-
-		const std::size_t dirtyOffset = firstDirtyElement * stride;
-		const std::size_t dirtySize = (elementIndex - firstDirtyElement) * stride;
-		if (!m_buffer.Write(dirtyOffset, payload.data() + dirtyOffset, dirtySize))
-		{
-			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer dirty-range update failed.");
+			end += stride;
 		}
-		std::memcpy(m_shadow.data() + dirtyOffset, payload.data() + dirtyOffset, dirtySize);
+		const std::span<const std::byte> changed = payload.subspan(begin, end - begin);
+		if (!m_buffer.Write(begin, changed))
+		{
+			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer update failed.");
+		}
+		std::memcpy(m_contents.data() + begin, changed.data(), changed.size());
+		begin = end;
 	}
-}
-
-std::size_t PersistentStructuredBuffer::ResolveCapacity(std::size_t requestedSizeInBytes, std::uint32_t strideInBytes) noexcept
-{
-	std::size_t elementCapacity = requestedSizeInBytes / strideInBytes;
-	std::size_t roundedCapacity = 1;
-	while (roundedCapacity < elementCapacity)
-	{
-		roundedCapacity *= 2;
-	}
-	return roundedCapacity * strideInBytes;
 }

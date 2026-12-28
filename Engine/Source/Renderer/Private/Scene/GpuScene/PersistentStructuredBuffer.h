@@ -1,35 +1,28 @@
+// A GPU table that lives across frames and is sent only the elements that changed since the last frame.
+
 #pragma once
 
 #include "Resources/OwnedStructuredBuffer.h"
-#include "Scene/GpuScene/GpuSceneBuffers.h"
 
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 #include <vector>
 
-class RhiResourceService;
-
 class PersistentStructuredBuffer final
 {
 public:
-	void Update(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
+	// An empty payload keeps one zeroed element, so the table can always be bound.
+	void Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
 
-	template <typename TValue, std::size_t Extent> void Update(RhiResourceService& resourceService, std::span<TValue, Extent> values, std::wstring_view debugName)
-	{
-		Update(resourceService, std::as_bytes(values), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
-	}
-
-	GpuSceneBufferView GetBinding() const noexcept;
-	void Reset() noexcept;
+	const StructuredBufferView& GetView() const noexcept { return m_buffer.GetView(); }
 
 private:
-	void Grow(RhiResourceService& resourceService, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
-	void WriteDirtyRanges(std::span<const std::byte> payload);
-	void UpdateEmpty(RhiResourceService& resourceService, std::uint32_t strideInBytes, std::wstring_view debugName);
-	static std::size_t ResolveCapacity(std::size_t requestedSizeInBytes, std::uint32_t strideInBytes) noexcept;
+	void Grow(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
+	void WriteChangedElements(std::span<const std::byte> payload);
 
 	OwnedStructuredBuffer m_buffer;
-	std::vector<std::byte> m_shadow;
+	// What the GPU buffer holds, kept to find the elements a frame changed.
+	std::vector<std::byte> m_contents;
 };

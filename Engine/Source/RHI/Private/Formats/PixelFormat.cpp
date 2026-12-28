@@ -1,6 +1,8 @@
+// Names the pixel formats that the engine uses on every API.
+
 #include "PCH.h"
 
-#include "RHI/Public/Formats/PixelFormat.h"
+#include "Formats/PixelFormatLayout.h"
 
 namespace PixelFormatLayout
 {
@@ -9,7 +11,6 @@ namespace PixelFormatLayout
 		None,
 		Color,
 		Depth,
-		DepthStencil,
 	};
 
 	struct PixelFormatInfo final
@@ -36,7 +37,6 @@ namespace PixelFormatLayout
 			{D32_Float, "D32_Float", 4, 1, PixelAspect::Depth},
 			{R32_Float, "R32_Float", 4},
 			{R32_UInt, "R32_UInt", 4},
-			{D24_UNorm_S8_UInt, "D24_UNorm_S8_UInt", 4, 1, PixelAspect::DepthStencil},
 			{BC1_UNorm, "BC1_UNorm", 8, BlockCompressedExtent},
 			{BC1_UNorm_Srgb, "BC1_UNorm_Srgb", 8, BlockCompressedExtent, PixelAspect::Color, BC1_UNorm},
 			{BC2_UNorm, "BC2_UNorm", 16, BlockCompressedExtent},
@@ -90,13 +90,7 @@ bool PixelFormatHasColorAspect(PixelFormat format) noexcept
 
 bool IsDepthStencilPixelFormat(PixelFormat format) noexcept
 {
-	const auto aspect = DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect;
-	return aspect == PixelAspect::Depth || aspect == PixelAspect::DepthStencil;
-}
-
-bool PixelFormatHasStencilAspect(PixelFormat format) noexcept
-{
-	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::DepthStencil;
+	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Depth;
 }
 
 bool IsSrgbPixelFormat(PixelFormat format) noexcept

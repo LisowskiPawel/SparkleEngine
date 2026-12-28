@@ -1,3 +1,5 @@
+// The texture slots of a material and the flag bit that marks each one present.
+
 #pragma once
 
 namespace MaterialTextures
@@ -10,15 +12,12 @@ namespace MaterialTextures
 	static const uint TextureSlotEmissive = 5u;
 	static const uint TextureSlotSubsurfaceColor = 6u;
 	static const uint TextureSlotSubsurfaceStrength = 7u;
-	static const uint TextureSlotCount = 8u;
+	static const uint TextureSlotTransmission = 8u;
+	static const uint TextureSlotCount = 9u;
 
-	uint TextureFlag(uint textureSlot)
-	{
-		return 1u << (textureSlot + 1u);
-	}
-
+	// The flag of a slot sits one bit above its index.
 	bool HasTexture(uint textureFlags, uint textureSlot)
 	{
-		return (textureFlags & TextureFlag(textureSlot)) != 0u;
+		return (textureFlags & (2u << textureSlot)) != 0u;
 	}
 }

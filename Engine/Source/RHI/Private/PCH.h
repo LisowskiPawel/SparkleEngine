@@ -1,8 +1,10 @@
+// The precompiled header of the RHI: the platform, standard and logging headers that most of its files need.
+
 #pragma once
 
 #define NOMINMAX
 #ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
 #endif
 
 #include <cstdint>

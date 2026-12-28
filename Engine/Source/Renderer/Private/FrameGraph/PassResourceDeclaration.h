@@ -1,13 +1,30 @@
+// What a pass does with one graph resource; pass order, resource states and lifetimes all follow from these declarations.
+
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
-#include "FrameGraph/ResourceUsage.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
-#include <string>
+#include <cstdint>
 
-struct PassResourceDeclaration
+enum class ResourceUsage : std::uint8_t
+{
+	RenderTarget,
+	DepthWrite,
+	ShaderRead,
+	UnorderedAccess,
+	AccelerationStructureRead,
+	AccelerationStructureBuild,
+	RayTracingShaderTableRead,
+	CopySource,
+	CopyDest,
+};
+
+struct PassResourceDeclaration final
 {
 	FrameGraphResourceHandle handle = {};
 	ResourceUsage usage = ResourceUsage::ShaderRead;
-	std::string label;
 };
+
+RhiResourceState GetRequiredState(ResourceUsage usage) noexcept;
+bool WritesResource(ResourceUsage usage) noexcept;

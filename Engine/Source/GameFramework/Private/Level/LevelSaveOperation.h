@@ -3,39 +3,32 @@
 #pragma once
 
 #include "Assets/Public/Level/LevelDesc.h"
-
-#include <TaskScheduler.h>
+#include "Platform/Public/Threading/LaneTask.h"
 
 #include <exception>
 #include <filesystem>
-#include <stop_token>
 
 bool CanWriteLevelDocument(const std::filesystem::path& path);
 
-class LevelSaveOperation final : private enki::IPinnedTask
+class LevelSaveOperation final
 {
 public:
-	LevelSaveOperation(LevelDesc description, enki::TaskScheduler* io);
-	~LevelSaveOperation() noexcept override;
+	// A null lane writes the document inside Submit.
+	LevelSaveOperation(LevelDesc description, enki::TaskScheduler* ioLane);
 
-	LevelSaveOperation(const LevelSaveOperation&) = delete;
-	LevelSaveOperation& operator=(const LevelSaveOperation&) = delete;
+	void Submit() { m_task.Start(0); }
 
-	void Submit() noexcept;
-
-	bool IsSettled() const noexcept { return GetIsComplete(); }
-
-	void Cancel() noexcept { m_stop.request_stop(); }
+	bool IsSettled() const noexcept { return m_task.IsComplete(); }
 
 	void Accept(LevelDesc& level);
 
 private:
-	void Execute() noexcept override;
+	void Save() noexcept;
 	void WriteSourceDocument();
 	void SerializeAndReplace();
 
 	LevelDesc m_description;
-	enki::TaskScheduler* m_io;
-	std::stop_source m_stop;
 	std::exception_ptr m_failure;
+	// Declared last: its destructor waits until the document is written.
+	LaneTask m_task;
 };

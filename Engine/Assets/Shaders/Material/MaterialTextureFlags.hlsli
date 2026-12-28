@@ -1,8 +1,9 @@
+// Texture flag bits of a material, shared by the C++ renderer and the shaders.
+
 #pragma once
 
 namespace MaterialTextureFlags
 {
-	// Shared C++/HLSL material flag ABI.
 #ifdef __cplusplus
 	using FlagBits = unsigned int;
 #else

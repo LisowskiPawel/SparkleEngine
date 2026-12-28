@@ -1,6 +1,7 @@
 // The Launcher's entry point: resolves the workspace it serves and shows the main window.
 
 #include "Gui/LauncherMainWindow.h"
+
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "ToolSupport/Public/ToolOutputPaths.h"
 
@@ -38,7 +39,7 @@ int main(int argc, char** argv)
 	}
 
 	SparkleTools::InitializeShowcasePaths(*workspace);
-	SparkleLauncher::LauncherMainWindow window(*workspace);
+	LauncherMainWindow window(*workspace);
 	window.show();
 	return application.exec();
 }

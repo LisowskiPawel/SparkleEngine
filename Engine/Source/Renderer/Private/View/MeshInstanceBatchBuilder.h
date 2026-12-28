@@ -1,22 +1,28 @@
+// Groups the mesh instances a view can see into instanced draws.
+
 #pragma once
 
-#include "View/MeshInstanceBatch.h"
+#include "View/MeshInstanceVisibility.h"
 
+#include <cstddef>
 #include <span>
 #include <vector>
 
-struct PreparedRenderPrimitive;
+struct MeshInstance;
+struct RenderView;
 
 class MeshInstanceBatchBuilder final
 {
 public:
-	void Build(
-		std::span<const PreparedRenderPrimitive> primitives,
-		std::span<const RenderPrimitiveViewRelevance> visibility,
-		MeshInstanceBatchBuildResult& result);
+	explicit MeshInstanceBatchBuilder(const TaskLanes& tasks) noexcept;
+
+	void Build(const RenderSceneFrame& scene, RenderView& view);
 
 private:
-	void CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderPrimitiveViewRelevance> visibility);
+	void BuildBlendedBatches(std::span<const MeshInstance> instances, RenderView& view);
 
-	std::vector<std::size_t> m_candidates;
+	const TaskLanes& m_tasks;
+	// Kept between frames so a frame reuses the previous frame's allocations.
+	std::vector<MeshInstanceViewRelevance> m_relevance;
+	std::vector<std::size_t> m_opaqueInstances;
 };

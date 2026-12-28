@@ -1,27 +1,24 @@
+// The GPU debugger scopes of one pass: the pass scope itself and the named scopes a pass opens inside it.
+
 #pragma once
 
 #include "FrameGraph/Execution/ScopedGpuEvent.h"
 
-#include "FrameGraph/FrameGraphPassKind.h"
-
-#include <string>
 #include <string_view>
+
+struct FrameGraphPass;
 
 class PassExecutionDiagnostics final
 {
 public:
-	PassExecutionDiagnostics(RhiCommandList& commands, std::string_view passScopeLabel, FrameGraphPassKind passKind) noexcept;
+	PassExecutionDiagnostics(RhiCommandList& commandList, const FrameGraphPass& pass) noexcept;
 
-	ScopedGpuEvent BeginPassGpuScope() noexcept;
 	ScopedGpuEvent BeginGpuScope(std::string_view label) noexcept;
 
-	static bool EmitsDetailedMarkers(const RhiCommandList& commands) noexcept;
+	static bool EmitsDetailedMarkers(const RhiCommandList& commandList) noexcept;
 
 private:
-	static RhiDiagnosticLabelColor GetPassEventColor(FrameGraphPassKind passKind) noexcept;
-
-	RhiCommandList& m_commands;
-	// The compiled plan owns the label until recording has joined.
-	std::string_view m_passScopeLabel;
-	RhiDiagnosticLabelColor m_passColor = {};
+	RhiCommandList& m_commandList;
+	const FrameGraphPass& m_pass;
+	ScopedGpuEvent m_passScope;
 };

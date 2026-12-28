@@ -1,112 +1,131 @@
+// Groups the mesh instances a view can see into instanced draws.
+
 #include "View/MeshInstanceBatchBuilder.h"
 
+#include "Scene/Frame/RenderSceneFrame.h"
 #include "View/MeshInstanceBatchSettings.h"
-#include "Scene/Preparation/RenderPrimitivePreparation.h"
-#include "ShaderData/MeshInstanceShaderData.h"
+#include "View/RenderView.h"
 
 #include <algorithm>
 #include <compare>
-#include <cstdint>
+#include <functional>
+#include <span>
+#include <utility>
 
-struct MeshBatchKey final
+// Instances with equal keys can be drawn by one instanced draw.
+struct MeshInstanceBatchKey final
 {
-	RenderPrimitiveViewRelevance Classification;
+	MeshInstanceViewRelevance Relevance;
 	GpuMeshHandle Mesh;
 	std::uint32_t MaterialSlot;
 	std::uint64_t SkeletonAssetId;
 	SceneMeshKind MeshKind;
+	bool bMirrored;
 
-	auto operator<=>(const MeshBatchKey&) const noexcept = default;
+	auto operator<=>(const MeshInstanceBatchKey&) const noexcept = default;
 };
 
-static MeshBatchKey MakeBatchKey(const PreparedRenderPrimitive& primitive, RenderPrimitiveViewRelevance classification) noexcept
+MeshInstanceBatchBuilder::MeshInstanceBatchBuilder(const TaskLanes& tasks) noexcept :
+	m_tasks(tasks)
 {
-	const auto& draw = primitive.Draw;
-	return {
-		.Classification = classification,
-		.Mesh = draw.Geometry.Mesh,
-		.MaterialSlot = draw.MaterialSlot,
-		.SkeletonAssetId = draw.Skinning.SkeletonAssetId,
-		.MeshKind = draw.Geometry.MeshKind
-	};
 }
 
-static void AppendBatch(
-	std::span<const PreparedRenderPrimitive> primitives,
-	std::span<const std::size_t> itemIndices,
-	MeshInstanceBatchBuildResult& result)
+static MeshInstanceBatch AppendBatchInstances(std::span<const MeshInstance> instances, std::span<const std::size_t> batchInstances, std::vector<std::uint32_t>& instanceSlots)
 {
-	const std::uint32_t firstInstance = static_cast<std::uint32_t>(result.RasterInstanceSlots.size());
-	const MeshDraw& firstDraw = primitives[itemIndices.front()].Draw;
-	const bool bSkeletal = firstDraw.Geometry.MeshKind == SceneMeshKind::Skeletal;
+	const MeshInstance& first = instances[batchInstances.front()];
+	const std::uint32_t firstInstance = static_cast<std::uint32_t>(instanceSlots.size());
 	bool bSkinningReady = true;
-	for (const std::size_t itemIndex : itemIndices)
+	for (const std::size_t instanceIndex : batchInstances)
 	{
-		const auto& primitive = primitives[itemIndex];
-		result.RasterInstanceSlots.push_back(primitive.Object.GetValue());
-		const bool bHasPalette = !bSkeletal || primitive.Draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
-		bSkinningReady = bSkinningReady && bHasPalette;
+		const MeshInstance& instance = instances[instanceIndex];
+		instanceSlots.push_back(instance.Object.GetValue());
+		const bool bHasJointMatrices = instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
+		bSkinningReady = bSkinningReady && (first.MeshKind != SceneMeshKind::Skeletal || bHasJointMatrices);
 	}
 
-	result.Batches.push_back(
-		MeshInstanceBatch{
-			.Mesh = firstDraw.Geometry.Mesh,
-			.materialSlot = firstDraw.MaterialSlot,
-			.firstInstance = firstInstance,
-			.instanceCount = static_cast<std::uint32_t>(itemIndices.size()),
-			.meshKind = firstDraw.Geometry.MeshKind,
-			.bSkinningReady = bSkinningReady
-		});
+	return {
+		.Mesh = first.Mesh,
+		.materialSlot = first.MaterialSlot,
+		.firstInstance = firstInstance,
+		.instanceCount = static_cast<std::uint32_t>(batchInstances.size()),
+		.bSkinningReady = bSkinningReady,
+		.bMirrored = first.bMirrored};
 }
 
-void MeshInstanceBatchBuilder::CollectCandidates(std::span<const PreparedRenderPrimitive> primitives, std::span<const RenderPrimitiveViewRelevance> visibility)
+static float MeasureViewDepth(const MeshInstance& instance, const DirectX::XMFLOAT4X4& worldToView) noexcept
 {
-	m_candidates.clear();
-	m_candidates.reserve(primitives.size());
+	const DirectX::XMVECTOR localMin = DirectX::XMLoadFloat3(&instance.LocalBoundsMin);
+	const DirectX::XMVECTOR localMax = DirectX::XMLoadFloat3(&instance.LocalBoundsMax);
+	const DirectX::XMVECTOR localCenter = DirectX::XMVectorScale(DirectX::XMVectorAdd(localMin, localMax), 0.5f);
+	const DirectX::XMMATRIX localToWorld = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
+	const DirectX::XMVECTOR worldCenter = DirectX::XMVector3Transform(localCenter, localToWorld);
+	const DirectX::XMMATRIX view = DirectX::XMLoadFloat4x4(&worldToView);
+	const DirectX::XMVECTOR viewCenter = DirectX::XMVector3Transform(worldCenter, view);
+	return DirectX::XMVectorGetZ(viewCenter);
+}
 
-	for (std::size_t index = 0; index < primitives.size(); ++index)
+// Blending needs the surfaces from back to front. Whole instances are ordered by the depth of their centres, so
+// instances that interpenetrate or enclose each other can blend in the wrong order; the ray-traced pass has no such case.
+void MeshInstanceBatchBuilder::BuildBlendedBatches(std::span<const MeshInstance> instances, RenderView& view)
+{
+	std::vector<std::pair<float, std::size_t>> depthOrder;
+	for (std::size_t index = 0; index < instances.size(); ++index)
 	{
-		const auto& primitive = primitives[index];
-		const bool bDrawable = static_cast<bool>(primitive.Draw.Geometry.Mesh);
-		if (visibility[index] != RenderPrimitiveViewRelevance::Rejected && bDrawable)
+		if (m_relevance[index] == MeshInstanceViewRelevance::Blended)
 		{
-			m_candidates.push_back(index);
+			depthOrder.emplace_back(MeasureViewDepth(instances[index], view.cameraUniform.ViewMTX), index);
 		}
 	}
+	std::ranges::stable_sort(depthOrder, std::greater{}, &std::pair<float, std::size_t>::first);
+
+	MeshInstanceBatchList& batches = view.meshBatches;
+	batches.BlendedBatches.clear();
+	for (const auto& [depth, index] : depthOrder)
+	{
+		const MeshInstanceBatch batch = AppendBatchInstances(instances, std::span(&index, 1), batches.RasterInstanceSlots);
+		batches.BlendedBatches.push_back(batch);
+	}
 }
 
-void MeshInstanceBatchBuilder::Build(
-	std::span<const PreparedRenderPrimitive> primitives,
-	std::span<const RenderPrimitiveViewRelevance> visibility,
-	MeshInstanceBatchBuildResult& result)
+void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& view)
 {
-	result.RasterInstanceSlots.clear();
-	result.Batches.clear();
-	CollectCandidates(primitives, visibility);
+	const std::span<const MeshInstance> instances = scene.MeshInstances;
+	EvaluateMeshInstanceVisibility(m_tasks, view.cameraUniform.ViewProjMTX, scene, m_relevance);
 
-	const auto keyFor = [&](std::size_t index) { return MakeBatchKey(primitives[index], visibility[index]); };
-	std::stable_sort(m_candidates.begin(),
-	                 m_candidates.end(),
-	                 [&](std::size_t left, std::size_t right)
-	                 {
-		                 const auto order = keyFor(left) <=> keyFor(right);
-		                 return order == 0 ? primitives[left].Object < primitives[right].Object : order < 0;
-	                 });
+	m_opaqueInstances.clear();
+	for (std::size_t index = 0; index < instances.size(); ++index)
+	{
+		const bool bDrawsOpaque = m_relevance[index] == MeshInstanceViewRelevance::Opaque || m_relevance[index] == MeshInstanceViewRelevance::AlphaTested;
+		if (bDrawsOpaque)
+		{
+			m_opaqueInstances.push_back(index);
+		}
+	}
 
+	const auto keyOf = [this, instances](std::size_t index)
+	{
+		const MeshInstance& instance = instances[index];
+		return MeshInstanceBatchKey{m_relevance[index], instance.Mesh, instance.MaterialSlot, instance.SkeletonAssetId, instance.MeshKind, instance.bMirrored};
+	};
+	// The stable sort keeps the instances of a batch in object order, so a scene always produces the same draws.
+	std::ranges::stable_sort(m_opaqueInstances, std::less{}, keyOf);
+
+	MeshInstanceBatchList& batches = view.meshBatches;
+	batches.RasterInstanceSlots.clear();
+	batches.Batches.clear();
 	const bool bAutoBatch = CVarRendererMeshAutoBatching.Get();
-	for (std::size_t begin = 0; begin < m_candidates.size();)
+	for (std::size_t begin = 0; begin < m_opaqueInstances.size();)
 	{
 		std::size_t end = begin + 1;
-		if (bAutoBatch)
+		while (bAutoBatch && end < m_opaqueInstances.size() && keyOf(m_opaqueInstances[end]) == keyOf(m_opaqueInstances[begin]))
 		{
-			const auto key = keyFor(m_candidates[begin]);
-			while (end < m_candidates.size() && keyFor(m_candidates[end]) == key)
-			{
-				++end;
-			}
+			++end;
 		}
 
-		AppendBatch(primitives, std::span(m_candidates).subspan(begin, end - begin), result);
+		const std::span<const std::size_t> batchInstances = std::span(m_opaqueInstances).subspan(begin, end - begin);
+		const MeshInstanceBatch batch = AppendBatchInstances(instances, batchInstances, batches.RasterInstanceSlots);
+		batches.Batches.push_back(batch);
 		begin = end;
 	}
+	BuildBlendedBatches(instances, view);
 }

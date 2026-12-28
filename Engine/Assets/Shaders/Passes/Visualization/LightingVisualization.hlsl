@@ -1,10 +1,9 @@
+// Shows one lighting term as the scene colour for the debug view modes.
+
+#include "/Engine/Resources/RenderViewModeConstants.hlsli"
 #include "/Engine/Resources/ViewUniformData.hlsli"
 
 RWTexture2D<float4> SceneColor;
-
-#include "/Engine/Resources/RenderViewModeConstants.hlsli"
-
-Texture2D GBufferBaseColor;
 Texture2D DirectDiffuse;
 Texture2D DirectSpecular;
 Texture2D DirectSubsurface;
@@ -21,22 +20,18 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 		case (uint) RenderViewMode::DirectDiffuse:
 			outputColor = DirectDiffuse[pixelCoord].rgb;
 			break;
-
 		case (uint) RenderViewMode::DirectSpecular:
 			outputColor = DirectSpecular[pixelCoord].rgb;
 			break;
-
 		case (uint) RenderViewMode::DirectSubsurface:
 			outputColor = DirectSubsurface[pixelCoord].rgb;
 			break;
-
 		case (uint) RenderViewMode::IndirectDiffuse:
 			outputColor = IndirectDiffuse[pixelCoord].rgb;
 			break;
-
 		case (uint) RenderViewMode::IndirectSpecular:
 			outputColor = IndirectSpecular[pixelCoord].rgb;
 			break;
 	}
-	SceneColor[pixelCoord] = float4(outputColor, GBufferBaseColor[pixelCoord].a);
+	SceneColor[pixelCoord] = float4(outputColor, 1.0f);
 }

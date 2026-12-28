@@ -1,5 +1,7 @@
+// The asset cooker: cooks the selected Showcase scenes and textures.
+
 #include "Assets/Public/Workspace/WorkspacePaths.h"
-#include "Cooking/AssetCookStages.h"
+#include "AssetCookStages.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "ToolSupport/Public/ToolConsole.h"
@@ -19,24 +21,22 @@ static void ConfigureCookOptions(CLI::App& command, std::string& toolProfile, st
 
 static void CookShowcaseContent(const std::string& requestedRoot, const std::string& toolProfile, bool bTextures)
 {
-	const auto workspaceRoot = requestedRoot.empty() ? std::nullopt : Filesystem::FindWorkspaceRoot(Strings::ToWide(requestedRoot));
+	const std::optional<std::filesystem::path> workspaceRoot = requestedRoot.empty() ? std::nullopt : Filesystem::FindWorkspaceRoot(Strings::ToWide(requestedRoot));
 	if (!workspaceRoot)
 	{
 		throw Diagnostics::Error(std::format("Sparkle workspace marker was not found from '{}'. Pass --root with a Sparkle workspace.", requestedRoot));
 	}
 
 	SparkleTools::InitializeShowcasePaths(*workspaceRoot);
-	const auto observationTime = CookObservationTime();
-	const auto plan = BuildShowcaseCookPlan(Filesystem::GetProjectPath(), observationTime);
-	const auto tools = SparkleTools::ResolveToolOutputPaths(*workspaceRoot);
-	const auto scratch = tools.ToolScratchDirectory("AssetCooker", toolProfile);
+	const ShowcaseCookPlan plan = BuildShowcaseCookPlan();
+	const std::filesystem::path cache = SparkleTools::ResolveToolOutputPaths(*workspaceRoot).ToolScratchDirectory("AssetCooker", toolProfile);
 	if (bTextures)
 	{
-		CookTextures(plan, scratch, tools.ToolBinaryDirectory("TextureCooker", toolProfile) / "TextureCooker.exe");
+		CookTextures(plan, cache);
 	}
 	else
 	{
-		CookSceneAssets(plan, scratch);
+		CookSceneAssets(plan, cache);
 	}
 }
 

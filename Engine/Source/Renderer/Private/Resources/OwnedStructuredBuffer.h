@@ -4,17 +4,26 @@
 
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
 
 class RhiResourceService;
 
+struct StructuredBufferView final
+{
+	RhiOwnedResourceHandle Resource = {};
+	std::uint64_t SizeInBytes = 0;
+	std::uint32_t StrideInBytes = 0;
+};
+
 class OwnedStructuredBuffer final
 {
 public:
 	OwnedStructuredBuffer() noexcept = default;
-
+	// Holds no table when the GPU memory for it cannot be had.
+	OwnedStructuredBuffer(RhiResourceService& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName);
 	~OwnedStructuredBuffer() noexcept;
 
 	OwnedStructuredBuffer(const OwnedStructuredBuffer&) = delete;
@@ -22,27 +31,13 @@ public:
 	OwnedStructuredBuffer(OwnedStructuredBuffer&& other) noexcept;
 	OwnedStructuredBuffer& operator=(OwnedStructuredBuffer&& other) noexcept;
 
-	static OwnedStructuredBuffer Upload(RhiResourceService& resourceService, const void* data, std::size_t sizeInBytes, std::uint32_t strideInBytes, std::wstring_view debugName);
+	explicit operator bool() const noexcept { return static_cast<bool>(m_view.Resource); }
 
-	template <typename TValue> static OwnedStructuredBuffer Upload(RhiResourceService& resourceService, std::span<const TValue> values, std::wstring_view debugName)
-	{
-		return Upload(resourceService, values.data(), values.size_bytes(), static_cast<std::uint32_t>(sizeof(TValue)), debugName);
-	}
+	const StructuredBufferView& GetView() const noexcept { return m_view; }
 
-	bool IsValid() const noexcept { return static_cast<bool>(m_resource); }
-
-	explicit operator bool() const noexcept { return IsValid(); }
-
-	RhiOwnedResourceHandle GetResource() const noexcept { return m_resource; }
-	std::size_t GetSizeInBytes() const noexcept { return m_sizeInBytes; }
-	std::uint32_t GetStrideInBytes() const noexcept { return m_strideInBytes; }
-
-	bool Write(std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept;
-	void Reset() noexcept;
+	bool Write(std::size_t offsetInBytes, std::span<const std::byte> contents) noexcept;
 
 private:
-	RhiResourceService* m_resourceService = nullptr;
-	RhiOwnedResourceHandle m_resource = {};
-	std::size_t m_sizeInBytes = 0;
-	std::uint32_t m_strideInBytes = 0;
+	RhiResourceService* m_resources = nullptr;
+	StructuredBufferView m_view;
 };
