@@ -1,24 +1,24 @@
-// The per-frame hand-off from the game thread to the render thread.
+// The game thread's side of the render thread: handing over frames and making requests of it.
 
 #include "PCH.h"
 #include "Concurrency/RenderThread.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Platform/Public/Window/Window.h"
-#include "RHI/Public/Device/RhiCVars.h"
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+  #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+#endif
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderThreadLogger, "Renderer.Coordinator");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderThreadLogger, "Renderer.RenderThread");
 
-RenderThread::RenderThread(Window& window, RhiDeviceDesc deviceLaunch, const TaskLanes& tasks, bool bUiRenderPackets) :
+RenderThread::RenderThread(Window& window, RhiDeviceDesc deviceDesc, const TaskLanes& tasks, bool bUiRenderPackets) :
 	m_window(&window),
-	m_deviceLaunch(deviceLaunch),
+	m_deviceDesc(deviceDesc),
 	m_tasks(tasks),
 	m_bUiRenderPackets(bUiRenderPackets)
 {
-	if (CVarMaximumFramesInFlight.Get() < FrameQueueCapacity)
-	{
-		throw Diagnostics::Error("r.MaximumFramesInFlight must provide at least two GPU frame slots for the renderer's bounded CPU handoff.");
-	}
+	// Every frame queued or rendering holds one GPU frame slot.
+	m_deviceDesc.MinimumFramesInFlight = FrameQueueCapacity;
 
 	m_resizeHandle = window.OnResized.Subscribe([this] { SubmitResize(); });
 	SubmitResize();
@@ -71,7 +71,7 @@ void RenderThread::RenderFrame()
 
 void RenderThread::SubmitResize()
 {
-	SubmitThreadCommand(RenderResizeCommand{{m_window->GetWidth(), m_window->GetHeight()}, m_window->IsMinimized()});
+	SubmitThreadCommand(RenderResizeCommand{});
 }
 
 void RenderThread::SubmitThreadCommand(RenderThreadCommand command)
@@ -81,4 +81,60 @@ void RenderThread::SubmitThreadCommand(RenderThreadCommand command)
 	{
 		Diagnostics::Fatal(g_renderThreadLogger, __FILE__, __LINE__, "Render-thread command queue rejected submission after closing.");
 	}
+}
+
+void RenderThread::SubmitViewportRequest(ViewportRenderRequest request)
+{
+	SubmitThreadCommand(RenderViewportCommand{std::move(request)});
+}
+
+void RenderThread::ReloadShaders()
+{
+	std::promise<void> completion;
+	auto result = completion.get_future();
+	SubmitThreadCommand(RenderReloadShadersCommand{std::move(completion)});
+	result.get();
+}
+
+ConsoleVariableControlResult RenderThread::ExecuteConsoleVariables(ConsoleVariableControlRequest request)
+{
+	std::promise<ConsoleVariableControlResult> completion;
+	auto result = completion.get_future();
+	SubmitThreadCommand(RenderCVarCommand{std::move(request), std::move(completion)});
+
+	try
+	{
+		return result.get();
+	}
+	catch (const std::exception& error)
+	{
+		return {.Error = error.what()};
+	}
+}
+
+std::future<RhiTextureReadbackResult> RenderThread::RequestViewportCapture()
+{
+	m_producerOwner.AssertAccess();
+	std::promise<RhiTextureReadbackResult> completion;
+	auto result = completion.get_future();
+	const RenderThreadCommandAdmission admission = m_threadCommandQueue.TryPush(RenderCaptureCommand{std::move(completion)});
+	if (admission != RenderThreadCommandAdmission::Accepted)
+	{
+		const char* reason = admission == RenderThreadCommandAdmission::Full ? "Render request capacity is full." : "Render owner is closed.";
+		throw Diagnostics::Error(reason);
+	}
+	return result;
+}
+
+void RenderThread::RequestExternalCapture([[maybe_unused]] std::uint64_t viewportGeneration) noexcept
+{
+	m_producerOwner.AssertAccess();
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	RhiExternalCapture* const capture = m_deviceDesc.ExternalCapture;
+	const std::uint64_t id = capture ? capture->Reserve(viewportGeneration) : 0;
+	if (id != 0 && m_threadCommandQueue.TryPush(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted)
+	{
+		capture->Reject(id, "Render command queue rejected capture admission.");
+	}
+#endif
 }

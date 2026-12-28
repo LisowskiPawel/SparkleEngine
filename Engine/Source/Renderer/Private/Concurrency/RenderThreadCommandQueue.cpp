@@ -1,24 +1,14 @@
 // The ordered hand-off channel from the game thread to the render thread, with back-pressure and a clean shutdown.
 
-#include "PCH.h"
 #include "Concurrency/RenderThreadCommandQueue.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderThreadCommandQueueLogger, "Renderer.ThreadCommandQueue");
-
-RenderThreadCommandQueue::RenderThreadCommandQueue(std::size_t capacity) :
-	m_capacity(capacity)
-{
-	if (m_capacity == 0)
-	{
-		Diagnostics::Fatal(g_renderThreadCommandQueueLogger, __FILE__, __LINE__, "Render-thread command queue capacity is zero.");
-	}
-}
+#include <utility>
 
 bool RenderThreadCommandQueue::WaitPush(RenderThreadCommand command)
 {
 	{
 		std::unique_lock lock(m_mutex);
-		m_notFull.wait(lock, [this] { return m_bClosed || m_commands.size() < m_capacity; });
+		m_notFull.wait(lock, [this] { return m_bClosed || m_commands.size() < Capacity; });
 		if (m_bClosed)
 		{
 			return false;
@@ -37,7 +27,7 @@ RenderThreadCommandAdmission RenderThreadCommandQueue::TryPush(RenderThreadComma
 		{
 			return RenderThreadCommandAdmission::Closed;
 		}
-		if (m_commands.size() == m_capacity)
+		if (m_commands.size() == Capacity)
 		{
 			return RenderThreadCommandAdmission::Full;
 		}
@@ -62,17 +52,12 @@ std::optional<RenderThreadCommand> RenderThreadCommandQueue::WaitPop()
 	return command;
 }
 
-std::vector<RenderThreadCommand> RenderThreadCommandQueue::Drain()
+std::deque<RenderThreadCommand> RenderThreadCommandQueue::Drain()
 {
-	std::vector<RenderThreadCommand> commands;
+	std::deque<RenderThreadCommand> commands;
 	{
 		std::lock_guard lock(m_mutex);
-		commands.reserve(m_commands.size());
-		while (!m_commands.empty())
-		{
-			commands.push_back(std::move(m_commands.front()));
-			m_commands.pop_front();
-		}
+		commands.swap(m_commands);
 	}
 	m_notFull.notify_all();
 	return commands;

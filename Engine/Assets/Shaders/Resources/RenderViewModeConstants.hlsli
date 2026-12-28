@@ -1,3 +1,5 @@
+// The view modes the renderer can display, shared by the C++ renderer and the shaders.
+
 #pragma once
 
 #ifdef __cplusplus

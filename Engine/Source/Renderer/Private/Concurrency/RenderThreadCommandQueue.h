@@ -8,7 +8,6 @@
 #include <deque>
 #include <mutex>
 #include <optional>
-#include <vector>
 
 enum class RenderThreadCommandAdmission : std::uint8_t
 {
@@ -20,16 +19,15 @@ enum class RenderThreadCommandAdmission : std::uint8_t
 class RenderThreadCommandQueue final
 {
 public:
-	explicit RenderThreadCommandQueue(std::size_t capacity);
-
 	bool WaitPush(RenderThreadCommand command);
 	RenderThreadCommandAdmission TryPush(RenderThreadCommand command);
 	std::optional<RenderThreadCommand> WaitPop();
-	std::vector<RenderThreadCommand> Drain();
+	std::deque<RenderThreadCommand> Drain();
 	void Close() noexcept;
 
 private:
-	const std::size_t m_capacity;
+	static constexpr std::size_t Capacity = 64;
+
 	std::mutex m_mutex;
 	std::condition_variable m_notEmpty;
 	std::condition_variable m_notFull;

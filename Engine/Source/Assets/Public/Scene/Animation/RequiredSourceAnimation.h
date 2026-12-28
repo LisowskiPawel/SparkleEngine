@@ -1,3 +1,5 @@
+// Identifies the one source animation a cooked scene must contain.
+
 #pragma once
 
 #include <cstdint>

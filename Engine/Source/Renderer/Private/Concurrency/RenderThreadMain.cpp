@@ -6,7 +6,7 @@
 #include "Concurrency/RenderThreadCommandExecutor.h"
 #include "Core/Public/Diagnostics/Error.h"
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-#include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+  #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #endif
 
 void RenderThread::StartRenderThread()
@@ -33,8 +33,8 @@ void RenderThread::RenderThreadMain(std::promise<void> started)
 	std::optional<RenderThreadCommandExecutor> executor;
 	try
 	{
-		executor.emplace(*m_window, m_deviceLaunch, m_tasks, m_bUiRenderPackets);
-		PublishReadState(*executor);
+		executor.emplace(*m_window, m_deviceDesc, m_tasks, m_bUiRenderPackets);
+		HandOverViewportResults(*executor);
 	}
 	catch (...)
 	{
@@ -61,7 +61,7 @@ void RenderThread::ProcessRenderThreadCommands(RenderThreadCommandExecutor& exec
 	{
 		const bool bFrame = std::holds_alternative<RenderFrameCommand>(*command);
 		executor.Execute(std::move(*command));
-		PublishReadState(executor);
+		HandOverViewportResults(executor);
 		if (bFrame)
 		{
 			m_frameSlots.release();
@@ -90,20 +90,20 @@ void RenderThread::SettleAbandonedWork() noexcept
 		{
 			consoleVariables->Completion.set_exception(stopped);
 		}
-		#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 		else if (auto* externalCapture = std::get_if<RenderExternalCaptureCommand>(&command))
 		{
-			m_deviceLaunch.ExternalCapture->Reject(externalCapture->RequestId, "Render owner stopped before capture began.");
+			m_deviceDesc.ExternalCapture->Reject(externalCapture->RequestId, "Render owner stopped before capture began.");
 		}
-		#endif
+#endif
 	}
 }
 
-void RenderThread::PublishReadState(RenderThreadCommandExecutor& executor)
+void RenderThread::HandOverViewportResults(RenderThreadCommandExecutor& executor)
 {
 	{
-		std::lock_guard lock(m_readStateMutex);
-		m_publishedViewportPresentation = executor.GetViewportPresentation();
+		std::lock_guard lock(m_viewportPresentationMutex);
+		m_viewportPresentation = executor.GetViewportPresentation();
 	}
 	executor.CompleteViewportCapture();
 }
@@ -111,6 +111,6 @@ void RenderThread::PublishReadState(RenderThreadCommandExecutor& executor)
 ViewportPresentationSnapshot RenderThread::GetViewportPresentation() const
 {
 	m_producerOwner.AssertAccess();
-	std::lock_guard lock(m_readStateMutex);
-	return m_publishedViewportPresentation;
+	std::lock_guard lock(m_viewportPresentationMutex);
+	return m_viewportPresentation;
 }

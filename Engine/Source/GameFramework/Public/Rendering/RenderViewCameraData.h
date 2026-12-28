@@ -1,8 +1,16 @@
+// Describes the camera one view is rendered through.
+
 #pragma once
 
-#include "Assets/Public/Scene/Camera/CameraDesc.h"
-
 #include <DirectXMath.h>
+
+#include <cstdint>
+
+enum class CameraProjectionKind : std::uint8_t
+{
+	Perspective,
+	Orthographic,
+};
 
 struct RenderViewCameraData final
 {

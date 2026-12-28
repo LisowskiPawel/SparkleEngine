@@ -2,11 +2,11 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVarControl.h"
+#include "Core/Public/Console/ConsoleVariableControl.h"
 #include "Renderer/Public/UI/UiRenderPacket.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
-#include "RHI/Public/Capture/RhiCaptureService.h"
+#include "RHI/Public/Readback/RhiReadbackService.h"
 
 #include <chrono>
 #include <cstdint>
@@ -20,10 +20,9 @@ struct RenderFrameCommand final
 	UiRenderPacket Ui;
 };
 
+// The window changed size or visibility; the swap chain reads the new extent from the window when it follows.
 struct RenderResizeCommand final
 {
-	RenderViewportExtent Extent;
-	bool bMinimized = false;
 };
 
 struct RenderViewportCommand final
@@ -38,13 +37,13 @@ struct RenderReloadShadersCommand final
 
 struct RenderCaptureCommand final
 {
-	std::promise<RhiCaptureReadback> Completion;
+	std::promise<RhiTextureReadbackResult> Completion;
 };
 
 struct RenderCVarCommand final
 {
-	CVarControlRequest Request;
-	std::promise<CVarControlResult> Completion;
+	ConsoleVariableControlRequest Request;
+	std::promise<ConsoleVariableControlResult> Completion;
 };
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
@@ -61,8 +60,8 @@ using RenderThreadCommand = std::variant<
 	RenderReloadShadersCommand,
 	RenderCaptureCommand,
 	RenderCVarCommand
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	,
 	RenderExternalCaptureCommand
-	#endif
->;
+#endif
+	>;

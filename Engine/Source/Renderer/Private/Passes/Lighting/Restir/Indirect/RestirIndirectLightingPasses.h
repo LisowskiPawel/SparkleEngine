@@ -1,10 +1,17 @@
+// Indirect lighting: traces one path per pixel and shades with it, or with the path ReSTIR resampled across time and space.
+
 #pragma once
 
+#include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingResources.h"
+
+struct EmissiveTriangleLightHandles;
+struct GBufferTextures;
 struct RenderFrame;
+struct SceneGraphResources;
 
-#include "Passes/RenderFrameGraphResources.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-
-class FrameGraph;
-
-void AddRestirIndirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RenderFrameGraphResources& resources);
+IndirectLightingTextures AddRestirIndirectLightingPasses(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	const SceneGraphResources& scene,
+	const EmissiveTriangleLightHandles& emissiveTriangles,
+	const GBufferTextures& gbuffer);

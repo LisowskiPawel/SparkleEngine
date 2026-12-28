@@ -1,11 +1,19 @@
+// Direct lighting by ReSTIR: picks one light per pixel by resampling across time and space, then shades with it.
+
 #pragma once
 
-struct RenderFrame;
+#include "Passes/Lighting/Restir/Direct/RestirDirectLightingResources.h"
 
-#include "Passes/RenderFrameGraphResources.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-
-class FrameGraph;
 class RayTracingScene;
+struct EmissiveTriangleLightHandles;
+struct GBufferTextures;
+struct RenderFrame;
+struct SceneGraphResources;
 
-void AddRestirDirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);
+DirectLightingTextures AddRestirDirectLightingPasses(
+	FrameGraph& graph,
+	const RenderFrame& frame,
+	const RayTracingScene& rayTracingScene,
+	const SceneGraphResources& scene,
+	const EmissiveTriangleLightHandles& emissiveTriangles,
+	const GBufferTextures& gbuffer);

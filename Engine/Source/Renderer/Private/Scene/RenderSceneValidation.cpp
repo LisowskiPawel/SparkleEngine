@@ -1,8 +1,17 @@
+// Decides whether a submitted scene update may be applied to the render thread's scene.
+
 #include "Scene/RenderScene.h"
+
+const RenderPrimitive* RenderScene::Find(RenderObjectId object) const noexcept
+{
+	const std::size_t index = object.GetValue();
+	const bool bFound = index < m_primitives.size() && m_primitives[index].Object == object;
+	return bFound ? &m_primitives[index] : nullptr;
+}
 
 bool RenderScene::AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept
 {
-	const auto index = object.GetValue();
+	const std::uint32_t index = object.GetValue();
 	if (!object.IsValid() || index < nextObjectIndex)
 	{
 		return false;
@@ -39,7 +48,7 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 	nextObjectIndex = 0;
 	for (const RenderJointMatrixRange& range : delta.JointMatrixRanges)
 	{
-		const auto end = std::uint64_t{range.JointMatrixOffset} + range.JointMatrixCount;
+		const std::uint64_t end = std::uint64_t{range.JointMatrixOffset} + range.JointMatrixCount;
 		const bool bValidObject = AdmitOrderedObject(range.Object, delta, nextObjectIndex);
 		if (!bValidObject || end > dynamic.JointMatrices.size())
 		{
@@ -52,31 +61,21 @@ bool RenderScene::ValidateDynamic(const RenderSceneDynamicData& dynamic, const R
 
 bool RenderScene::ValidateDelta(const RenderSceneDelta& delta) const
 {
-	const bool bValidIdentity = delta.SceneGeneration != 0 && delta.SequenceNumber != 0;
-	const bool bReplacesScene = delta.SceneGeneration > m_sceneGeneration;
-	const bool bCurrentOrNewScene = delta.SceneGeneration >= m_sceneGeneration;
-	if (!bValidIdentity || !bCurrentOrNewScene || delta.bResetScene != bReplacesScene)
+	if (!delta.bResetScene)
 	{
-		return false;
-	}
-	if (delta.bResetScene)
-	{
-		const auto generation = static_cast<std::uint32_t>(delta.SceneGeneration);
-		for (std::size_t index = 0; index < delta.Creates.size(); ++index)
-		{
-			const RenderObjectCreate& create = delta.Creates[index];
-			const bool bDenseIdentity = create.Object.GetValue() == index && create.Object.GetGeneration() == generation;
-			const bool bCurrentMesh = create.Static.Mesh.IsValid() && create.Static.Mesh.GetGeneration() == generation;
-			if (!bDenseIdentity || !bCurrentMesh)
-			{
-				return false;
-			}
-		}
-		return delta.Materials.has_value();
+		return delta.Creates.empty() && delta.JointMatrixRanges.empty() && !delta.Materials.has_value();
 	}
 
-	const bool bHasLayout = !delta.JointMatrixRanges.empty() || !delta.Creates.empty();
-	const bool bSequenceSkipped = m_sequenceNumber != 0 && delta.SequenceNumber != m_sequenceNumber + 1;
-	const bool bHasStructure = delta.Materials.has_value() || bHasLayout;
-	return !bHasStructure && !bSequenceSkipped;
+	const std::uint32_t generation = static_cast<std::uint32_t>(delta.SceneGeneration);
+	for (std::size_t index = 0; index < delta.Creates.size(); ++index)
+	{
+		const RenderObjectCreate& create = delta.Creates[index];
+		const bool bDenseIdentity = create.Object.GetValue() == index && create.Object.GetGeneration() == generation;
+		const bool bCurrentMesh = create.Static.Mesh.IsValid() && create.Static.Mesh.GetGeneration() == generation;
+		if (!bDenseIdentity || !bCurrentMesh)
+		{
+			return false;
+		}
+	}
+	return delta.Materials.has_value();
 }

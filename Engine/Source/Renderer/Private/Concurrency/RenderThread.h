@@ -25,7 +25,7 @@ class Window;
 class RenderThread final
 {
 public:
-	RenderThread(Window& window, RhiDeviceDesc deviceLaunch, const TaskLanes& tasks, bool bUiRenderPackets);
+	RenderThread(Window& window, RhiDeviceDesc deviceDesc, const TaskLanes& tasks, bool bUiRenderPackets);
 	~RenderThread() noexcept;
 
 	RenderThread(const RenderThread&) = delete;
@@ -33,40 +33,39 @@ public:
 
 	void StageFrameSubmission(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta);
 	void StageUiRenderPacket(UiRenderPacket packet);
-	CVarControlResult ExecuteConsoleVariables(CVarControlRequest request);
+	ConsoleVariableControlResult ExecuteConsoleVariables(ConsoleVariableControlRequest request);
 	void SubmitViewportRequest(ViewportRenderRequest request);
 	void RenderFrame();
 
 	ViewportPresentationSnapshot GetViewportPresentation() const;
 	void ReloadShaders();
-	std::future<RhiCaptureReadback> RequestViewportCapture();
+	std::future<RhiTextureReadbackResult> RequestViewportCapture();
 
 	void RequestExternalCapture(std::uint64_t viewportGeneration) noexcept;
 
 private:
-	static constexpr std::size_t RenderThreadCommandCapacity = 64;
 	static constexpr std::uint32_t FrameQueueCapacity = 2;
 
 	void StartRenderThread();
 	void RenderThreadMain(std::promise<void> started);
 	void ProcessRenderThreadCommands(RenderThreadCommandExecutor& executor);
 	void SettleAbandonedWork() noexcept;
-	void PublishReadState(RenderThreadCommandExecutor& executor);
+	void HandOverViewportResults(RenderThreadCommandExecutor& executor);
 	void SubmitThreadCommand(RenderThreadCommand command);
 	void SubmitResize();
 
 	Window* m_window = nullptr;
-	RhiDeviceDesc m_deviceLaunch;
+	RhiDeviceDesc m_deviceDesc;
 	const TaskLanes& m_tasks;
 	const bool m_bUiRenderPackets;
 	Threading::OwnerThread m_producerOwner{"RenderThread producer"};
 	// Bounds frames that are queued or rendering; the command queue alone defines their order.
 	std::counting_semaphore<> m_frameSlots{FrameQueueCapacity};
-	RenderThreadCommandQueue m_threadCommandQueue{RenderThreadCommandCapacity};
+	RenderThreadCommandQueue m_threadCommandQueue;
 	std::thread m_renderThread;
 	ScopedEventHandle m_resizeHandle;
 	std::optional<RenderFrameCommand> m_pendingFrame;
 	std::optional<UiRenderPacket> m_pendingUi;
-	mutable std::mutex m_readStateMutex;
-	ViewportPresentationSnapshot m_publishedViewportPresentation;
+	mutable std::mutex m_viewportPresentationMutex;
+	ViewportPresentationSnapshot m_viewportPresentation;
 };

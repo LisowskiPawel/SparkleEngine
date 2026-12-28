@@ -1,3 +1,5 @@
+// Pairs a shader type with its cooked code and reflection for one target.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"

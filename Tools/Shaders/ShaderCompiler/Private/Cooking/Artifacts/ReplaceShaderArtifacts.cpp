@@ -3,10 +3,8 @@
 #include "Cooking/Artifacts/ReplaceShaderArtifacts.h"
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "Core/Public/Files/StagedFileSet.h"
-#include "Cooking/Planning/ShaderCookPlan.h"
-#include "Cooking/Artifacts/ShaderArtifactWriter.h"
 #include "Cooking/Artifacts/ShaderDebugArtifactWriter.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
@@ -40,10 +38,10 @@ void ReplaceShaderArtifacts(const ShaderCookPlan& plan, std::span<const ShaderCo
 	{
 		roots.push_back(symbolRoot);
 	}
-	Files::StagedFileSet stagedFiles(roots);
-	const Files::StagedFile map = stagedFiles.StageFile(Filesystem::GetGlobalShaderMapPath());
-	const Files::StagedFile library = stagedFiles.StageFile(Filesystem::GetCookedShaderLibraryPath());
-	const Files::StagedFile dependencies = stagedFiles.StageFile(GetShaderDependenciesPath(shaderRoot));
+	SparkleTools::StagedFileSet stagedFiles(roots);
+	const SparkleTools::StagedFile map = stagedFiles.StageFile(shaderRoot / kGlobalShaderMapFileName);
+	const SparkleTools::StagedFile library = stagedFiles.StageFile(shaderRoot / kCookedShaderLibraryFileName);
+	const SparkleTools::StagedFile dependencies = stagedFiles.StageFile(GetShaderDependenciesPath(shaderRoot));
 
 	const bool bRetainAcceptedEntries = RetainsAcceptedEntries(settings, map.FinalPath);
 	WriteShaderArtifacts(plan, results, bRetainAcceptedEntries, map, library);

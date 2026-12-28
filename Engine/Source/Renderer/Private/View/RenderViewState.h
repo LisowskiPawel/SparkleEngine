@@ -1,25 +1,16 @@
+// What a view keeps from its previous frame, and whether the next frame may continue from it.
+
 #pragma once
 
-#include "Assets/Public/Scene/Camera/CameraDesc.h"
+#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
+#include "Passes/FrameHistory.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
-#include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
 #include <DirectXMath.h>
 
 #include <cstdint>
 
-struct RenderViewStateIdentity final
-{
-	std::uint64_t ViewportId = 0u;
-	std::uint64_t Selection = 0u;
-	RenderViewKind Kind = RenderViewKind::Game;
-	RenderViewMode Mode = RenderViewMode::Lit;
-
-	bool operator==(const RenderViewStateIdentity&) const noexcept = default;
-};
-
 struct RenderView;
-struct RenderViewBuildRequest;
 
 class RenderViewState final
 {
@@ -30,29 +21,25 @@ public:
 	RenderViewState& operator=(const RenderViewState&) = delete;
 
 	void Invalidate() noexcept { m_bResetHistory = true; }
-	void UpdateTemporal(RenderView& view, const RenderViewBuildRequest& request) noexcept;
+
+	// Empties the history when the frame shows something else than the previous one did.
+	void BeginFrame(const ViewportRenderRequest& request, const RenderViewCameraData& camera) noexcept;
+	// Relates the frame's view to the previous frame's and keeps it for the next.
+	void UpdateTemporal(RenderView& view, std::uint64_t frameId, bool bJittered) noexcept;
+
+	// What the render features stored last frame for this view.
+	FrameHistory& GetHistory() noexcept { return m_history; }
 
 private:
-	struct CameraPose final
-	{
-		DirectX::XMFLOAT4X4 WorldToViewMatrix = {};
-		DirectX::XMFLOAT4X4 ViewToClipMatrix = {};
-		DirectX::XMFLOAT4X4 WorldToClipMatrix = {};
-		DirectX::XMFLOAT3 Position = {};
-		DirectX::XMFLOAT3 Direction = {0.0f, 0.0f, 1.0f};
-		CameraProjectionKind ProjectionKind = CameraProjectionKind::Perspective;
-		float FovYDegrees = 60.0f;
-		float NearZ = 0.0f;
-		float FarZ = 0.0f;
-		float OrthographicHeightMeters = 0.0f;
-	};
-
-	static CameraPose CapturePose(const RenderView& view) noexcept;
-	static bool HasProjectionChange(const CameraPose& previousPose, const CameraPose& currentPose) noexcept;
-	static bool IsLikelyCameraCut(const CameraPose& previousPose, const CameraPose& currentPose) noexcept;
-
-	RenderViewStateIdentity m_identity = {};
-	CameraPose m_previousPose = {};
+	// What the previous frame was rendered with: reprojected into the next frame while that frame continues from it.
+	std::uint64_t m_previousViewportId = 0u;
+	RenderViewMode m_previousMode = RenderViewMode::Lit;
+	RenderViewCameraData m_previousCamera;
+	DirectX::XMFLOAT4X4 m_previousWorldToViewMatrix = {};
+	DirectX::XMFLOAT4X4 m_previousViewToClipMatrix = {};
+	DirectX::XMFLOAT4X4 m_previousWorldToClipMatrix = {};
 	DirectX::XMFLOAT2 m_previousJitterNdc = {};
 	bool m_bResetHistory = true;
+	bool m_bContinuesPreviousFrame = false;
+	FrameHistory m_history;
 };
