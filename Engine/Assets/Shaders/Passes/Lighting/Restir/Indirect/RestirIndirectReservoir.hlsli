@@ -18,7 +18,8 @@ namespace IndirectReservoir
 	// Whole numbers below 2^24 survive the float payload exactly, so the frame index travels as two 16-bit words.
 	float4 PackPathSeed(PathLighting::Seed seed)
 	{
-		return float4(uint4(seed.PixelCoord, seed.FrameIndex & 0xFFFFu, seed.FrameIndex >> 16u));
+		const float4 pathSeed = float4(uint4(seed.PixelCoord, seed.FrameIndex & 0xFFFFu, seed.FrameIndex >> 16u));
+		return pathSeed;
 	}
 
 	// A path that enters glass needs the whole material, which the G-buffer names by its instance.
@@ -30,6 +31,7 @@ namespace IndirectReservoir
 			const uint gpuSceneSlot = GBufferInstanceIdentity.Load(int3(pixelCoord, 0)) - 1u;
 			surface.MaterialSlot = MeshInstances[gpuSceneSlot].MaterialSlot;
 		}
+
 		return surface;
 	}
 
@@ -38,7 +40,8 @@ namespace IndirectReservoir
 		const uint4 words = uint4(packedSample);
 		const PathLighting::Seed seed = {words.xy, words.z | (words.w << 16u), 0u};
 		const PathSurface startingSurface = PathLighting::MakeStartingSurface(surface);
-		return PathLighting::TraceSurfacePath(startingSurface, seed);
+		const PathLighting::Result replayPath = PathLighting::TraceSurfacePath(startingSurface, seed);
+		return replayPath;
 	}
 
 	// This frame's one path is a uniform point of primary sample space: its source density is one, so its target is its
@@ -58,5 +61,6 @@ namespace IndirectReservoir
 float EvaluateRestirTargetPdf(GBufferSurface surface, float4 packedSample, bool bPreviousFrame)
 {
 	const PathLighting::Result path = IndirectReservoir::ReplayPath(surface, packedSample);
-	return CommonColor::LuminanceRec709(path.DiffuseContribution + path.SpecularContribution);
+	const float restirTargetPdf = CommonColor::LuminanceRec709(path.DiffuseContribution + path.SpecularContribution);
+	return restirTargetPdf;
 }

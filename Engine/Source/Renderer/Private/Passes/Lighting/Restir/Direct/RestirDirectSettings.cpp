@@ -14,6 +14,8 @@ std::uint64_t AppendRestirDirectHistoryInvalidationHash(std::uint64_t hash) noex
 {
 	const bool bTemporalReuse = CVarRestirDirectTemporalReuse.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bTemporalReuse);
+
 	const bool bSpatialReuse = CVarRestirDirectSpatialReuse.Get();
-	return Hash::ContinueFnv1a64Value(hash, bSpatialReuse);
+	const std::uint64_t appendRestirDirectHistoryInvalidationHash = Hash::ContinueFnv1a64Value(hash, bSpatialReuse);
+	return appendRestirDirectHistoryInvalidationHash;
 }

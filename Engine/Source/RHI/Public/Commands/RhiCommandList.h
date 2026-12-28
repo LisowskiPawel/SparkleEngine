@@ -62,6 +62,7 @@ struct RhiTextureBufferLayout final
 {
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
+
 	// A multiple of the bytes per texel and of the capability TextureRowPitchAlignment.
 	std::uint32_t RowPitchInBytes = 0;
 	PixelFormat Format = PixelFormat::Unknown;
@@ -80,7 +81,11 @@ public:
 
 	RhiQueueType GetQueueType() const noexcept { return m_queueType; }
 
-	bool IsCoordinatorRecording() const noexcept { return m_recordingOwner == RhiCommandRecordingOwner::Coordinator; }
+	bool IsCoordinatorRecording() const noexcept
+	{
+		const bool bCoordinatorRecording = m_recordingOwner == RhiCommandRecordingOwner::Coordinator;
+		return bCoordinatorRecording;
+	}
 
 	void TrackResource(RhiResourceHandle resource);
 	virtual NativeGraphicsCommandListHandle GetNativeHandle() const noexcept = 0;
@@ -92,6 +97,7 @@ public:
 	virtual void SetBindingLayout(RhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept = 0;
 	void SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept;
 	virtual void ResetBoundState() noexcept;
+
 	// Copies the data; false when there is none or the bound layout has no constant buffer at that index.
 	bool BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept;
 	virtual void BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept = 0;
@@ -118,6 +124,7 @@ public:
 	void BuildTlas(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode = RhiTlasBuildMode::Build) noexcept;
 
 	void CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept;
+
 	// Copies the first subresource of a color texture, which must be in the copy-source state.
 	void CopyTextureToBuffer(RhiResourceHandle destinationBuffer, RhiResourceHandle sourceTexture, const RhiTextureBufferLayout& layout) noexcept;
 	void TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept;

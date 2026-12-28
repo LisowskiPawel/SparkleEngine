@@ -11,7 +11,6 @@
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectSettings.h"
 #include "Passes/RayTracing/RayTracingMaterialPipeline.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "ShaderData/FrameUniformData.h"
 
@@ -77,9 +76,9 @@ IMPLEMENT_GLOBAL_SHADER(RestirIndirectTemporalCS, "/Engine/Passes/Lighting/Resti
 IMPLEMENT_GLOBAL_SHADER(RestirIndirectSpatialCS, "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectSpatial.hlsl", "main", Compute);
 IMPLEMENT_GLOBAL_SHADER(RestirIndirectResolveCS, "/Engine/Passes/Lighting/Restir/Indirect/RestirIndirectResolve.hlsl", "main", Compute);
 
-static void BindRestirIndirect(RestirIndirectParameters& parameters, const RenderFrame& frame, const SceneGraphResources& scene, const GBufferTextures& gbuffer)
+static void BindRestirIndirect(FrameGraph& graph, RestirIndirectParameters& parameters, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
-	BindPathLighting(parameters, frame, scene);
+	BindPathLighting(graph, parameters, frame);
 	parameters.GBufferBaseColor = gbuffer.BaseColor;
 	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
 	parameters.GBufferMaterial = gbuffer.Material;
@@ -92,7 +91,6 @@ static void AddRestirIndirectTemporalPass(
 	const RenderFrame& frame,
 	const RestirReservoirTextures& temporalReservoir,
 	const RestirReservoirTextures& previousReservoir,
-	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer)
 {
 	auto* parameters = graph.AllocParameters<RestirIndirectTemporalCS>();
@@ -107,7 +105,7 @@ static void AddRestirIndirectTemporalPass(
 	parameters->PreviousSceneDepth = gbuffer.Previous.SceneDepth;
 	parameters->GBufferMotionVector = gbuffer.MotionVector;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindRestirIndirect(*parameters, frame, scene, gbuffer);
+	BindRestirIndirect(graph, *parameters, frame, gbuffer);
 	parameters->GBufferInstanceIdentity = gbuffer.InstanceIdentity;
 
 	const bool bMissingHistory = !previousReservoir.bValid || !gbuffer.Previous.bValid;
@@ -125,7 +123,6 @@ static void AddRestirIndirectSpatialPass(
 	const RenderFrame& frame,
 	const RestirReservoirTextures& temporalReservoir,
 	const RestirReservoirTextures& currentReservoir,
-	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer)
 {
 	auto* parameters = graph.AllocParameters<RestirIndirectSpatialCS>();
@@ -134,7 +131,7 @@ static void AddRestirIndirectSpatialPass(
 	parameters->CurrentReservoirSampleTexture = currentReservoir.Sample;
 	parameters->CurrentReservoirWeightTexture = currentReservoir.Weight;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindRestirIndirect(*parameters, frame, scene, gbuffer);
+	BindRestirIndirect(graph, *parameters, frame, gbuffer);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RestirIndirectSpatialCS>(parameters, groupCount);
@@ -145,7 +142,6 @@ static void AddRestirIndirectResolvePass(
 	const RenderFrame& frame,
 	const RestirReservoirTextures& currentReservoir,
 	const IndirectLightingTextures& lighting,
-	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer)
 {
 	auto* parameters = graph.AllocParameters<RestirIndirectResolveCS>();
@@ -153,14 +149,14 @@ static void AddRestirIndirectResolvePass(
 	parameters->CurrentReservoirWeightTexture = currentReservoir.Weight;
 	parameters->IndirectDiffuse = lighting.Diffuse;
 	parameters->IndirectSpecular = lighting.Specular;
-	BindRestirIndirect(*parameters, frame, scene, gbuffer);
+	BindRestirIndirect(graph, *parameters, frame, gbuffer);
 	parameters->GBufferInstanceIdentity = gbuffer.InstanceIdentity;
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RestirIndirectResolveCS>(parameters, groupCount);
 }
 
-IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, const SceneGraphResources& scene, const GBufferTextures& gbuffer)
+IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	const IndirectLightingTextures lighting = CreateIndirectLightingTextures(graph, sceneExtent);
@@ -173,14 +169,14 @@ IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, cons
 	RestirReservoirHistory& history = frame.History->RestirLighting.Indirect;
 	const RestirReservoirTextures previousReservoir = RegisterRestirReservoirHistory(graph, history, sceneExtent, "PreviousRestirIndirectReservoir");
 	RestirReservoirTextures reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "RestirIndirectTemporalReservoir");
-	AddRestirIndirectTemporalPass(graph, frame, reservoir, previousReservoir, scene, gbuffer);
+	AddRestirIndirectTemporalPass(graph, frame, reservoir, previousReservoir, gbuffer);
 
 	const bool bCVarRestirIndirectSpatialReuse = static_cast<bool>(CVarRestirIndirectSpatialReuse.Get());
 	if (bCVarRestirIndirectSpatialReuse)
 	{
 		const RestirReservoirTextures temporalReservoir = reservoir;
 		reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "RestirIndirectReservoir");
-		AddRestirIndirectSpatialPass(graph, frame, temporalReservoir, reservoir, scene, gbuffer);
+		AddRestirIndirectSpatialPass(graph, frame, temporalReservoir, reservoir, gbuffer);
 	}
 
 	const bool bCVarRestirIndirectTemporalReuse = static_cast<bool>(CVarRestirIndirectTemporalReuse.Get());
@@ -189,6 +185,6 @@ IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, cons
 		QueueRestirReservoirExtraction(graph, reservoir, history);
 	}
 
-	AddRestirIndirectResolvePass(graph, frame, reservoir, lighting, scene, gbuffer);
+	AddRestirIndirectResolvePass(graph, frame, reservoir, lighting, gbuffer);
 	return lighting;
 }

@@ -74,8 +74,18 @@ static void BindRayTracingGBufferParameters(FrameGraph& graph, RayTracingGBuffer
 	parameters.ViewCamera = frame.View.CameraUniform;
 	parameters.ViewTemporal = frame.View.TemporalUniform;
 
-	BindRayTracingScene(graph, parameters, frame);
-	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
+	const auto& buffers = frame.Scene.GpuBuffers;
+	const auto hits = RegisterRayTracingHitBuffers(graph, buffers.RayTracing);
+	parameters.SceneTlas = RegisterSceneTlas(graph, frame);
+	parameters.RayTracingHitVertices = hits.Vertices;
+	parameters.RayTracingHitIndices = hits.Indices;
+	parameters.RayTracingHitInstances = hits.Instances;
+	parameters.SkinInfluences = hits.SkinInfluences;
+	parameters.MeshInstances = graph.RegisterExternalBuffer(buffers.Geometry.MeshInstances, "MeshInstances");
+	parameters.JointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.JointMatrices, "JointMatrices");
+	parameters.SceneMaterials = graph.RegisterExternalBuffer(buffers.Materials, "SceneMaterials");
+	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
+	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 }
 

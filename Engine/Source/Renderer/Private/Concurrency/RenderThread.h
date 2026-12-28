@@ -59,6 +59,7 @@ private:
 	const TaskLanes& m_tasks;
 	const bool m_bUiRenderPackets;
 	Threading::OwnerThread m_producerOwner{"RenderThread producer"};
+
 	// Bounds frames that are queued or rendering; the command queue alone defines their order.
 	std::counting_semaphore<> m_frameSlots{FrameQueueCapacity};
 	RenderThreadCommandQueue m_threadCommandQueue;

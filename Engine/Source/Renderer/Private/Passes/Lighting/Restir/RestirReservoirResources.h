@@ -22,6 +22,7 @@ struct RestirLightingHistory final
 {
 	RestirReservoirHistory Direct;
 	RestirReservoirHistory Indirect;
+
 	// Identifies the light list, sky and sampling settings the stored reservoirs refer to.
 	std::uint64_t SampleDomain = 0;
 };
@@ -36,6 +37,7 @@ struct RestirReservoirTextures final
 {
 	FrameGraphTextureHandle Sample;
 	FrameGraphTextureHandle Weight;
+
 	// False when no usable history exists and the textures are stand-ins of undefined contents.
 	bool bValid = true;
 };

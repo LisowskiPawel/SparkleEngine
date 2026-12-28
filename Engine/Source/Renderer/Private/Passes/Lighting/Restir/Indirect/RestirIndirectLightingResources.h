@@ -10,6 +10,7 @@ class FrameGraph;
 struct IndirectLightingTextures final
 {
 	FrameGraphTextureHandle Diffuse = {};
+
 	// The alpha holds how far the reflected ray travelled, which tells a denoiser how the reflection moves. Zero without a reflection.
 	FrameGraphTextureHandle Specular = {};
 };

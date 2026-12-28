@@ -64,22 +64,26 @@ enum class RhiRayTracingInstanceFlags : std::uint8_t
 
 constexpr RhiTlasBuildFlags operator|(RhiTlasBuildFlags lhs, RhiTlasBuildFlags rhs) noexcept
 {
-	return static_cast<RhiTlasBuildFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+	auto rhiTlasBuildFlags = static_cast<RhiTlasBuildFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+	return rhiTlasBuildFlags;
 }
 
 constexpr bool HasFlag(RhiTlasBuildFlags flags, RhiTlasBuildFlags flag) noexcept
 {
-	return (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
+	const bool bFlag = (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
+	return bFlag;
 }
 
 constexpr RhiRayTracingInstanceFlags operator|(RhiRayTracingInstanceFlags lhs, RhiRayTracingInstanceFlags rhs) noexcept
 {
-	return static_cast<RhiRayTracingInstanceFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+	auto rhiRayTracingInstanceFlags = static_cast<RhiRayTracingInstanceFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+	return rhiRayTracingInstanceFlags;
 }
 
 constexpr bool HasFlag(RhiRayTracingInstanceFlags flags, RhiRayTracingInstanceFlags flag) noexcept
 {
-	return (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
+	const bool bFlag = (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
+	return bFlag;
 }
 
 // Matches the shared DXR and Vulkan instance layout, so both backends upload it unchanged.

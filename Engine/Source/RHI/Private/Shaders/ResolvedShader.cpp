@@ -8,15 +8,20 @@ ResolvedShader ResolvedShader::Resolve(const GlobalShaderMap& map, const CookedS
 {
 	const GlobalShaderMapEntry* const entry = map.GetCookHash() == library.GetCookHash() ? map.Find(shaderType, target) : nullptr;
 	const CookedShaderCodeRecord* const code = entry != nullptr ? library.Find(entry->CodeHash) : nullptr;
-	return ResolvedShader{.Map = &map, .Library = &library, .Entry = entry, .Code = code};
+	auto resolvedShader = ResolvedShader{.Map = &map, .Library = &library, .Entry = entry, .Code = code};
+	return resolvedShader;
 }
 
 bool ResolvedShader::IsValid() const noexcept
 {
-	return Map != nullptr && Library != nullptr && Entry != nullptr && Code != nullptr;
+	const bool bHasLibrary = Map != nullptr && Library != nullptr;
+	const bool bHasCode = Entry != nullptr && Code != nullptr;
+	const bool bValid = bHasLibrary && bHasCode;
+	return bValid;
 }
 
 ShaderBytecode ResolvedShader::GetBytecode() const noexcept
 {
-	return IsValid() ? Library->GetBytecode(*Code) : ShaderBytecode{};
+	const auto bytecode = IsValid() ? Library->GetBytecode(*Code) : ShaderBytecode{};
+	return bytecode;
 }

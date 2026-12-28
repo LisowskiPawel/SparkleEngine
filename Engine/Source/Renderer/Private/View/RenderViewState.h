@@ -24,8 +24,9 @@ public:
 
 	// Empties the history when the frame shows something else than the previous one did.
 	void BeginFrame(const ViewportRenderRequest& request, const RenderViewCameraData& camera) noexcept;
+
 	// Relates the frame's view to the previous frame's and keeps it for the next.
-	void UpdateTemporal(RenderView& view, std::uint64_t frameId, bool bJittered) noexcept;
+	void UpdateTemporal(RenderView& view, std::uint64_t frameId);
 
 	// What the render features stored last frame for this view.
 	FrameHistory& GetHistory() noexcept { return m_history; }

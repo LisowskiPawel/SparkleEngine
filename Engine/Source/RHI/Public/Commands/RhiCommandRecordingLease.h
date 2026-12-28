@@ -33,7 +33,11 @@ public:
 
 	RhiQueueType GetQueueType() const noexcept;
 
-	bool IsValid() const noexcept { return m_slot != nullptr; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = m_slot != nullptr;
+		return bValid;
+	}
 
 	RhiCommandList& GetCommandList() noexcept;
 	void Close() noexcept;

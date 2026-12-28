@@ -4,6 +4,7 @@
 
 Texture2D<float4> TemporalReservoirSampleTexture;
 Texture2D<float4> TemporalReservoirWeightTexture;
+
 RWTexture2D<float4> CurrentReservoirSampleTexture;
 RWTexture2D<float4> CurrentReservoirWeightTexture;
 

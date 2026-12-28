@@ -20,20 +20,25 @@ static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexc
 	{
 		hash = Hash::ContinueFnv1a64Value(hash, static_cast<std::uint64_t>(lightCount));
 	}
+
 	for (const RenderObjectId object : scene.LightObjects)
 	{
 		const auto objectValue = object.GetValue();
 		hash = Hash::ContinueFnv1a64Value(hash, objectValue);
 	}
+
 	hash = Hash::ContinueFnv1a64Value(hash, scene.Sky.bEnabled);
+
 	const bool bEmissiveEnabled = CVarEmissiveEnabled.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bEmissiveEnabled);
+
 	const float maxShadowDistance = CVarRayTracedShadowMaxDistance.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, maxShadowDistance);
 	hash = AppendDirectLightingHistoryInvalidationHash(hash);
 	hash = AppendRestirDirectHistoryInvalidationHash(hash);
 	hash = AppendPathLightingHistoryInvalidationHash(hash);
 	hash = AppendRestirIndirectHistoryInvalidationHash(hash);
+
 	const bool bDirectShadows = CVarDirectShadows.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bDirectShadows);
 	const std::uint64_t hashRestirSampleDomain = Hash::FinalizeFnv1a64(hash);
@@ -81,6 +86,7 @@ RestirReservoirTextures RegisterRestirReservoirHistory(FrameGraph& graph, const 
 		standIn.bValid = false;
 		return standIn;
 	}
+
 	RestirReservoirTextures registerRestirReservoirHistory = {
 		.Sample = graph.RegisterExternalTexture(history.Sample, descs.Sample.Name),
 		.Weight = graph.RegisterExternalTexture(history.Weight, descs.Weight.Name)};

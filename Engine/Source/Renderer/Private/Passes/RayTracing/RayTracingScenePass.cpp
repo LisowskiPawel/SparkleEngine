@@ -12,6 +12,22 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingScenePassLogger, "Renderer.RayTracingSceneFrameGraph");
 
+FrameGraphAccelerationStructureHandle RegisterSceneTlas(FrameGraph& graph, const RenderFrame& frame)
+{
+	const auto tlas = graph.RegisterExternalAccelerationStructure("SceneTlas", frame.SceneTlas);
+	return tlas;
+}
+
+RayTracingHitBuffers RegisterRayTracingHitBuffers(FrameGraph& graph, const GpuSceneHitGeometryBufferViews& hits)
+{
+	const RayTracingHitBuffers buffers{
+		.Vertices = graph.RegisterExternalBuffer(hits.Vertices, "RayTracingHitVertices"),
+		.Indices = graph.RegisterExternalBuffer(hits.Indices, "RayTracingHitIndices"),
+		.Instances = graph.RegisterExternalBuffer(hits.Instances, "RayTracingHitInstances"),
+		.SkinInfluences = graph.RegisterExternalBuffer(hits.SkinInfluences, "RayTracingHitSkinInfluences")};
+	return buffers;
+}
+
 void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene)
 {
 	const bool bIsNone = rayTracingScene.GetTraceMode() == RayTracingTraceMode::None;

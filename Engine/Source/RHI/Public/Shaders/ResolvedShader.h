@@ -21,7 +21,11 @@ struct ResolvedShader final
 
 	SPARKLE_RHI_API bool IsValid() const noexcept;
 
-	explicit operator bool() const noexcept { return IsValid(); }
+	explicit operator bool() const noexcept
+	{
+		const bool bValid = IsValid();
+		return bValid;
+	}
 
 	SPARKLE_RHI_API ShaderBytecode GetBytecode() const noexcept;
 };

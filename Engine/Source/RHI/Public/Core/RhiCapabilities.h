@@ -74,6 +74,7 @@ struct RhiCapabilities
 	std::uint32_t MaxDescriptorTableEntries = 0;
 	RhiDescriptorIndexingCapabilities DescriptorIndexing;
 	std::uint32_t MaximumFramesInFlight = 0;
+
 	// The rows of a texture copied to or from a buffer start at multiples of this many bytes.
 	std::uint32_t TextureRowPitchAlignment = 1;
 	std::array<RhiFormatSupport, kRhiCapabilityPixelFormats.size()> FormatSupport = {};

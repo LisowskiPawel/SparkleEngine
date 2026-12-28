@@ -4,14 +4,15 @@
 
 Texture2D<float4> CurrentReservoirSampleTexture;
 Texture2D<float4> CurrentReservoirWeightTexture;
+
 RWTexture2D<float4> IndirectDiffuse;
 RWTexture2D<float4> IndirectSpecular;
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!IsPixelInViewport(pixelCoord))
+	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
+	if (!bIsPixelInViewport)
 	{
 		return;
 	}
@@ -24,7 +25,8 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	}
 
 	const RestirReservoir reservoir = RestirReservoirs::Load(CurrentReservoirSampleTexture, CurrentReservoirWeightTexture, pixelCoord);
-	if (!RestirReservoirs::HasSample(reservoir))
+	const bool bHasSample = RestirReservoirs::HasSample(reservoir);
+	if (!bHasSample)
 	{
 		return;
 	}
@@ -33,6 +35,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	const float contributionWeight = RestirReservoirs::ContributionWeight(reservoir);
 	const float3 diffuse = path.DiffuseContribution * contributionWeight;
 	const float3 specular = path.SpecularContribution * contributionWeight;
+
 	IndirectDiffuse[pixelCoord] = float4(diffuse, 0.0f);
 	IndirectSpecular[pixelCoord] = float4(specular, any(specular > 0.0f) ? path.SpecularHitDistance : 0.0f);
 }

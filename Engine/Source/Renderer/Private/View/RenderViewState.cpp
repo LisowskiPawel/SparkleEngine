@@ -2,6 +2,8 @@
 
 #include "View/RenderViewState.h"
 
+#include "Passes/Lighting/Denoising/LightingDenoisingPasses.h"
+#include "Passes/PostProcessing/Upscaling/UpscalingPasses.h"
 #include "View/RenderView.h"
 
 #include <cmath>
@@ -13,7 +15,8 @@ static bool HasDepthEncodingChange(const RenderViewCameraData& previous, const R
 {
 	constexpr float tolerance = 1.0e-6f;
 	const bool bClipPlanesChanged = std::abs(previous.NearZ - current.NearZ) > tolerance || std::abs(previous.FarZ - current.FarZ) > tolerance;
-	return previous.ProjectionKind != current.ProjectionKind || bClipPlanesChanged;
+	const bool bDepthEncodingChange = previous.ProjectionKind != current.ProjectionKind || bClipPlanesChanged;
+	return bDepthEncodingChange;
 }
 
 // A camera that jumps this far in one frame shows a different image, so the accumulated history no longer describes it.
@@ -25,12 +28,17 @@ static bool IsLargeCameraMovement(const RenderViewCameraData& previous, const Re
 	const DirectX::XMVECTOR previousPosition = DirectX::XMLoadFloat3(&previous.Position);
 	const DirectX::XMVECTOR currentPosition = DirectX::XMLoadFloat3(&current.Position);
 	const DirectX::XMVECTOR positionDelta = DirectX::XMVectorSubtract(currentPosition, previousPosition);
-	const float positionDeltaMeters = DirectX::XMVectorGetX(DirectX::XMVector3Length(positionDelta));
+	const auto vectorLength = DirectX::XMVector3Length(positionDelta);
+	const float positionDeltaMeters = DirectX::XMVectorGetX(vectorLength);
 
-	const DirectX::XMVECTOR previousDirection = DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&previous.Direction));
-	const DirectX::XMVECTOR currentDirection = DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&current.Direction));
-	const float directionCosine = DirectX::XMVectorGetX(DirectX::XMVector3Dot(previousDirection, currentDirection));
-	return positionDeltaMeters > cutPositionDeltaMeters || directionCosine < cutDirectionCosine;
+	const auto directionVector = DirectX::XMLoadFloat3(&previous.Direction);
+	const DirectX::XMVECTOR previousDirection = DirectX::XMVector3Normalize(directionVector);
+	const auto currentDirectionVector = DirectX::XMLoadFloat3(&current.Direction);
+	const DirectX::XMVECTOR currentDirection = DirectX::XMVector3Normalize(currentDirectionVector);
+	const auto dotProduct = DirectX::XMVector3Dot(previousDirection, currentDirection);
+	const float directionCosine = DirectX::XMVectorGetX(dotProduct);
+	const bool bLargeCameraMovement = positionDeltaMeters > cutPositionDeltaMeters || directionCosine < cutDirectionCosine;
+	return bLargeCameraMovement;
 }
 
 static float RadicalInverse(std::uint32_t index, std::uint32_t base) noexcept
@@ -43,6 +51,7 @@ static float RadicalInverse(std::uint32_t index, std::uint32_t base) noexcept
 		result += static_cast<float>(index % base) * fraction;
 		index /= base;
 	}
+
 	return result;
 }
 
@@ -54,14 +63,16 @@ static DirectX::XMFLOAT2 GenerateHaltonJitterNdc(const ViewUniformData& view, st
 	const std::uint32_t sample = static_cast<std::uint32_t>(frameId) + 1u;
 	const float x = RadicalInverse(sample, 2u) - 0.5f;
 	const float y = RadicalInverse(sample, 3u) - 0.5f;
-	return {2.0f * x * view.ViewportSizeInv.x, -2.0f * y * view.ViewportSizeInv.y};
+	DirectX::XMFLOAT2 haltonJitterNdc = {2.0f * x * view.ViewportSizeInv.x, -2.0f * y * view.ViewportSizeInv.y};
+	return haltonJitterNdc;
 }
 
 void RenderViewState::BeginFrame(const ViewportRenderRequest& request, const RenderViewCameraData& camera) noexcept
 {
 	const bool bSameView = request.ViewportId == m_previousViewportId && request.ViewMode == m_previousMode;
 	const bool bCameraCut = HasDepthEncodingChange(m_previousCamera, camera) || IsLargeCameraMovement(m_previousCamera, camera);
-	m_bContinuesPreviousFrame = !m_bResetHistory && bSameView && !bCameraCut;
+	const bool bCanReuseView = !m_bResetHistory && bSameView;
+	m_bContinuesPreviousFrame = bCanReuseView && !bCameraCut;
 	if (!m_bContinuesPreviousFrame)
 	{
 		m_history = {};
@@ -73,13 +84,15 @@ void RenderViewState::BeginFrame(const ViewportRenderRequest& request, const Ren
 	m_previousCamera = camera;
 }
 
-void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId, bool bJittered) noexcept
+void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId)
 {
 	ViewTemporalUniformData temporal{.PreviousJitterNdc = m_previousJitterNdc};
-	if (bJittered)
+	const bool bUseJitter = UpscalerIntegratesJitter(view.ViewMode) || LightingDenoiserIntegratesJitter(view.ViewMode);
+	if (bUseJitter)
 	{
-		temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(view.uniform, frameId);
+		temporal.CurrentJitterNdc = GenerateHaltonJitterNdc(view.Uniform, frameId);
 	}
+
 	if (m_bContinuesPreviousFrame)
 	{
 		temporal.PreviousWorldToViewMatrix = m_previousWorldToViewMatrix;
@@ -88,9 +101,9 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t frameId, bo
 		temporal.HistoryValid = 1u;
 	}
 
-	view.temporalUniform = temporal;
-	m_previousWorldToViewMatrix = view.cameraUniform.ViewMTX;
-	m_previousViewToClipMatrix = view.cameraUniform.ProjectionMTX;
-	m_previousWorldToClipMatrix = view.cameraUniform.ViewProjMTX;
+	view.TemporalUniform = temporal;
+	m_previousWorldToViewMatrix = view.CameraUniform.ViewMTX;
+	m_previousViewToClipMatrix = view.CameraUniform.ProjectionMTX;
+	m_previousWorldToClipMatrix = view.CameraUniform.ViewProjMTX;
 	m_previousJitterNdc = temporal.CurrentJitterNdc;
 }

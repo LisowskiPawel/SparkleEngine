@@ -4,6 +4,7 @@
 
 RWTexture2D<float4> TemporalReservoirSample;
 RWTexture2D<float4> TemporalReservoirWeight;
+
 Texture2D<float4> PreviousReservoirSample;
 Texture2D<float4> PreviousReservoirWeight;
 Texture2D GBufferMotionVector;

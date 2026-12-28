@@ -6,10 +6,5 @@
 
 struct GBufferTextures;
 struct RenderFrame;
-struct SceneGraphResources;
 
-IndirectLightingTextures AddRestirIndirectLightingPasses(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer);
+IndirectLightingTextures AddRestirIndirectLightingPasses(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer);

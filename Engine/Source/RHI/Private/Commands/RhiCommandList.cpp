@@ -41,6 +41,7 @@ void RhiCommandList::TrackRequiredResource(RhiResourceHandle resource) noexcept
 	{
 		Diagnostics::Fatal(g_commandListLogger, __FILE__, __LINE__, "A recorded command was given no resource.");
 	}
+
 	TrackResource(resource);
 }
 
@@ -66,6 +67,7 @@ void RhiCommandList::ResolveTrackedResources(RhiSubmissionToken submissionToken)
 			use.Lifetime->Release(submissionToken);
 		}
 	}
+
 	m_trackedResources.clear();
 }
 

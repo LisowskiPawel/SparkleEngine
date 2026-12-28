@@ -19,6 +19,8 @@ std::uint64_t AppendRestirIndirectHistoryInvalidationHash(std::uint64_t hash) no
 {
 	const bool bTemporalReuse = CVarRestirIndirectTemporalReuse.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bTemporalReuse);
+
 	const bool bSpatialReuse = CVarRestirIndirectSpatialReuse.Get();
-	return Hash::ContinueFnv1a64Value(hash, bSpatialReuse);
+	const std::uint64_t appendRestirIndirectHistoryInvalidationHash = Hash::ContinueFnv1a64Value(hash, bSpatialReuse);
+	return appendRestirIndirectHistoryInvalidationHash;
 }

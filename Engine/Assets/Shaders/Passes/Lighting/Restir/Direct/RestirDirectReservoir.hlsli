@@ -19,6 +19,7 @@ namespace DirectReservoir
 		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(packedSample, surface.PositionWorld, bPreviousFrame);
 		const PathSurface pathSurface = MakePathSurface(surface);
 		SurfaceBsdf::Lobes lighting = SurfaceLighting::EvaluateDirectLightSample(pathSurface, lightSample, visibility);
+
 		lighting.Diffuse *= float(DirectLightingEvaluateDiffuse);
 		lighting.Specular *= float(DirectLightingEvaluateSpecular);
 		lighting.Subsurface *= float(DirectLightingEvaluateSubsurface);
@@ -29,6 +30,7 @@ namespace DirectReservoir
 	{
 		RestirReservoir reservoir = (RestirReservoir) 0;
 		reservoir.SampleCount = 1.0f;
+
 		// The strata are disjoint, and the inverse probability counts all of them that a light lies in.
 		const float misWeight = 1.0f;
 		const uint candidateCount = DirectLightSampling::GetCandidateCount();
@@ -40,10 +42,12 @@ namespace DirectReservoir
 			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, candidateSample);
 			const float2 surfaceSample = CommonRandom::Random02(rng);
 			const float4 packedSample = DirectLightSampling::PackSample(candidate.Light, surfaceSample);
+
 			const float targetPdf = EvaluateRestirTargetPdf(surface, packedSample, false);
 			const float selection = CommonRandom::Random01(rng);
 			RestirReservoirs::StreamSample(reservoir, packedSample, targetPdf, misWeight, candidate.InverseProbability, selection);
 		}
+
 		return reservoir;
 	}
 }

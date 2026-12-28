@@ -10,6 +10,7 @@ enum class RenderViewMode : uint
 {
 	Lit = 0,
 	Wireframe = 1,
+
 	GBufferDiffuse = 2,
 	GBufferWorldNormal = 3,
 	GBufferWorldTangent = 4,
@@ -19,11 +20,14 @@ enum class RenderViewMode : uint
 	GBufferAmbientOcclusion = 8,
 	GBufferSubsurfaceColor = 9,
 	GBufferSubsurfaceStrength = 10,
+
 	DirectDiffuse = 11,
 	DirectSpecular = 12,
 	DirectSubsurface = 13,
+
 	IndirectDiffuse = 14,
 	IndirectSpecular = 15,
+
 	GpuSceneInstances = 16,
 	Count = 17
 };

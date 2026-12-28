@@ -4,15 +4,16 @@
 
 RWTexture2D<float4> TemporalReservoirSampleTexture;
 RWTexture2D<float4> TemporalReservoirWeightTexture;
+
 Texture2D<float4> PreviousReservoirSampleTexture;
 Texture2D<float4> PreviousReservoirWeightTexture;
 Texture2D GBufferMotionVector;
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!IsPixelInViewport(pixelCoord))
+	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
+	if (!bIsPixelInViewport)
 	{
 		return;
 	}

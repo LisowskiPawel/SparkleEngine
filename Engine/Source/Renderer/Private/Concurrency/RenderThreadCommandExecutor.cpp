@@ -20,7 +20,8 @@ RenderThreadCommandExecutor::RenderThreadCommandExecutor(Window& window, const R
 	m_externalCapture = deviceDesc.ExternalCapture;
 #endif
 	// The render thread waits on frame-critical tasks through that lane's one external slot.
-	m_frameLaneThread.emplace(m_tasks.GetFrameCritical());
+	auto* const frameCritical = m_tasks.GetFrameCritical();
+	m_frameLaneThread.emplace(frameCritical);
 
 	try
 	{
@@ -43,10 +44,12 @@ RenderThreadCommandExecutor::~RenderThreadCommandExecutor() noexcept
 
 void RenderThreadCommandExecutor::Shutdown() noexcept
 {
-	if (m_deviceResources)
+	const bool bHasDeviceResources = static_cast<bool>(m_deviceResources);
+	if (bHasDeviceResources)
 	{
 		m_deviceResources->SettleForShutdown();
 	}
+
 	// The pipeline's teardown waits on the other lanes, which a thread registered on the frame lane cannot do.
 	m_frameLaneThread.reset();
 	m_pipeline.reset();
@@ -63,7 +66,8 @@ void RenderThreadCommandExecutor::Execute(RenderThreadCommand threadCommand)
 void RenderThreadCommandExecutor::Execute(RenderFrameCommand& command) noexcept
 {
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	if (m_externalCapture)
+	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
+	if (bHasExternalCapture)
 	{
 		const std::uint64_t generation = command.Submission.Scene.Structural.bResetScene ? 0 : m_pipeline->GetViewportRequestGeneration();
 		m_externalCapture->InvalidateTarget(generation);
@@ -89,13 +93,16 @@ void RenderThreadCommandExecutor::Execute(RenderCaptureCommand& command)
 
 void RenderThreadCommandExecutor::Execute(RenderCVarCommand& command)
 {
-	command.Completion.set_value(ExecuteConsoleVariableControl(command.Request));
+	const auto& request = command.Request;
+	const bool bSet = request.Operation == ConsoleVariableControlOperation::Set;
+	command.Completion.set_value(bSet ? m_pipeline->ApplyConsoleVariables(request) : ExecuteConsoleVariableControl(request));
 }
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 void RenderThreadCommandExecutor::Execute(RenderExternalCaptureCommand& command)
 {
-	if (m_externalCapture)
+	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
+	if (bHasExternalCapture)
 	{
 		const ViewportFrameProducts& products = m_pipeline->GetViewportFrameProducts();
 		m_externalCapture->Arm(command.RequestId, products.FinalColorLdr ? products.Generation : 0);
@@ -112,7 +119,8 @@ void RenderThreadCommandExecutor::Execute(RenderReloadShadersCommand& command) n
 	}
 	catch (const Diagnostics::Error&)
 	{
-		command.Completion.set_exception(std::current_exception());
+		const auto failure = std::current_exception();
+		command.Completion.set_exception(failure);
 	}
 }
 
@@ -120,7 +128,8 @@ ViewportPresentationSnapshot RenderThreadCommandExecutor::GetViewportPresentatio
 {
 	m_owner.AssertAccess();
 	const ViewportFrameProducts& products = m_pipeline->GetViewportFrameProducts();
-	return {.Generation = products.Generation, .Extent = products.FinalColorLdr ? products.OutputExtent : RenderViewportExtent{}};
+	ViewportPresentationSnapshot viewportPresentation = {.Generation = products.Generation, .Extent = products.FinalColorLdr ? products.OutputExtent : RenderViewportExtent{}};
+	return viewportPresentation;
 }
 
 void RenderThreadCommandExecutor::CompleteViewportCapture()

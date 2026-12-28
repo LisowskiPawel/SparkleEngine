@@ -12,6 +12,7 @@ RhiSubmissionState RhiCommandListExecutor::CaptureLastSubmittedState() const noe
 		const auto lastSubmittedToken = GetLastSubmittedToken(static_cast<RhiQueueType>(queueIndex));
 		state.MarkUsed(lastSubmittedToken);
 	}
+
 	return state;
 }
 
@@ -26,5 +27,6 @@ bool RhiCommandListExecutor::IsSubmissionStateComplete(const RhiSubmissionState&
 			return false;
 		}
 	}
+
 	return true;
 }

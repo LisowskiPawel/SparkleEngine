@@ -6,7 +6,8 @@ const RhiFormatSupport* RhiCapabilities::FindFormatSupport(PixelFormat format) c
 {
 	for (const RhiFormatSupport& support : FormatSupport)
 	{
-		if (support.Format == format)
+		const bool bFormatMatches = support.Format == format;
+		if (bFormatMatches)
 		{
 			return &support;
 		}

@@ -14,7 +14,8 @@ RhiCommandRecordingLease::RhiCommandRecordingLease(CommandRecordingSlot& slot) n
 
 RhiCommandRecordingLease::~RhiCommandRecordingLease() noexcept
 {
-	if (m_slot != nullptr)
+	const bool bHasSlot = m_slot != nullptr;
+	if (bHasSlot)
 	{
 		m_slot->Release();
 	}
@@ -27,32 +28,39 @@ RhiCommandRecordingLease::RhiCommandRecordingLease(RhiCommandRecordingLease&& ot
 
 RhiCommandRecordingLease& RhiCommandRecordingLease::operator=(RhiCommandRecordingLease&& other) noexcept
 {
-	if (this != &other)
+	const bool bDifferentObject = this != &other;
+	if (bDifferentObject)
 	{
-		if (m_slot != nullptr)
+		const bool bHasSlot = m_slot != nullptr;
+		if (bHasSlot)
 		{
 			m_slot->Release();
 		}
+
 		m_slot = std::exchange(other.m_slot, nullptr);
 	}
+
 	return *this;
 }
 
 RhiQueueType RhiCommandRecordingLease::GetQueueType() const noexcept
 {
 	assert(m_slot != nullptr);
-	return m_slot->GetQueueType();
+	auto queueType = m_slot->GetQueueType();
+	return queueType;
 }
 
 RhiCommandList& RhiCommandRecordingLease::GetCommandList() noexcept
 {
 	assert(m_slot != nullptr);
-	return m_slot->BeginRecording();
+	auto& commandList = m_slot->BeginRecording();
+	return commandList;
 }
 
 void RhiCommandRecordingLease::Close() noexcept
 {
-	if (m_slot != nullptr)
+	const bool bHasSlot = m_slot != nullptr;
+	if (bHasSlot)
 	{
 		m_slot->Close();
 	}

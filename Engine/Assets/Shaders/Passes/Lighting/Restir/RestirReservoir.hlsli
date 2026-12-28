@@ -65,15 +65,15 @@ namespace RestirReservoirs
 	void StreamSample(inout RestirReservoir reservoir, float4 packedSample, float targetPdf, float misWeight, float contributionWeight, float random)
 	{
 		const float sampleWeight = targetPdf * misWeight * contributionWeight;
-		const bool bSampleWeightAtOrBelowLimit = sampleWeight <= 0.0f;
-		if (bSampleWeightAtOrBelowLimit)
+		const bool bRejectSample = sampleWeight <= 0.0f;
+		if (bRejectSample)
 		{
 			return;
 		}
 
 		reservoir.WeightSum += sampleWeight;
-		const bool bWeightSumAtOrBelowLimit = random * reservoir.WeightSum <= sampleWeight;
-		if (bWeightSumAtOrBelowLimit)
+		const bool bSelectSample = random * reservoir.WeightSum <= sampleWeight;
+		if (bSelectSample)
 		{
 			reservoir.PackedSample = packedSample;
 			reservoir.TargetPdf = targetPdf;
@@ -94,6 +94,7 @@ namespace RestirReservoirs
 	{
 		const bool bSimilarDistance = abs(surface.ViewDistance - other.ViewDistance) <= RelativeDistanceThreshold * surface.ViewDistance;
 		const bool bSimilarNormal = dot(surface.NormalWorld, other.NormalWorld) >= NormalCosineThreshold;
+
 		// What a solid shows depends on the exact surface, so no other one can stand in for it, for direct light or paths.
 		// The passes that load neighbours rely on it: a G-buffer surface does not know the material slot a solid needs.
 		const bool bWithoutSolid = !surface.Material.bRefractive && !other.Material.bRefractive;
@@ -122,6 +123,7 @@ namespace RestirReservoirs
 		const float historyPdfAtSurface = HasSample(history) ? EvaluateRestirTargetPdf(surface, history.PackedSample, false) : 0.0f;
 		const float historyMisWeight = BalanceHeuristic(history.TargetPdf, historyCount, historyPdfAtSurface, reservoir.SampleCount);
 		const float historyWeight = ContributionWeight(history);
+
 		reservoir.WeightSum *= BalanceHeuristic(reservoir.TargetPdf, reservoir.SampleCount, currentPdfAtHistory, historyCount);
 		StreamSample(reservoir, history.PackedSample, historyPdfAtSurface, historyMisWeight, historyWeight, random);
 		reservoir.SampleCount += historyCount;

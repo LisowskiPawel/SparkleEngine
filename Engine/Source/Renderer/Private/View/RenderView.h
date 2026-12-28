@@ -1,37 +1,29 @@
+// One view of the scene as a frame renders it: its camera, the area it draws into and the mesh instances it shows.
+
 #pragma once
 
-#include "View/Frustum.h"
-#include "GameFramework/Public/Rendering/RenderViewCameraData.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
-#include "ShaderData/ViewUniformData.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "ShaderData/ViewCameraUniformData.h"
 #include "ShaderData/ViewTemporalUniformData.h"
+#include "ShaderData/ViewUniformData.h"
 #include "View/MeshInstanceBatch.h"
-#include "View/ViewportDisplaySettings.h"
 
-#include <cstdint>
-
-struct RenderViewBuildRequest;
+struct RenderViewCameraData;
 
 struct RenderView final
 {
-	std::uint64_t viewportId = 0u;
-	RenderViewSelectionToken selection = {};
-	RenderViewKind kind = RenderViewKind::Game;
-	RenderViewMode viewMode = RenderViewMode::Lit;
-	RenderViewportExtent renderExtent = {};
-	RenderViewportExtent outputExtent = {};
-	RenderViewCameraData camera = {};
-	Frustum frustum = {};
-	RhiViewport viewport = {};
-	RhiRect scissorRect = {};
-	ResolvedViewportDisplaySettings displaySettings = {};
-	ViewUniformData uniform = {};
-	ViewCameraUniformData cameraUniform = {};
-	ViewTemporalUniformData temporalUniform = {};
-	MeshInstanceBatchBuildResult meshBatches;
-
-	void InitializeFromRequest(const RenderViewBuildRequest& request) noexcept;
-	void ResetForReuse() noexcept;
+	RenderViewMode ViewMode = RenderViewMode::Lit;
+	RenderViewportExtent RenderExtent = {};
+	RenderViewportExtent OutputExtent = {};
+	ViewportExposureOverrides ExposureOverrides;
+	RhiViewport Viewport = {};
+	RhiRect ScissorRect = {};
+	ViewUniformData Uniform = {};
+	ViewCameraUniformData CameraUniform = {};
+	ViewTemporalUniformData TemporalUniform = {};
+	MeshInstanceBatchList MeshBatches;
 };
+
+// Fills the camera and the area the view covers. What relates it to the previous frame and what it shows is added by others.
+void BuildRenderView(RenderView& view, const RenderViewCameraData& camera, const ViewportRenderRequest& request, RenderViewportExtent outputExtent);
