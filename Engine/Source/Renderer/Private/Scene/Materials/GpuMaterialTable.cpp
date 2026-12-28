@@ -183,8 +183,7 @@ static bool IsDoubleSided(const MaterialProperties& properties) noexcept
 	return properties.bDoubleSided || IsRefractive(properties);
 }
 
-// Extinction from the colour and distance glTF gives (KHR_materials_volume). The floor keeps black finite, as in NVIDIA
-// RTXPT (loadHomogeneousVolumeData).
+// Extinction from the colour and distance glTF gives (KHR_materials_volume).
 static DirectX::XMFLOAT3 ComputeVolumeExtinction(const MaterialProperties& properties) noexcept
 {
 	if (!IsRefractive(properties))
@@ -193,8 +192,7 @@ static DirectX::XMFLOAT3 ComputeVolumeExtinction(const MaterialProperties& prope
 	}
 	const auto computeChannel = [distance = properties.attenuationDistance](float color)
 	{
-		constexpr float minimumColor = 1.0e-7f;
-		return -std::log((std::max) (color, minimumColor)) / distance;
+		return -std::log(color) / distance;
 	};
 	const DirectX::XMFLOAT3& color = properties.attenuationColor;
 	return {computeChannel(color.x), computeChannel(color.y), computeChannel(color.z)};
