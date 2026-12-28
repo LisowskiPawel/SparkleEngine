@@ -1,6 +1,6 @@
 [Level]
 Name = ZeroDayColoredLights
-SceneAsset = ZeroDay/MEASURE_SEVEN/MEASURE_SEVEN_COLORED_LIGHTS
+SceneAsset = ZeroDayColoredLights/MEASURE_SEVEN/MEASURE_SEVEN_COLORED_LIGHTS
 ImportSceneLights = false
 
 [Cameras]

@@ -5,7 +5,6 @@
 #include "Passes/Lighting/Restir/Direct/RestirDirectLightingResources.h"
 
 class RayTracingScene;
-struct EmissiveTriangleLightHandles;
 struct GBufferTextures;
 struct RenderFrame;
 struct SceneGraphResources;
@@ -15,5 +14,4 @@ DirectLightingTextures AddRestirDirectLightingPasses(
 	const RenderFrame& frame,
 	const RayTracingScene& rayTracingScene,
 	const SceneGraphResources& scene,
-	const EmissiveTriangleLightHandles& emissiveTriangles,
 	const GBufferTextures& gbuffer);

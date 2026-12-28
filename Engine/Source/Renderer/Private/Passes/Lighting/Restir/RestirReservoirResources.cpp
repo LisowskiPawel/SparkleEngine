@@ -8,7 +8,7 @@
 #include "Passes/Lighting/Restir/Indirect/IndirectLightingSettings.h"
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
 #include "Scene/Frame/RenderSceneFrame.h"
-#include "Scene/GpuScene/GpuSceneEmissiveTriangleBuffers.h"
+#include "Scene/Materials/MaterialEmissionSettings.h"
 
 // A reservoir stores the index of the light it sampled, so the lights of each kind and their order identify the domain.
 static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexcept
@@ -23,7 +23,7 @@ static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexc
 		hash = Hash::ContinueFnv1a64Value(hash, object.GetValue());
 	}
 	hash = Hash::ContinueFnv1a64Value(hash, scene.Sky.bEnabled);
-	hash = Hash::ContinueFnv1a64Value(hash, HashEmissiveInstanceSet(scene));
+	hash = Hash::ContinueFnv1a64Value(hash, CVarEmissiveEnabled.Get());
 	hash = Hash::ContinueFnv1a64Value(hash, CVarRayTracedShadowMaxDistance.Get());
 	hash = AppendDirectLightingHistoryInvalidationHash(hash);
 	hash = AppendIndirectLightingHistoryInvalidationHash(hash);
