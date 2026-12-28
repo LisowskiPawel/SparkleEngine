@@ -15,7 +15,9 @@ void VulkanCommandList::RecordRayTracingPipeline(const RhiRayTracingPipeline& pi
 {
 	const auto& nativePipeline = static_cast<const VulkanRayTracingPipeline&>(pipeline);
 	m_rayTracingBindings.PipelineLayout = nativePipeline.GetPipelineLayout();
-	vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, nativePipeline.GetPipeline());
+
+	const auto pipelineHandle = nativePipeline.GetPipeline();
+	vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipelineHandle);
 }
 
 void VulkanCommandList::RecordBlasBuild(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
@@ -44,7 +46,8 @@ void VulkanCommandList::BuildAccelerationStructure(
 	EndRasterPass();
 	const VkDeviceAddress scratchAddress = ResolveBufferAddress(scratch);
 	const VulkanRecordingResource result = RequireResource(destination);
-	if (result.AccelerationStructure == VK_NULL_HANDLE || result.AccelerationStructureType != type)
+	const bool bInvalidStructure = result.AccelerationStructure == VK_NULL_HANDLE || result.AccelerationStructureType != type;
+	if (bInvalidStructure)
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan acceleration-structure destination does not match the requested level.");
 	}
@@ -62,7 +65,8 @@ void VulkanCommandList::BuildAccelerationStructure(
 
 static VkStridedDeviceAddressRegionKHR ToNativeRegion(VkDeviceAddress table, const RhiRayTracingShaderTableRegion& region) noexcept
 {
-	return {.deviceAddress = region.SizeInBytes != 0 ? table + region.OffsetInBytes : 0, .stride = region.StrideInBytes, .size = region.SizeInBytes};
+	VkStridedDeviceAddressRegionKHR nativeRegion = {.deviceAddress = region.SizeInBytes != 0 ? table + region.OffsetInBytes : 0, .stride = region.StrideInBytes, .size = region.SizeInBytes};
+	return nativeRegion;
 }
 
 void VulkanCommandList::RecordTraceRays(const RhiTraceRaysDesc& desc) noexcept
@@ -81,9 +85,12 @@ void VulkanCommandList::RecordTraceRays(const RhiTraceRaysDesc& desc) noexcept
 VkDeviceAddress VulkanCommandList::ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes) const noexcept
 {
 	const VulkanRecordingResource resource = RequireResource(handle);
-	if (resource.BufferDeviceAddress == 0 || offsetInBytes >= resource.ResourceSizeInBytes)
+	const bool bInvalidAddress = resource.BufferDeviceAddress == 0 || offsetInBytes >= resource.ResourceSizeInBytes;
+	if (bInvalidAddress)
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "A Vulkan command references a buffer range that has no GPU address.");
 	}
-	return resource.BufferDeviceAddress + offsetInBytes;
+
+	const auto bufferAddress = resource.BufferDeviceAddress + offsetInBytes;
+	return bufferAddress;
 }

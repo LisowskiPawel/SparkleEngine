@@ -16,6 +16,7 @@ struct VulkanMemoryRequest final
 {
 	RhiMemoryResidencyClass ResidencyClass = RhiMemoryResidencyClass::DeviceLocal;
 	VkDeviceSize MinimumAlignment = 1;
+
 	// A command slot owns its upload pages on the recording thread. Every other resource belongs to the coordinator.
 	bool bRecordingSlotOwned = false;
 };
@@ -30,6 +31,7 @@ public:
 
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateBuffer(VkBufferCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept;
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateImage(VkImageCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept;
+
 	// The record of an image that a swap chain owns.
 	std::unique_ptr<GpuAllocationRecord> RegisterExternalImage(const VulkanRecordingResource& native, std::wstring_view debugName) noexcept;
 
@@ -37,6 +39,7 @@ public:
 	RhiGpuVirtualAddress GetBufferAddress(const GpuAllocationRecord& buffer) const noexcept override;
 
 	VulkanGpuAllocationRecord* FindAllocationRecord(RhiResourceHandle resource) const noexcept;
+
 	// Workers see only the recording snapshot. The coordinator can also use resources created after it.
 	bool ResolveRecordingResource(RhiResourceHandle resource, bool bCoordinatorRecording, VulkanRecordingResource& outResource) const noexcept;
 

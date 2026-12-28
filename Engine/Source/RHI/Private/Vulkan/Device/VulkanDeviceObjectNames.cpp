@@ -8,10 +8,13 @@
 
 void VulkanDevice::SetObjectName(VkObjectType type, const void* handle, const std::string& name) const noexcept
 {
-	if (m_setDebugUtilsObjectName == nullptr || handle == nullptr || name.empty())
+	const bool bMissingTarget = m_setDebugUtilsObjectName == nullptr || handle == nullptr;
+	const bool bInvalidTarget = bMissingTarget || name.empty();
+	if (bInvalidTarget)
 	{
 		return;
 	}
+
 	const VkDebugUtilsObjectNameInfoEXT nameInfo{
 		.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
 		.objectType = type,
@@ -41,8 +44,12 @@ void VulkanDevice::NameBootstrapObjects() noexcept
 	{
 		const auto queueType = static_cast<RhiQueueType>(queueIndex);
 		const VulkanCommandQueue& queue = GetCommandQueue(queueType);
-		const std::string queueName = std::format("Sparkle Vulkan {} Queue", RhiQueueTypeToString(queueType));
-		SetObjectName(VK_OBJECT_TYPE_QUEUE, queue.GetNativeQueue(), queueName);
-		SetObjectName(VK_OBJECT_TYPE_SEMAPHORE, queue.GetTimelineSemaphore(), queueName + " Timeline");
+		const auto queueTypeName = RhiQueueTypeToString(queueType);
+		const std::string queueName = std::format("Sparkle Vulkan {} Queue", queueTypeName);
+		const auto nativeQueue = queue.GetNativeQueue();
+		SetObjectName(VK_OBJECT_TYPE_QUEUE, nativeQueue, queueName);
+
+		const auto timelineSemaphore = queue.GetTimelineSemaphore();
+		SetObjectName(VK_OBJECT_TYPE_SEMAPHORE, timelineSemaphore, queueName + " Timeline");
 	}
 }

@@ -35,12 +35,14 @@ public:
 private:
 	void BuildShaderStages(VulkanDevice& device, const RhiRayTracingPipelineDesc& desc, std::string_view debugName)
 	{
-		m_modules.reserve(desc.ShaderExports.size());
+		const auto shaderExportCount = desc.ShaderExports.size();
+		m_modules.reserve(shaderExportCount);
 		m_stages.reserve(desc.ShaderExports.size());
 		for (const RhiRayTracingShaderExportDesc& shaderExport : desc.ShaderExports)
 		{
 			m_modules.emplace_back(device, shaderExport.Shader, debugName);
-			m_stages.push_back(m_modules.back().BuildStageCreateInfo());
+			const auto stageInfo = m_modules.back().BuildStageCreateInfo();
+			m_stages.push_back(stageInfo);
 			m_stageIndices.emplace(shaderExport.ExportName, static_cast<std::uint32_t>(m_stages.size() - 1));
 		}
 	}
@@ -52,7 +54,8 @@ private:
 		{
 			const RhiRayTracingShaderExportDesc& shaderExport = desc.ShaderExports[index];
 			const ShaderStage stage = shaderExport.Shader->Entry->Stage;
-			if (stage != ShaderStage::RayGeneration && stage != ShaderStage::Miss)
+			const bool bUnsupportedStage = stage != ShaderStage::RayGeneration && stage != ShaderStage::Miss;
+			if (bUnsupportedStage)
 			{
 				continue;
 			}
@@ -77,7 +80,8 @@ private:
 		const auto stageIndex = [this](std::string_view name)
 		{
 			const auto found = m_stageIndices.find(name);
-			return found != m_stageIndices.end() ? found->second : VK_SHADER_UNUSED_KHR;
+			const auto result = found != m_stageIndices.end() ? found->second : VK_SHADER_UNUSED_KHR;
+			return result;
 		};
 
 		for (const RhiRayTracingHitGroupDesc& hitGroup : desc.HitGroups)
@@ -132,11 +136,15 @@ static VkPipeline CreateVulkanRayTracingPipeline(
 		.basePipelineHandle = VK_NULL_HANDLE,
 		.basePipelineIndex = -1};
 
-	const VkResult result = device.GetRayTracingFunctions().CreateRayTracingPipelines(device.GetNativeDevice(), VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
-	if (!VulkanResult::Succeeded(result))
+	const auto nativeDevice = device.GetNativeDevice();
+	const VkResult result = device.GetRayTracingFunctions().CreateRayTracingPipelines(nativeDevice, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
+	if (!bVulkanResultSucceeded)
 	{
-		throw Diagnostics::Error(VulkanResult::FormatFailure("vkCreateRayTracingPipelinesKHR", result));
+		const auto failure = VulkanResult::FormatFailure("vkCreateRayTracingPipelinesKHR", result);
+		throw Diagnostics::Error(failure);
 	}
+
 	return pipeline;
 }
 
@@ -147,14 +155,16 @@ VulkanRayTracingPipeline::VulkanRayTracingPipeline(VulkanDevice& device, const R
 	const std::string debugName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "VulkanRayTracingPipeline";
 	m_pipelineLayout.emplace(device, desc.GlobalBindingLayout, debugName);
 
-	m_pipeline = CreateVulkanRayTracingPipeline(device, desc, GetPipelineLayout(), debugName, m_groupNames);
+	const auto& pipelineLayout = GetPipelineLayout();
+	m_pipeline = CreateVulkanRayTracingPipeline(device, desc, pipelineLayout, debugName, m_groupNames);
 	device.SetObjectName(VK_OBJECT_TYPE_PIPELINE, m_pipeline, debugName);
 	LoadGroupHandles();
 }
 
 VulkanRayTracingPipeline::~VulkanRayTracingPipeline() noexcept
 {
-	vkDestroyPipeline(m_device.GetNativeDevice(), m_pipeline, nullptr);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	vkDestroyPipeline(nativeDevice, m_pipeline, nullptr);
 }
 
 void VulkanRayTracingPipeline::LoadGroupHandles()
@@ -163,22 +173,29 @@ void VulkanRayTracingPipeline::LoadGroupHandles()
 	const std::uint32_t handleSize = m_device.GetRayTracingCapabilities().ShaderGroupHandleSizeInBytes;
 	const auto getHandles = m_device.GetRayTracingFunctions().GetRayTracingShaderGroupHandles;
 	m_groupHandles.resize(std::size_t{groupCount} * handleSize);
-	const VkResult result = getHandles(m_device.GetNativeDevice(), m_pipeline, 0, groupCount, m_groupHandles.size(), m_groupHandles.data());
-	if (!VulkanResult::Succeeded(result))
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const auto groupHandleCount = m_groupHandles.size();
+	auto* const groupHandlesData = m_groupHandles.data();
+	const VkResult result = getHandles(nativeDevice, m_pipeline, 0, groupCount, groupHandleCount, groupHandlesData);
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
+	if (!bVulkanResultSucceeded)
 	{
-		throw Diagnostics::Error(VulkanResult::FormatFailure("vkGetRayTracingShaderGroupHandlesKHR", result));
+		const auto failure = VulkanResult::FormatFailure("vkGetRayTracingShaderGroupHandlesKHR", result);
+		throw Diagnostics::Error(failure);
 	}
 }
 
 std::span<const std::byte> VulkanRayTracingPipeline::FindShaderIdentifier(std::string_view exportName) const noexcept
 {
 	const auto name = std::ranges::find(m_groupNames, exportName);
-	if (name == m_groupNames.end())
+	const bool bMissingName = name == m_groupNames.end();
+	if (bMissingName)
 	{
 		return {};
 	}
 
 	const std::size_t handleSize = m_groupHandles.size() / m_groupNames.size();
 	const auto groupIndex = static_cast<std::size_t>(name - m_groupNames.begin());
-	return std::span(m_groupHandles).subspan(groupIndex * handleSize, handleSize);
+	auto shaderIdentifier = std::span(m_groupHandles).subspan(groupIndex * handleSize, handleSize);
+	return shaderIdentifier;
 }

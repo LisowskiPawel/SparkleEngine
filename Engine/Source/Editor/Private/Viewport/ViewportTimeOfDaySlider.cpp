@@ -12,9 +12,10 @@
 
 void ViewportPanel::DrawTimeOfDaySlider()
 {
-	static constexpr const char* variable = "world.TimeOfDay";
+	static constexpr const char* variable = "r.World.TimeOfDay.SolarHour";
 	float hour = ReadConsoleVariableFloat(variable);
-	const int minutes = static_cast<int>(std::lround(hour * 60.0f));
+	const auto rounded = std::lround(hour * 60.0f);
+	const int minutes = static_cast<int>(rounded);
 	const std::string clock = std::format("{:02}:{:02}", minutes / 60, minutes % 60);
 
 	ImGui::SetNextItemWidth(200.0f * ImGui::GetStyle().FontScaleDpi);

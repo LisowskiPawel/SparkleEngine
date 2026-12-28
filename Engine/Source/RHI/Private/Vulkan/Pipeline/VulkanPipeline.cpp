@@ -29,12 +29,14 @@ static constexpr VkPipelineDynamicStateCreateInfo CommandListDynamicState{
 
 static std::string ToDebugName(const wchar_t* debugName)
 {
-	return debugName != nullptr ? Strings::ToNarrow(debugName) : std::string{"VulkanPipeline"};
+	const auto resolvedDebugName = debugName != nullptr ? Strings::ToNarrow(debugName) : std::string{"VulkanPipeline"};
+	return resolvedDebugName;
 }
 
 static void RequirePipeline(VkResult result, std::string_view operation, const wchar_t* debugName)
 {
-	if (!VulkanResult::Succeeded(result))
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
+	if (!bVulkanResultSucceeded)
 	{
 		const std::string pipelineName = ToDebugName(debugName);
 		const std::string nativeFailure = VulkanResult::FormatFailure(operation, result);
@@ -52,6 +54,7 @@ static VkFrontFace ToVkFrontFace(RhiFrontFaceWinding winding) noexcept
 		case RhiFrontFaceWinding::CounterClockwise:
 			return VK_FRONT_FACE_COUNTER_CLOCKWISE;
 	}
+
 	Diagnostics::Fatal(g_vulkanPipelineLogger, __FILE__, __LINE__, "Vulkan received an unsupported front-face winding.");
 }
 
@@ -64,6 +67,7 @@ static VkPolygonMode ToVkPolygonMode(RhiFillMode fillMode) noexcept
 		case RhiFillMode::Wireframe:
 			return VK_POLYGON_MODE_LINE;
 	}
+
 	Diagnostics::Fatal(g_vulkanPipelineLogger, __FILE__, __LINE__, "Vulkan received an unsupported fill mode.");
 }
 
@@ -78,6 +82,7 @@ static VkFormat ToVkVertexFormat(RhiVertexElementFormat format) noexcept
 		case RhiVertexElementFormat::Float3:
 			return VK_FORMAT_R32G32B32_SFLOAT;
 	}
+
 	Diagnostics::Fatal(g_vulkanPipelineLogger, __FILE__, __LINE__, "Vulkan received an unsupported vertex element format.");
 }
 
@@ -88,6 +93,7 @@ static std::vector<VkVertexInputBindingDescription> BuildVertexBindings(const Rh
 	{
 		bindings.push_back({.binding = binding.Binding, .stride = binding.StrideInBytes, .inputRate = VK_VERTEX_INPUT_RATE_VERTEX});
 	}
+
 	return bindings;
 }
 
@@ -98,6 +104,7 @@ static std::vector<VkVertexInputAttributeDescription> BuildVertexAttributes(cons
 	{
 		attributes.push_back({.location = element.Location, .binding = element.Binding, .format = ToVkVertexFormat(element.Format), .offset = element.OffsetInBytes});
 	}
+
 	return attributes;
 }
 
@@ -106,26 +113,30 @@ static std::vector<VkFormat> BuildColorFormats(const RhiGraphicsPipelineDesc& de
 	std::vector<VkFormat> formats;
 	for (const PixelFormat format : std::span(desc.ColorAttachmentFormats).first(desc.ColorAttachmentCount))
 	{
-		formats.push_back(VulkanTypeConversions::ToVkFormat(format));
+		const auto nativeFormat = VulkanTypeConversions::ToVkFormat(format);
+		formats.push_back(nativeFormat);
 	}
+
 	return formats;
 }
 
 static VkPipelineRasterizationStateCreateInfo BuildRasterizationState(const RhiRasterizerState& rasterizer)
 {
-	return {
+	VkPipelineRasterizationStateCreateInfo rasterizationState = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.depthClampEnable = rasterizer.bDepthClipEnable ? VK_FALSE : VK_TRUE,
 		.polygonMode = ToVkPolygonMode(rasterizer.FillMode),
 		.cullMode = VulkanTypeConversions::ToVkCullModeFlags(rasterizer.CullMode),
 		.frontFace = ToVkFrontFace(rasterizer.FrontFaceWinding),
 		.lineWidth = 1.0f};
+	return rasterizationState;
 }
 
 static VkPipelineColorBlendAttachmentState BuildBlendAttachment(RhiBlendMode blend)
 {
 	VkPipelineColorBlendAttachmentState state{.colorWriteMask = AllColorChannels};
-	if (blend == RhiBlendMode::AddOverTransmitted)
+	const bool bIsAddOverTransmitted = blend == RhiBlendMode::AddOverTransmitted;
+	if (bIsAddOverTransmitted)
 	{
 		state.blendEnable = VK_TRUE;
 		state.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
@@ -135,18 +146,20 @@ static VkPipelineColorBlendAttachmentState BuildBlendAttachment(RhiBlendMode ble
 		state.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
 		state.alphaBlendOp = VK_BLEND_OP_ADD;
 	}
+
 	return state;
 }
 
 static VkPipelineDepthStencilStateCreateInfo BuildDepthStencilState(const RhiGraphicsPipelineDesc& desc)
 {
 	const bool bHasAttachment = desc.DepthStencilAttachmentFormat != PixelFormat::Unknown;
-	return {
+	VkPipelineDepthStencilStateCreateInfo depthStencilState = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
 		.depthTestEnable = bHasAttachment && desc.Depth.bDepthEnable ? VK_TRUE : VK_FALSE,
 		.depthWriteEnable = bHasAttachment && desc.Depth.bDepthWriteEnable ? VK_TRUE : VK_FALSE,
 		.depthCompareOp = VulkanTypeConversions::ToVkCompareOp(desc.Depth.DepthFunc),
 		.maxDepthBounds = 1.0f};
+	return depthStencilState;
 }
 
 VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc) :
@@ -162,10 +175,14 @@ VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDe
 	VulkanShaderModule pixelShader(device, desc.PixelShader, debugName);
 
 	std::vector<VkPipelineShaderStageCreateInfo> shaderStages;
-	shaderStages.push_back(vertexShader.BuildStageCreateInfo());
-	if (pixelShader)
+	const auto stageInfo = vertexShader.BuildStageCreateInfo();
+	shaderStages.push_back(stageInfo);
+
+	const bool bHasPixelShader = static_cast<bool>(pixelShader);
+	if (bHasPixelShader)
 	{
-		shaderStages.push_back(pixelShader.BuildStageCreateInfo());
+		const auto stageInfo = pixelShader.BuildStageCreateInfo();
+		shaderStages.push_back(stageInfo);
 	}
 
 	m_pipeline = CreateGraphicsPipeline(desc, shaderStages);
@@ -176,12 +193,14 @@ VkPipeline VulkanPipeline::CreateGraphicsPipeline(const RhiGraphicsPipelineDesc&
 {
 	const std::vector<VkVertexInputBindingDescription> vertexBindings = BuildVertexBindings(desc.VertexInput);
 	const std::vector<VkVertexInputAttributeDescription> vertexAttributes = BuildVertexAttributes(desc.VertexInput);
+
 	const VkPipelineVertexInputStateCreateInfo vertexInput{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
 		.vertexBindingDescriptionCount = static_cast<std::uint32_t>(vertexBindings.size()),
 		.pVertexBindingDescriptions = vertexBindings.data(),
 		.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(vertexAttributes.size()),
 		.pVertexAttributeDescriptions = vertexAttributes.data()};
+
 	const VkPipelineInputAssemblyStateCreateInfo inputAssembly{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
 		.topology = VulkanTypeConversions::ToVkPrimitiveTopology(desc.PrimitiveTopology)};
@@ -191,16 +210,20 @@ VkPipeline VulkanPipeline::CreateGraphicsPipeline(const RhiGraphicsPipelineDesc&
 		.rasterizationSamples = static_cast<VkSampleCountFlagBits>(desc.SampleCount)};
 	const VkPipelineDepthStencilStateCreateInfo depthStencil = BuildDepthStencilState(desc);
 	const std::vector<VkPipelineColorBlendAttachmentState> blendAttachments(desc.ColorAttachmentCount, BuildBlendAttachment(desc.Blend));
+
 	const VkPipelineColorBlendStateCreateInfo colorBlend{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
 		.attachmentCount = desc.ColorAttachmentCount,
 		.pAttachments = blendAttachments.data()};
+
 	const std::vector<VkFormat> colorFormats = BuildColorFormats(desc);
+
 	const VkPipelineRenderingCreateInfo rendering{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
 		.colorAttachmentCount = desc.ColorAttachmentCount,
 		.pColorAttachmentFormats = colorFormats.data(),
 		.depthAttachmentFormat = VulkanTypeConversions::ToVkFormat(desc.DepthStencilAttachmentFormat)};
+
 	const VkGraphicsPipelineCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
 		.pNext = &rendering,
@@ -245,5 +268,6 @@ VulkanPipeline::~VulkanPipeline() noexcept
 
 VkPipelineLayout VulkanPipeline::GetPipelineLayout() const noexcept
 {
-	return m_pipelineLayout->Get();
+	auto pipelineLayout = m_pipelineLayout->Get();
+	return pipelineLayout;
 }

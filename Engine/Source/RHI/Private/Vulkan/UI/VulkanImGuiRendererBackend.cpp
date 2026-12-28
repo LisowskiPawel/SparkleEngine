@@ -17,7 +17,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanImGuiBackendLogger, "RHI.Vulkan.ImGui
 
 static void CheckResult(VkResult result)
 {
-	if (result != VK_SUCCESS)
+	const bool bFailed = result != VK_SUCCESS;
+	if (bFailed)
 	{
 		const std::string failureMessage = VulkanResult::FormatFailure("ImGui Vulkan backend", result);
 		SPDLOG_LOGGER_ERROR(g_vulkanImGuiBackendLogger, "{}", failureMessage);
@@ -48,8 +49,11 @@ bool VulkanImGuiRendererBackend::InitializeNative()
 	initInfo.PipelineInfoMain.PipelineRenderingCreateInfo = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .colorAttachmentCount = 1, .pColorAttachmentFormats = &colorFormat};
 	initInfo.UseDynamicRendering = true;
 	initInfo.CheckVkResultFn = &CheckResult;
-	m_frameTextureSets.resize(m_swapChain.GetMaximumFramesInFlight());
-	return ImGui_ImplVulkan_Init(&initInfo);
+
+	const auto maximumFramesInFlight = m_swapChain.GetMaximumFramesInFlight();
+	m_frameTextureSets.resize(maximumFramesInFlight);
+	const bool bInitializeNative = ImGui_ImplVulkan_Init(&initInfo);
+	return bInitializeNative;
 }
 
 void VulkanImGuiRendererBackend::BeginNativeFrame() noexcept
@@ -62,7 +66,8 @@ void VulkanImGuiRendererBackend::BeginNativeFrame() noexcept
 std::uint64_t VulkanImGuiRendererBackend::ResolveNativeTextureId(RhiGpuDescriptorHandle shaderResourceView) noexcept
 {
 	const VkImageView imageView = m_descriptorService.GetRegisteredImageView(shaderResourceView);
-	if (imageView == VK_NULL_HANDLE)
+	const bool bMissingImageView = imageView == VK_NULL_HANDLE;
+	if (bMissingImageView)
 	{
 		return 0;
 	}
@@ -71,7 +76,9 @@ std::uint64_t VulkanImGuiRendererBackend::ResolveNativeTextureId(RhiGpuDescripto
 	const VkSampler sampler = m_device.GetImmutableSampler(linearClamp);
 	const VkDescriptorSet descriptorSet = ImGui_ImplVulkan_AddTexture(sampler, imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 	m_frameTextureSets[m_frameSlot].push_back(descriptorSet);
-	return reinterpret_cast<std::uint64_t>(descriptorSet);
+
+	const std::uint64_t nativeTextureId = reinterpret_cast<std::uint64_t>(descriptorSet);
+	return nativeTextureId;
 }
 
 void VulkanImGuiRendererBackend::UpdateNativeTexture(ImTextureData& texture) noexcept
@@ -91,6 +98,7 @@ void VulkanImGuiRendererBackend::ShutdownNative() noexcept
 	{
 		ReleaseFrameTextureSets();
 	}
+
 	m_frameTextureSets.clear();
 	ImGui_ImplVulkan_Shutdown();
 }
@@ -101,5 +109,6 @@ void VulkanImGuiRendererBackend::ReleaseFrameTextureSets() noexcept
 	{
 		ImGui_ImplVulkan_RemoveTexture(descriptorSet);
 	}
+
 	m_frameTextureSets[m_frameSlot].clear();
 }

@@ -22,31 +22,44 @@ void VulkanCommandList::RecordVertexBuffer(const RhiVertexBufferView& view) noex
 void VulkanCommandList::RecordIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
 	const VkBuffer buffer = RequireBuffer(view.Resource);
-	vkCmdBindIndexBuffer(m_commandBuffer, buffer, 0, VulkanTypeConversions::ToVkIndexType(view.Format));
+	const auto indexType = VulkanTypeConversions::ToVkIndexType(view.Format);
+	vkCmdBindIndexBuffer(m_commandBuffer, buffer, 0, indexType);
 }
 
 static VkClearColorValue ToNativeClearColor(PixelFormat format, RhiClearColorView color) noexcept
 {
 	VkClearColorValue clear{};
-	if (format == PixelFormat::R32_UInt)
+	const bool bIsR32UInt = format == PixelFormat::R32_UInt;
+	if (bIsR32UInt)
 	{
-		std::ranges::transform(color, clear.uint32, [](float value) { return static_cast<std::uint32_t>(value); });
+		std::ranges::transform(
+			color,
+			clear.uint32,
+			[](float value)
+			{
+				auto convertedValue = static_cast<std::uint32_t>(value);
+				return convertedValue;
+			});
 	}
 	else
 	{
 		std::ranges::copy(color, clear.float32);
 	}
+
 	return clear;
 }
 
 void VulkanCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
 	EndRasterPass();
-	if (colors.size() > MaxRenderTargets)
+	const bool bColorsSizeAboveLimit = colors.size() > MaxRenderTargets;
+	if (bColorsSizeAboveLimit)
 	{
 		Diagnostics::Fatal(g_vulkanCommandListLogger, __FILE__, __LINE__, "Vulkan raster pass exceeds the color attachment limit.");
 	}
-	if (m_scissorRect.extent.width == 0 || m_scissorRect.extent.height == 0)
+
+	const bool bEmptyScissor = m_scissorRect.extent.width == 0 || m_scissorRect.extent.height == 0;
+	if (bEmptyScissor)
 	{
 		return;
 	}
@@ -71,6 +84,7 @@ void VulkanCommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment
 		.loadOp = depthStencil.ClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
 		.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
 		.clearValue = {.depthStencil = {.depth = depthStencil.ClearDepth.value_or(0.0f)}}};
+
 	const VkRenderingInfo renderingInfo{
 		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
 		.renderArea = m_scissorRect,

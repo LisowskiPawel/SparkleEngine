@@ -12,6 +12,7 @@ void RecordVulkanMemoryBarrier(VkCommandBuffer commandBuffer, const VulkanResour
 		.srcAccessMask = source.AccessMask,
 		.dstStageMask = destination.StageMask,
 		.dstAccessMask = destination.AccessMask};
+
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }
@@ -33,6 +34,7 @@ void RecordVulkanBufferTransition(
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.buffer = buffer,
 		.size = sizeInBytes};
+
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .bufferMemoryBarrierCount = 1, .pBufferMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }
@@ -56,6 +58,7 @@ void RecordVulkanImageTransition(
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.image = image,
 		.subresourceRange = range};
+
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }

@@ -22,7 +22,11 @@ public:
 
 	VkPipeline GetPipeline() const noexcept { return m_pipeline; }
 
-	VkPipelineLayout GetPipelineLayout() const noexcept { return m_pipelineLayout->Get(); }
+	VkPipelineLayout GetPipelineLayout() const noexcept
+	{
+		auto pipelineLayout = m_pipelineLayout->Get();
+		return pipelineLayout;
+	}
 
 	std::span<const std::byte> FindShaderIdentifier(std::string_view exportName) const noexcept override;
 

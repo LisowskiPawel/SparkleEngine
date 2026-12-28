@@ -42,7 +42,8 @@ private:
 
 std::unique_ptr<RhiDeviceResources> CreateVulkanDeviceResources(Window& window, const RhiDeviceDesc& desc) noexcept
 {
-	return std::make_unique<VulkanDeviceResources>(window, desc);
+	auto vulkanDeviceResources = std::make_unique<VulkanDeviceResources>(window, desc);
+	return vulkanDeviceResources;
 }
 
 VulkanDeviceResources::VulkanDeviceResources(Window& window, const RhiDeviceDesc& desc) noexcept :
@@ -59,6 +60,7 @@ VulkanDeviceResources::~VulkanDeviceResources() noexcept
 {
 	AssertOwner();
 	DiscardCurrentGraphicsRecording();
+
 	// Streamline shutdown requires the native swap chain and device to remain alive.
 	m_device.ShutdownInterposer();
 }
@@ -67,5 +69,7 @@ void* VulkanDeviceResources::GetExternalCaptureRoot() noexcept
 {
 	// Vulkan uses the dispatch-table root inside VkInstance, as specified by
 	// RenderDoc's RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE, never VkDevice.
-	return *reinterpret_cast<void**>(m_device.GetInstance());
+	const auto instance = m_device.GetInstance();
+	auto externalCaptureRoot = *reinterpret_cast<void**>(instance);
+	return externalCaptureRoot;
 }

@@ -16,7 +16,8 @@ void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 	m_instance = instance;
 	auto createMessenger = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(m_instance, "vkCreateDebugUtilsMessengerEXT"));
 	m_destroyMessenger = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT"));
-	if (createMessenger == nullptr || m_destroyMessenger == nullptr)
+	const bool bMissingFunctions = createMessenger == nullptr || m_destroyMessenger == nullptr;
+	if (bMissingFunctions)
 	{
 		return;
 	}
@@ -32,21 +33,27 @@ void VulkanDebugMessenger::Initialize(VkInstance instance) noexcept
 		.pUserData = nullptr};
 
 	const VkResult result = createMessenger(m_instance, &createInfo, nullptr, &m_messenger);
-	if (!VulkanResult::Succeeded(result))
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
+	if (!bVulkanResultSucceeded)
 	{
-		SPDLOG_LOGGER_WARN(g_vulkanDebugLayerLogger, "vkCreateDebugUtilsMessengerEXT failed: {}", VulkanResult::ToString(result));
+		const auto resultName = VulkanResult::ToString(result);
+		SPDLOG_LOGGER_WARN(g_vulkanDebugLayerLogger, "vkCreateDebugUtilsMessengerEXT failed: {}", resultName);
 		return;
 	}
+
 	SPDLOG_LOGGER_INFO(g_vulkanDebugLayerLogger, "Vulkan validation is active; its warnings and errors go to this log.");
 #endif
 }
 
 void VulkanDebugMessenger::Shutdown() noexcept
 {
-	if (m_instance != VK_NULL_HANDLE && m_messenger != VK_NULL_HANDLE && m_destroyMessenger != nullptr)
+	const bool bHasMessenger = m_instance != VK_NULL_HANDLE && m_messenger != VK_NULL_HANDLE;
+	const bool bDestroyMessenger = bHasMessenger && m_destroyMessenger != nullptr;
+	if (bDestroyMessenger)
 	{
 		m_destroyMessenger(m_instance, m_messenger, nullptr);
 	}
+
 	m_messenger = VK_NULL_HANDLE;
 	m_destroyMessenger = nullptr;
 	m_instance = VK_NULL_HANDLE;
@@ -55,11 +62,14 @@ void VulkanDebugMessenger::Shutdown() noexcept
 VkBool32 VKAPI_PTR
 VulkanDebugMessenger::DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* callbackData, void*) noexcept
 {
-	if (callbackData == nullptr || callbackData->pMessage == nullptr)
+	const bool bMissingMessage = callbackData == nullptr || callbackData->pMessage == nullptr;
+	if (bMissingMessage)
 	{
 		return VK_FALSE;
 	}
-	if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0)
+
+	const bool bError = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0;
+	if (bError)
 	{
 		SPDLOG_LOGGER_ERROR(g_vulkanDebugLayerLogger, "{}", callbackData->pMessage);
 	}
@@ -67,5 +77,6 @@ VulkanDebugMessenger::DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBitsEXT 
 	{
 		SPDLOG_LOGGER_WARN(g_vulkanDebugLayerLogger, "{}", callbackData->pMessage);
 	}
+
 	return VK_FALSE;
 }

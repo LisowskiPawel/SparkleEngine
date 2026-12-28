@@ -14,7 +14,8 @@ std::vector<VkExtensionProperties> VulkanDeviceExtensions::ReadInstance() noexce
 	VkResult result = vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
 	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceExtensionProperties", g_vulkanDeviceLogger);
 	std::vector<VkExtensionProperties> extensions(count);
-	result = vkEnumerateInstanceExtensionProperties(nullptr, &count, extensions.data());
+	auto* const extensionsData = extensions.data();
+	result = vkEnumerateInstanceExtensionProperties(nullptr, &count, extensionsData);
 	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceExtensionProperties", g_vulkanDeviceLogger);
 	return extensions;
 }
@@ -25,12 +26,20 @@ std::vector<VkExtensionProperties> VulkanDeviceExtensions::ReadDevice(VkPhysical
 	VkResult result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
 	VulkanResult::RequireSuccess(result, "vkEnumerateDeviceExtensionProperties", g_vulkanDeviceLogger);
 	std::vector<VkExtensionProperties> extensions(count);
-	result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+	auto* const extensionsData = extensions.data();
+	result = vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensionsData);
 	VulkanResult::RequireSuccess(result, "vkEnumerateDeviceExtensionProperties", g_vulkanDeviceLogger);
 	return extensions;
 }
 
 bool VulkanDeviceExtensions::Contains(std::span<const VkExtensionProperties> extensions, std::string_view name) noexcept
 {
-	return std::ranges::any_of(extensions, [name](const VkExtensionProperties& extension) { return name == extension.extensionName; });
+	const bool bContains = std::ranges::any_of(
+		extensions,
+		[name](const VkExtensionProperties& extension)
+		{
+			const bool bMatches = name == extension.extensionName;
+			return bMatches;
+		});
+	return bContains;
 }

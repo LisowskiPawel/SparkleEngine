@@ -39,41 +39,60 @@ VkShaderStageFlagBits VulkanTypeConversions::ToVkShaderStage(ShaderStage stage) 
 VkShaderStageFlags VulkanTypeConversions::ToVkShaderStages(ShaderStageMask visibilityMask) noexcept
 {
 	VkShaderStageFlags result = 0;
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Vertex))
+	const bool bUsesVertex = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Vertex);
+	if (bUsesVertex)
 	{
 		result |= VK_SHADER_STAGE_VERTEX_BIT;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Pixel))
+
+	const bool bUsesPixel = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Pixel);
+	if (bUsesPixel)
 	{
 		result |= VK_SHADER_STAGE_FRAGMENT_BIT;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Compute))
+
+	const bool bUsesCompute = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Compute);
+	if (bUsesCompute)
 	{
 		result |= VK_SHADER_STAGE_COMPUTE_BIT;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::RayGeneration))
+
+	const bool bUsesRayGeneration = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::RayGeneration);
+	if (bUsesRayGeneration)
 	{
 		result |= VK_SHADER_STAGE_RAYGEN_BIT_KHR;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Miss))
+
+	const bool bUsesMiss = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Miss);
+	if (bUsesMiss)
 	{
 		result |= VK_SHADER_STAGE_MISS_BIT_KHR;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::ClosestHit))
+
+	const bool bUsesClosestHit = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::ClosestHit);
+	if (bUsesClosestHit)
 	{
 		result |= VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::AnyHit))
+
+	const bool bUsesAnyHit = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::AnyHit);
+	if (bUsesAnyHit)
 	{
 		result |= VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Intersection))
+
+	const bool bUsesIntersection = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Intersection);
+	if (bUsesIntersection)
 	{
 		result |= VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
 	}
-	if (HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Callable))
+
+	const bool bUsesCallable = HasAnyShaderStageMask(visibilityMask, ShaderStageMask::Callable);
+	if (bUsesCallable)
 	{
 		result |= VK_SHADER_STAGE_CALLABLE_BIT_KHR;
 	}
-	return result != 0 ? result : VK_SHADER_STAGE_ALL;
+
+	const auto vkShaderStages = result != 0 ? result : VK_SHADER_STAGE_ALL;
+	return vkShaderStages;
 }

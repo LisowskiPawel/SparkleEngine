@@ -15,7 +15,11 @@ struct VulkanQueueLocation final
 	std::uint32_t FamilyIndex = UINT32_MAX;
 	std::uint32_t QueueIndex = UINT32_MAX;
 
-	bool IsValid() const noexcept { return FamilyIndex != UINT32_MAX && QueueIndex != UINT32_MAX; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = FamilyIndex != UINT32_MAX && QueueIndex != UINT32_MAX;
+		return bValid;
+	}
 
 	bool operator==(const VulkanQueueLocation&) const noexcept = default;
 };

@@ -19,9 +19,17 @@ static VulkanDescriptorEntry DescribeImage(RhiResourceViewKind kind, VkImageView
 	switch (kind)
 	{
 		case RhiResourceViewKind::TextureShaderResource:
-			return {.Type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .Image = {.imageView = imageView, .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+		{
+			VulkanDescriptorEntry describeImage = {.Type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .Image = {.imageView = imageView, .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+			return describeImage;
+		}
+
 		case RhiResourceViewKind::TextureUnorderedAccess:
-			return {.Type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .Image = {.imageView = imageView, .imageLayout = VK_IMAGE_LAYOUT_GENERAL}};
+		{
+			VulkanDescriptorEntry describeImage = {.Type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .Image = {.imageView = imageView, .imageLayout = VK_IMAGE_LAYOUT_GENERAL}};
+			return describeImage;
+		}
+
 		default:
 			// Attachments are bound by their view, not by a descriptor.
 			return {};
@@ -46,7 +54,8 @@ VulkanDescriptorService::~VulkanDescriptorService() noexcept
 bool VulkanDescriptorService::CreateNativeView(std::uint32_t slot, const RhiResourceViewDesc& desc)
 {
 	ResourceViewRecord record;
-	if (desc.Kind == RhiResourceViewKind::BufferShaderResource || desc.Kind == RhiResourceViewKind::BufferUnorderedAccess)
+	const bool bBufferView = desc.Kind == RhiResourceViewKind::BufferShaderResource || desc.Kind == RhiResourceViewKind::BufferUnorderedAccess;
+	if (bBufferView)
 	{
 		const auto buffer = static_cast<VkBuffer>(desc.Resource.Value);
 		record.Descriptor = {.Type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .Buffer = {.buffer = buffer, .offset = desc.Buffer.OffsetInBytes, .range = desc.Buffer.SizeInBytes}};
@@ -56,9 +65,12 @@ bool VulkanDescriptorService::CreateNativeView(std::uint32_t slot, const RhiReso
 		record = CreateImageViewRecord(desc);
 	}
 
-	m_resourceViews.resize(std::max<std::size_t>(m_resourceViews.size(), slot + 1u));
+	const auto resourceViewCount = m_resourceViews.size();
+	const auto viewCount = std::max<std::size_t>(resourceViewCount, slot + 1u);
+	m_resourceViews.resize(viewCount);
 	m_resourceViews[slot] = record;
 	m_bRecordingSnapshotStale = true;
+
 	return true;
 }
 
@@ -66,7 +78,9 @@ VulkanDescriptorService::ResourceViewRecord VulkanDescriptorService::CreateImage
 {
 	const VkImageAspectFlags aspectMask = VulkanTypeConversions::ResolveAspectMask(desc.Format);
 	const VkImageView imageView = CreateImageView(desc, aspectMask);
-	return {.Image = static_cast<VkImage>(desc.Resource.Value), .ImageView = imageView, .Texture = desc.Texture, .AspectMask = aspectMask, .Descriptor = DescribeImage(desc.Kind, imageView)};
+	VulkanDescriptorService::ResourceViewRecord imageViewRecord =
+		{.Image = static_cast<VkImage>(desc.Resource.Value), .ImageView = imageView, .Texture = desc.Texture, .AspectMask = aspectMask, .Descriptor = DescribeImage(desc.Kind, imageView)};
+	return imageViewRecord;
 }
 
 VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& desc, VkImageAspectFlags aspectMask) const
@@ -86,14 +100,16 @@ VkImageView VulkanDescriptorService::CreateImageView(const RhiResourceViewDesc& 
 			.layerCount = desc.Texture.ArraySize}};
 
 	VkImageView imageView = VK_NULL_HANDLE;
-	const VkResult result = vkCreateImageView(m_device.GetNativeDevice(), &createInfo, nullptr, &imageView);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkCreateImageView(nativeDevice, &createInfo, nullptr, &imageView);
 	VulkanResult::RequireSuccess(result, "vkCreateImageView", g_vulkanDescriptorServiceLogger);
 	return imageView;
 }
 
 void VulkanDescriptorService::DestroyNativeView(std::uint32_t slot) noexcept
 {
-	vkDestroyImageView(m_device.GetNativeDevice(), m_resourceViews[slot].ImageView, nullptr);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	vkDestroyImageView(nativeDevice, m_resourceViews[slot].ImageView, nullptr);
 	m_resourceViews[slot] = {};
 	m_bRecordingSnapshotStale = true;
 }
@@ -101,20 +117,26 @@ void VulkanDescriptorService::DestroyNativeView(std::uint32_t slot) noexcept
 bool VulkanDescriptorService::CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots)
 {
 	std::vector<VulkanDescriptorEntry> entries;
-	entries.reserve(viewSlots.size());
+	const auto viewSlotCount = viewSlots.size();
+	entries.reserve(viewSlotCount);
 	for (const std::uint32_t viewSlot : viewSlots)
 	{
 		const VulkanDescriptorEntry& entry = m_resourceViews[viewSlot].Descriptor;
-		if (entry.Type == VK_DESCRIPTOR_TYPE_MAX_ENUM)
+		const bool bTypeMatches = entry.Type == VK_DESCRIPTOR_TYPE_MAX_ENUM;
+		if (bTypeMatches)
 		{
 			return false;
 		}
+
 		entries.push_back(entry);
 	}
 
-	m_descriptorTables.resize(std::max<std::size_t>(m_descriptorTables.size(), slot + 1u));
+	const auto descriptorTableCount = m_descriptorTables.size();
+	const auto tableCount = std::max<std::size_t>(descriptorTableCount, slot + 1u);
+	m_descriptorTables.resize(tableCount);
 	m_descriptorTables[slot] = std::make_shared<const std::vector<VulkanDescriptorEntry>>(std::move(entries));
 	m_bRecordingSnapshotStale = true;
+
 	return true;
 }
 
@@ -126,22 +148,27 @@ void VulkanDescriptorService::DestroyNativeTable(std::uint32_t slot) noexcept
 
 void VulkanDescriptorService::RefreshRecordingSnapshot() noexcept
 {
-	if (!std::exchange(m_bRecordingSnapshotStale, false))
+	const bool bExchange = static_cast<bool>(std::exchange(m_bRecordingSnapshotStale, false));
+	if (!bExchange)
 	{
 		return;
 	}
 
 	auto snapshot = std::make_shared<RecordingSnapshot>();
-	snapshot->Descriptors.reserve(m_resourceViews.size());
+	const auto resourceViewCount = m_resourceViews.size();
+	snapshot->Descriptors.reserve(resourceViewCount);
 	for (std::uint32_t slot = 0; slot < m_resourceViews.size(); ++slot)
 	{
 		snapshot->Descriptors.push_back({.Entry = m_resourceViews[slot].Descriptor, .Generation = m_resourceViewSlots.GetGeneration(slot)});
 	}
-	snapshot->Tables.reserve(m_descriptorTables.size());
+
+	const auto descriptorTableCount = m_descriptorTables.size();
+	snapshot->Tables.reserve(descriptorTableCount);
 	for (std::uint32_t slot = 0; slot < m_descriptorTables.size(); ++slot)
 	{
 		snapshot->Tables.push_back({.Entries = m_descriptorTables[slot], .Generation = m_descriptorTableSlots.GetGeneration(slot)});
 	}
+
 	m_recordingSnapshot.store(std::move(snapshot), std::memory_order_release);
 }
 
@@ -151,8 +178,10 @@ VulkanDescriptorEntry VulkanDescriptorService::ResolveRecordingDescriptor(RhiGpu
 	const std::shared_ptr<const RecordingSnapshot> snapshot = m_recordingSnapshot.load(std::memory_order_acquire);
 	std::uint32_t slot = 0;
 	std::uint16_t generation = 0;
-	const bool bInSnapshot = snapshot != nullptr && RhiDescriptorSlots::Decode(view.Value, slot, generation) && slot < snapshot->Descriptors.size();
-	return bInSnapshot && snapshot->Descriptors[slot].Generation == generation ? snapshot->Descriptors[slot].Entry : VulkanDescriptorEntry{};
+	const bool bDecoded = snapshot != nullptr && RhiDescriptorSlots::Decode(view.Value, slot, generation);
+	const bool bInSnapshot = bDecoded && slot < snapshot->Descriptors.size();
+	const auto recordingDescriptor = bInSnapshot && snapshot->Descriptors[slot].Generation == generation ? snapshot->Descriptors[slot].Entry : VulkanDescriptorEntry{};
+	return recordingDescriptor;
 }
 
 std::shared_ptr<const std::vector<VulkanDescriptorEntry>> VulkanDescriptorService::ResolveRecordingTable(RhiDescriptorTableHandle handle) const noexcept
@@ -160,35 +189,41 @@ std::shared_ptr<const std::vector<VulkanDescriptorEntry>> VulkanDescriptorServic
 	const std::shared_ptr<const RecordingSnapshot> snapshot = m_recordingSnapshot.load(std::memory_order_acquire);
 	std::uint32_t slot = 0;
 	std::uint16_t generation = 0;
-	const bool bInSnapshot = snapshot != nullptr && RhiDescriptorSlots::Decode(handle.Value, slot, generation) && slot < snapshot->Tables.size();
-	return bInSnapshot && snapshot->Tables[slot].Generation == generation ? snapshot->Tables[slot].Entries : nullptr;
+	const bool bDecoded = snapshot != nullptr && RhiDescriptorSlots::Decode(handle.Value, slot, generation);
+	const bool bInSnapshot = bDecoded && slot < snapshot->Tables.size();
+	const auto recordingTable = bInSnapshot && snapshot->Tables[slot].Generation == generation ? snapshot->Tables[slot].Entries : nullptr;
+	return recordingTable;
 }
 
 RhiCpuDescriptorHandle VulkanDescriptorService::GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept
 {
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
-	return slot != RhiDescriptorSlots::InvalidIndex ? VulkanDescriptorHandles::MakeImageViewCpuHandle(m_resourceViews[slot].ImageView) : RhiCpuDescriptorHandle{};
+	const auto resourceViewCpuHandle = slot != RhiDescriptorSlots::InvalidIndex ? VulkanDescriptorHandles::MakeImageViewCpuHandle(m_resourceViews[slot].ImageView) : RhiCpuDescriptorHandle{};
+	return resourceViewCpuHandle;
 }
 
 RhiGpuDescriptorHandle VulkanDescriptorService::GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept
 {
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
 	const bool bShaderVisible = slot != RhiDescriptorSlots::InvalidIndex && m_resourceViews[slot].Descriptor.Type != VK_DESCRIPTOR_TYPE_MAX_ENUM;
-	return bShaderVisible ? VulkanDescriptorHandles::MakeGpuDescriptorHandle(view) : RhiGpuDescriptorHandle{};
+	const auto resourceViewGpuHandle = bShaderVisible ? VulkanDescriptorHandles::MakeGpuDescriptorHandle(view) : RhiGpuDescriptorHandle{};
+	return resourceViewGpuHandle;
 }
 
 VkImageView VulkanDescriptorService::GetRegisteredImageView(RhiGpuDescriptorHandle descriptorHandle) const noexcept
 {
 	const RhiResourceViewHandle view = VulkanDescriptorHandles::DecodeGpuDescriptorHandle(descriptorHandle);
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
-	return slot != RhiDescriptorSlots::InvalidIndex ? m_resourceViews[slot].ImageView : VK_NULL_HANDLE;
+	const auto registeredImageView = slot != RhiDescriptorSlots::InvalidIndex ? m_resourceViews[slot].ImageView : VK_NULL_HANDLE;
+	return registeredImageView;
 }
 
 NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept
 {
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
 	const VulkanGpuAllocationRecord* const allocation = m_memoryAllocator.FindAllocationRecord(resource);
-	if (slot == RhiDescriptorSlots::InvalidIndex || allocation == nullptr)
+	const bool bInvalidSlot = slot == RhiDescriptorSlots::InvalidIndex || allocation == nullptr;
+	if (bInvalidSlot)
 	{
 		return {};
 	}
@@ -196,7 +231,7 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 	const ResourceViewRecord& record = m_resourceViews[slot];
 	const VulkanRecordingResource& native = allocation->Native;
 	const VulkanResourceStateMapping stateMapping = VulkanTypeConversions::ToResourceStateMapping(state);
-	return NativeTextureViewInfo{
+	auto nativeTextureViewInfo = NativeTextureViewInfo{
 		.Resource = NativeResourceHandle{record.Image},
 		.View = NativeTextureViewHandle{record.ImageView},
 		.NativeState = static_cast<std::uint32_t>(stateMapping.ImageLayout),
@@ -212,4 +247,5 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 		.SubresourceLayerCount = record.Texture.ArraySize,
 		.NativeFlags = static_cast<std::uint32_t>(allocation->ImageFlags),
 		.NativeUsage = static_cast<std::uint32_t>(native.Usage)};
+	return nativeTextureViewInfo;
 }

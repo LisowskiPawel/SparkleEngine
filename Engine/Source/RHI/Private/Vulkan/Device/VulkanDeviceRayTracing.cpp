@@ -9,11 +9,13 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 static PFN_vkVoidFunction RequireDeviceFunction(VkDevice device, const char* name) noexcept
 {
 	const PFN_vkVoidFunction function = vkGetDeviceProcAddr(device, name);
-	if (function == nullptr)
+	const bool bMissingFunction = function == nullptr;
+	if (bMissingFunction)
 	{
 		const auto failureMessage = std::format("The Vulkan device enabled ray tracing but does not provide {}.", name);
 		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, failureMessage);
 	}
+
 	return function;
 }
 
@@ -55,6 +57,7 @@ void VulkanDevice::BuildRayTracingCapabilities() noexcept
 		pipelineProperties.pNext = properties.pNext;
 		properties.pNext = &pipelineProperties;
 	}
+
 	vkGetPhysicalDeviceProperties2(m_physicalDevice, &properties);
 
 	const bool bPipelineReady = m_featureStatus.RayTracing.bEnabledRayTracingPipeline;

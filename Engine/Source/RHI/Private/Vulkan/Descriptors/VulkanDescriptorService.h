@@ -61,8 +61,10 @@ private:
 	void DestroyNativeView(std::uint32_t slot) noexcept override;
 	bool CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots) override;
 	void DestroyNativeTable(std::uint32_t slot) noexcept override;
+
 	void RefreshRecordingSnapshot() noexcept override;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept override;
+
 	ResourceViewRecord CreateImageViewRecord(const RhiResourceViewDesc& desc) const;
 	VkImageView CreateImageView(const RhiResourceViewDesc& desc, VkImageAspectFlags aspectMask) const;
 

@@ -19,30 +19,36 @@ std::unique_ptr<GpuAllocationRecord> VulkanResourceService::CreateNativeTexture(
 	std::wstring_view debugName)
 {
 	const VkImageCreateInfo createInfo = VulkanTypeConversions::BuildTextureCreateInfo(desc);
-	return m_memoryAllocator.CreateImage(createInfo, {.ResidencyClass = residencyClass}, debugName);
+	auto nativeTexture = m_memoryAllocator.CreateImage(createInfo, {.ResidencyClass = residencyClass}, debugName);
+	return nativeTexture;
 }
 
 std::unique_ptr<GpuAllocationRecord> VulkanResourceService::CreateNativeBuffer(const RhiBufferResourceDesc& desc, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	const VkBufferCreateInfo createInfo = VulkanTypeConversions::BuildBufferCreateInfo(desc);
-	return m_memoryAllocator.CreateBuffer(createInfo, {.ResidencyClass = residencyClass}, debugName);
+	auto nativeBuffer = m_memoryAllocator.CreateBuffer(createInfo, {.ResidencyClass = residencyClass}, debugName);
+	return nativeBuffer;
 }
 
 RhiGpuVirtualAddress VulkanResourceService::GetAccelerationStructureAddress(RhiOwnedResourceHandle resource) const noexcept
 {
-	const auto* const record = static_cast<const VulkanGpuAllocationRecord*>(GetGpuAllocationRecord(resource));
-	return record != nullptr ? record->Native.AccelerationStructureAddress : 0;
+	const auto gpuAllocationRecord = GetGpuAllocationRecord(resource);
+	const auto* const record = static_cast<const VulkanGpuAllocationRecord*>(gpuAllocationRecord);
+	const auto accelerationStructureAddress = record != nullptr ? record->Native.AccelerationStructureAddress : 0;
+	return accelerationStructureAddress;
 }
 
 bool VulkanResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept
 {
 	const VulkanGpuAllocationRecord* const record = m_memoryAllocator.FindAllocationRecord(resource);
-	if (record == nullptr)
+	const bool bMissingRecord = record == nullptr;
+	if (bMissingRecord)
 	{
 		return false;
 	}
 
 	const bool bImage = record->Native.ResourceKind == VulkanGpuAllocationResourceKind::Image;
 	const VkFlags storageUsage = bImage ? VkFlags{VK_IMAGE_USAGE_STORAGE_BIT} : VkFlags{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
-	return (record->Native.Usage & storageUsage) != 0;
+	const bool bUnorderedAccess = (record->Native.Usage & storageUsage) != 0;
+	return bUnorderedAccess;
 }

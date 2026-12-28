@@ -22,9 +22,11 @@ VulkanDevice::VulkanDevice(const RhiInterposerHooks& interposerHooks) noexcept :
 	CreateLogicalDevice();
 	NotifyInterposerDeviceCreated();
 	LoadDeviceDebugFunctions();
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	VulkanGpuCrash::Initialize(m_device);
 #endif
+
 	LoadRayTracingFunctions();
 	BuildRayTracingCapabilities();
 	NameBootstrapObjects();
@@ -37,6 +39,7 @@ VulkanDevice::~VulkanDevice() noexcept
 	{
 		vkDestroySampler(m_device, sampler.Sampler, nullptr);
 	}
+
 	vkDestroyDevice(m_device, nullptr);
 	m_debugMessenger.Shutdown();
 	vkDestroyInstance(m_instance, nullptr);
@@ -45,7 +48,8 @@ VulkanDevice::~VulkanDevice() noexcept
 RhiVulkanExtensionRequirements VulkanDevice::GetInterposerExtensionRequirements() const noexcept
 {
 	const auto callback = m_interposerHooks.VulkanExtensionRequirements;
-	return callback != nullptr ? callback(m_interposerHooks.UserData) : RhiVulkanExtensionRequirements{};
+	const auto interposerExtensionRequirements = callback != nullptr ? callback(m_interposerHooks.UserData) : RhiVulkanExtensionRequirements{};
+	return interposerExtensionRequirements;
 }
 
 void VulkanDevice::NotifyInterposerDeviceCreated() noexcept
@@ -56,15 +60,19 @@ void VulkanDevice::NotifyInterposerDeviceCreated() noexcept
 		.Device = m_device,
 		.GraphicsQueueFamily = GetQueueFamilyIndex(RhiQueueType::Graphics),
 		.ComputeQueueFamily = GetQueueFamilyIndex(RhiQueueType::Compute)};
+
 	const RhiAdapterIdentity adapterIdentity = BuildVulkanAdapterIdentity(*this);
 	StartInterposer(NativeGraphicsDeviceHandle{&nativeDevice}, adapterIdentity);
-	if (!m_bInterposerActive || m_interposerHooks.UpgradeInterface == nullptr)
+
+	const bool bSkipUpgrade = !m_bInterposerActive || m_interposerHooks.UpgradeInterface == nullptr;
+	if (bSkipUpgrade)
 	{
 		return;
 	}
 
 	void* queuePresent = reinterpret_cast<void*>(m_queuePresent);
-	if (m_interposerHooks.UpgradeInterface(RhiInterposerInterfaceKind::QueuePresentFunction, &queuePresent, m_interposerHooks.UserData))
+	const bool bUpgraded = m_interposerHooks.UpgradeInterface(RhiInterposerInterfaceKind::QueuePresentFunction, &queuePresent, m_interposerHooks.UserData);
+	if (bUpgraded)
 	{
 		m_queuePresent = reinterpret_cast<PFN_vkQueuePresentKHR>(queuePresent);
 	}
@@ -81,6 +89,7 @@ static VkSamplerAddressMode ToVkAddressMode(RhiSamplerAddressMode address) noexc
 		case RhiSamplerAddressMode::Mirror:
 			return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
 	}
+
 	Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "Vulkan received an unsupported sampler address mode.");
 }
 
@@ -88,7 +97,8 @@ const VkSampler& VulkanDevice::GetImmutableSampler(const RhiSamplerDesc& desc) n
 {
 	std::lock_guard lock(m_immutableSamplerMutex);
 	const auto existing = std::ranges::find(m_immutableSamplers, desc, &ImmutableSampler::Desc);
-	if (existing != m_immutableSamplers.end())
+	const bool bFoundExisting = existing != m_immutableSamplers.end();
+	if (bFoundExisting)
 	{
 		return existing->Sampler;
 	}
@@ -98,6 +108,7 @@ const VkSampler& VulkanDevice::GetImmutableSampler(const RhiSamplerDesc& desc) n
 	const auto anisotropy = static_cast<float>(desc.MaxAnisotropy);
 	const bool bAnisotropic = anisotropy > 1.0f && m_featureStatus.bEnabledSamplerAnisotropy;
 	const VkFilter filter = desc.MinMagFilter == RhiSamplerMinMagFilter::Linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+
 	const VkSamplerCreateInfo samplerInfo{
 		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
 		.magFilter = filter,
@@ -111,6 +122,7 @@ const VkSampler& VulkanDevice::GetImmutableSampler(const RhiSamplerDesc& desc) n
 		.compareOp = VK_COMPARE_OP_ALWAYS,
 		.maxLod = desc.MipFilter == RhiSamplerMipFilter::None ? 0.0f : VK_LOD_CLAMP_NONE,
 		.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK};
+
 	ImmutableSampler& sampler = m_immutableSamplers.emplace_back(desc);
 	const VkResult result = vkCreateSampler(m_device, &samplerInfo, nullptr, &sampler.Sampler);
 	VulkanResult::RequireSuccess(result, "vkCreateSampler", g_vulkanRhiLogger);

@@ -10,19 +10,22 @@
 static RhiFormatSupport QueryFormatSupport(VulkanDevice& device, PixelFormat format) noexcept
 {
 	RhiFormatSupport support{.Format = format};
-	if (format == PixelFormat::Unknown)
+	const bool bIsUnknown = format == PixelFormat::Unknown;
+	if (bIsUnknown)
 	{
 		return support;
 	}
 
 	const VkFormat nativeFormat = VulkanTypeConversions::ToVkFormat(format);
-	if (nativeFormat == VK_FORMAT_UNDEFINED)
+	const bool bNativeFormatMatches = nativeFormat == VK_FORMAT_UNDEFINED;
+	if (bNativeFormatMatches)
 	{
 		return support;
 	}
 
 	VkFormatProperties properties{};
-	vkGetPhysicalDeviceFormatProperties(device.GetPhysicalDevice(), nativeFormat, &properties);
+	const auto physicalDevice = device.GetPhysicalDevice();
+	vkGetPhysicalDeviceFormatProperties(physicalDevice, nativeFormat, &properties);
 	const VkFormatFeatureFlags optimal = properties.optimalTilingFeatures;
 
 	support.bSupportsShaderResource = (optimal & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
@@ -38,21 +41,25 @@ RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanDevice& device)
 {
 	VkPhysicalDeviceIDProperties id{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
 	VkPhysicalDeviceProperties2 properties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &id};
-	vkGetPhysicalDeviceProperties2(device.GetPhysicalDevice(), &properties);
+	const auto physicalDevice = device.GetPhysicalDevice();
+	vkGetPhysicalDeviceProperties2(physicalDevice, &properties);
 
 	RhiAdapterIdentity identity{.Name = properties.properties.deviceName, .VendorId = properties.properties.vendorID, .DeviceId = properties.properties.deviceID};
-	if (id.deviceLUIDValid == VK_TRUE)
+	const bool bValidLuid = id.deviceLUIDValid == VK_TRUE;
+	if (bValidLuid)
 	{
 		std::ranges::copy(id.deviceLUID, identity.NativeLuid.begin());
 		identity.NativeLuidSizeInBytes = VK_LUID_SIZE;
 	}
+
 	return identity;
 }
 
 RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, std::uint32_t maximumFramesInFlight) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
-	vkGetPhysicalDeviceProperties(device.GetPhysicalDevice(), &properties);
+	const auto physicalDevice = device.GetPhysicalDevice();
+	vkGetPhysicalDeviceProperties(physicalDevice, &properties);
 
 	RhiCapabilities capabilities{};
 	capabilities.BackendApi = RhiBackendApi::Vulkan;
@@ -70,11 +77,16 @@ RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, std::uint32_t maxi
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(device, kRhiCapabilityPixelFormats[index]);
 	}
+
 	capabilities.RayTracing = device.GetRayTracingCapabilities();
 	capabilities.bSupportsShaderFloat64 = device.GetFeatureStatus().bEnabledShaderFloat64;
 	capabilities.Queues.Set(RhiQueueType::Graphics, true, true);
-	capabilities.Queues.Set(RhiQueueType::Compute, true, device.HasIndependentQueue(RhiQueueType::Compute));
-	capabilities.Queues.Set(RhiQueueType::Copy, true, device.HasIndependentQueue(RhiQueueType::Copy));
+
+	const bool bHasIndependentQueue = device.HasIndependentQueue(RhiQueueType::Compute);
+	capabilities.Queues.Set(RhiQueueType::Compute, true, bHasIndependentQueue);
+
+	const bool bIndependentCopyQueue = device.HasIndependentQueue(RhiQueueType::Copy);
+	capabilities.Queues.Set(RhiQueueType::Copy, true, bIndependentCopyQueue);
 	capabilities.Adapter = BuildVulkanAdapterIdentity(device);
 	return capabilities;
 }

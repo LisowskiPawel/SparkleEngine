@@ -4,21 +4,25 @@
 
 RhiGpuDescriptorHandle VulkanDescriptorHandles::MakeGpuDescriptorHandle(RhiResourceViewHandle view) noexcept
 {
-	return RhiGpuDescriptorHandle{GpuDescriptorMagic | view.Value};
+	auto gpuDescriptorHandle = RhiGpuDescriptorHandle{GpuDescriptorMagic | view.Value};
+	return gpuDescriptorHandle;
 }
 
 RhiResourceViewHandle VulkanDescriptorHandles::DecodeGpuDescriptorHandle(RhiGpuDescriptorHandle handle) noexcept
 {
 	const bool bVulkanView = (handle.Value & 0xFFFFFFFF00000000ull) == GpuDescriptorMagic;
-	return bVulkanView ? RhiResourceViewHandle{static_cast<std::uint32_t>(handle.Value)} : RhiResourceViewHandle{};
+	const auto decodeGpuDescriptorHandle = bVulkanView ? RhiResourceViewHandle{static_cast<std::uint32_t>(handle.Value)} : RhiResourceViewHandle{};
+	return decodeGpuDescriptorHandle;
 }
 
 RhiCpuDescriptorHandle VulkanDescriptorHandles::MakeImageViewCpuHandle(VkImageView imageView) noexcept
 {
-	return RhiCpuDescriptorHandle{reinterpret_cast<std::uintptr_t>(imageView)};
+	auto imageViewCpuHandle = RhiCpuDescriptorHandle{reinterpret_cast<std::uintptr_t>(imageView)};
+	return imageViewCpuHandle;
 }
 
 VkImageView VulkanDescriptorHandles::DecodeImageViewCpuHandle(RhiCpuDescriptorHandle handle) noexcept
 {
-	return reinterpret_cast<VkImageView>(handle.Value);
+	auto decodeImageViewCpuHandle = reinterpret_cast<VkImageView>(handle.Value);
+	return decodeImageViewCpuHandle;
 }

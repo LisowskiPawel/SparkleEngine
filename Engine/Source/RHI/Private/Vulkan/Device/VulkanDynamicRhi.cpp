@@ -21,7 +21,8 @@
 VulkanDynamicRhi::VulkanDynamicRhi(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, SwapChain& swapChain, RhiCommandListExecutor& commandListExecutor) noexcept :
 	m_device(device)
 {
-	m_capabilities = BuildVulkanCapabilities(device, swapChain.GetMaximumFramesInFlight());
+	const auto maximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
+	m_capabilities = BuildVulkanCapabilities(device, maximumFramesInFlight);
 
 	auto descriptorService = std::make_unique<VulkanDescriptorService>(device, memoryAllocator, m_capabilities);
 	m_imguiRendererBackend = std::make_unique<VulkanImGuiRendererBackend>(device, swapChain, *descriptorService);
@@ -35,20 +36,24 @@ VulkanDynamicRhi::VulkanDynamicRhi(VulkanDevice& device, VulkanGpuMemoryAllocato
 
 std::unique_ptr<RhiBindingLayout> VulkanDynamicRhi::CreateBindingLayout(const RhiBindingLayoutDesc& desc)
 {
-	return CompileVulkanBindingLayout(m_device, desc);
+	auto bindingLayout = CompileVulkanBindingLayout(m_device, desc);
+	return bindingLayout;
 }
 
 std::unique_ptr<RhiPipeline> VulkanDynamicRhi::CreateGraphicsPipeline(const RhiGraphicsPipelineDesc& desc)
 {
-	return std::make_unique<VulkanPipeline>(m_device, desc);
+	auto graphicsPipeline = std::make_unique<VulkanPipeline>(m_device, desc);
+	return graphicsPipeline;
 }
 
 std::unique_ptr<RhiPipeline> VulkanDynamicRhi::CreateComputePipeline(const RhiComputePipelineDesc& desc)
 {
-	return std::make_unique<VulkanPipeline>(m_device, desc);
+	auto computePipeline = std::make_unique<VulkanPipeline>(m_device, desc);
+	return computePipeline;
 }
 
 std::unique_ptr<RhiRayTracingPipeline> VulkanDynamicRhi::CreateRayTracingPipeline(const RhiRayTracingPipelineDesc& desc)
 {
-	return std::make_unique<VulkanRayTracingPipeline>(m_device, desc);
+	auto rayTracingPipeline = std::make_unique<VulkanRayTracingPipeline>(m_device, desc);
+	return rayTracingPipeline;
 }

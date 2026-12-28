@@ -16,7 +16,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogVulkanCommandQueue, "RHI.Vulkan.Queue");
 
 static VkSemaphoreSubmitInfo SemaphoreSubmission(VkSemaphore semaphore, std::uint64_t value = 0) noexcept
 {
-	return {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = semaphore, .value = value, .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT};
+	VkSemaphoreSubmitInfo semaphoreSubmission = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .semaphore = semaphore, .value = value, .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT};
+	return semaphoreSubmission;
 }
 
 #if SPARKLE_BUILD_SHIPPING
@@ -32,14 +33,16 @@ VulkanCommandQueue::VulkanCommandQueue(VulkanDevice& device, RhiQueueType queueT
 {
 	const VkSemaphoreTypeCreateInfo timelineCreateInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .pNext = nullptr, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
 	const VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &timelineCreateInfo, .flags = 0};
-	const VkResult result = vkCreateSemaphore(device.GetNativeDevice(), &semaphoreInfo, nullptr, &m_timelineSemaphore);
+	const auto nativeDevice = device.GetNativeDevice();
+	const VkResult result = vkCreateSemaphore(nativeDevice, &semaphoreInfo, nullptr, &m_timelineSemaphore);
 	VulkanResult::RequireSuccess(result, "vkCreateSemaphore(timeline)", LogVulkanCommandQueue);
 }
 
 VulkanCommandQueue::~VulkanCommandQueue() noexcept
 {
 	AssertOwner();
-	vkDestroySemaphore(m_device.GetNativeDevice(), m_timelineSemaphore, nullptr);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	vkDestroySemaphore(nativeDevice, m_timelineSemaphore, nullptr);
 }
 
 void VulkanCommandQueue::WaitInNextSubmission(VkSemaphore semaphore) noexcept
@@ -57,7 +60,8 @@ void VulkanCommandQueue::SignalInNextSubmission(VkSemaphore semaphore) noexcept
 void VulkanCommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits, std::uint64_t submissionValue) noexcept
 {
 	std::vector<VkCommandBufferSubmitInfo> commandBuffers;
-	commandBuffers.reserve(commandLists.size());
+	const auto commandListCount = commandLists.size();
+	commandBuffers.reserve(commandListCount);
 	for (const NativeGraphicsCommandListHandle commandList : commandLists)
 	{
 		commandBuffers.push_back({.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = static_cast<VkCommandBuffer>(commandList.Value)});
@@ -68,21 +72,34 @@ void VulkanCommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListH
 	{
 		const auto producerType = static_cast<RhiQueueType>(queueIndex);
 		const RhiSubmissionToken token = waits.GetToken(producerType);
-		if (token.IsValid() && producerType != GetQueueType())
+		const bool bCrossQueueWait = token.IsValid() && producerType != GetQueueType();
+		if (bCrossQueueWait)
 		{
 			const VkSemaphore producerTimeline = m_device.GetCommandQueue(producerType).m_timelineSemaphore;
-			nativeWaits.push_back(SemaphoreSubmission(producerTimeline, token.Value));
+			const auto submission = SemaphoreSubmission(producerTimeline, token.Value);
+			nativeWaits.push_back(submission);
 		}
 	}
 
 	std::vector<VkSemaphoreSubmitInfo> nativeSignals{SemaphoreSubmission(m_timelineSemaphore, submissionValue)};
-	if (const VkSemaphore semaphore = std::exchange(m_nextWaitSemaphore, VK_NULL_HANDLE))
 	{
-		nativeWaits.push_back(SemaphoreSubmission(semaphore));
+		const VkSemaphore semaphore = std::exchange(m_nextWaitSemaphore, VK_NULL_HANDLE);
+		const bool bHasSemaphore = static_cast<bool>(semaphore);
+		if (bHasSemaphore)
+		{
+			const auto submission = SemaphoreSubmission(semaphore);
+			nativeWaits.push_back(submission);
+		}
 	}
-	if (const VkSemaphore semaphore = std::exchange(m_nextSignalSemaphore, VK_NULL_HANDLE))
+
 	{
-		nativeSignals.push_back(SemaphoreSubmission(semaphore));
+		const VkSemaphore semaphore = std::exchange(m_nextSignalSemaphore, VK_NULL_HANDLE);
+		const bool bSemaphorePresent = static_cast<bool>(semaphore);
+		if (bSemaphorePresent)
+		{
+			const auto submission = SemaphoreSubmission(semaphore);
+			nativeSignals.push_back(submission);
+		}
 	}
 
 	const VkSubmitInfo2 submitInfo{
@@ -94,9 +111,12 @@ void VulkanCommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListH
 		.signalSemaphoreInfoCount = static_cast<std::uint32_t>(nativeSignals.size()),
 		.pSignalSemaphoreInfos = nativeSignals.data()};
 	const VkResult result = vkQueueSubmit2(m_nativeQueue, 1, &submitInfo, VK_NULL_HANDLE);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+	const auto lossQueue = GetQueueType();
+	VulkanGpuCrash::ObserveLoss(m_device, lossQueue, result);
 #endif
+
 	VulkanResult::RequireSuccess(result, "vkQueueSubmit2", LogVulkanCommandQueue);
 }
 
@@ -104,9 +124,12 @@ VkResult VulkanCommandQueue::Present(const VkPresentInfoKHR& presentInfo) noexce
 {
 	AssertOwner();
 	const VkResult result = m_device.GetQueuePresent()(m_nativeQueue, &presentInfo);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+	const auto lossQueue = GetQueueType();
+	VulkanGpuCrash::ObserveLoss(m_device, lossQueue, result);
 #endif
+
 	return result;
 }
 
@@ -114,8 +137,10 @@ void VulkanCommandQueue::WaitForIdle() noexcept
 {
 	AssertOwner();
 	const VkResult result = vkQueueWaitIdle(m_nativeQueue);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+	const auto lossQueue = GetQueueType();
+	VulkanGpuCrash::ObserveLoss(m_device, lossQueue, result);
 #endif
 
 	VulkanResult::RequireSuccess(result, "vkQueueWaitIdle", LogVulkanCommandQueue);
@@ -126,14 +151,20 @@ void VulkanCommandQueue::WaitForNativeSubmission(std::uint64_t submissionValue) 
 	const VkSemaphoreWaitInfo
 		waitInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, .pNext = nullptr, .flags = 0, .semaphoreCount = 1, .pSemaphores = &m_timelineSemaphore, .pValues = &submissionValue};
 
-	const VkResult result = vkWaitSemaphores(m_device.GetNativeDevice(), &waitInfo, GpuWaitTimeoutNanoseconds);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkWaitSemaphores(nativeDevice, &waitInfo, GpuWaitTimeoutNanoseconds);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+	const auto lossQueue = GetQueueType();
+	VulkanGpuCrash::ObserveLoss(m_device, lossQueue, result);
 #endif
-	if (!VulkanResult::Succeeded(result))
+
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
+	if (!bVulkanResultSucceeded)
 	{
 		const std::string nativeFailure = VulkanResult::FormatFailure("vkWaitSemaphores", result);
-		const auto failureMessage = std::format("{} while waiting for Vulkan {} queue submission {}.", nativeFailure, static_cast<std::uint32_t>(GetQueueType()), submissionValue);
+		const auto queueType = GetQueueType();
+		const auto failureMessage = std::format("{} while waiting for Vulkan {} queue submission {}.", nativeFailure, static_cast<std::uint32_t>(queueType), submissionValue);
 		Diagnostics::Fatal(LogVulkanCommandQueue, __FILE__, __LINE__, failureMessage);
 	}
 }
@@ -142,10 +173,14 @@ std::uint64_t VulkanCommandQueue::GetCompletedSubmissionValue() const noexcept
 {
 	AssertOwner();
 	std::uint64_t completedValue = 0;
-	const VkResult result = vkGetSemaphoreCounterValue(m_device.GetNativeDevice(), m_timelineSemaphore, &completedValue);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkGetSemaphoreCounterValue(nativeDevice, m_timelineSemaphore, &completedValue);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::ObserveLoss(m_device, GetQueueType(), result);
+	const auto lossQueue = GetQueueType();
+	VulkanGpuCrash::ObserveLoss(m_device, lossQueue, result);
 #endif
+
 	VulkanResult::RequireSuccess(result, "vkGetSemaphoreCounterValue", LogVulkanCommandQueue);
 	return completedValue;
 }

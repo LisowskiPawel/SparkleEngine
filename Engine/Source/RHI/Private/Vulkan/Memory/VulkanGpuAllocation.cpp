@@ -6,7 +6,8 @@
 
 VulkanGpuAllocationRecord::~VulkanGpuAllocationRecord() noexcept
 {
-	if (Owner != nullptr)
+	const bool bHasOwner = Owner != nullptr;
+	if (bHasOwner)
 	{
 		static_cast<VulkanGpuMemoryAllocator*>(Owner)->DestroyResource(*this);
 	}

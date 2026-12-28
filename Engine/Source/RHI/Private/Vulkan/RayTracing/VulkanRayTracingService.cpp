@@ -30,27 +30,36 @@ static RhiRayTracingAccelerationStructurePrebuildInfo QueryBuildSizes(
 {
 	const auto buildInfo = VulkanTypeConversions::BuildAccelerationStructureInfo(geometry, type, mode);
 	VkAccelerationStructureBuildSizesInfoKHR sizes{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
-	device.GetRayTracingFunctions().GetAccelerationStructureBuildSizes(device.GetNativeDevice(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &sizes);
-	return {.ResultDataMaxSizeInBytes = sizes.accelerationStructureSize, .ScratchDataSizeInBytes = sizes.buildScratchSize, .UpdateScratchDataSizeInBytes = sizes.updateScratchSize};
+	const auto nativeDevice = device.GetNativeDevice();
+	device.GetRayTracingFunctions().GetAccelerationStructureBuildSizes(nativeDevice, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &sizes);
+
+	RhiRayTracingAccelerationStructurePrebuildInfo queryBuildSizes = {
+		.ResultDataMaxSizeInBytes = sizes.accelerationStructureSize,
+		.ScratchDataSizeInBytes = sizes.buildScratchSize,
+		.UpdateScratchDataSizeInBytes = sizes.updateScratchSize};
+	return queryBuildSizes;
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingService::QueryBlasSizes(const RhiRayTracingGeometryDesc& geometry) const noexcept
 {
 	const auto nativeGeometry = VulkanTypeConversions::BuildTriangleGeometry(geometry);
-	return QueryBuildSizes(m_device, nativeGeometry, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, RhiTlasBuildMode::Build, geometry.IndexCount / 3u);
+	auto queryBlasSizes = QueryBuildSizes(m_device, nativeGeometry, VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, RhiTlasBuildMode::Build, geometry.IndexCount / 3u);
+	return queryBlasSizes;
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo VulkanRayTracingService::QueryTlasSizes(std::uint32_t instanceCount, RhiTlasBuildMode buildMode) const noexcept
 {
 	const auto instanceGeometry = VulkanTypeConversions::BuildInstanceGeometry();
-	return QueryBuildSizes(m_device, instanceGeometry, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, buildMode, instanceCount);
+	auto queryTlasSizes = QueryBuildSizes(m_device, instanceGeometry, VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, buildMode, instanceCount);
+	return queryTlasSizes;
 }
 
 std::unique_ptr<GpuAllocationRecord> VulkanRayTracingService::CreateScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName)
 {
 	const auto createInfo = VulkanTypeConversions::BuildBufferCreateInfo({.SizeInBytes = sizeInBytes, .bAllowUnorderedAccess = true}, VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
 	const VulkanMemoryRequest request{.MinimumAlignment = m_device.GetRayTracingCapabilities().ScratchBufferByteAlignment};
-	return m_memoryAllocator.CreateBuffer(createInfo, request, debugName);
+	auto scratchBuffer = m_memoryAllocator.CreateBuffer(createInfo, request, debugName);
+	return scratchBuffer;
 }
 
 std::unique_ptr<GpuAllocationRecord> VulkanRayTracingService::CreateAccelerationStructure(std::uint64_t sizeInBytes, RhiRayTracingAccelerationStructureType type, std::wstring_view debugName)
@@ -60,25 +69,34 @@ std::unique_ptr<GpuAllocationRecord> VulkanRayTracingService::CreateAcceleration
 		VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
 	const VulkanMemoryRequest request{.MinimumAlignment = m_device.GetRayTracingCapabilities().AccelerationStructureByteAlignment};
 	std::unique_ptr<VulkanGpuAllocationRecord> record = m_memoryAllocator.CreateBuffer(bufferInfo, request, debugName);
-	if (record == nullptr)
+	const bool bMissingRecord = record == nullptr;
+	if (bMissingRecord)
 	{
 		return nullptr;
 	}
 
 	auto& native = record->Native;
 	native.AccelerationStructureType = type == RhiRayTracingAccelerationStructureType::TopLevel ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+
 	const VkAccelerationStructureCreateInfoKHR createInfo{
 		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
 		.buffer = native.Buffer,
 		.size = sizeInBytes,
 		.type = native.AccelerationStructureType};
+
 	const auto& functions = m_device.GetRayTracingFunctions();
-	if (!VulkanResult::Succeeded(functions.CreateAccelerationStructure(m_device.GetNativeDevice(), &createInfo, nullptr, &native.AccelerationStructure)))
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const auto createResult = functions.CreateAccelerationStructure(nativeDevice, &createInfo, nullptr, &native.AccelerationStructure);
+	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(createResult);
+	if (!bVulkanResultSucceeded)
 	{
 		return nullptr;
 	}
+
 	const VkAccelerationStructureDeviceAddressInfoKHR addressInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR, .accelerationStructure = native.AccelerationStructure};
-	native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(m_device.GetNativeDevice(), &addressInfo);
-	m_device.SetObjectName(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, native.AccelerationStructure, Strings::ToNarrow(debugName));
+	native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(nativeDevice, &addressInfo);
+
+	const std::string debugNameText = Strings::ToNarrow(debugName);
+	m_device.SetObjectName(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, native.AccelerationStructure, debugNameText);
 	return record;
 }

@@ -15,6 +15,7 @@ struct VulkanGpuAllocationRecord final : GpuAllocationRecord
 	// Null for an image of a swap chain.
 	VmaAllocation_T* Allocation = nullptr;
 	VkImageCreateFlags ImageFlags = 0;
+
 	// The image belongs to a swap chain, which also destroys it.
 	bool bExternalImage = false;
 };

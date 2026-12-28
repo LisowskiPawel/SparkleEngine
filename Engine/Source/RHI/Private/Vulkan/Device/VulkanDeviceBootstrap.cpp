@@ -19,8 +19,11 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRhiLogger, "RHI.Vulkan");
 static void RequireLoaderVersion() noexcept
 {
 	std::uint32_t loaderApiVersion = 0;
-	VulkanResult::RequireSuccess(vkEnumerateInstanceVersion(&loaderApiVersion), "vkEnumerateInstanceVersion", g_vulkanRhiLogger);
-	if (loaderApiVersion < VK_API_VERSION_1_3)
+	const VkResult result = vkEnumerateInstanceVersion(&loaderApiVersion);
+	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceVersion", g_vulkanRhiLogger);
+
+	const bool bLoaderApiVersionBelowLimit = loaderApiVersion < VK_API_VERSION_1_3;
+	if (bLoaderApiVersionBelowLimit)
 	{
 		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "Vulkan 1.3 is required by the engine's SPIR-V 1.6 runtime shader contract.");
 	}
@@ -31,11 +34,13 @@ static std::vector<const char*> SelectInstanceExtensions(std::span<const VkExten
 	std::vector<const char*> extensions{VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
 	for (const char* const name : interposerExtensions)
 	{
-		if (VulkanDeviceExtensions::Contains(available, name))
+		const bool bContains = VulkanDeviceExtensions::Contains(available, name);
+		if (bContains)
 		{
 			extensions.push_back(name);
 		}
 	}
+
 	return extensions;
 }
 
@@ -50,12 +55,23 @@ static std::vector<const char*> SelectInstanceLayers()
 	VulkanResult::RequireSuccess(result, "vkEnumerateInstanceLayerProperties", g_vulkanRhiLogger);
 
 	constexpr const char* validationLayer = "VK_LAYER_KHRONOS_validation";
-	if (std::ranges::any_of(layers, [](const VkLayerProperties& layer) { return std::string_view(layer.layerName) == validationLayer; }))
+
+	const auto isValidationLayer = [](const VkLayerProperties& layer)
 	{
-		return {validationLayer};
+		const bool bMatches = std::string_view(layer.layerName) == validationLayer;
+		return bMatches;
+	};
+
+	const bool bHasMatch = std::ranges::any_of(layers, isValidationLayer);
+	if (bHasMatch)
+	{
+		std::vector<const char*> instanceLayers = {validationLayer};
+		return instanceLayers;
 	}
+
 	SPDLOG_LOGGER_WARN(g_vulkanRhiLogger, "Vulkan validation requested, but {} is unavailable.", validationLayer);
 #endif
+
 	return {};
 }
 
@@ -66,6 +82,7 @@ void VulkanDevice::CreateInstance() noexcept
 	const RhiVulkanExtensionRequirements interposerRequirements = GetInterposerExtensionRequirements();
 	const std::vector<const char*> layers = SelectInstanceLayers();
 	std::vector<const char*> extensions = SelectInstanceExtensions(available, interposerRequirements.Instance);
+
 #if ENGINE_GPU_VALIDATION
 	m_bDebugUtilsEnabled = VulkanDeviceExtensions::Contains(available, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 	if (m_bDebugUtilsEnabled)
@@ -85,6 +102,7 @@ void VulkanDevice::CreateInstance() noexcept
 		.pEngineName = "SparkleEngine",
 		.engineVersion = VK_MAKE_VERSION(1, 0, 0),
 		.apiVersion = VK_API_VERSION_1_3};
+
 	const VkInstanceCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
 		.pApplicationInfo = &applicationInfo,
@@ -92,7 +110,8 @@ void VulkanDevice::CreateInstance() noexcept
 		.ppEnabledLayerNames = layers.data(),
 		.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
 		.ppEnabledExtensionNames = extensions.data()};
-	VulkanResult::RequireSuccess(vkCreateInstance(&createInfo, nullptr, &m_instance), "vkCreateInstance", g_vulkanRhiLogger);
+	const VkResult result = vkCreateInstance(&createInfo, nullptr, &m_instance);
+	VulkanResult::RequireSuccess(result, "vkCreateInstance", g_vulkanRhiLogger);
 }
 
 struct PhysicalDeviceCandidate final
@@ -108,36 +127,47 @@ struct PhysicalDeviceCandidate final
 
 static std::uint32_t ScorePhysicalDevice(const VkPhysicalDeviceProperties& properties) noexcept
 {
-	if (CVarPreferHighPerformanceAdapter.Get())
+	const bool bCVarPreferHighPerformanceAdapter = static_cast<bool>(CVarPreferHighPerformanceAdapter.Get());
+	if (bCVarPreferHighPerformanceAdapter)
 	{
-		if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+		const bool bDiscreteGpu = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+		if (bDiscreteGpu)
 		{
 			return 300;
 		}
-		if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
+
+		const bool bIntegratedGpu = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+		if (bIntegratedGpu)
 		{
 			return 200;
 		}
 	}
-	else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
+	else
 	{
-		return 300;
+		const bool bIsIntegratedGpu = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+		if (bIsIntegratedGpu)
+		{
+			return 300;
+		}
 	}
 
-	return properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ? 10u : 100u;
+	const auto scorePhysicalDevice = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ? 10u : 100u;
+	return scorePhysicalDevice;
 }
 
 static std::vector<VkPhysicalDevice> EnumeratePhysicalDevices(VkInstance instance)
 {
 	std::uint32_t deviceCount = 0;
 	VkResult result = vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
-	if (!VulkanResult::Succeeded(result) || deviceCount == 0)
+	const bool bNoDevices = !VulkanResult::Succeeded(result) || deviceCount == 0;
+	if (bNoDevices)
 	{
 		Diagnostics::Fatal(g_vulkanRhiLogger, __FILE__, __LINE__, "No Vulkan physical devices were found.");
 	}
 
 	std::vector<VkPhysicalDevice> devices(deviceCount);
-	result = vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
+	auto* const devicesData = devices.data();
+	result = vkEnumeratePhysicalDevices(instance, &deviceCount, devicesData);
 	VulkanResult::RequireSuccess(result, "vkEnumeratePhysicalDevices", g_vulkanRhiLogger);
 
 	return devices;
@@ -150,31 +180,41 @@ static bool InspectPhysicalDevice(VkPhysicalDevice device, PhysicalDeviceCandida
 	candidate.Features12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
 	candidate.Features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 	vkGetPhysicalDeviceProperties(device, &candidate.Properties);
-	if (candidate.Properties.apiVersion < VK_API_VERSION_1_3)
+
+	const bool bApiVersionBelowLimit = candidate.Properties.apiVersion < VK_API_VERSION_1_3;
+	if (bApiVersionBelowLimit)
 	{
 		return false;
 	}
+
 	candidate.Features.pNext = &candidate.Features12;
 	candidate.Features12.pNext = &candidate.Features13;
 	vkGetPhysicalDeviceFeatures2(device, &candidate.Features);
-	if (candidate.Features.features.shaderStorageImageReadWithoutFormat != VK_TRUE || candidate.Features.features.shaderStorageImageWriteWithoutFormat != VK_TRUE
-		|| candidate.Features12.scalarBlockLayout != VK_TRUE)
+
+	const bool bMissingStorageImageAccess = candidate.Features.features.shaderStorageImageReadWithoutFormat != VK_TRUE || candidate.Features.features.shaderStorageImageWriteWithoutFormat != VK_TRUE;
+	const bool bMissingFeatures = bMissingStorageImageAccess || candidate.Features12.scalarBlockLayout != VK_TRUE;
+	if (bMissingFeatures)
 	{
 		return false;
 	}
+
 	const bool bSupportsQueueSynchronization = candidate.Features12.timelineSemaphore == VK_TRUE && candidate.Features13.synchronization2 == VK_TRUE;
 	if (!bSupportsQueueSynchronization)
 	{
 		return false;
 	}
+
 	candidate.Features.pNext = nullptr;
 	candidate.Features12.pNext = nullptr;
+
 	candidate.QueueTopology = VulkanQueueTopology::Select(device);
 	const bool bSupportsRendering = candidate.QueueTopology.Supports(RhiQueueType::Graphics) && candidate.QueueTopology.Supports(RhiQueueType::Compute);
-	if (!bSupportsRendering || !candidate.QueueTopology.Supports(RhiQueueType::Copy))
+	const bool bUnsupportedDevice = !bSupportsRendering || !candidate.QueueTopology.Supports(RhiQueueType::Copy);
+	if (bUnsupportedDevice)
 	{
 		return false;
 	}
+
 	candidate.Score = ScorePhysicalDevice(candidate.Properties);
 	return true;
 }
@@ -185,11 +225,13 @@ static std::vector<PhysicalDeviceCandidate> CollectEligibleDevices(std::span<con
 	for (VkPhysicalDevice device : devices)
 	{
 		PhysicalDeviceCandidate candidate;
-		if (InspectPhysicalDevice(device, candidate))
+		const bool bInspectPhysicalDevice = InspectPhysicalDevice(device, candidate);
+		if (bInspectPhysicalDevice)
 		{
 			candidates.push_back(std::move(candidate));
 		}
 	}
+
 	return candidates;
 }
 
@@ -212,7 +254,8 @@ void VulkanDevice::SelectPhysicalDevice() noexcept
 {
 	const std::vector<VkPhysicalDevice> devices = EnumeratePhysicalDevices(m_instance);
 	std::vector<PhysicalDeviceCandidate> candidates = CollectEligibleDevices(devices);
-	if (candidates.empty())
+	const bool bCandidatesEmpty = candidates.empty();
+	if (bCandidatesEmpty)
 	{
 		Diagnostics::Fatal(
 			g_vulkanRhiLogger,

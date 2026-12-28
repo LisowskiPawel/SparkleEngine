@@ -17,27 +17,33 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanShaderModuleLogger, "RHI.Vulkan.Shade
 VulkanShaderModule::VulkanShaderModule(VulkanDevice& device, const ResolvedShader* resolvedShader, std::string_view pipelineName) :
 	m_device(device.GetNativeDevice())
 {
-	if (resolvedShader == nullptr || !resolvedShader->IsValid())
+	const bool bInvalidShader = resolvedShader == nullptr || !resolvedShader->IsValid();
+	if (bInvalidShader)
 	{
 		return;
 	}
 
 	const ResolvedShader& shader = *resolvedShader;
-	if (shader.Entry->BinaryFormat != ShaderBinaryFormat::SpirV)
+	const bool bNotSpirV = shader.Entry->BinaryFormat != ShaderBinaryFormat::SpirV;
+	if (bNotSpirV)
 	{
-		const auto failureMessage = std::format("Pipeline '{}' received non-SPIR-V code for shader stage '{}'", pipelineName, GetShaderStagePrefix(shader.Entry->Stage));
+		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
+		const auto failureMessage = std::format("Pipeline '{}' received non-SPIR-V code for shader stage '{}'", pipelineName, shaderStagePrefix);
 		Diagnostics::Fatal(g_vulkanShaderModuleLogger, __FILE__, __LINE__, failureMessage);
 	}
 
 	const ShaderBytecode bytecode = shader.GetBytecode();
-	if (!bytecode.IsValid() || (bytecode.Size % sizeof(std::uint32_t)) != 0)
+	const bool bInvalidBytecode = !bytecode.IsValid() || (bytecode.Size % sizeof(std::uint32_t)) != 0;
+	if (bInvalidBytecode)
 	{
-		const auto failureMessage = std::format("Pipeline '{}' has invalid cooked SPIR-V bytecode for stage '{}'", pipelineName, GetShaderStagePrefix(shader.Entry->Stage));
+		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
+		const auto failureMessage = std::format("Pipeline '{}' has invalid cooked SPIR-V bytecode for stage '{}'", pipelineName, shaderStagePrefix);
 		Diagnostics::Fatal(g_vulkanShaderModuleLogger, __FILE__, __LINE__, failureMessage);
 	}
 
 	const std::string_view entryPoint = shader.Map->ResolveString(shader.Entry->EntryPoint);
-	if (!entryPoint.empty())
+	const bool bEntryPointEmpty = entryPoint.empty();
+	if (!bEntryPointEmpty)
 	{
 		m_entryPoint.assign(entryPoint.begin(), entryPoint.end());
 	}
@@ -53,7 +59,8 @@ VulkanShaderModule::VulkanShaderModule(VulkanDevice& device, const ResolvedShade
 	VulkanResult::RequireSuccess(result, "vkCreateShaderModule", g_vulkanShaderModuleLogger);
 
 	m_stage = shader.Entry->Stage;
-	const std::string moduleName = std::format("{}:{}", pipelineName, GetShaderStagePrefix(m_stage));
+	const auto shaderStagePrefix = GetShaderStagePrefix(m_stage);
+	const std::string moduleName = std::format("{}:{}", pipelineName, shaderStagePrefix);
 
 	device.SetObjectName(VK_OBJECT_TYPE_SHADER_MODULE, m_module, moduleName);
 }
@@ -70,7 +77,8 @@ VulkanShaderModule::VulkanShaderModule(VulkanShaderModule&& other) noexcept
 
 VulkanShaderModule& VulkanShaderModule::operator=(VulkanShaderModule&& other) noexcept
 {
-	if (this != &other)
+	const bool bDifferentObject = this != &other;
+	if (bDifferentObject)
 	{
 		Reset();
 		m_device = other.m_device;
@@ -81,12 +89,13 @@ VulkanShaderModule& VulkanShaderModule::operator=(VulkanShaderModule&& other) no
 		other.m_module = VK_NULL_HANDLE;
 		other.m_stage = ShaderStage::Count;
 	}
+
 	return *this;
 }
 
 VkPipelineShaderStageCreateInfo VulkanShaderModule::BuildStageCreateInfo() const noexcept
 {
-	return VkPipelineShaderStageCreateInfo{
+	auto stageCreateInfo = VkPipelineShaderStageCreateInfo{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
 		.pNext = nullptr,
 		.flags = 0,
@@ -94,13 +103,16 @@ VkPipelineShaderStageCreateInfo VulkanShaderModule::BuildStageCreateInfo() const
 		.module = m_module,
 		.pName = m_entryPoint.c_str(),
 		.pSpecializationInfo = nullptr};
+	return stageCreateInfo;
 }
 
 void VulkanShaderModule::Reset() noexcept
 {
-	if (m_device != VK_NULL_HANDLE && m_module != VK_NULL_HANDLE)
+	const bool bHasModule = m_device != VK_NULL_HANDLE && m_module != VK_NULL_HANDLE;
+	if (bHasModule)
 	{
 		vkDestroyShaderModule(m_device, m_module, nullptr);
 	}
+
 	m_module = VK_NULL_HANDLE;
 }

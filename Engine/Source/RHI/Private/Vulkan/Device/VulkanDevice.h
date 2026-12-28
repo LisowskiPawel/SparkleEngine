@@ -76,7 +76,11 @@ public:
 	bool HasIndependentQueue(RhiQueueType queueType) const noexcept;
 
 	// Resources stay visible to every admitted queue family without ownership transfers.
-	std::span<const std::uint32_t> GetResourceQueueFamilies() const noexcept { return m_queueTopology.GetFamilyIndices(); }
+	std::span<const std::uint32_t> GetResourceQueueFamilies() const noexcept
+	{
+		auto resourceQueueFamilies = m_queueTopology.GetFamilyIndices();
+		return resourceQueueFamilies;
+	}
 
 	void SetObjectName(VkObjectType type, const void* handle, const std::string& name) const noexcept;
 
@@ -97,8 +101,10 @@ private:
 	void SelectPhysicalDevice() noexcept;
 	void CreateLogicalDevice() noexcept;
 	void CreateCommandQueues() noexcept;
+
 	void NotifyInterposerDeviceCreated() noexcept;
 	RhiVulkanExtensionRequirements GetInterposerExtensionRequirements() const noexcept;
+
 	void LoadDeviceDebugFunctions() noexcept;
 	void LoadRayTracingFunctions() noexcept;
 	void BuildRayTracingCapabilities() noexcept;

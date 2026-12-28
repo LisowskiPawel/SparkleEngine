@@ -48,15 +48,20 @@ static void DrawViewModeOptions(ViewModeGroup group, RenderViewMode& viewMode)
 {
 	for (const ViewModePresentation& option : viewModes)
 	{
-		if (option.Group != group)
+		const bool bGroupDiffers = option.Group != group;
+		if (bGroupDiffers)
 		{
 			continue;
 		}
+
 		const bool bSelected = option.Mode == viewMode;
-		if (ImGui::MenuItem(EditorGlyphs::Label(option.Glyph, option.Label).c_str(), nullptr, bSelected))
+		const std::string optionLabel = EditorGlyphs::Label(option.Glyph, option.Label);
+		const bool bMenuItem = ImGui::MenuItem(optionLabel.c_str(), nullptr, bSelected);
+		if (bMenuItem)
 		{
 			viewMode = option.Mode;
 		}
+
 		if (bSelected)
 		{
 			ImGui::SetItemDefaultFocus();
@@ -66,7 +71,9 @@ static void DrawViewModeOptions(ViewModeGroup group, RenderViewMode& viewMode)
 
 static void DrawViewModeSubmenu(const char* label, ViewModeGroup group, RenderViewMode& viewMode)
 {
-	if (ImGui::BeginMenu(EditorGlyphs::Label(EditorGlyphs::ViewMode, label).c_str()))
+	const std::string menuLabel = EditorGlyphs::Label(EditorGlyphs::ViewMode, label);
+	const bool bMenuOpen = ImGui::BeginMenu(menuLabel.c_str());
+	if (bMenuOpen)
 	{
 		DrawViewModeOptions(group, viewMode);
 		ImGui::EndMenu();
@@ -83,8 +90,10 @@ void ViewportPanel::DrawViewModeMenu(bool bCompact)
 	const float padding = ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f;
 	const float previewWidth = ImGui::CalcTextSize(preview.c_str()).x + padding;
 
-	ImGui::SetNextItemWidth(std::clamp(previewWidth, 100.0f * dpiScale, maxWidth));
-	if (ImGui::BeginCombo("##ViewportViewMode", preview.c_str()))
+	const float previewItemWidth = std::clamp(previewWidth, 100.0f * dpiScale, maxWidth);
+	ImGui::SetNextItemWidth(previewItemWidth);
+	const bool bComboOpen = ImGui::BeginCombo("##ViewportViewMode", preview.c_str());
+	if (bComboOpen)
 	{
 		DrawViewModeOptions(ViewModeGroup::Common, viewMode);
 		ImGui::SeparatorText("Visualizations");
@@ -92,7 +101,9 @@ void ViewportPanel::DrawViewModeMenu(bool bCompact)
 		DrawViewModeSubmenu("Lighting", ViewModeGroup::Lighting, viewMode);
 		ImGui::EndCombo();
 	}
-	if (m_renderRequest.ViewMode != viewMode)
+
+	const bool bViewModeDiffers = m_renderRequest.ViewMode != viewMode;
+	if (bViewModeDiffers)
 	{
 		m_renderRequest.ViewMode = viewMode;
 		++m_renderRequest.Generation;

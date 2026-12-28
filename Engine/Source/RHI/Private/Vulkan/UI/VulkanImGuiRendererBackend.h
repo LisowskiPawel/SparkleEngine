@@ -28,6 +28,7 @@ private:
 	VulkanDevice& m_device;
 	const SwapChain& m_swapChain;
 	VulkanDescriptorService& m_descriptorService;
+
 	// ImGui draws an image through a descriptor set, which lives until the GPU has finished the frame that asked for it.
 	std::vector<std::vector<VkDescriptorSet>> m_frameTextureSets;
 	std::size_t m_frameSlot = 0;

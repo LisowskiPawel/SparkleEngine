@@ -24,7 +24,11 @@ public:
 	void Reset() noexcept;
 	VkDescriptorSet AllocateSet(VkDescriptorSetLayout layout, std::span<const VkDescriptorPoolSize> requirements) noexcept;
 
-	VkDescriptorPool GetNativePool() const noexcept { return m_pages.front().Pool; }
+	VkDescriptorPool GetNativePool() const noexcept
+	{
+		auto nativePool = m_pages.front().Pool;
+		return nativePool;
+	}
 
 private:
 	static constexpr std::uint32_t DescriptorSetsPerPage = 256;

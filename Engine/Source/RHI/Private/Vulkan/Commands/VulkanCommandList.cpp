@@ -42,48 +42,59 @@ RhiBackendApi VulkanCommandList::GetBackendApi() const noexcept
 
 NativeGraphicsCommandListHandle VulkanCommandList::GetNativeHandle() const noexcept
 {
-	return NativeGraphicsCommandListHandle{m_commandBuffer};
+	auto nativeHandle = NativeGraphicsCommandListHandle{m_commandBuffer};
+	return nativeHandle;
 }
 
 bool VulkanCommandList::SupportsDiagnosticScopes() const noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (VulkanGpuCrash::SupportsCheckpoints())
+	const bool bSupportsCheckpoints = VulkanGpuCrash::SupportsCheckpoints();
+	if (bSupportsCheckpoints)
 	{
 		return true;
 	}
 #endif
-	return m_debugEvents.SupportsScopes();
+
+	const bool bDiagnosticScopes = m_debugEvents.SupportsScopes();
+	return bDiagnosticScopes;
 }
 
 void VulkanCommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Begin(label));
+	const auto checkpoint = m_gpuCrashScopes.Begin(label);
+	VulkanGpuCrash::Checkpoint(m_commandBuffer, checkpoint);
 #endif
+
 	VulkanDebugEvents::BeginScope(m_commandBuffer, m_debugEvents, label, color);
 }
 
 void VulkanCommandList::EndDiagnosticScope() noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.End());
+	const auto checkpoint = m_gpuCrashScopes.End();
+	VulkanGpuCrash::Checkpoint(m_commandBuffer, checkpoint);
 #endif
+
 	VulkanDebugEvents::EndScope(m_commandBuffer, m_debugEvents);
 }
 
 void VulkanCommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	VulkanGpuCrash::Checkpoint(m_commandBuffer, m_gpuCrashScopes.Insert(label));
+	const auto checkpoint = m_gpuCrashScopes.Insert(label);
+	VulkanGpuCrash::Checkpoint(m_commandBuffer, checkpoint);
 #endif
+
 	VulkanDebugEvents::InsertMarker(m_commandBuffer, m_debugEvents, label, color);
 }
 
 void VulkanCommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 {
 	const auto& vulkanPipeline = static_cast<const VulkanPipeline&>(pipeline);
-	if (vulkanPipeline.GetBindPoint() == VK_PIPELINE_BIND_POINT_COMPUTE)
+	const bool bGetBindPointMatches = vulkanPipeline.GetBindPoint() == VK_PIPELINE_BIND_POINT_COMPUTE;
+	if (bGetBindPointMatches)
 	{
 		EndRasterPass();
 		m_computeBindings.PipelineLayout = vulkanPipeline.GetPipelineLayout();
@@ -92,5 +103,8 @@ void VulkanCommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 	{
 		m_graphicsBindings.PipelineLayout = vulkanPipeline.GetPipelineLayout();
 	}
-	vkCmdBindPipeline(m_commandBuffer, vulkanPipeline.GetBindPoint(), vulkanPipeline.GetPipeline());
+
+	const auto bindPoint = vulkanPipeline.GetBindPoint();
+	const auto pipelineHandle = vulkanPipeline.GetPipeline();
+	vkCmdBindPipeline(m_commandBuffer, bindPoint, pipelineHandle);
 }

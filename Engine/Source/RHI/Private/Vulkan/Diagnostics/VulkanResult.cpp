@@ -10,23 +10,29 @@
 
 bool VulkanResult::Succeeded(VkResult result) noexcept
 {
-	return result >= VK_SUCCESS;
+	const bool bSucceeded = result >= VK_SUCCESS;
+	return bSucceeded;
 }
 
 std::string VulkanResult::ToString(VkResult result)
 {
-	return vk::to_string(static_cast<vk::Result>(result));
+	auto resolvedResult = vk::to_string(static_cast<vk::Result>(result));
+	return resolvedResult;
 }
 
 std::string VulkanResult::FormatFailure(std::string_view operation, VkResult result)
 {
-	return std::format("{} failed with Vulkan result {} ({})", operation, static_cast<int>(result), ToString(result));
+	const auto text = ToString(result);
+	auto formatFailure = std::format("{} failed with Vulkan result {} ({})", operation, static_cast<int>(result), text);
+	return formatFailure;
 }
 
 void VulkanResult::RequireSuccess(VkResult result, std::string_view operation, const Logging::LogCategory& logger, std::source_location caller) noexcept
 {
-	if (!Succeeded(result))
+	const bool bSucceeded = Succeeded(result);
+	if (!bSucceeded)
 	{
-		Diagnostics::Fatal(logger, caller.file_name(), caller.line(), FormatFailure(operation, result));
+		const auto failure = FormatFailure(operation, result);
+		Diagnostics::Fatal(logger, caller.file_name(), caller.line(), failure);
 	}
 }
