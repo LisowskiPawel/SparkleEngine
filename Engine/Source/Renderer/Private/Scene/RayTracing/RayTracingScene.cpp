@@ -8,7 +8,7 @@
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/RayTracing/RhiRayTracingService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 #include "Scene/RayTracing/RayTracingSceneSettings.h"
 #include "Shaders/RayTracing/RayTracingInstanceMasks.hlsli"
 
@@ -70,7 +70,7 @@ RayTracingScene::~RayTracingScene() noexcept
 	Clear();
 }
 
-RhiOwnedResourceHandle RayTracingScene::Prepare(const RenderSceneFrame& frame) noexcept
+RhiOwnedResourceHandle RayTracingScene::Prepare(std::size_t instanceCount) noexcept
 {
 	const bool bGetCapabilities = static_cast<bool>(m_dynamicRhi.GetCapabilities().RayTracing.bSupportsAccelerationStructure);
 	if (!bGetCapabilities)
@@ -78,7 +78,7 @@ RhiOwnedResourceHandle RayTracingScene::Prepare(const RenderSceneFrame& frame) n
 		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "The device cannot build the acceleration structures the renderer traces against.");
 	}
 
-	ReserveTlas(static_cast<std::uint32_t>(frame.MeshInstances.size()));
+	ReserveTlas(static_cast<std::uint32_t>(instanceCount));
 	const bool bMissingGetResourceService = m_dynamicRhi.GetResourceService().GetAccelerationStructureAddress(m_tlasBuffers.Structure) == 0;
 	if (bMissingGetResourceService)
 	{
@@ -146,19 +146,19 @@ static std::uint32_t ResolveInstanceMask(const RenderMaterial& material) noexcep
 	}
 }
 
-std::vector<RhiRayTracingInstanceDesc> RayTracingScene::CollectInstances(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept
+std::vector<RhiRayTracingInstanceDesc> RayTracingScene::CollectInstances(RhiCommandList& commandList, const RenderGeometry& geometry, PassExecutionDiagnostics& diagnostics) noexcept
 {
-	const std::span<const RenderMaterial> materials = frame.MaterialTable->GetMaterials();
+	const std::span<const RenderMaterial> materials = geometry.MaterialTable->GetMaterials();
 	std::vector<RhiRayTracingInstanceDesc> instances;
-	const auto meshInstanceCount = frame.MeshInstances.size();
+	const auto meshInstanceCount = geometry.MeshInstances.size();
 	instances.reserve(meshInstanceCount);
 	std::vector<RhiResourceHandle> builtBlas;
-	for (const MeshInstance& instance : frame.MeshInstances)
+	for (const MeshInstance& instance : geometry.MeshInstances)
 	{
 		const std::uint32_t slot = instance.Object.GetValue();
 		assert(slot <= kRhiRayTracingMaxInstanceId);
 
-		const RayTracingBlas blas = m_blasCache.EnsureBlas(commandList, instance, frame.JointMatrices, diagnostics);
+		const RayTracingBlas blas = m_blasCache.EnsureBlas(commandList, instance, geometry.JointMatrices, diagnostics);
 		commandList.TrackResource(blas.Resource);
 		if (blas.bBuiltThisFrame)
 		{
@@ -198,10 +198,10 @@ void RayTracingScene::UploadInstances(std::span<const RhiRayTracingInstanceDesc>
 	}
 }
 
-void RayTracingScene::Build(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept
+void RayTracingScene::Build(RhiCommandList& commandList, const RenderGeometry& geometry, PassExecutionDiagnostics& diagnostics) noexcept
 {
 	m_blasCache.BeginFrame();
-	const std::vector<RhiRayTracingInstanceDesc> instances = CollectInstances(commandList, frame, diagnostics);
+	const std::vector<RhiRayTracingInstanceDesc> instances = CollectInstances(commandList, geometry, diagnostics);
 	m_blasCache.EndFrame();
 
 	// Prepare reserved the top level for exactly these instances earlier in the frame.

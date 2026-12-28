@@ -4,7 +4,7 @@
 
 #include "Meshes/GpuMeshCache.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 #include "Textures/TextureCache.h"
 
 #include <algorithm>
@@ -202,20 +202,20 @@ const std::shared_ptr<const GpuMaterialTable>& RenderScene::UpdateMaterialTable(
 	return m_materialTable;
 }
 
-void RenderScene::RecordRenderedTransforms(const RenderSceneFrame& frame)
+void RenderScene::RecordRenderedTransforms(std::span<const MeshInstance> instances, float skyRotation)
 {
 	for (RenderPrimitive& primitive : m_primitives)
 	{
 		primitive.RenderedObjectToWorldMatrix.reset();
 	}
 
-	for (const MeshInstance& instance : frame.MeshInstances)
+	for (const MeshInstance& instance : instances)
 	{
 		m_primitives[instance.Object.GetValue()].RenderedObjectToWorldMatrix = instance.ObjectToWorldMatrix;
 	}
 
 	m_bJointMatricesRendered = true;
-	m_renderedSkyRotation = frame.Sky.RotationRadians;
+	m_renderedSkyRotation = skyRotation;
 }
 
 std::span<const DirectX::XMFLOAT4X4> RenderScene::FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept

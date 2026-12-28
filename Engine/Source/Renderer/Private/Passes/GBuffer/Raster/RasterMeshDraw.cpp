@@ -61,7 +61,7 @@ static std::vector<RasterMeshDraw> PrepareRasterMeshDraws(
 	const auto& batches = frame.View.MeshBatches;
 	const bool bBlended = state.Blend == RhiBlendMode::AddOverTransmitted;
 	const auto& visible = bBlended ? batches.BlendedBatches : batches.Batches;
-	const auto materials = frame.Scene.MaterialTable->GetMaterials();
+	const auto materials = frame.Scene.Geometry.MaterialTable->GetMaterials();
 	const auto& vertexShader = GBufferVS::GetRegistration();
 	const bool bWireframe = frame.View.ViewMode == RenderViewMode::Wireframe;
 	state.Rasterizer.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid;

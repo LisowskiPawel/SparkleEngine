@@ -6,19 +6,20 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 class GpuMeshCache;
-struct RenderSceneFrame;
+struct MeshInstance;
 
 class GpuSceneRayTracingHitBuffers final
 {
 public:
 	GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
 
-	GpuSceneHitGeometryBufferViews Update(const RenderSceneFrame& frame);
+	GpuSceneHitGeometryBufferViews Update(std::span<const MeshInstance> instances);
 
 private:
-	void Rebuild(const RenderSceneFrame& frame);
+	void Rebuild(std::span<const MeshInstance> instances);
 
 	RhiResourceService& m_resources;
 	const GpuMeshCache& m_meshes;

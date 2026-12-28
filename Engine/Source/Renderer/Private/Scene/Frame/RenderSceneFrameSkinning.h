@@ -10,7 +10,7 @@
 
 class RenderScene;
 class TaskLanes;
-struct RenderSceneFrame;
+struct RenderGeometry;
 
 struct JointMatrixCopy final
 {
@@ -19,7 +19,7 @@ struct JointMatrixCopy final
 	std::span<const DirectX::XMFLOAT4X4> Previous;
 };
 
-void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, std::vector<JointMatrixCopy>& copies);
+void AssignJointMatrixRanges(const RenderScene& scene, RenderGeometry& geometry, std::vector<JointMatrixCopy>& copies);
 
 // Few copies run on the calling thread; many are split among the frame's worker threads.
-void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> copies, RenderSceneFrame& frame);
+void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> copies, RenderGeometry& geometry);

@@ -2,7 +2,7 @@
 
 #include "Scene/GpuScene/GpuScene.h"
 
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 
 GpuScene::GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
 	m_lights(resources),
@@ -11,12 +11,11 @@ GpuScene::GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) no
 {
 }
 
-GpuSceneBuffers GpuScene::Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+GpuSceneBuffers GpuScene::Update(const RenderGeometry& geometry, const RenderLightRows& lights, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
 	GpuSceneBuffers update = {
-		.Lighting = m_lights.Update(frame, frameIndex),
-		.Geometry = m_instances.Update(frame, rasterInstanceSlots, frameIndex),
-		.Materials = frame.MaterialTable->GetMaterialBufferView(),
-		.RayTracing = m_hitGeometry.Update(frame)};
+		.Lighting = m_lights.Update(lights, frameIndex),
+		.Geometry = m_instances.Update(geometry, rasterInstanceSlots, frameIndex),
+		.RayTracing = m_hitGeometry.Update(geometry.MeshInstances)};
 	return update;
 }

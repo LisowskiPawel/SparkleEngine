@@ -6,7 +6,6 @@
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Scene/Frame/RenderSceneFrame.h"
-#include "Scene/Frame/RenderSceneFrameLights.h"
 #include "Scene/MeshRenderingSettings.h"
 #include "Scene/RenderScene.h"
 #include "Scene/SkySettings.h"
@@ -65,9 +64,9 @@ static std::uint32_t ResolveMaterialSlot(MaterialHandle material, const RenderMa
 	return materialSlot;
 }
 
-static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& meshes, const GpuMaterialTable& materialTable, std::vector<MeshInstance>& instances)
+static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& meshes, std::vector<MeshInstance>& instances)
 {
-	const std::span<const RenderMaterial> materials = materialTable.GetMaterials();
+	const auto& sceneMaterials = scene.GetMaterials();
 	instances.clear();
 	for (const RenderPrimitive& primitive : scene.GetPrimitives())
 	{
@@ -85,7 +84,6 @@ static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& me
 			continue;
 		}
 
-		const auto& sceneMaterials = scene.GetMaterials();
 		const std::uint32_t materialSlot = ResolveMaterialSlot(primitive.Static.Material, sceneMaterials);
 		const DirectX::XMMATRIX objectToWorld = DirectX::XMLoadFloat4x4(&primitive.Dynamic.ObjectToWorldMatrix);
 		const auto determinant = DirectX::XMMatrixDeterminant(objectToWorld);
@@ -106,13 +104,11 @@ static void GatherMeshInstances(const RenderScene& scene, const GpuMeshCache& me
 
 void RenderSceneFrameBuilder::Build(RenderScene& scene, RenderSceneFrame& frame)
 {
-	frame.MaterialTable = scene.UpdateMaterialTable();
+	RenderGeometry& geometry = frame.Geometry;
+	geometry.MaterialTable = scene.UpdateMaterialTable();
 	frame.Sky = ResolveSky(scene, m_textures);
-	GatherMeshInstances(scene, m_meshes, *frame.MaterialTable, frame.MeshInstances);
-	AssignJointMatrixRanges(scene, frame, m_jointMatrixCopies);
-	CopyJointMatrices(m_tasks, m_jointMatrixCopies, frame);
-
-	const auto& lights = scene.GetLights();
-	GatherLights(lights, frame);
-	scene.RecordRenderedTransforms(frame);
+	GatherMeshInstances(scene, m_meshes, geometry.MeshInstances);
+	AssignJointMatrixRanges(scene, geometry, m_jointMatrixCopies);
+	CopyJointMatrices(m_tasks, m_jointMatrixCopies, geometry);
+	scene.RecordRenderedTransforms(geometry.MeshInstances, frame.Sky.RotationRadians);
 }

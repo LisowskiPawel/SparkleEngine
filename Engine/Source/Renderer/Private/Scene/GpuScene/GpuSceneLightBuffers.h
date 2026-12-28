@@ -12,14 +12,14 @@
 #include <string_view>
 #include <vector>
 
-struct RenderSceneFrame;
+struct RenderLightRows;
 
 class GpuSceneLightBuffers final
 {
 public:
 	explicit GpuSceneLightBuffers(RhiResourceService& resources) noexcept;
 
-	GpuSceneLightBufferViews Update(const RenderSceneFrame& frame, std::uint32_t frameIndex);
+	GpuSceneLightBufferViews Update(const RenderLightRows& rows, std::uint32_t frameIndex);
 
 private:
 	// One kind of light: the rows of this frame, then those of the last one, which temporal reuse evaluates its history with.
@@ -53,4 +53,5 @@ private:
 	// A frame in flight keeps reading its own tables while the next frame writes another set.
 	std::array<FrameBuffers, kRhiMaxFrameSlotCount> m_frames;
 	PreviousLights m_previousLights;
+	std::vector<std::byte> m_uploadRows;
 };

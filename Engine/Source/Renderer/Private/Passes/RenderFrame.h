@@ -3,7 +3,6 @@
 #pragma once
 
 #include "Scene/Frame/RenderSceneFrame.h"
-#include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "View/RenderView.h"
 
 #include <chrono>
@@ -15,5 +14,4 @@ struct RenderFrame final
 	std::chrono::duration<double> UnscaledDelta{};
 	RenderSceneFrame Scene = {};
 	RenderView View = {};
-	RhiOwnedResourceHandle SceneTlas = {};
 };

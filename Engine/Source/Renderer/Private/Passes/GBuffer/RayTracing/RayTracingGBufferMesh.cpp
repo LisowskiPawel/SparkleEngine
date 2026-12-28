@@ -62,7 +62,7 @@ static void BindRayTracingGBufferParameters(FrameGraph& graph, RayTracingGBuffer
 
 	parameters.Camera = BuildViewShaderParameters(frame.View);
 
-	BindRayTracingScene(graph, parameters.Tracing, frame);
+	BindRayTracingScene(graph, parameters.Tracing, frame.Scene);
 	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 }

@@ -19,7 +19,7 @@ class DynamicRhi;
 class GpuMaterialTable;
 class GpuMeshCache;
 class TextureCache;
-struct RenderSceneFrame;
+struct MeshInstance;
 
 struct RenderPrimitive final
 {
@@ -44,7 +44,7 @@ public:
 	bool Apply(RenderSceneUpdate&& update);
 	void RequestPendingGpuMeshes() noexcept;
 	const std::shared_ptr<const GpuMaterialTable>& UpdateMaterialTable();
-	void RecordRenderedTransforms(const RenderSceneFrame& frame);
+	void RecordRenderedTransforms(std::span<const MeshInstance> instances, float skyRotation);
 
 	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept;
 

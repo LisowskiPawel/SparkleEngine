@@ -7,7 +7,7 @@
 
 class FrameGraph;
 class RayTracingScene;
-struct RenderFrame;
+struct RenderSceneFrame;
 
 // Every shader that traces material hits reads this same geometry and material table.
 BEGIN_SHADER_PARAMETER_STRUCT(RayTracingSceneParameters, )
@@ -22,5 +22,5 @@ BEGIN_SHADER_PARAMETER_STRUCT(RayTracingSceneParameters, )
 	SHADER_PARAMETER_TEXTURE_SRV_ARRAY(Texture2D, MaterialTextureTable, MaterialTextureTableFixedCapacity)
 END_SHADER_PARAMETER_STRUCT()
 
-void BindRayTracingScene(FrameGraph& graph, RayTracingSceneParameters& parameters, const RenderFrame& frame);
-void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene);
+void BindRayTracingScene(FrameGraph& graph, RayTracingSceneParameters& parameters, const RenderSceneFrame& scene);
+void AddRayTracingScenePass(FrameGraph& graph, const RenderSceneFrame& scene, RayTracingScene& rayTracingScene);

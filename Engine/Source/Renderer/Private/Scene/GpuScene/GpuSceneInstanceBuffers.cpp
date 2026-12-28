@@ -3,7 +3,7 @@
 #include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 
 GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept :
 	m_resources(resources)
@@ -47,17 +47,17 @@ void GpuSceneInstanceBuffers::WriteMeshInstanceRows(std::span<const MeshInstance
 	}
 }
 
-GpuSceneInstanceBufferViews GpuSceneInstanceBuffers::Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+GpuSceneInstanceBufferViews GpuSceneInstanceBuffers::Update(const RenderGeometry& geometry, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	WriteMeshInstanceRows(frame.MeshInstances);
+	WriteMeshInstanceRows(geometry.MeshInstances);
 
 	// A frame without skinned meshes still binds one identity joint matrix.
 	static_assert(sizeof(DirectX::XMFLOAT4X4) == sizeof(JointMatrixData));
 	static const DirectX::XMFLOAT4X4 identity = MathUtils::IdentityFloat4x4();
 	const std::span<const DirectX::XMFLOAT4X4> identityPalette(&identity, 1u);
-	const bool bHasJointMatrices = !frame.JointMatrices.empty();
-	const std::span<const DirectX::XMFLOAT4X4> jointMatrices = bHasJointMatrices ? std::span(frame.JointMatrices) : identityPalette;
-	const std::span<const DirectX::XMFLOAT4X4> previousJointMatrices = bHasJointMatrices ? std::span(frame.PreviousJointMatrices) : identityPalette;
+	const bool bHasJointMatrices = !geometry.JointMatrices.empty();
+	const std::span<const DirectX::XMFLOAT4X4> jointMatrices = bHasJointMatrices ? std::span(geometry.JointMatrices) : identityPalette;
+	const std::span<const DirectX::XMFLOAT4X4> previousJointMatrices = bHasJointMatrices ? std::span(geometry.PreviousJointMatrices) : identityPalette;
 
 	FrameBuffers& buffers = m_frames[frameIndex % m_frames.size()];
 	buffers.MeshInstances.Update(m_resources, std::as_bytes(std::span(m_meshInstanceRows)), sizeof(MeshInstanceData), L"MeshInstances");

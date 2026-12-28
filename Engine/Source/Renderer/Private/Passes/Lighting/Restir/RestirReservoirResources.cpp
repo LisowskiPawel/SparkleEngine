@@ -9,25 +9,25 @@
 #include "Passes/Lighting/Restir/Direct/RestirDirectSettings.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectSettings.h"
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderSceneFrameLights.h"
 #include "Scene/Materials/MaterialEmissionSettings.h"
 
 // A reservoir stores the index of the light it sampled, so the lights of each kind and their order identify the domain.
-static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexcept
+static std::uint64_t HashRestirSampleDomain(const RenderLightRows& rows, bool bSkyEnabled) noexcept
 {
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
-	for (const std::size_t lightCount : {scene.DirectionalLights.size(), scene.PointLights.size(), scene.SpotLights.size(), scene.RectLights.size()})
+	for (const std::size_t lightCount : {rows.Directional.size(), rows.Point.size(), rows.Spot.size(), rows.Rect.size()})
 	{
 		hash = Hash::ContinueFnv1a64Value(hash, static_cast<std::uint64_t>(lightCount));
 	}
 
-	for (const RenderObjectId object : scene.LightObjects)
+	for (const RenderObjectId object : rows.Objects)
 	{
 		const auto objectValue = object.GetValue();
 		hash = Hash::ContinueFnv1a64Value(hash, objectValue);
 	}
 
-	hash = Hash::ContinueFnv1a64Value(hash, scene.Sky.bEnabled);
+	hash = Hash::ContinueFnv1a64Value(hash, bSkyEnabled);
 
 	const bool bEmissiveEnabled = CVarEmissiveEnabled.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bEmissiveEnabled);
@@ -45,9 +45,9 @@ static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexc
 	return hashRestirSampleDomain;
 }
 
-void DiscardRestirHistoryOfChangedLighting(RestirLightingHistory& history, const RenderSceneFrame& scene) noexcept
+void DiscardRestirHistoryOfChangedLighting(RestirLightingHistory& history, const RenderLightRows& rows, bool bSkyEnabled) noexcept
 {
-	const std::uint64_t sampleDomain = HashRestirSampleDomain(scene);
+	const std::uint64_t sampleDomain = HashRestirSampleDomain(rows, bSkyEnabled);
 	const bool bSampleDomainDiffers = history.SampleDomain != sampleDomain;
 	if (bSampleDomainDiffers)
 	{

@@ -6,7 +6,7 @@
 #include "Meshes/GpuMesh.h"
 #include "Meshes/GpuMeshCache.h"
 #include "Meshes/GpuMeshPreparation.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 
 #include <limits>
 #include <unordered_map>

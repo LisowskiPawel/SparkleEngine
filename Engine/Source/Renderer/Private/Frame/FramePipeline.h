@@ -9,6 +9,7 @@
 #include "Passes/Lighting/Restir/RestirReservoirResources.h"
 #include "RHI/Public/Readback/RhiReadbackService.h"
 #include "Scene/Frame/RenderSceneFrameBuilder.h"
+#include "Scene/Frame/RenderSceneFrameLights.h"
 #include "Scene/RenderScene.h"
 #include "Textures/TextureCache.h"
 #include "UI/UiFrameRenderer.h"
@@ -84,6 +85,7 @@ private:
 	GpuMeshCache m_gpuMeshCache;
 	TextureCache m_textureCache;
 	RenderSceneFrameBuilder m_sceneFrameBuilder;
+	RenderLightRows m_lightRows;
 	RenderScene m_scene;
 	FrameViewport m_viewport;
 

@@ -10,6 +10,7 @@ class GpuMeshCache;
 class RenderScene;
 class TaskLanes;
 class TextureCache;
+struct RenderSceneFrame;
 
 class RenderSceneFrameBuilder final
 {

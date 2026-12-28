@@ -6,7 +6,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Platform/Public/Threading/ParallelFor.h"
 #include "Platform/Public/Threading/TaskLanes.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 #include "Scene/RenderScene.h"
 
 #include <algorithm>
@@ -14,7 +14,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderSceneFrameSkinningLogger, "Renderer.RenderSceneFrameSkinning");
 
-void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, std::vector<JointMatrixCopy>& copies)
+void AssignJointMatrixRanges(const RenderScene& scene, RenderGeometry& geometry, std::vector<JointMatrixCopy>& copies)
 {
 	copies.clear();
 	const std::span<const DirectX::XMFLOAT4X4> sceneJointMatrices = scene.GetJointMatrices();
@@ -23,13 +23,13 @@ void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, 
 	for (const RenderJointMatrixRange& range : scene.GetJointMatrixRanges())
 	{
 		// Ranges and mesh instances are both ordered by object slot.
-		while (instanceIndex < frame.MeshInstances.size() && frame.MeshInstances[instanceIndex].Object < range.Object)
+		while (instanceIndex < geometry.MeshInstances.size() && geometry.MeshInstances[instanceIndex].Object < range.Object)
 		{
 			++instanceIndex;
 		}
 
-		const bool bHasInstance = instanceIndex < frame.MeshInstances.size() && frame.MeshInstances[instanceIndex].Object == range.Object;
-		const bool bHasSkin = bHasInstance && frame.MeshInstances[instanceIndex].SkeletonAssetId != Assets::InvalidAssetId;
+		const bool bHasInstance = instanceIndex < geometry.MeshInstances.size() && geometry.MeshInstances[instanceIndex].Object == range.Object;
+		const bool bHasSkin = bHasInstance && geometry.MeshInstances[instanceIndex].SkeletonAssetId != Assets::InvalidAssetId;
 		const bool bSkipSkinning = !bHasSkin || range.JointMatrixCount == 0;
 		if (bSkipSkinning)
 		{
@@ -46,16 +46,16 @@ void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, 
 		}
 
 		const std::uint32_t frameOffset = static_cast<std::uint32_t>(frameJointMatrixCount);
-		frame.MeshInstances[instanceIndex].JointMatrixOffset = frameOffset;
+		geometry.MeshInstances[instanceIndex].JointMatrixOffset = frameOffset;
 		copies.push_back({.FrameOffset = frameOffset, .Current = current, .Previous = previous});
 		frameJointMatrixCount += current.size();
 	}
 
-	frame.JointMatrices.resize(frameJointMatrixCount);
-	frame.PreviousJointMatrices.resize(frameJointMatrixCount);
+	geometry.JointMatrices.resize(frameJointMatrixCount);
+	geometry.PreviousJointMatrices.resize(frameJointMatrixCount);
 }
 
-void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> copies, RenderSceneFrame& frame)
+void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> copies, RenderGeometry& geometry)
 {
 	const std::uint32_t copyCount = static_cast<std::uint32_t>(copies.size());
 	constexpr std::uint32_t minimumCopiesPerTask = 64u;
@@ -64,12 +64,12 @@ void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> 
 		frameCritical,
 		copyCount,
 		minimumCopiesPerTask,
-		[copies, &frame](std::uint32_t begin, std::uint32_t end)
+		[copies, &geometry](std::uint32_t begin, std::uint32_t end)
 		{
 			for (const JointMatrixCopy& copy : copies.subspan(begin, end - begin))
 			{
-				std::ranges::copy(copy.Current, frame.JointMatrices.begin() + copy.FrameOffset);
-				std::ranges::copy(copy.Previous, frame.PreviousJointMatrices.begin() + copy.FrameOffset);
+				std::ranges::copy(copy.Current, geometry.JointMatrices.begin() + copy.FrameOffset);
+				std::ranges::copy(copy.Previous, geometry.PreviousJointMatrices.begin() + copy.FrameOffset);
 			}
 		});
 }

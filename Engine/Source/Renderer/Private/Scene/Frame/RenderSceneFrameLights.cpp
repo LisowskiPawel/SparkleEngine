@@ -3,7 +3,6 @@
 #include "Scene/Frame/RenderSceneFrameLights.h"
 
 #include "Assets/Public/Scene/Lighting/LightPhotometry.h"
-#include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/LightRenderingSettings.h"
 
 #include <cmath>
@@ -28,9 +27,9 @@ static DirectX::XMFLOAT3 GetWorldPosition(const SceneLightDesc& light) noexcept
 	return worldPosition;
 }
 
-static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& directional, RenderSceneFrame& frame)
+static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& directional, RenderLightRows& rows)
 {
-	frame.DirectionalLights.push_back(
+	rows.Directional.push_back(
 		{.WorldDirection = directional.WorldDirection,
 			.Illuminance = directional.Illuminance,
 			.Color = GetEmittedColor(light.Common),
@@ -38,9 +37,9 @@ static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& d
 			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
-static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, RenderSceneFrame& frame)
+static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, RenderLightRows& rows)
 {
-	frame.PointLights.push_back(
+	rows.Point.push_back(
 		{.WorldPosition = GetWorldPosition(light),
 			.Range = point.AttenuationRange,
 			.Color = GetEmittedColor(light.Common),
@@ -49,9 +48,9 @@ static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, 
 			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
-static void AppendRow(const SceneLightDesc& light, const SpotLightDesc& spot, RenderSceneFrame& frame)
+static void AppendRow(const SceneLightDesc& light, const SpotLightDesc& spot, RenderLightRows& rows)
 {
-	frame.SpotLights.push_back(
+	rows.Spot.push_back(
 		{.WorldPosition = GetWorldPosition(light),
 			.Range = spot.AttenuationRange,
 			.WorldDirection = spot.WorldDirection,
@@ -63,11 +62,11 @@ static void AppendRow(const SceneLightDesc& light, const SpotLightDesc& spot, Re
 			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
-static void AppendRow(const SceneLightDesc& light, const RectLightDesc& rect, RenderSceneFrame& frame)
+static void AppendRow(const SceneLightDesc& light, const RectLightDesc& rect, RenderLightRows& rows)
 {
 	const float area = rect.Width * rect.Height;
 	const float luminousIntensity = rect.Intensity * GetCandelaPerUnit(rect);
-	frame.RectLights.push_back(
+	rows.Rect.push_back(
 		{.WorldPosition = GetWorldPosition(light),
 			.Width = rect.Width,
 			.WorldDirection = rect.WorldDirection,
@@ -79,17 +78,17 @@ static void AppendRow(const SceneLightDesc& light, const RectLightDesc& rect, Re
 }
 
 // A light without a kind is never shown.
-static void AppendRow(const SceneLightDesc&, std::monostate, RenderSceneFrame&)
+static void AppendRow(const SceneLightDesc&, std::monostate, RenderLightRows&)
 {
 }
 
-void GatherLights(std::span<const RenderLightData> lights, RenderSceneFrame& frame)
+void GatherLights(std::span<const RenderLightData> lights, RenderLightRows& rows)
 {
-	frame.DirectionalLights.clear();
-	frame.PointLights.clear();
-	frame.SpotLights.clear();
-	frame.RectLights.clear();
-	frame.LightObjects.clear();
+	rows.Directional.clear();
+	rows.Point.clear();
+	rows.Spot.clear();
+	rows.Rect.clear();
+	rows.Objects.clear();
 
 	// One pass per kind keeps the light objects grouped as the rows are.
 	for (const SceneLightKind kind : {SceneLightKind::Directional, SceneLightKind::Point, SceneLightKind::Spot, SceneLightKind::Rect})
@@ -100,8 +99,8 @@ void GatherLights(std::span<const RenderLightData> lights, RenderSceneFrame& fra
 			const bool bVisibleLight = description.GetKind() == kind && IsShown(description);
 			if (bVisibleLight)
 			{
-				std::visit([&](const auto& payload) { AppendRow(description, payload, frame); }, description.Payload);
-				frame.LightObjects.push_back(light.Object);
+				std::visit([&](const auto& payload) { AppendRow(description, payload, rows); }, description.Payload);
+				rows.Objects.push_back(light.Object);
 			}
 		}
 	}

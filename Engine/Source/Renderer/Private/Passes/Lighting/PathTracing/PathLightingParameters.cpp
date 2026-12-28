@@ -13,11 +13,11 @@ void BindPathLighting(FrameGraph& graph, PathLightingParameters& parameters, con
 	parameters.Camera = BuildViewShaderParameters(frame.View);
 	BindSceneLights(graph, parameters.Lights, frame.Scene.GpuBuffers.Lighting);
 	BindSky(graph, parameters.Environment, frame.Scene.Sky);
-	BindRayTracingScene(graph, parameters.Tracing, frame);
+	BindRayTracingScene(graph, parameters.Tracing, frame.Scene);
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 
 	// A scene without mesh instances has nothing to trace.
-	parameters.RayTracedShadowsEnabled = frame.Scene.MeshInstances.empty() ? 0u : 1u;
+	parameters.RayTracedShadowsEnabled = frame.Scene.Geometry.MeshInstances.empty() ? 0u : 1u;
 	parameters.RayTracedShadowMaxDistance = CVarRayTracedShadowMaxDistance.Get();
 
 	parameters.PathBounceCount = CVarPathBounceCount.Get();

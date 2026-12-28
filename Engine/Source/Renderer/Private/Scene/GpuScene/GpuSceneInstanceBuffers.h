@@ -12,14 +12,14 @@
 #include <vector>
 
 struct MeshInstance;
-struct RenderSceneFrame;
+struct RenderGeometry;
 
 class GpuSceneInstanceBuffers final
 {
 public:
 	explicit GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept;
 
-	GpuSceneInstanceBufferViews Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
+	GpuSceneInstanceBufferViews Update(const RenderGeometry& geometry, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
 private:
 	struct FrameBuffers final

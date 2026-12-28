@@ -4,7 +4,7 @@
 
 #include "Platform/Public/Threading/ParallelFor.h"
 #include "Platform/Public/Threading/TaskLanes.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 
 #include <DirectXCollision.h>
 
@@ -85,11 +85,11 @@ static MeshInstanceViewRelevance ResolveDrawnRelevance(const RenderMaterial& mat
 	return drawnRelevance;
 }
 
-void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderSceneFrame& scene, std::vector<MeshInstanceViewRelevance>& relevance)
+void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderGeometry& geometry, std::vector<MeshInstanceViewRelevance>& relevance)
 {
 	const FrustumPlanes frustum = ExtractFrustumPlanes(worldToClip);
-	const std::span<const MeshInstance> instances = scene.MeshInstances;
-	const std::span<const RenderMaterial> materials = scene.MaterialTable->GetMaterials();
+	const std::span<const MeshInstance> instances = geometry.MeshInstances;
+	const std::span<const RenderMaterial> materials = geometry.MaterialTable->GetMaterials();
 	const std::uint32_t instanceCount = static_cast<std::uint32_t>(instances.size());
 	constexpr std::uint32_t minimumInstancesPerTask = 128u;
 	relevance.resize(instances.size());

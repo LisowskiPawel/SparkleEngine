@@ -2,7 +2,7 @@
 
 #include "View/MeshInstanceBatchBuilder.h"
 
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 #include "View/MeshInstanceBatchSettings.h"
 #include "View/RenderView.h"
 
@@ -96,10 +96,10 @@ void MeshInstanceBatchBuilder::BuildBlendedBatches(std::span<const MeshInstance>
 	}
 }
 
-void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& view)
+void MeshInstanceBatchBuilder::Build(const RenderGeometry& geometry, RenderView& view)
 {
-	const std::span<const MeshInstance> instances = scene.MeshInstances;
-	EvaluateMeshInstanceVisibility(m_tasks, view.CameraUniform.WorldToClipMatrix, scene, m_relevance);
+	const std::span<const MeshInstance> instances = geometry.MeshInstances;
+	EvaluateMeshInstanceVisibility(m_tasks, view.CameraUniform.WorldToClipMatrix, geometry, m_relevance);
 
 	m_opaqueInstances.clear();
 	for (std::size_t index = 0; index < instances.size(); ++index)

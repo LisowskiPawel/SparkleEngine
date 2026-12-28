@@ -28,7 +28,8 @@ IMPLEMENT_GLOBAL_SHADER(GBufferPS, "/Engine/Passes/GBuffer/Raster/GBufferPS.hlsl
 void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const GBufferTextures& gbuffer)
 {
 	auto* pixelParameters = graph.AllocParameters<GBufferPS>();
-	pixelParameters->SceneMaterials = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Materials, "SceneMaterials");
+	const auto& materials = frame.Scene.Geometry.MaterialTable->GetMaterialBufferView();
+	pixelParameters->SceneMaterials = graph.RegisterExternalBuffer(materials, "SceneMaterials");
 	pixelParameters->EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 	pixelParameters->View = frame.View.Uniform;
 	pixelParameters->ViewTemporal = frame.View.TemporalUniform;

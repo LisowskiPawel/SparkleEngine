@@ -4,11 +4,12 @@
 
 #include "Scene/RayTracing/RayTracingBlasCache.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
-struct RenderSceneFrame;
+struct RenderGeometry;
 
 // How the scene traces rays on this device: not at all, with inline ray queries, or through a ray-tracing pipeline.
 enum class RayTracingTraceMode : std::uint8_t
@@ -35,15 +36,15 @@ public:
 	RayTracingScene& operator=(const RayTracingScene&) = delete;
 
 	// Makes room for the frame's instances and returns the top level, so the frame graph can track it before it is built.
-	RhiOwnedResourceHandle Prepare(const RenderSceneFrame& frame) noexcept;
-	void Build(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept;
+	RhiOwnedResourceHandle Prepare(std::size_t instanceCount) noexcept;
+	void Build(RhiCommandList& commandList, const RenderGeometry& geometry, PassExecutionDiagnostics& diagnostics) noexcept;
 	void Clear() noexcept;
 
 	RayTracingTraceMode GetTraceMode() const noexcept { return m_traceMode; }
 
 private:
 	void ReserveTlas(std::uint32_t instanceCount) noexcept;
-	std::vector<RhiRayTracingInstanceDesc> CollectInstances(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept;
+	std::vector<RhiRayTracingInstanceDesc> CollectInstances(RhiCommandList& commandList, const RenderGeometry& geometry, PassExecutionDiagnostics& diagnostics) noexcept;
 	void UploadInstances(std::span<const RhiRayTracingInstanceDesc> instances) noexcept;
 
 	DynamicRhi& m_dynamicRhi;

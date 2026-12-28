@@ -8,6 +8,8 @@
 #include "Passes/RayTracing/RayTracingScenePass.h"
 #include "View/ViewShaderParameters.h"
 
+struct RenderFrame;
+
 // Shared by every shader that includes PathLighting.hlsli; BindPathLighting fills them.
 BEGIN_SHADER_PARAMETER_STRUCT(PathLightingParameters, )
 	SHADER_PARAMETER_STRUCT_INCLUDE(SceneLightParameters, Lights)

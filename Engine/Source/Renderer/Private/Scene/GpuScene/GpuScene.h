@@ -14,7 +14,7 @@ class GpuScene final
 public:
 	GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
 
-	GpuSceneBuffers Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
+	GpuSceneBuffers Update(const RenderGeometry& geometry, const RenderLightRows& lights, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
 private:
 	GpuSceneLightBuffers m_lights;

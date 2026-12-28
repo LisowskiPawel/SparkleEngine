@@ -8,7 +8,7 @@
 #include <vector>
 
 class TaskLanes;
-struct RenderSceneFrame;
+struct RenderGeometry;
 
 enum class MeshInstanceViewRelevance : std::uint8_t
 {
@@ -19,4 +19,4 @@ enum class MeshInstanceViewRelevance : std::uint8_t
 };
 
 // Writes one relevance per mesh instance of the scene, in the same order.
-void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderSceneFrame& scene, std::vector<MeshInstanceViewRelevance>& relevance);
+void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderGeometry& geometry, std::vector<MeshInstanceViewRelevance>& relevance);

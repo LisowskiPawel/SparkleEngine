@@ -24,7 +24,7 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	RayTracingScene& rayTracingScene = m_scene.GetRayTracingScene();
-	AddRayTracingScenePass(graph, frame, rayTracingScene);
+	AddRayTracingScenePass(graph, frame.Scene, rayTracingScene);
 
 	// The real-time path tracer: surfaces, then the light reaching them, composed into the lit scene color, covered by
 	// what is transparent and denoised.

@@ -10,7 +10,7 @@
 #include <string>
 
 class FrameGraph;
-struct RenderSceneFrame;
+struct RenderLightRows;
 
 struct RestirReservoirHistory final
 {
@@ -30,7 +30,7 @@ struct RestirLightingHistory final
 // Reservoirs keep a light index or a path seed and evaluate it again on the current scene, so moving objects, poses
 // and light edits keep their history. A changed light list renumbers those indices, and changed sampling settings
 // change what a reservoir weight means: both discard the reservoirs.
-void DiscardRestirHistoryOfChangedLighting(RestirLightingHistory& history, const RenderSceneFrame& scene) noexcept;
+void DiscardRestirHistoryOfChangedLighting(RestirLightingHistory& history, const RenderLightRows& rows, bool bSkyEnabled) noexcept;
 
 // One reservoir per pixel as a frame's graph sees it.
 struct RestirReservoirTextures final

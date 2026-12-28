@@ -189,10 +189,12 @@ RenderFrame& FramePipeline::BuildSceneAndView(const RenderViewCameraData& camera
 		m_exposureHistory.reset();
 	}
 
-	DiscardRestirHistoryOfChangedLighting(m_restirHistory, frame.Scene);
+	GatherLights(m_scene.GetLights(), m_lightRows);
+	DiscardRestirHistoryOfChangedLighting(m_restirHistory, m_lightRows, frame.Scene.Sky.bEnabled);
 
-	frame.Scene.GpuBuffers = m_scene.GetGpuScene().Update(frame.Scene, frame.View.MeshBatches.RasterInstanceSlots, frameIndex);
-	frame.SceneTlas = m_scene.GetRayTracingScene().Prepare(frame.Scene);
+	const RenderGeometry& geometry = frame.Scene.Geometry;
+	frame.Scene.GpuBuffers = m_scene.GetGpuScene().Update(geometry, m_lightRows, frame.View.MeshBatches.RasterInstanceSlots, frameIndex);
+	frame.Scene.Tlas = m_scene.GetRayTracingScene().Prepare(geometry.MeshInstances.size());
 	return frame;
 }
 

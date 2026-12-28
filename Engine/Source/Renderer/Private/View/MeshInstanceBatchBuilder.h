@@ -16,7 +16,7 @@ class MeshInstanceBatchBuilder final
 public:
 	explicit MeshInstanceBatchBuilder(const TaskLanes& tasks) noexcept;
 
-	void Build(const RenderSceneFrame& scene, RenderView& view);
+	void Build(const RenderGeometry& geometry, RenderView& view);
 
 private:
 	void BuildBlendedBatches(std::span<const MeshInstance> instances, RenderView& view);

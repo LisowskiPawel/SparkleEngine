@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Hash/FnvHash.h"
-#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/Frame/RenderGeometry.h"
 #include "Scene/GpuScene/RayTracingHitGeometry.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuSceneRayTracingHitBuffersLogger, "Renderer.GpuSceneRayTracingHitBuffers");
@@ -31,13 +31,13 @@ static std::uint64_t HashInstanceSet(std::span<const MeshInstance> meshInstances
 	return hashInstanceSet;
 }
 
-GpuSceneHitGeometryBufferViews GpuSceneRayTracingHitBuffers::Update(const RenderSceneFrame& frame)
+GpuSceneHitGeometryBufferViews GpuSceneRayTracingHitBuffers::Update(std::span<const MeshInstance> instances)
 {
-	const std::uint64_t instanceSetHash = HashInstanceSet(frame.MeshInstances);
+	const std::uint64_t instanceSetHash = HashInstanceSet(instances);
 	const bool bBuiltInstanceSetHashDiffers = m_builtInstanceSetHash != instanceSetHash;
 	if (bBuiltInstanceSetHashDiffers)
 	{
-		Rebuild(frame);
+		Rebuild(instances);
 		m_builtInstanceSetHash = instanceSetHash;
 	}
 
@@ -45,9 +45,9 @@ GpuSceneHitGeometryBufferViews GpuSceneRayTracingHitBuffers::Update(const Render
 	return update;
 }
 
-void GpuSceneRayTracingHitBuffers::Rebuild(const RenderSceneFrame& frame)
+void GpuSceneRayTracingHitBuffers::Rebuild(std::span<const MeshInstance> instances)
 {
-	const RayTracingHitGeometry geometry = BuildRayTracingHitGeometry(frame.MeshInstances, m_meshes);
+	const RayTracingHitGeometry geometry = BuildRayTracingHitGeometry(instances, m_meshes);
 
 	// Each buffer is written once; the one it replaces is released after the frames that still read it.
 	m_vertices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Vertices)), sizeof(geometry.Vertices[0]), L"RayTracingHitVertices");

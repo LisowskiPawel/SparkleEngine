@@ -30,5 +30,5 @@ void FrameViewport::BuildView(RenderFrame& frame, const RenderViewCameraData& ca
 	BuildRenderView(view, camera, m_request, outputExtent);
 
 	m_viewState.UpdateTemporal(view, m_request.ViewportId, camera, frame.FrameId);
-	m_meshInstanceBatchBuilder.Build(frame.Scene, view);
+	m_meshInstanceBatchBuilder.Build(frame.Scene.Geometry, view);
 }

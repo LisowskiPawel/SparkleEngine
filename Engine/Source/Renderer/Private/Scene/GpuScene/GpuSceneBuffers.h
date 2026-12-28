@@ -36,6 +36,5 @@ struct GpuSceneBuffers final
 {
 	GpuSceneLightBufferViews Lighting = {};
 	GpuSceneInstanceBufferViews Geometry = {};
-	StructuredBufferView Materials;
 	GpuSceneHitGeometryBufferViews RayTracing = {};
 };
