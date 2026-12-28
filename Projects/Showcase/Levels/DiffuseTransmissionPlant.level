@@ -1,6 +1,6 @@
 [Level]
 Name = DiffuseTransmissionPlant
-SceneAsset = DiffuseTransmissionPlant/Publisher/glTF/DiffuseTransmissionPlant
+SceneAsset = DiffuseTransmissionPlant
 ImportSceneCameras = false
 
 [Cameras]

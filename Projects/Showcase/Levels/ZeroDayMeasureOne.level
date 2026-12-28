@@ -1,6 +1,6 @@
 [Level]
 Name = ZeroDayMeasureOne
-SceneAsset = ZeroDayMeasureOne/MEASURE_ONE/MEASURE_ONE
+SceneAsset = ZeroDayMeasureOne
 ImportSceneLights = false
 
 [Cameras]
