@@ -19,7 +19,8 @@ void main(uint3 groupId : SV_GroupID, uint3 groupThreadId : SV_GroupThreadID)
 	SceneColor.GetDimensions(extent.x, extent.y);
 	const uint2 pixel = groupId.xy * 16u + groupThreadId.xy;
 	float luminance;
-	if (all(pixel < extent) && Exposure::TryMeasureLuminance(SceneColor[pixel].rgb, luminance))
+	const bool bLuminanceMeasured = all(pixel < extent) && Exposure::TryMeasureLuminance(SceneColor[pixel].rgb, luminance);
+	if (bLuminanceMeasured)
 	{
 		InterlockedAdd(LocalHistogram[ExposureHistogram::FindBin(luminance)], 1u);
 	}
@@ -29,7 +30,8 @@ void main(uint3 groupId : SV_GroupID, uint3 groupThreadId : SV_GroupThreadID)
 	[unroll(2)]
 	for (uint bin = threadIndex; bin < ExposureHistogram::BinCount; bin += 256u)
 	{
-		if (LocalHistogram[bin] != 0u)
+		const bool bPopulatedBin = LocalHistogram[bin] != 0u;
+		if (bPopulatedBin)
 		{
 			InterlockedAdd(HistogramCounts[bin], LocalHistogram[bin]);
 		}

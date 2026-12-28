@@ -9,18 +9,23 @@ float ClampExposure(float exposure)
 {
 	const float minimumExposure = Exposure::FromEv100(MaximumEv100);
 	const float maximumExposure = Exposure::FromEv100(MinimumEv100);
-	return clamp(exposure, minimumExposure, maximumExposure);
+	const float clampExposure = clamp(exposure, minimumExposure, maximumExposure);
+	return clampExposure;
 }
 
 // Scales the log-average scene luminance to the target key (Reinhard et al. 2002, equations 1 and 2).
 float ComputeTargetExposure(float averageLuminance)
 {
 	const float compensation = exp2(ExposureCompensation);
-	if (ExposureMode == Exposure::ExposureModeManual)
+	const bool bIsExposureModeManual = ExposureMode == Exposure::ExposureModeManual;
+	if (bIsExposureModeManual)
 	{
-		return Exposure::FromEv100(ManualEv100) * compensation;
+		const float targetExposure = Exposure::FromEv100(ManualEv100) * compensation;
+		return targetExposure;
 	}
-	return ClampExposure(ExposureTargetLuminance / averageLuminance * compensation);
+
+	const float resolvedTargetExposure = ClampExposure(ExposureTargetLuminance / averageLuminance * compensation);
+	return resolvedTargetExposure;
 }
 
 // Eye adaptation is exponential in EV so brightening and darkening are perceptually even.
@@ -28,10 +33,12 @@ float AdaptExposure(float previousExposure, float targetExposure)
 {
 	const float adaptationSpeed = targetExposure > previousExposure ? ExposureAdaptationSpeedUp : ExposureAdaptationSpeedDown;
 	const float adaptation = 1.0f - exp(-DeltaTimeSeconds * adaptationSpeed);
+
 	const float targetLogExposure = log2(targetExposure);
 	const float previousLogExposure = log2(previousExposure);
 	const float adaptedLogExposure = lerp(previousLogExposure, targetLogExposure, adaptation);
-	return exp2(adaptedLogExposure);
+	const float adaptExposure = exp2(adaptedLogExposure);
+	return adaptExposure;
 }
 
 float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
@@ -42,13 +49,16 @@ float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
 	float targetExposure = ComputeTargetExposure(averageLuminance);
 	float exposure = targetExposure;
 
-	if (ExposureMode == Exposure::ExposureModeAutomatic)
+	const bool bIsExposureModeAutomatic = ExposureMode == Exposure::ExposureModeAutomatic;
+	if (bIsExposureModeAutomatic)
 	{
 		// An invalid HDR frame cannot drive adaptation; the first frame uses neutral exposure.
-		if (meteredLuminance <= 0.0f)
+		const bool bNoMeteredLight = meteredLuminance <= 0.0f;
+		if (bNoMeteredLight)
 		{
 			targetExposure = ClampExposure(bHistoryUsable ? previousPayload.r : 1.0f);
 		}
+
 		exposure = targetExposure;
 		if (bHistoryUsable)
 		{
@@ -56,5 +66,7 @@ float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
 			exposure = ClampExposure(adapted);
 		}
 	}
-	return float4(exposure, averageLuminance, targetExposure, float(ExposureMode));
+
+	const float4 exposurePayload = float4(exposure, averageLuminance, targetExposure, float(ExposureMode));
+	return exposurePayload;
 }

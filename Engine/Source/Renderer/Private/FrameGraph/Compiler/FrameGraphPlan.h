@@ -31,6 +31,7 @@ struct FrameGraphPass final
 {
 	std::string Name;
 	FrameGraphPassKind Kind = FrameGraphPassKind::Raster;
+
 	// Requested by the pass; the compiler falls back to graphics when the queue cannot run independently.
 	RhiQueueType Queue = RhiQueueType::Graphics;
 	std::string EventScopeLabel;
@@ -39,6 +40,7 @@ struct FrameGraphPass final
 
 	std::vector<FrameGraphBarrier> BarriersBefore;
 	std::vector<FrameGraphBarrier> BarriersAfter;
+
 	// Earlier passes on other queues that must complete first.
 	std::vector<FrameGraphPassIndex> WaitForPasses;
 };
@@ -55,6 +57,7 @@ struct FrameGraphRecordingChunk final
 struct FrameGraphSubmissionBatch final
 {
 	RhiQueueType Queue = RhiQueueType::Graphics;
+
 	// The latest batch to wait for on each other queue; its completion covers that queue's earlier batches.
 	std::array<std::optional<FrameGraphBatchIndex>, RhiQueueTypeCount> WaitForBatches{};
 	std::vector<FrameGraphRecordingChunk> Chunks;

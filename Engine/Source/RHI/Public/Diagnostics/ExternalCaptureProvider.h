@@ -28,5 +28,6 @@ inline constexpr ExternalCaptureTool ExternalCaptureTools[]{
 
 constexpr const ExternalCaptureTool& DescribeExternalCaptureTool(ExternalCaptureProvider provider) noexcept
 {
-	return ExternalCaptureTools[static_cast<std::uint8_t>(provider)];
+	auto& describeExternalCaptureTool = ExternalCaptureTools[static_cast<std::uint8_t>(provider)];
+	return describeExternalCaptureTool;
 }

@@ -33,7 +33,8 @@ public:
 	[[nodiscard]] ScopedEventHandle Subscribe(CallbackType callback)
 	{
 		Slot* slot = Register(std::move(callback));
-		return ScopedEventHandle(slot, EventSlotRelease{Disconnect});
+		auto subscribe = ScopedEventHandle(slot, EventSlotRelease{Disconnect});
+		return subscribe;
 	}
 
 	void Broadcast(Args... args) const noexcept
@@ -41,9 +42,13 @@ public:
 		for (const Slot& slot : m_slots)
 		{
 			// A listener can disconnect during its own callback.
-			if (const Slot callback = slot)
 			{
-				(*callback)(args...);
+				const Slot callback = slot;
+				const bool bHasCallback = static_cast<bool>(callback);
+				if (bHasCallback)
+				{
+					(*callback)(args...);
+				}
 			}
 		}
 	}
@@ -53,13 +58,15 @@ private:
 
 	Slot* Register(CallbackType callback)
 	{
-		if (!callback)
+		const bool bHasCallback = static_cast<bool>(callback);
+		if (!bHasCallback)
 		{
 			return nullptr;
 		}
 
 		const auto slot = std::ranges::find(m_slots, Slot{});
-		if (slot == m_slots.end())
+		const bool bMissingSlot = slot == m_slots.end();
+		if (bMissingSlot)
 		{
 			assert(false && "Event listener capacity exceeded.");
 			return nullptr;

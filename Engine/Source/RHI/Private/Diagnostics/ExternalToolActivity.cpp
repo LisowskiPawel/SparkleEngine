@@ -10,10 +10,12 @@ bool ExternalToolActivity::HasGraphicsCapture(ExternalCaptureProvider allowedPro
 	const bool bRenderDoc = allowedProvider != ExternalCaptureProvider::RenderDoc && GetModuleHandleW(L"renderdoc.dll") != nullptr;
 	const bool bNsight = allowedProvider != ExternalCaptureProvider::Nsight && GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr;
 	const bool bPixOrRenderDoc = bPix || bRenderDoc;
-	return bPixOrRenderDoc || bNsight;
+	const bool bGraphicsCapture = bPixOrRenderDoc || bNsight;
+	return bGraphicsCapture;
 }
 
 bool ExternalToolActivity::HasTrace() noexcept
 {
-	return GetModuleHandleW(L"WarpVizTarget.dll") != nullptr || GetModuleHandleW(L"ToolsInjection64.dll") != nullptr;
+	const bool bTrace = GetModuleHandleW(L"WarpVizTarget.dll") != nullptr || GetModuleHandleW(L"ToolsInjection64.dll") != nullptr;
+	return bTrace;
 }

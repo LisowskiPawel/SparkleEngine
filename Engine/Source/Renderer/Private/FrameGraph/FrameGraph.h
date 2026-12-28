@@ -50,9 +50,11 @@ public:
 	FrameGraphTextureHandle RegisterExternalTexture(const PooledResourceRef& texture, std::string_view name);
 	FrameGraphTextureHandle RegisterExternalTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state);
 	FrameGraphTextureHandle RegisterBackBuffer(const FrameGraphTextureDesc& desc);
+
 	FrameGraphBufferHandle RegisterExternalBuffer(const StructuredBufferView& buffer, std::string_view name);
 	FrameGraphBufferHandle RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state);
 	FrameGraphAccelerationStructureHandle RegisterExternalAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource);
+
 	// Keeps the texture's producing passes alive and hands the texture to `target` once the frame has executed.
 	void QueueTextureExtraction(FrameGraphTextureHandle texture, PooledResourceRef* target);
 
@@ -63,6 +65,7 @@ public:
 
 	// `execute` begins the raster pass on `attachments`, draws with pipelines made from ResolveRasterPipelineState, and ends it.
 	void AddRasterPass(std::string_view name, const FrameGraphRenderTargetBindings& attachments, std::span<const ShaderParameterView> parameters, ExecuteCallback execute);
+
 	// Checks a raster pipeline state against the attachments it draws into and completes it with their formats.
 	RhiGraphicsPipelineDesc ResolveRasterPipelineState(const FrameGraphRenderTargetBindings& attachments, RhiGraphicsPipelineDesc pipeline) const;
 
@@ -73,6 +76,7 @@ public:
 	{
 		auto parameters = std::make_shared<typename TShader::Parameters>();
 		m_parameterAllocations.push_back(parameters);
+
 		auto allocParameters = parameters.get();
 		return allocParameters;
 	}
@@ -98,6 +102,7 @@ private:
 
 	FrameGraphResourceHandle RegisterResource(FrameGraphResource resource);
 	FrameGraphResourceHandle RegisterExternalResource(FrameGraphResource resource, RhiResourceHandle nativeResource, RhiResourceState state);
+
 	std::vector<FrameGraphResourceViewRequirements> CollectViewRequirements() const;
 	void AllocateTransientResources(std::span<const FrameGraphResourceViewRequirements> views);
 	void AcquirePooledResource(FrameGraphResource& resource, FrameGraphResourceViewRequirements views);

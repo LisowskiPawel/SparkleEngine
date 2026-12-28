@@ -52,6 +52,7 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, const LitS
 	auto* build = graph.AllocParameters<ExposureHistogramBuildCS>();
 	build->SceneColor = sceneColor.Texture;
 	build->HistogramCounts = histogram;
+
 	const auto buildGroupCount = ComputeDispatchDesc::Cover2D(sceneColor.Extent, 16u, 16u);
 	graph.Dispatch<ExposureHistogramBuildCS>(build, buildGroupCount, RhiQueueType::Compute);
 

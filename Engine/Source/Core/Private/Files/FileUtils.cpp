@@ -15,7 +15,8 @@ namespace Files
 	{
 		const MappedFile file(path, maximumBytes);
 		const std::span<const std::uint8_t> bytes = file.GetBytes();
-		return std::string(bytes.begin(), bytes.end());
+		auto fileText = std::string(bytes.begin(), bytes.end());
+		return fileText;
 	}
 
 	void WriteFileBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, FileWriteMode mode)
@@ -57,7 +58,8 @@ namespace Files
 
 	void MoveReplacing(const std::filesystem::path& sourcePath, const std::filesystem::path& finalPath)
 	{
-		if (!MoveFileExW(sourcePath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		const bool bMoveFileExW = MoveFileExW(sourcePath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+		if (!bMoveFileExW)
 		{
 			const DWORD error = GetLastError();
 			const auto& nativeSourcePath = sourcePath.native();

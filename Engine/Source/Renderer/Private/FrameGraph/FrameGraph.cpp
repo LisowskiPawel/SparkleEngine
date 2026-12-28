@@ -38,6 +38,7 @@ void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const Task
 	FrameGraphCompiler compiler(m_plan, m_resources, m_dynamicRhi.GetCapabilities().Queues);
 	compiler.CompilePasses();
 	AllocateTransientResources(views);
+
 	for (std::size_t index = 0; index < m_resources.size(); ++index)
 	{
 		const bool bHasExternal = static_cast<bool>(m_resources[index].bExternal);
@@ -46,6 +47,7 @@ void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const Task
 			EnsureExternalViews(m_resources[index], views[index]);
 		}
 	}
+
 	compiler.CompileSubmission();
 
 	const FrameGraphPassResources passResources(m_resources, m_dynamicRhi);

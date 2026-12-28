@@ -11,6 +11,7 @@ struct ExposureTextures final
 {
 	FrameGraphTextureHandle Current = {};
 	FrameGraphTextureHandle Previous = {};
+
 	// False when no previous frame adapted and Previous is a stand-in of undefined contents.
 	bool bPreviousValid = false;
 };

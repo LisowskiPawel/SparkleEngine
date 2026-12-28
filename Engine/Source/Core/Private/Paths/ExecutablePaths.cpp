@@ -18,6 +18,7 @@ namespace Filesystem
 
 	std::filesystem::path GetExecutableDirectory()
 	{
-		return GetExecutablePath().parent_path();
+		auto executableDirectory = GetExecutablePath().parent_path();
+		return executableDirectory;
 	}
 }

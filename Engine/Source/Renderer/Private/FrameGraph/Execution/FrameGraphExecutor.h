@@ -29,6 +29,7 @@ private:
 	std::vector<RhiCommandRecordingLease> RecordSerially(const FrameGraphSubmissionBatch& batch) const;
 	std::vector<RhiCommandRecordingLease> RecordInParallel(const FrameGraphSubmissionBatch& batch) const;
 	void WaitForWorkers(std::span<const ChunkTask> tasks) const;
+
 	void RecordChunk(const FrameGraphRecordingChunk& chunk, RhiCommandList& commandList) const;
 	void RecordPass(const FrameGraphPass& pass, RhiCommandList& commandList) const;
 	void RecordBarriers(RhiCommandList& commandList, std::string_view passName, std::span<const FrameGraphBarrier> barriers) const;

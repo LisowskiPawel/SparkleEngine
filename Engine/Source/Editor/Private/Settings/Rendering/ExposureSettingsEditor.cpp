@@ -27,7 +27,11 @@ namespace ExposureSettingsEditor
 		std::optional<EngineExposureMode> RequiredMode;
 		float Step = 0.1f;
 
-		bool AppliesTo(EngineExposureMode mode) const noexcept { return !RequiredMode || *RequiredMode == mode; }
+		bool AppliesTo(EngineExposureMode mode) const noexcept
+		{
+			const bool bAppliesTo = !RequiredMode || *RequiredMode == mode;
+			return bAppliesTo;
+		}
 	};
 
 	using enum EngineExposureMode;
@@ -54,7 +58,8 @@ namespace ExposureSettingsEditor
 		const bool bChanged = ImGui::Checkbox("##Override", &bEnabled);
 		ImGui::SetItemTooltip("Override renderer default for %s", label);
 		ImGui::SameLine();
-		return bChanged && bEnabled;
+		const bool bDrawOverrideToggle = bChanged && bEnabled;
+		return bDrawOverrideToggle;
 	}
 
 	// Returns the mode in effect for the viewport: its override, or the renderer-wide value.
@@ -63,20 +68,24 @@ namespace ExposureSettingsEditor
 		const auto modeValue = ReadConsoleVariableInt("r.Exposure.Mode");
 		const auto rendererMode = static_cast<EngineExposureMode>(modeValue);
 		ImGui::PushID("Mode");
-		if (DrawOverrideToggle("Mode", exposure.bOverrideMode))
+		const bool bDrawOverrideToggle = DrawOverrideToggle("Mode", exposure.bOverrideMode);
+		if (bDrawOverrideToggle)
 		{
 			exposure.Values.Mode = rendererMode;
 		}
 
 		int mode = static_cast<int>(exposure.bOverrideMode ? exposure.Values.Mode : rendererMode);
 		ImGui::BeginDisabled(!exposure.bOverrideMode);
-		if (SelectOption("Mode", mode, ExposureModeOptions))
+		const bool bSelectOption = SelectOption("Mode", mode, ExposureModeOptions);
+		if (bSelectOption)
 		{
 			exposure.Values.Mode = static_cast<EngineExposureMode>(mode);
 		}
+
 		ImGui::EndDisabled();
 		ImGui::PopID();
-		return static_cast<EngineExposureMode>(mode);
+		auto drawModeOverride = static_cast<EngineExposureMode>(mode);
+		return drawModeOverride;
 	}
 
 	static void DrawFloatOverride(const ExposureControl& property, ViewportExposureOverrides& exposure)
@@ -85,17 +94,20 @@ namespace ExposureSettingsEditor
 		float& value = exposure.Values.*property.Value;
 		const float rendererValue = ReadConsoleVariableFloat(property.Variable);
 		ImGui::PushID(property.Label);
-		if (DrawOverrideToggle(property.Label, bOverride))
+		const bool bDrawOverrideToggle = DrawOverrideToggle(property.Label, bOverride);
+		if (bDrawOverrideToggle)
 		{
 			value = rendererValue;
 		}
 
 		ImGui::BeginDisabled(!bOverride);
 		float valueInEffect = bOverride ? value : rendererValue;
-		if (ImGui::DragFloat(property.Label, &valueInEffect, property.DragSpeed, 0.0f, 0.0f, property.Format))
+		const bool bValueChanged = ImGui::DragFloat(property.Label, &valueInEffect, property.DragSpeed, 0.0f, 0.0f, property.Format);
+		if (bValueChanged)
 		{
 			value = valueInEffect;
 		}
+
 		ImGui::EndDisabled();
 		ImGui::PopID();
 	}
@@ -107,7 +119,8 @@ void ExposureSettingsEditor::DrawSettings(ConsoleVariableControlRequest& edits)
 	const auto mode = static_cast<EngineExposureMode>(selectedMode);
 	for (const ExposureControl& control : Controls)
 	{
-		if (control.AppliesTo(mode))
+		const bool bAppliesTo = control.AppliesTo(mode);
+		if (bAppliesTo)
 		{
 			DrawConsoleVariableFloat(control.Label, control.Variable, control.Step, control.Format, edits);
 		}
@@ -119,7 +132,8 @@ void ExposureSettingsEditor::DrawOverrides(ViewportExposureOverrides& exposure)
 	const EngineExposureMode mode = DrawModeOverride(exposure);
 	for (const ExposureControl& control : Controls)
 	{
-		if (control.AppliesTo(mode))
+		const bool bAppliesTo = control.AppliesTo(mode);
+		if (bAppliesTo)
 		{
 			DrawFloatOverride(control, exposure);
 		}

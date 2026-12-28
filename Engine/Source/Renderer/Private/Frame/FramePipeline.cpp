@@ -60,11 +60,13 @@ ConsoleVariableControlResult FramePipeline::ApplyConsoleVariables(const ConsoleV
 		ReleaseLightingDenoiser(previousDenoiser);
 		LogImageFeatures();
 	}
+
 	const bool bResetHistory = bImplementationChanged || previousQuality != GetUpscalerQualityMode();
 	if (bResetHistory)
 	{
 		m_viewport.InvalidateHistory();
 	}
+
 	return result;
 }
 
@@ -82,12 +84,15 @@ void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::durati
 {
 	SettleCompletedGpuWork();
 	m_uiFrameRenderer.ReceiveTextures(ui);
+
 	const bool bApplySceneUpdate = ApplySceneUpdate(submission);
 	if (!bApplySceneUpdate)
 	{
 		return;
 	}
+
 	ResizeSwapChainIfRequested();
+
 	const bool bAcquireFrameSlot = static_cast<bool>(AcquireFrameSlot());
 	if (!bAcquireFrameSlot)
 	{
@@ -129,6 +134,7 @@ bool FramePipeline::ApplySceneUpdate(RenderFrameSubmission& submission) noexcept
 	{
 		m_viewport.InvalidateHistory();
 	}
+
 	return true;
 }
 

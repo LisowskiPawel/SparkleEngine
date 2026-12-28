@@ -59,6 +59,7 @@ void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const
 		const FrameGraphResource& resource = GetResource(attachment.Handle);
 		assert(resource.Access.RenderTargetView);
 		colors[index] = {.View = descriptors.GetResourceViewCpuHandle(resource.Access.RenderTargetView), .Format = resource.TextureDesc.Format};
+
 		const bool bIsClear = attachment.Load == FrameGraphAttachmentLoadAction::Clear;
 		if (bIsClear)
 		{
@@ -72,12 +73,14 @@ void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const
 		const FrameGraphResource& resource = GetResource(attachments.DepthStencil.Handle);
 		assert(resource.Access.DepthStencilView);
 		depthStencil = {.View = descriptors.GetResourceViewCpuHandle(resource.Access.DepthStencilView), .Format = resource.TextureDesc.Format};
+
 		const bool bClearNow = attachments.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear;
 		if (bClearNow)
 		{
 			depthStencil.ClearDepth = DepthConvention::ClearDepth;
 		}
 	}
+
 	commandList.BeginRasterPass(std::span(colors).first(attachments.ColorCount), depthStencil);
 }
 

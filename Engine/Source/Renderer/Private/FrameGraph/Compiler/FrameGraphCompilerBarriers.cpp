@@ -73,6 +73,7 @@ void FrameGraphCompiler::BuildPassBarriers(FrameGraphPassIndex passIndex)
 		{
 			pass.BarriersBefore.push_back({.Handle = declaration.Handle, .Before = required, .After = required});
 		}
+
 		AddTransition(pass.BarriersBefore, declaration.Handle, use.State, required);
 		use.LastPass = passIndex;
 		use.bBuiltByLastPass = declaration.Usage == ResourceUsage::AccelerationStructureBuild;
@@ -91,6 +92,7 @@ void FrameGraphCompiler::BuildFinalBarriers()
 		{
 			continue;
 		}
+
 		// Pooled resources cross the frame boundary too: the next frame's first barrier may run on the graphics queue.
 		ResourceUse& use = found->second;
 		FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass];
@@ -99,11 +101,13 @@ void FrameGraphCompiler::BuildFinalBarriers()
 		{
 			ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
 		}
+
 		const bool bRestoresInitialState = resource.RestoresInitialState();
 		if (bRestoresInitialState)
 		{
 			AddTransition(m_plan.FinalBarriers, handle, use.State, resource.InitialState);
 		}
+
 		const bool bHasPooled = resource.Pooled != nullptr;
 		if (bHasPooled)
 		{

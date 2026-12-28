@@ -8,6 +8,7 @@ struct ViewportExposureOverrides;
 namespace ExposureSettingsEditor
 {
 	void DrawSettings(ConsoleVariableControlRequest& edits);
+
 	// An override that is switched on starts from the renderer-wide value.
 	void DrawOverrides(ViewportExposureOverrides& overrides);
 }

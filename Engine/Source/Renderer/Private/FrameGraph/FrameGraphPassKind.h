@@ -31,5 +31,6 @@ constexpr const char* FrameGraphPassKindToString(FrameGraphPassKind kind) noexce
 		case FrameGraphPassKind::ExternalProvider:
 			return "ExternalProvider";
 	}
+
 	return "Unknown";
 }

@@ -11,6 +11,7 @@
 
 // Enough work to repay a command list of its own.
 static constexpr std::size_t MinimumChunkCost = 16;
+
 // The graph shares the graphics queue's leases with others: what precedes the graph, what follows it, and a readback.
 static constexpr std::size_t ReservedGraphicsCommandLists = 3;
 
@@ -33,6 +34,7 @@ void FrameGraphCompiler::CompileSubmission()
 	{
 		BuildPassBarriers(passIndex);
 	}
+
 	BuildFinalBarriers();
 	BuildSubmissionBatches();
 }
@@ -53,6 +55,7 @@ void FrameGraphCompiler::CullPasses()
 		const bool bMatches = WritesResource(declaration.Usage) && neededResources[declaration.Handle.Index];
 		return bMatches;
 	};
+
 	std::vector<FrameGraphPass> neededPasses;
 	const auto passCount = m_plan.Passes.size();
 	neededPasses.reserve(passCount);
@@ -65,9 +68,11 @@ void FrameGraphCompiler::CullPasses()
 			{
 				neededResources[declaration.Handle.Index] = true;
 			}
+
 			neededPasses.push_back(std::move(pass));
 		}
 	}
+
 	std::ranges::reverse(neededPasses);
 	m_plan.Passes = std::move(neededPasses);
 }
@@ -98,6 +103,7 @@ static bool RecordsOnWorker(FrameGraphPassKind kind) noexcept
 		case FrameGraphPassKind::ExternalProvider:
 			return false;
 	}
+
 	assert(false);
 	return false;
 }
@@ -116,6 +122,7 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 	{
 		batchCost += EstimateRecordingCost(pass);
 	}
+
 	const std::size_t targetCost = (std::max) (MinimumChunkCost, batchCost / maximumChunks + 1);
 
 	std::vector<FrameGraphRecordingChunk> chunks;
@@ -131,6 +138,7 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 			chunks.push_back({.FirstPass = firstPass + index, .bOnWorker = bOnWorker});
 			chunkCost = 0;
 		}
+
 		++chunks.back().PassCount;
 		chunkCost += EstimateRecordingCost(passes[index]);
 	}
@@ -143,6 +151,7 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 		std::vector<FrameGraphRecordingChunk> splitIntoChunks = {{.FirstPass = firstPass, .PassCount = static_cast<std::uint32_t>(passes.size())}};
 		return splitIntoChunks;
 	}
+
 	return chunks;
 }
 

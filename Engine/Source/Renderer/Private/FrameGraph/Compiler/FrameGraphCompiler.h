@@ -20,6 +20,7 @@ public:
 
 	// Removes the passes nobody needs and settles the queue of the others.
 	void CompilePasses();
+
 	// Needs the GPU object behind every resource, so it runs once transient resources are allocated.
 	void CompileSubmission();
 
@@ -34,9 +35,11 @@ private:
 
 	void CullPasses();
 	void AssignQueues() noexcept;
+
 	void BuildPassBarriers(FrameGraphPassIndex passIndex);
 	void AcquireOnQueue(FrameGraphPassIndex passIndex, FrameGraphResourceHandle handle, ResourceUse& use);
 	void BuildFinalBarriers();
+
 	void BuildSubmissionBatches();
 	void JoinOrOpenBatch(const FrameGraphPass& pass, std::span<const FrameGraphBatchIndex> passBatches);
 	ResourceUse& GetUse(FrameGraphResourceHandle handle);

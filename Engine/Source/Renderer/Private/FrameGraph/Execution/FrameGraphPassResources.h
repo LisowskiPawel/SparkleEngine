@@ -22,6 +22,7 @@ public:
 	const FrameGraphResource& GetResource(FrameGraphResourceHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept;
+
 	// For a library that works on native textures. The state is one the pass declared: unordered access or shader resource.
 	NativeTextureViewInfo ResolveNativeTextureView(FrameGraphTextureHandle handle, RhiResourceState state) const noexcept;
 	void BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& attachments) const noexcept;

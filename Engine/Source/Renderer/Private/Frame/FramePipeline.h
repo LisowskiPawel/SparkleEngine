@@ -64,11 +64,14 @@ private:
 	void SettleCompletedGpuWork() noexcept;
 	bool ApplySceneUpdate(RenderFrameSubmission& submission) noexcept;
 	void ResizeSwapChainIfRequested() noexcept;
+
 	bool AcquireFrameSlot() noexcept;
 	void UploadSceneAssets();
 	RenderFrame& BuildSceneAndView(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
+
 	void RunFrameGraph(const RenderFrame& frame) noexcept;
 	void AddFramePasses(FrameGraph& graph, const RenderFrame& frame);
+
 	void PresentFrame(const UiRenderPacket& ui) noexcept;
 	void RetireFrame() noexcept;
 
@@ -80,6 +83,7 @@ private:
 	RenderSceneFrameBuilder m_sceneFrameBuilder;
 	RenderScene m_scene;
 	FrameViewport m_viewport;
+
 	// Textures and buffers the frames' graphs create; they return here when their frame or their history lets go.
 	TransientResourcePool m_transientResourcePool;
 	// One per frame in flight: what a frame references stays alive until the GPU has finished the frame that used the slot before.

@@ -15,7 +15,8 @@ namespace Exposure
 	// (Lagarde and de Rousiers 2014, "Moving Frostbite to Physically Based Rendering", "Exposure").
 	float FromEv100(float ev100)
 	{
-		return LUMINOUS_EFFICACY / (1.2f * exp2(ev100));
+		const float fromEv100 = LUMINOUS_EFFICACY / (1.2f * exp2(ev100));
+		return fromEv100;
 	}
 
 	// Pixels that are not finite contribute no sample.
@@ -24,6 +25,7 @@ namespace Exposure
 		const float3 positiveColor = CommonColor::ClampPositive(linearHdrColor);
 		luminance = CommonColor::LuminanceRec709(positiveColor);
 		const bool3 bFiniteChannels = isfinite(linearHdrColor);
-		return all(bFiniteChannels);
+		const bool bMeasureLuminance = all(bFiniteChannels);
+		return bMeasureLuminance;
 	}
 }

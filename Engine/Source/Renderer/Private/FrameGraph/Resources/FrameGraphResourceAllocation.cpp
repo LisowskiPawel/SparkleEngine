@@ -25,11 +25,13 @@ std::vector<FrameGraphResourceViewRequirements> FrameGraph::CollectViewRequireme
 			required.bUnorderedAccess |= declaration.Usage == ResourceUsage::UnorderedAccess;
 		}
 	}
+
 	// Whoever receives an extracted texture reads it.
 	for (std::size_t index = 0; index < m_resources.size(); ++index)
 	{
 		views[index].bShaderRead |= m_resources[index].ExtractionTarget != nullptr;
 	}
+
 	return views;
 }
 
@@ -52,6 +54,7 @@ static PooledResourceDesc DescribePooledTexture(const FrameGraphTextureDesc& des
 	{
 		pooled.Texture.ClearValue = {.ValueType = RhiClearValueType::Color, .Format = desc.Format, .Color = desc.ClearColor};
 	}
+
 	return pooled;
 }
 
@@ -64,6 +67,7 @@ static PooledResourceDesc DescribePooledResource(const FrameGraphResource& resou
 		PooledResourceDesc describePooledResource = {.Buffer = {.SizeInBytes = desc.SizeInBytes, .StrideInBytes = desc.StrideInBytes, .bAllowUnorderedAccess = views.bUnorderedAccess}};
 		return describePooledResource;
 	}
+
 	auto resolvedDescribePooledResource = DescribePooledTexture(resource.TextureDesc, views);
 	return resolvedDescribePooledResource;
 }
@@ -92,6 +96,7 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 				AcquirePooledResource(resource, views[declaration.Handle.Index]);
 			}
 		}
+
 		for (const PassResourceDeclaration& declaration : m_plan.Passes[passIndex].Declarations)
 		{
 			FrameGraphResource& resource = m_resources[declaration.Handle.Index];
@@ -137,6 +142,7 @@ void FrameGraph::EnsureExternalViews(FrameGraphResource& resource, FrameGraphRes
 
 	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceService().SupportsUnorderedAccess(resource.Access.Resource);
 	RequireUsageSupport(bWritable, resource, "an unordered-access target");
+
 	RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
 	const bool bIsBuffer = resource.Kind == FrameGraphResourceKind::Buffer;
 	if (bIsBuffer)

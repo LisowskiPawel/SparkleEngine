@@ -57,7 +57,7 @@ static ConsoleVariable<float> CVarExposureAdaptationSpeedDown(
 EngineExposureSettings ResolveExposureSettings(const ViewportExposureOverrides& overrides) noexcept
 {
 	const EngineExposureSettings& values = overrides.Values;
-	return {
+	EngineExposureSettings exposureSettings = {
 		.Mode = overrides.bOverrideMode ? values.Mode : CVarExposureMode.Get(),
 		.ManualEv100 = overrides.bOverrideManualEv100 ? values.ManualEv100 : CVarManualEv100.Get(),
 		.Compensation = overrides.bOverrideCompensation ? values.Compensation : CVarExposureCompensation.Get(),
@@ -66,4 +66,5 @@ EngineExposureSettings ResolveExposureSettings(const ViewportExposureOverrides& 
 		.MaximumEv100 = overrides.bOverrideMaximumEv100 ? values.MaximumEv100 : CVarMaximumEv100.Get(),
 		.AdaptationSpeedUp = overrides.bOverrideAdaptationSpeedUp ? values.AdaptationSpeedUp : CVarExposureAdaptationSpeedUp.Get(),
 		.AdaptationSpeedDown = overrides.bOverrideAdaptationSpeedDown ? values.AdaptationSpeedDown : CVarExposureAdaptationSpeedDown.Get()};
+	return exposureSettings;
 }

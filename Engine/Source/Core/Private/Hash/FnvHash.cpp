@@ -9,7 +9,8 @@ namespace Hash
 
 	uint64_t FinalizeFnv1a64(uint64_t hash) noexcept
 	{
-		return hash != 0 ? hash : kFnv64OffsetBasis;
+		const auto finalizeFnv1a64 = hash != 0 ? hash : kFnv64OffsetBasis;
+		return finalizeFnv1a64;
 	}
 
 	uint64_t ContinueFnv1a64(uint64_t hash, const void* data, size_t size) noexcept
@@ -20,6 +21,7 @@ namespace Hash
 			hash ^= static_cast<uint64_t>(bytes[index]);
 			hash *= Fnv64Prime;
 		}
+
 		return hash;
 	}
 
@@ -27,11 +29,13 @@ namespace Hash
 	{
 		auto* const strData = str.data();
 		const auto strLength = str.size();
-		return ContinueFnv1a64(kFnv64OffsetBasis, strData, strLength);
+		auto fnv1a64 = ContinueFnv1a64(kFnv64OffsetBasis, strData, strLength);
+		return fnv1a64;
 	}
 
 	uint64_t Fnv1a64(const void* data, size_t size) noexcept
 	{
-		return ContinueFnv1a64(kFnv64OffsetBasis, data, size);
+		auto fnv1a64 = ContinueFnv1a64(kFnv64OffsetBasis, data, size);
+		return fnv1a64;
 	}
 }

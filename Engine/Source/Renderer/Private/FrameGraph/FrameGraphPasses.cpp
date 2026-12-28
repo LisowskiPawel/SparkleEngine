@@ -42,6 +42,7 @@ static void AppendAttachmentUsages(std::vector<PassResourceDeclaration>& declara
 	{
 		declarations.push_back({color.Handle, ResourceUsage::RenderTarget});
 	}
+
 	if (attachments.bHasDepthStencil)
 	{
 		declarations.push_back({attachments.DepthStencil.Handle, ResourceUsage::DepthWrite});
@@ -56,6 +57,7 @@ void FrameGraph::ClearColorAttachments(std::string_view name, std::span<const Fr
 	{
 		throw Diagnostics::Error("Raster clear requires a supported number of color attachments.");
 	}
+
 	for (const FrameGraphTextureHandle target : targets)
 	{
 		attachments.Colors[attachments.ColorCount++] = {.Handle = target, .Load = FrameGraphAttachmentLoadAction::Clear};
@@ -79,10 +81,12 @@ void FrameGraph::AddRasterPass(std::string_view name, const FrameGraphRenderTarg
 {
 	std::vector<PassResourceDeclaration> declarations;
 	AppendAttachmentUsages(declarations, attachments);
+
 	for (const ShaderParameterView& view : parameters)
 	{
 		AppendParameterUsages(declarations, view);
 	}
+
 	AddPass(name, FrameGraphPassKind::Raster, std::move(declarations), std::move(execute));
 }
 
@@ -126,6 +130,7 @@ void FrameGraph::AddRayTracingPass(const ShaderRegistrationDesc& rayGeneration, 
 			context.Resources.BindGlobalDescriptorState(context.CommandList);
 			const auto& pipelineHandle = pipeline.GetPipeline();
 			context.CommandList.SetRayTracingPipeline(pipelineHandle);
+
 			const auto& bindingLayout = pipeline.GetBindingLayout();
 			BindShaderParameters(context.CommandList, context.Resources, bindingLayout, std::span(&view, 1), RhiBindPoint::RayTracing);
 			context.CommandList.TraceRays({.ShaderTable = &pipeline.GetShaderTable(), .Width = extent.Width, .Height = extent.Height, .Depth = 1});

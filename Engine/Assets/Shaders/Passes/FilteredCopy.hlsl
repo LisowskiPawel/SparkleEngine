@@ -10,7 +10,8 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	uint2 extent;
 	DestinationTexture.GetDimensions(extent.x, extent.y);
 	const uint2 pixel = dispatchThreadId.xy;
-	if (any(pixel >= extent))
+	const bool bOutsideExtent = any(pixel >= extent);
+	if (bOutsideExtent)
 	{
 		return;
 	}

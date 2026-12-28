@@ -31,6 +31,7 @@ void FrameGraphExecutor::Execute()
 	m_commandListExecutor.PrepareCommandRecording();
 	auto& currentGraphicsCommandList = m_commandListExecutor.GetCurrentGraphicsCommandList();
 	RecordBarriers(currentGraphicsCommandList, "FrameBegin", m_plan.InitialBarriers);
+
 	// Every queue starts after the frame-begin barriers and the uploads recorded before the graph.
 	m_initializationToken = m_commandListExecutor.SubmitCurrentGraphicsCommandList();
 
@@ -53,6 +54,7 @@ void FrameGraphExecutor::SubmitBatch(const FrameGraphSubmissionBatch& batch)
 	{
 		waits.MarkUsed(m_initializationToken);
 	}
+
 	for (const std::optional<FrameGraphBatchIndex> dependency : batch.WaitForBatches)
 	{
 		const bool bHasDependency = static_cast<bool>(dependency);
@@ -61,6 +63,7 @@ void FrameGraphExecutor::SubmitBatch(const FrameGraphSubmissionBatch& batch)
 			waits.MarkUsed(m_batchTokens[*dependency]);
 		}
 	}
+
 	const RhiSubmissionToken token = m_commandListExecutor.SubmitCommandRecordingBatch(recordings, waits);
 	m_batchTokens.push_back(token);
 }
@@ -84,6 +87,7 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordSerially(const F
 		auto& commandList = lease.GetCommandList();
 		RecordChunk(chunk, commandList);
 	}
+
 	lease.Close();
 	return leases;
 }
@@ -122,6 +126,7 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 
 	enki::TaskScheduler& scheduler = *m_tasks.GetFrameCritical();
 	const enki::TaskSchedulerConfig config = scheduler.GetConfig();
+
 	std::vector<ChunkTask> tasks(batch.Chunks.size());
 	for (std::uint32_t index = 0; index < tasks.size(); ++index)
 	{
@@ -139,12 +144,15 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 		{
 			// Render-thread passes may change services the workers read.
 			WaitForWorkers(tasks);
+
 			auto& commandList = leases[index].GetCommandList();
 			RecordChunk(chunk, commandList);
 			leases[index].Close();
 		}
 	}
+
 	WaitForWorkers(tasks);
+
 	for (const ChunkTask& task : tasks)
 	{
 		const bool bHasFailure = static_cast<bool>(task.Failure);
@@ -153,6 +161,7 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 			std::rethrow_exception(task.Failure);
 		}
 	}
+
 	return leases;
 }
 
@@ -174,6 +183,7 @@ void FrameGraphExecutor::RecordChunk(const FrameGraphRecordingChunk& chunk, RhiC
 		const auto queueName = RhiQueueTypeToString(queueType);
 		label = std::format("GPU Frame/{}/Passes {}-{}", queueName, chunk.FirstPass, chunk.FirstPass + chunk.PassCount - 1);
 	}
+
 	const ScopedGpuEvent chunkScope(commandList, label, {.Red = 180, .Green = 200, .Blue = 220});
 	for (const FrameGraphPass& pass : std::span(m_plan.Passes).subspan(chunk.FirstPass, chunk.PassCount))
 	{
@@ -188,6 +198,7 @@ void FrameGraphExecutor::RecordPass(const FrameGraphPass& pass, RhiCommandList& 
 	{
 		commandList.TrackResource(m_resources.GetResource(declaration.Handle).Access.Resource);
 	}
+
 	RecordBarriers(commandList, pass.Name, pass.BarriersBefore);
 
 	PassExecutionDiagnostics diagnostics(commandList, pass);
@@ -198,6 +209,7 @@ void FrameGraphExecutor::RecordPass(const FrameGraphPass& pass, RhiCommandList& 
 	{
 		commandList.ResetBoundState();
 	}
+
 	RecordBarriers(commandList, pass.Name, pass.BarriersAfter);
 }
 
@@ -209,6 +221,7 @@ void FrameGraphExecutor::RecordBarriers(RhiCommandList& commandList, std::string
 		const std::string markerName = std::format("Renderer.FrameGraph.{}.ResourceBarriers", passName);
 		commandList.InsertDiagnosticMarker(markerName, {.Red = 120, .Green = 160, .Blue = 220});
 	}
+
 	for (const FrameGraphBarrier& barrier : barriers)
 	{
 		const FrameGraphResource& resource = m_resources.GetResource(barrier.Handle);
@@ -218,6 +231,7 @@ void FrameGraphExecutor::RecordBarriers(RhiCommandList& commandList, std::string
 			const auto message = std::format("Frame graph barrier in pass '{}' has no native resource for '{}'.", passName, resource.DebugName);
 			Diagnostics::Fatal(g_frameGraphExecutorLogger, __FILE__, __LINE__, message);
 		}
+
 		const bool bBeforeMatches = barrier.Before == barrier.After;
 		if (bBeforeMatches)
 		{
