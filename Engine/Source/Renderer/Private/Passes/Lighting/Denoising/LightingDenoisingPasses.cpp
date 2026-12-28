@@ -1,11 +1,10 @@
-// The lighting denoising stage: picks a denoiser the device supports and removes the path tracer's noise with it.
+// Selects and applies the supported denoiser or a filtered copy of the current frame.
 
 #include "Passes/Lighting/Denoising/LightingDenoisingPasses.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Passes/FrameHistory.h"
+#include "Passes/FilteredCopy.h"
 #include "Passes/Lighting/Denoising/LightingDenoisingSettings.h"
-#include "Passes/Lighting/Denoising/Linear/LinearDenoising.h"
 #include "Passes/Lighting/Denoising/NVIDIA/DLSSRayReconstruction/DlssRayReconstruction.h"
 #include "Passes/RenderFrame.h"
 
@@ -19,8 +18,8 @@ const char* GetLightingDenoiserName(LightingDenoiserKind denoiser) noexcept
 {
 	switch (denoiser)
 	{
-		case LightingDenoiserKind::Linear:
-			return "Linear";
+		case LightingDenoiserKind::FilteredCopy:
+			return "Filtered copy";
 		case LightingDenoiserKind::NvidiaDlssRayReconstruction:
 			return "NVIDIA DLSS Ray Reconstruction";
 	}
@@ -31,7 +30,7 @@ static bool IsLightingDenoiserSupported(LightingDenoiserKind denoiser) noexcept
 {
 	switch (denoiser)
 	{
-		case LightingDenoiserKind::Linear:
+		case LightingDenoiserKind::FilteredCopy:
 			return true;
 		case LightingDenoiserKind::NvidiaDlssRayReconstruction:
 			return IsDlssRayReconstructionSupported();
@@ -42,25 +41,12 @@ static bool IsLightingDenoiserSupported(LightingDenoiserKind denoiser) noexcept
 LightingDenoiserKind SelectLightingDenoiser() noexcept
 {
 	const LightingDenoiserKind requested = CVarLightingDenoiser.Get();
-	return IsLightingDenoiserSupported(requested) ? requested : LightingDenoiserKind::Linear;
+	return IsLightingDenoiserSupported(requested) ? requested : LightingDenoiserKind::FilteredCopy;
 }
 
-void DiscardStaleLightingDenoisingHistory(const RenderFrame& frame, const RenderViewCameraData& camera) noexcept
+bool LightingDenoiserIntegratesJitter(const RenderView& view) noexcept
 {
-	if (frame.View.lightingDenoiser == LightingDenoiserKind::Linear)
-	{
-		DiscardLinearDenoisingHistoryOfChangedImage(frame.History->LinearDenoising, camera, frame.Scene, frame.History->RestirLighting.SampleDomain);
-	}
-}
-
-bool LightingDenoiserIntegratesJitter(const RenderFrame& frame) noexcept
-{
-	if (!IsDenoised(frame.View.viewMode))
-	{
-		return false;
-	}
-	// A mean of one frame has nothing to integrate the offset with.
-	return frame.View.lightingDenoiser != LightingDenoiserKind::Linear || frame.History->LinearDenoising.FrameCount > 0u;
+	return IsDenoised(view.viewMode) && view.lightingDenoiser == LightingDenoiserKind::NvidiaDlssRayReconstruction;
 }
 
 LitSceneColor AddLightingDenoisingPasses(
@@ -78,8 +64,12 @@ LitSceneColor AddLightingDenoisingPasses(
 
 	switch (frame.View.lightingDenoiser)
 	{
-		case LightingDenoiserKind::Linear:
-			return AddLinearDenoisingPass(graph, frame, noisyColor);
+		case LightingDenoiserKind::FilteredCopy:
+		{
+			const FrameGraphTextureDesc destination{.name = "FilteredSceneColor", .extent = noisyColor.Extent, .format = PixelFormat::R32G32B32A32_Float};
+			const FrameGraphTextureHandle color = AddFilteredCopyPass(graph, noisyColor.Texture, destination);
+			return {.Texture = color, .Extent = noisyColor.Extent, .JitterNdc = noisyColor.JitterNdc};
+		}
 		case LightingDenoiserKind::NvidiaDlssRayReconstruction:
 			return AddDlssRayReconstructionPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirect);
 	}
@@ -90,7 +80,7 @@ void ReleaseLightingDenoiser(LightingDenoiserKind denoiser) noexcept
 {
 	switch (denoiser)
 	{
-		case LightingDenoiserKind::Linear:
+		case LightingDenoiserKind::FilteredCopy:
 			return;
 		case LightingDenoiserKind::NvidiaDlssRayReconstruction:
 			ReleaseDlssRayReconstruction();

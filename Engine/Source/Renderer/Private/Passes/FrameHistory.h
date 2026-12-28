@@ -4,14 +4,12 @@
 
 #include "FrameGraph/Resources/PooledResource.h"
 #include "Passes/GBuffer/GBufferResources.h"
-#include "Passes/Lighting/Denoising/Linear/LinearDenoisingResources.h"
 #include "Passes/Lighting/Restir/RestirReservoirResources.h"
 
 struct FrameHistory final
 {
 	GBufferHistory GBuffer;
 	RestirLightingHistory RestirLighting;
-	LinearDenoisingHistory LinearDenoising;
 	// The exposure the previous frame adapted to.
 	PooledResourceRef Exposure;
 };

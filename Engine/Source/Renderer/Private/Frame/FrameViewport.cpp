@@ -61,9 +61,8 @@ void FrameViewport::BuildView(RenderFrame& frame, const RenderViewCameraData& ca
 	m_viewState.BeginFrame(m_request, camera);
 	frame.History = &m_viewState.GetHistory();
 	DiscardRestirHistoryOfChangedLighting(frame.History->RestirLighting, frame.Scene);
-	DiscardStaleLightingDenoisingHistory(frame, camera);
 
-	const bool bJittered = UpscalerIntegratesJitter(view.upscaler) || LightingDenoiserIntegratesJitter(frame);
+	const bool bJittered = UpscalerIntegratesJitter(view.upscaler) || LightingDenoiserIntegratesJitter(view);
 	m_viewState.UpdateTemporal(view, frame.FrameId, bJittered);
 	m_meshInstanceBatchBuilder.Build(frame.Scene, view);
 }
