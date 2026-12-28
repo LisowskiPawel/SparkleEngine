@@ -18,7 +18,11 @@ struct StreamlineTextureBinding final
 	sl::BufferType Tag = sl::kBufferTypeDepth;
 	RenderViewportExtent Extent;
 
-	bool IsOutput() const noexcept { return Tag == sl::kBufferTypeScalingOutputColor; }
+	bool IsOutput() const noexcept
+	{
+		const bool bOutput = Tag == sl::kBufferTypeScalingOutputColor;
+		return bOutput;
+	}
 };
 
 std::vector<PassResourceDeclaration> DescribeStreamlineTextureUsages(std::span<const StreamlineTextureBinding> textures);

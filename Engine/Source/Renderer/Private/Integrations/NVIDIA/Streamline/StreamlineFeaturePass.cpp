@@ -15,9 +15,11 @@
 void RequireStreamlineSuccess(sl::Result result, std::string_view step)
 {
 	// The feature runs all the same when it exceeds the memory budget.
-	if (result != sl::Result::eOk && result != sl::Result::eWarnOutOfVRAM)
+	const bool bFeatureFailed = result != sl::Result::eOk && result != sl::Result::eWarnOutOfVRAM;
+	if (bFeatureFailed)
 	{
-		throw Diagnostics::Error(std::format("Streamline rejected {}. SDK result {}.", step, static_cast<int>(result)));
+		const std::string message = std::format("Streamline rejected {}. SDK result {}.", step, static_cast<int>(result));
+		throw Diagnostics::Error(message);
 	}
 }
 

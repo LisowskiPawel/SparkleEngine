@@ -36,6 +36,7 @@ public:
 	static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept;
 	static VkFormat ToVkFormat(PixelFormat format) noexcept;
 	static VkIndexType ToVkIndexType(RhiIndexFormat format) noexcept;
+
 	static VkAccelerationStructureGeometryKHR BuildTriangleGeometry(const RhiRayTracingGeometryDesc& geometry, VkDeviceAddress vertices = 0, VkDeviceAddress indices = 0) noexcept;
 	static VkAccelerationStructureGeometryKHR BuildInstanceGeometry(VkDeviceAddress instances = 0) noexcept;
 	static VkAccelerationStructureBuildGeometryInfoKHR BuildAccelerationStructureInfo(
@@ -44,12 +45,15 @@ public:
 		RhiTlasBuildMode mode = RhiTlasBuildMode::Build,
 		VkAccelerationStructureKHR destination = VK_NULL_HANDLE,
 		VkDeviceAddress scratch = 0) noexcept;
+
 	static VkCompareOp ToVkCompareOp(RhiCompareOp op) noexcept;
 	static VkCullModeFlags ToVkCullModeFlags(RhiCullMode cullMode) noexcept;
 	static VkPrimitiveTopology ToVkPrimitiveTopology(RhiPrimitiveTopology topology) noexcept;
+
 	static VkShaderStageFlagBits ToVkShaderStage(ShaderStage stage) noexcept;
 	static VkShaderStageFlags ToVkShaderStages(ShaderStageMask visibilityMask) noexcept;
 	static VulkanResourceStateMapping ToResourceStateMapping(RhiResourceState state, RhiQueueType queue = RhiQueueType::Graphics) noexcept;
+
 	static VkBufferCreateInfo BuildBufferCreateInfo(const RhiBufferResourceDesc& desc, VkBufferUsageFlags extraUsage = 0) noexcept;
 	static VkImageCreateInfo BuildTextureCreateInfo(const RhiTextureResourceDesc& desc, VkImageUsageFlags extraUsage = 0) noexcept;
 	static VkImageAspectFlags ResolveAspectMask(PixelFormat format) noexcept;

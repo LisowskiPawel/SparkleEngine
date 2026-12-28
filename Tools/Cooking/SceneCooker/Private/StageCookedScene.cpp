@@ -13,27 +13,28 @@ using Paths::CookedResourceKind;
 static std::filesystem::path StageResource(SparkleTools::StagedFileSet& files, CookedResourceKind kind, Assets::AssetId id)
 {
 	const std::filesystem::path path = Paths::CookedResource(kind, id);
-	return files.StageFile(path).StagedPath;
+	auto stageResource = files.StageFile(path).StagedPath;
+	return stageResource;
 }
 
 static void StageMeshes(const CookedSceneBuild& build, SparkleTools::StagedFileSet& files)
 {
-	const auto& references = build.scene.meshAssetReferences;
+	const auto& references = build.Scene.MeshAssetReferences;
 	for (std::size_t index = 0; index < references.size(); ++index)
 	{
-		const ImportedMeshPrimitive& primitive = build.meshPrimitives[index];
-		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Mesh, references[index].meshAssetId);
-		Assets::WriteMesh(stagedPath, primitive.geometry.vertices, primitive.geometry.indices, primitive.skinInfluences);
+		const ImportedMeshPrimitive& primitive = build.MeshPrimitives[index];
+		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Mesh, references[index].MeshAssetId);
+		Assets::WriteMesh(stagedPath, primitive.Geometry.Vertices, primitive.Geometry.Indices, primitive.SkinInfluences);
 	}
 }
 
 static void StageMaterials(const CookedSceneBuild& build, SparkleTools::StagedFileSet& files)
 {
-	const auto& ids = build.scene.materialAssetReferences;
+	const auto& ids = build.Scene.MaterialAssetReferences;
 	for (std::size_t index = 0; index < ids.size(); ++index)
 	{
 		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Material, ids[index]);
-		Assets::WriteMaterial(stagedPath, build.materials[index]);
+		Assets::WriteMaterial(stagedPath, build.Materials[index]);
 	}
 }
 
@@ -41,35 +42,37 @@ static std::vector<std::uint8_t> CopyArchiveBytes(ozz::io::MemoryStream& stream)
 {
 	std::vector<std::uint8_t> bytes(stream.Size());
 	stream.Seek(0, ozz::io::Stream::kSet);
-	stream.Read(bytes.data(), bytes.size());
+	auto* const bytesData = bytes.data();
+	const auto byteCount = bytes.size();
+	stream.Read(bytesData, byteCount);
 	return bytes;
 }
 
 static void StageSkeletons(const CookedSceneBuild& build, SparkleTools::StagedFileSet& files)
 {
-	for (const CookedSkeletonAssetBuild& asset : build.skeletonAssets)
+	for (const CookedSkeletonAssetBuild& asset : build.SkeletonAssets)
 	{
 		ozz::io::MemoryStream stream;
 		ozz::io::OArchive archive(&stream, ozz::kLittleEndian);
-		archive << asset.evaluation;
+		archive << asset.Evaluation;
 
 		const std::vector<std::uint8_t> archiveBytes = CopyArchiveBytes(stream);
-		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Skeleton, asset.assetId);
-		Assets::WriteSkeleton(stagedPath, {.joints = asset.joints, .ozzArchive = archiveBytes});
+		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Skeleton, asset.AssetId);
+		Assets::WriteSkeleton(stagedPath, {.Joints = asset.Joints, .OzzArchive = archiveBytes});
 	}
 }
 
 static void StageAnimations(const CookedSceneBuild& build, SparkleTools::StagedFileSet& files)
 {
-	for (const CookedAnimationAssetBuild& asset : build.animationAssets)
+	for (const CookedAnimationAssetBuild& asset : build.AnimationAssets)
 	{
 		ozz::io::MemoryStream stream;
 		ozz::io::OArchive archive(&stream, ozz::kLittleEndian);
-		archive << asset.animation;
+		archive << asset.Animation;
 
 		const std::vector<std::uint8_t> archiveBytes = CopyArchiveBytes(stream);
-		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Animation, asset.assetId);
-		Assets::WriteAnimation(stagedPath, {.durationSeconds = asset.durationSeconds, .targetSkeletonAssetId = asset.targetSkeletonAssetId, .ozzArchive = archiveBytes});
+		const std::filesystem::path stagedPath = StageResource(files, CookedResourceKind::Animation, asset.AssetId);
+		Assets::WriteAnimation(stagedPath, {.DurationSeconds = asset.DurationSeconds, .TargetSkeletonAssetId = asset.TargetSkeletonAssetId, .OzzArchive = archiveBytes});
 	}
 }
 
@@ -82,5 +85,5 @@ void StageCookedScene(const CookedSceneBuild& build, const std::filesystem::path
 
 	const std::filesystem::path scenePath = Paths::CookedSceneAsset(sceneAsset);
 	const SparkleTools::StagedFile stagedScene = files.StageFile(scenePath);
-	Assets::WriteScene(stagedScene.StagedPath, build.scene);
+	Assets::WriteScene(stagedScene.StagedPath, build.Scene);
 }

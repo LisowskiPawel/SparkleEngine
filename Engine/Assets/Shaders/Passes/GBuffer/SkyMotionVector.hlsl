@@ -11,16 +11,24 @@ RWTexture2D<float2> GBufferMotionVector;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!SceneDepthEncoding::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord]))
+	const bool bIsSkyDeviceZ = SceneDepthEncoding::IsSkyDeviceZ(GBufferDeviceZ[pixelCoord]);
+	if (!bIsSkyDeviceZ)
 	{
 		return;
 	}
 
 	// The sky is infinitely distant, so it moves only when the camera or the sky itself turns.
-	const float3 offsetWorld = mul(PixelToViewPosition(pixelCoord, FarZ, CurrentJitterNdc), (float3x3) InvViewMTX);
+	const float3 offsetView = PixelToViewPosition(pixelCoord, FarZ, CurrentJitterNdc);
+	const float3 offsetWorld = mul(offsetView, (float3x3) InvViewMTX);
+
 	// SkyTurnRadians is the angle about the up axis since the previous frame, from +X toward +Z.
-	const float2 turn = float2(cos(SkyTurnRadians), sin(SkyTurnRadians));
-	const float3 previousOffsetWorld = float3(dot(offsetWorld.xz, turn), offsetWorld.y, dot(offsetWorld.zx, float2(turn.x, -turn.y)));
+	const float cosTurn = cos(SkyTurnRadians);
+	const float sinTurn = sin(SkyTurnRadians);
+	const float2 turn = float2(cosTurn, sinTurn);
+	const float rotatedX = dot(offsetWorld.xz, turn);
+	const float rotatedZ = dot(offsetWorld.zx, float2(turn.x, -turn.y));
+	const float3 previousOffsetWorld = float3(rotatedX, offsetWorld.y, rotatedZ);
+
 	const float3 previousPositionView = mul(previousOffsetWorld, (float3x3) PreviousWorldToViewMatrix);
 	const float4 previousClipPosition = mul(float4(previousPositionView, 1.0f), PreviousViewToClipMatrix);
 	GBufferMotionVector[pixelCoord] = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);

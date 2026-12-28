@@ -15,18 +15,24 @@ namespace Windows
 		const DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS;
 		const DWORD length = FormatMessageW(flags, nullptr, error, 0, reinterpret_cast<wchar_t*>(&buffer), 0, nullptr);
 		const std::unique_ptr<wchar_t, decltype(&LocalFree)> message(buffer, &LocalFree);
-		if (length == 0)
+		const bool bMissingLength = length == 0;
+		if (bMissingLength)
 		{
-			return std::format("Windows error {}", error);
+			auto describeError = std::format("Windows error {}", error);
+			return describeError;
 		}
 
 		const std::string description = Strings::ToNarrow({message.get(), length});
-		return std::string(Strings::TrimAsciiWhitespace(description));
+		const auto trimmed = Strings::TrimAsciiWhitespace(description);
+		auto describeError = std::string(trimmed);
+		return describeError;
 	}
 
 	void ThrowError(std::string_view operation, DWORD error)
 	{
-		throw Diagnostics::Error(std::format("{}: {}", operation, DescribeError(error)));
+		const auto description = DescribeError(error);
+		const std::string message = std::format("{}: {}", operation, description);
+		throw Diagnostics::Error(message);
 	}
 
 	void Require(bool bSucceeded, std::string_view operation)

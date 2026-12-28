@@ -26,6 +26,7 @@ class SPARKLE_PLATFORM_API Window final
 public:
 	explicit Window(std::string_view windowTitle);
 	~Window();
+
 	Window(const Window&) = delete;
 	Window& operator=(const Window&) = delete;
 
@@ -36,9 +37,17 @@ public:
 	void PollEvents() noexcept;
 	void WaitForEvent() noexcept;
 
-	std::uint32_t GetWidth() const noexcept { return m_clientWidth.load(std::memory_order_acquire); }
+	std::uint32_t GetWidth() const noexcept
+	{
+		const std::uint32_t width = m_clientWidth.load(std::memory_order_acquire);
+		return width;
+	}
 
-	std::uint32_t GetHeight() const noexcept { return m_clientHeight.load(std::memory_order_acquire); }
+	std::uint32_t GetHeight() const noexcept
+	{
+		const std::uint32_t height = m_clientHeight.load(std::memory_order_acquire);
+		return height;
+	}
 
 	float GetDpiScale() const noexcept;
 	bool HasValidSize() const noexcept;
@@ -48,6 +57,7 @@ public:
 	bool IsFullScreen() const noexcept;
 	bool IsMinimized() const noexcept;
 	bool IsMaximized() const noexcept;
+
 	void Minimize() noexcept;
 	void ToggleMaximizeRestore() noexcept;
 	void RequestClose() noexcept;
@@ -70,6 +80,7 @@ private:
 	std::atomic<std::uint32_t> m_clientWidth{0};
 	std::atomic<std::uint32_t> m_clientHeight{0};
 	bool m_bShouldClose = false;
+
 	// Declared last so the native callbacks end before the state above.
 	std::unique_ptr<WindowNativeState> m_native;
 };

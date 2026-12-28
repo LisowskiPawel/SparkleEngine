@@ -28,6 +28,7 @@ public:
 
 	// Starts the editor camera where the level's own camera looks from.
 	void MoveToLevelCamera(const WorldReadView& world) noexcept;
+
 	// Flies the editor camera from this frame's input and returns the camera the viewport renders through.
 	RenderViewCameraData UpdateCamera(const WorldReadView& world, float deltaSeconds);
 
@@ -44,6 +45,7 @@ private:
 	void DrawViewModeMenu(bool bCompact);
 	void DrawShowMenu();
 	void DrawTimeOfDaySlider();
+
 	void DrawViewportSurface(const ViewportPresentationSnapshot& presentation);
 	void UpdateRequestedExtent(float availableWidth, float availableHeight) noexcept;
 

@@ -15,31 +15,36 @@ namespace Strings
 
 	bool IsAsciiWhitespace(char character) noexcept
 	{
-		return AsciiWhitespace.find(character) != std::string_view::npos;
+		const bool bAsciiWhitespace = AsciiWhitespace.find(character) != std::string_view::npos;
+		return bAsciiWhitespace;
 	}
 
 	std::string_view TrimAsciiWhitespace(std::string_view str) noexcept
 	{
 		const std::size_t start = str.find_first_not_of(AsciiWhitespace);
-		if (start == std::string_view::npos)
+		const bool bIsNpos = start == std::string_view::npos;
+		if (bIsNpos)
 		{
 			return {};
 		}
 
 		const std::size_t end = str.find_last_not_of(AsciiWhitespace);
-		return str.substr(start, end - start + 1);
+		const std::string_view trimAsciiWhitespace = str.substr(start, end - start + 1);
+		return trimAsciiWhitespace;
 	}
 
 	std::string UnquoteCopy(std::string_view str)
 	{
 		str = TrimAsciiWhitespace(str);
 		const bool bStartsWithQuote = str.size() >= 2 && str.front() == '"';
-		if (bStartsWithQuote && str.back() == '"')
+		const bool bQuoted = bStartsWithQuote && str.back() == '"';
+		if (bQuoted)
 		{
 			str = str.substr(1, str.size() - 2);
 		}
 
-		return std::string(str);
+		auto unquoteCopy = std::string(str);
+		return unquoteCopy;
 	}
 
 	std::vector<std::string_view> Split(std::string_view str, char separator)
@@ -58,37 +63,51 @@ namespace Strings
 	std::string ToLowerCopy(std::string_view str)
 	{
 		std::string lowered(str);
-		std::ranges::transform(lowered, lowered.begin(), [](const unsigned char character) { return static_cast<char>(std::tolower(character)); });
+		std::ranges::transform(
+			lowered,
+			lowered.begin(),
+			[](const unsigned char character)
+			{
+				auto convertedValue = static_cast<char>(std::tolower(character));
+				return convertedValue;
+			});
 		return lowered;
 	}
 
 	static bool CharactersEqualIgnoreCase(unsigned char left, unsigned char right) noexcept
 	{
-		return std::tolower(left) == std::tolower(right);
+		const bool bCharactersEqualIgnoreCase = std::tolower(left) == std::tolower(right);
+		return bCharactersEqualIgnoreCase;
 	}
 
 	bool EqualsIgnoreCase(std::string_view lhs, std::string_view rhs) noexcept
 	{
-		return std::ranges::equal(lhs, rhs, CharactersEqualIgnoreCase);
+		const bool bEqualsIgnoreCase = std::ranges::equal(lhs, rhs, CharactersEqualIgnoreCase);
+		return bEqualsIgnoreCase;
 	}
 
 	bool ContainsIgnoreCase(std::string_view haystack, std::string_view needle) noexcept
 	{
 		const auto match = std::ranges::search(haystack, needle, CharactersEqualIgnoreCase);
-		return needle.empty() || !match.empty();
+		const bool bContainsIgnoreCase = needle.empty() || !match.empty();
+		return bContainsIgnoreCase;
 	}
 
 	bool TryParseBool(std::string_view str, bool& bOutValue)
 	{
 		constexpr std::array<std::string_view, 4> enabled{"true", "1", "yes", "on"};
 		constexpr std::array<std::string_view, 4> disabled{"false", "0", "no", "off"};
+
 		const std::string_view token = TrimAsciiWhitespace(str);
 		const auto matches = [token](std::string_view choice)
 		{
-			return EqualsIgnoreCase(token, choice);
+			const bool bMatches = EqualsIgnoreCase(token, choice);
+			return bMatches;
 		};
+
 		const bool bEnabled = std::ranges::any_of(enabled, matches);
-		if (bEnabled || std::ranges::any_of(disabled, matches))
+		const bool bAlreadyConfigured = bEnabled || std::ranges::any_of(disabled, matches);
+		if (bAlreadyConfigured)
 		{
 			bOutValue = bEnabled;
 			return true;
@@ -100,7 +119,8 @@ namespace Strings
 	bool TrySplitKeyValue(std::string_view str, char separator, std::string_view& outKey, std::string_view& outValue) noexcept
 	{
 		const std::size_t separatorIndex = str.find(separator);
-		if (separatorIndex == std::string::npos)
+		const bool bIsNpos = separatorIndex == std::string::npos;
+		if (bIsNpos)
 		{
 			return false;
 		}
@@ -114,17 +134,23 @@ namespace Strings
 	{
 		text = TrimAsciiWhitespace(text);
 		const bool bComment = text.starts_with('#') || text.starts_with(';');
-		if (text.empty() || bComment)
+		const bool bSkipLine = text.empty() || bComment;
+		if (bSkipLine)
 		{
-			return {SectionedTextLineKind::Ignored, {}, {}};
+			SectionedTextLine sectionedTextLine = {SectionedTextLineKind::Ignored, {}, {}};
+			return sectionedTextLine;
 		}
-		if (text.starts_with('[') && text.ends_with(']'))
+
+		const bool bSectionHeader = text.starts_with('[') && text.ends_with(']');
+		if (bSectionHeader)
 		{
-			return {SectionedTextLineKind::Section, text, {}};
+			SectionedTextLine resolvedSectionedTextLine = {SectionedTextLineKind::Section, text, {}};
+			return resolvedSectionedTextLine;
 		}
 
 		SectionedTextLine line{SectionedTextLineKind::Field, {}, {}};
-		if (!TrySplitKeyValue(text, '=', line.Key, line.Value))
+		const bool bTrySplitKeyValue = TrySplitKeyValue(text, '=', line.Key, line.Value);
+		if (!bTrySplitKeyValue)
 		{
 			line.Kind = SectionedTextLineKind::Malformed;
 		}

@@ -3,12 +3,11 @@
 #pragma once
 
 #include "SourceImporters/Public/ImportedScene.h"
-#include "Assets/Public/Scene/Animation/RequiredSourceAnimation.h"
+#include "SceneRecipe/Public/SceneImportSettings.h"
 
 #include <filesystem>
-#include <optional>
 
-ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation);
+ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const SceneImportSettings& settings);
 
-// Byte-for-byte copies of embedded images for the file-based texture cooker.
-std::filesystem::path EmbeddedImageDirectory();
+// Embedded images are intermediate copies. Their source is the scene file.
+bool IsEmbeddedImage(const std::filesystem::path& path);

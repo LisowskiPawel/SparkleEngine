@@ -22,21 +22,29 @@ static std::filesystem::path MakeCapturePath()
 	std::filesystem::create_directories(directory);
 
 	const std::chrono::system_clock::rep stamp = std::chrono::system_clock::now().time_since_epoch().count();
-	return directory / ("Viewport_" + std::to_string(stamp) + ".bmp");
+	const auto capturePath = directory / ("Viewport_" + std::to_string(stamp) + ".bmp");
+	return capturePath;
 }
 
 // Saves beside the final path first, so a cancelled or failed capture never leaves a partial bitmap behind.
 static void SaveBitmap(SDL_Surface& surface, const std::filesystem::path& path, std::stop_token stop)
 {
 	const std::filesystem::path temporary = Files::BuildTemporaryPath(path, ".capture.pending");
-	const std::string temporaryName = Strings::ToNarrow(temporary.native());
+	const auto& nativeTemporary = temporary.native();
+	const std::string temporaryName = Strings::ToNarrow(nativeTemporary);
+
 	try
 	{
-		if (!SDL_SaveBMP(&surface, temporaryName.c_str()))
+		auto* const temporaryNameText = temporaryName.c_str();
+		const bool bSDLSaveBMP = SDL_SaveBMP(&surface, temporaryNameText);
+		if (!bSDLSaveBMP)
 		{
-			throw Diagnostics::Error(SDL_GetError());
+			const auto sdlError = SDL_GetError();
+			throw Diagnostics::Error(sdlError);
 		}
-		if (stop.stop_requested())
+
+		const bool bStopRequested = stop.stop_requested();
+		if (bStopRequested)
 		{
 			throw Diagnostics::Error("Viewport capture cancelled.");
 		}
@@ -55,40 +63,55 @@ ConsoleOutputRecord WriteViewportCaptureFile(std::future<RhiTextureReadbackResul
 	// An editor that is closing renders no further frame, so the image may never arrive.
 	while (image.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready)
 	{
-		if (stop.stop_requested())
+		const bool bStopRequested = stop.stop_requested();
+		if (bStopRequested)
 		{
-			return ConsoleOutputRecord::Error("Viewport capture cancelled.");
+			auto writeViewportCaptureFile = ConsoleOutputRecord::Error("Viewport capture cancelled.");
+			return writeViewportCaptureFile;
 		}
 	}
 
 	RhiTextureReadbackResult readback = image.get();
 	if (!readback.bSucceeded)
 	{
-		return ConsoleOutputRecord::Error(std::move(readback.FailureReason));
+		auto writeViewportCaptureFile = ConsoleOutputRecord::Error(std::move(readback.FailureReason));
+		return writeViewportCaptureFile;
 	}
-	if (readback.Format != PixelFormat::R8G8B8A8_UNorm)
+
+	const bool bNotR8G8B8A8UNorm = readback.Format != PixelFormat::R8G8B8A8_UNorm;
+	if (bNotR8G8B8A8UNorm)
 	{
-		return ConsoleOutputRecord::Error("Viewport capture requires an RGBA8 output.");
+		auto writeViewportCaptureFile = ConsoleOutputRecord::Error("Viewport capture requires an RGBA8 output.");
+		return writeViewportCaptureFile;
 	}
 
 	const int width = static_cast<int>(readback.Width);
 	const int height = static_cast<int>(readback.Height);
 	const int rowPitch = static_cast<int>(readback.RowPitch);
-	SDL_Surface* pixels = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, readback.Pixels.data(), rowPitch);
+	auto* const pixelsData = readback.Pixels.data();
+	SDL_Surface* pixels = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixelsData, rowPitch);
 	const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(pixels, SDL_DestroySurface);
-	if (!surface)
+	const bool bHasSurface = static_cast<bool>(surface);
+	if (!bHasSurface)
 	{
-		return ConsoleOutputRecord::Error(SDL_GetError());
+		const auto sdlError = SDL_GetError();
+		auto writeViewportCaptureFile = ConsoleOutputRecord::Error(sdlError);
+		return writeViewportCaptureFile;
 	}
 
 	try
 	{
 		const std::filesystem::path path = MakeCapturePath();
 		SaveBitmap(*surface, path, stop);
-		return ConsoleOutputRecord::Success("Viewport captured: " + Strings::ToNarrow(path.native()));
+
+		const auto& nativePath = path.native();
+		auto writeViewportCaptureFile = ConsoleOutputRecord::Success("Viewport captured: " + Strings::ToNarrow(nativePath));
+		return writeViewportCaptureFile;
 	}
 	catch (const std::exception& error)
 	{
-		return ConsoleOutputRecord::Error(error.what());
+		const char* reason = error.what();
+		auto writeViewportCaptureFile = ConsoleOutputRecord::Error(reason);
+		return writeViewportCaptureFile;
 	}
 }

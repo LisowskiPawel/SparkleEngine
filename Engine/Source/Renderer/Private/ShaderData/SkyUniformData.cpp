@@ -6,11 +6,12 @@
 
 SkyUniformData MakeSkyUniformData(const RenderSky& sky) noexcept
 {
-	return SkyUniformData{
+	auto skyUniformData = SkyUniformData{
 		.Color = sky.Color,
 		.Enabled = sky.bEnabled ? 1u : 0u,
 		.Luminance = sky.Image.Luminance,
 		.RotationRadians = sky.RotationRadians + sky.Image.RotationRadians,
 		.SecondLuminance = sky.SecondImage.Luminance,
 		.SecondRotationRadians = sky.RotationRadians + sky.SecondImage.RotationRadians};
+	return skyUniformData;
 }

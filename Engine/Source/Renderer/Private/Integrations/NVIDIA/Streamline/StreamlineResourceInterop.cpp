@@ -34,6 +34,7 @@ std::vector<PassResourceDeclaration> DescribeStreamlineTextureUsages(std::span<c
 		const ResourceUsage usage = texture.IsOutput() ? ResourceUsage::UnorderedAccess : ResourceUsage::ShaderRead;
 		declarations.push_back({texture.Texture, usage});
 	}
+
 	return declarations;
 }
 
@@ -61,5 +62,7 @@ StreamlineFrameResources::StreamlineFrameResources(PassCommandContext& context, 
 
 sl::Result StreamlineFrameResources::TagForFrame(const sl::FrameToken& token, sl::ViewportHandle viewport, sl::CommandBuffer* commandBuffer) const noexcept
 {
-	return slSetTagForFrame(token, viewport, m_tags.data(), static_cast<std::uint32_t>(m_tags.size()), commandBuffer);
+	auto* const tagsData = m_tags.data();
+	auto tagForFrame = slSetTagForFrame(token, viewport, tagsData, static_cast<std::uint32_t>(m_tags.size()), commandBuffer);
+	return tagForFrame;
 }

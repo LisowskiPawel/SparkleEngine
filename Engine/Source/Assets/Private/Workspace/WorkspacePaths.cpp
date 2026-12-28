@@ -17,7 +17,8 @@ namespace Filesystem
 	static bool HasWorkspaceMarker(const std::filesystem::path& root)
 	{
 		std::error_code error;
-		return !root.empty() && std::filesystem::is_regular_file(root / ".sparkle", error);
+		const bool bWorkspaceMarker = !root.empty() && std::filesystem::is_regular_file(root / ".sparkle", error);
+		return bWorkspaceMarker;
 	}
 
 	static std::optional<std::filesystem::path> FindWorkspaceAncestor(const std::filesystem::path& start)
@@ -25,43 +26,65 @@ namespace Filesystem
 		std::filesystem::path root = Paths::Normalize(start);
 		while (!root.empty())
 		{
-			if (HasWorkspaceMarker(root))
+			const bool bHasWorkspaceMarker = HasWorkspaceMarker(root);
+			if (bHasWorkspaceMarker)
 			{
 				return root;
 			}
-			if (root == root.root_path())
+
+			const bool bRootMatches = root == root.root_path();
+			if (bRootMatches)
 			{
 				break;
 			}
+
 			root = root.parent_path();
 		}
+
 		return std::nullopt;
 	}
 
 	std::optional<std::filesystem::path> FindWorkspaceRoot(const std::filesystem::path& requestedRoot)
 	{
-		if (!requestedRoot.empty())
+		const bool bRequestedRootEmpty = requestedRoot.empty();
+		if (!bRequestedRootEmpty)
 		{
 			std::filesystem::path root = Paths::Normalize(requestedRoot);
-			return HasWorkspaceMarker(root) ? std::optional(std::move(root)) : std::nullopt;
+			const auto workspaceRoot = HasWorkspaceMarker(root) ? std::optional(std::move(root)) : std::nullopt;
+			return workspaceRoot;
 		}
-		if (std::optional<std::filesystem::path> root = FindWorkspaceAncestor(GetExecutableDirectory()))
+
+		const auto executableDirectory = GetExecutableDirectory();
 		{
-			return root;
+			auto root = FindWorkspaceAncestor(executableDirectory);
+			const bool bHasRoot = static_cast<bool>(root);
+			if (bHasRoot)
+			{
+				return root;
+			}
 		}
+
 		std::error_code error;
-		return FindWorkspaceAncestor(std::filesystem::current_path(error));
+		const auto currentPath = std::filesystem::current_path(error);
+		auto resolvedWorkspaceRoot = FindWorkspaceAncestor(currentPath);
+		return resolvedWorkspaceRoot;
 	}
 
 	std::filesystem::path ResolveWorkspaceRootPath()
 	{
-		if (const std::optional<std::filesystem::path> root = FindWorkspaceRoot())
 		{
-			return *root;
+			const std::optional<std::filesystem::path> root = FindWorkspaceRoot();
+			const bool bHasRoot = static_cast<bool>(root);
+			if (bHasRoot)
+			{
+				return *root;
+			}
 		}
+
 		std::error_code error;
 		const std::filesystem::path workingDirectory = std::filesystem::current_path(error);
-		return error ? GetExecutableDirectory() : Paths::Normalize(workingDirectory);
+		const auto workspaceRootPath = error ? GetExecutableDirectory() : Paths::Normalize(workingDirectory);
+		return workspaceRootPath;
 	}
 
 	struct ContentPaths final
@@ -78,42 +101,51 @@ namespace Filesystem
 		static const ContentPaths state = [&requested]
 		{
 			const bool bHasProjectLayout = !requested.Workspace.empty() && !requested.Project.empty();
-			if (!bHasProjectLayout || requested.Cooked.empty())
+			const bool bInvalidWorkspace = !bHasProjectLayout || requested.Cooked.empty();
+			if (bInvalidWorkspace)
 			{
 				throw Diagnostics::Error("Initialize content paths before accessing the product layout.");
 			}
+
 			return std::move(requested);
 		}();
+
 		return state;
 	}
 
 	const std::filesystem::path& GetWorkspaceRootPath()
 	{
-		return GetContentPaths().Workspace;
+		auto& workspaceRootPath = GetContentPaths().Workspace;
+		return workspaceRootPath;
 	}
 
 	const std::filesystem::path& GetProjectPath()
 	{
-		return GetContentPaths().Project;
+		auto& projectPath = GetContentPaths().Project;
+		return projectPath;
 	}
 
 	std::filesystem::path GetEnginePath()
 	{
-		return GetContentPaths().Workspace / "Engine";
+		const auto enginePath = GetContentPaths().Workspace / "Engine";
+		return enginePath;
 	}
 
 	const std::filesystem::path& GetCookedAssetRootPath()
 	{
-		return GetContentPaths().Cooked;
+		auto& cookedAssetRootPath = GetContentPaths().Cooked;
+		return cookedAssetRootPath;
 	}
 
 	void InitializeContentPaths(const std::filesystem::path& workspaceRoot, const std::filesystem::path& projectRoot, const std::filesystem::path& cookedRoot)
 	{
 		const ContentPaths requested{Paths::Normalize(workspaceRoot), projectRoot.lexically_normal(), Paths::Normalize(cookedRoot)};
-		if (GetContentPaths(requested) != requested)
+		const bool bGetContentPathsDiffers = GetContentPaths(requested) != requested;
+		if (bGetContentPathsDiffers)
 		{
 			throw Diagnostics::Error("Content paths were already initialized for a different layout.");
 		}
+
 		try
 		{
 			Logging::ConfigureFileLogging(GetUserStateRootPath() / "Logs");

@@ -23,9 +23,17 @@ static CookedShaderResourceKind MapDescriptorType(SpvReflectDescriptorType type,
 			return CookedShaderResourceKind::Sampler;
 		case SPV_REFLECT_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
 		case SPV_REFLECT_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
-			return (dim == SpvDimBuffer) ? CookedShaderResourceKind::TypedBuffer : CookedShaderResourceKind::Texture;
+		{
+			const auto descriptorType = (dim == SpvDimBuffer) ? CookedShaderResourceKind::TypedBuffer : CookedShaderResourceKind::Texture;
+			return descriptorType;
+		}
+
 		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_IMAGE:
-			return (dim == SpvDimBuffer) ? CookedShaderResourceKind::RWTypedBuffer : CookedShaderResourceKind::RWTexture;
+		{
+			const auto descriptorType = (dim == SpvDimBuffer) ? CookedShaderResourceKind::RWTypedBuffer : CookedShaderResourceKind::RWTexture;
+			return descriptorType;
+		}
+
 		case SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
 			return CookedShaderResourceKind::TypedBuffer;
 		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
@@ -35,7 +43,11 @@ static CookedShaderResourceKind MapDescriptorType(SpvReflectDescriptorType type,
 			return CookedShaderResourceKind::ConstantBuffer;
 		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER:
 		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
-			return (decorationFlags & SPV_REFLECT_DECORATION_NON_WRITABLE) != 0u ? CookedShaderResourceKind::StructuredBuffer : CookedShaderResourceKind::RWStructuredBuffer;
+		{
+			const auto descriptorType = (decorationFlags & SPV_REFLECT_DECORATION_NON_WRITABLE) != 0u ? CookedShaderResourceKind::StructuredBuffer : CookedShaderResourceKind::RWStructuredBuffer;
+			return descriptorType;
+		}
+
 		case SPV_REFLECT_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
 			return CookedShaderResourceKind::AccelerationStructure;
 		default:
@@ -58,21 +70,39 @@ static CookedShaderResourceDimension MapDescriptorDimension(const SpvReflectDesc
 		default:
 			return CookedShaderResourceDimension::Buffer;
 	}
+
 	const bool bArray = image.arrayed != 0u;
 	switch (image.dim)
 	{
 		case SpvDim1D:
-			return bArray ? CookedShaderResourceDimension::Texture1DArray : CookedShaderResourceDimension::Texture1D;
+		{
+			const auto descriptorDimension = bArray ? CookedShaderResourceDimension::Texture1DArray : CookedShaderResourceDimension::Texture1D;
+			return descriptorDimension;
+		}
+
 		case SpvDim2D:
-			if (image.ms != 0u)
+		{
+			const bool bHasMs = image.ms != 0u;
+			if (bHasMs)
 			{
-				return bArray ? CookedShaderResourceDimension::Texture2DMSArray : CookedShaderResourceDimension::Texture2DMS;
+				const auto descriptorDimension = bArray ? CookedShaderResourceDimension::Texture2DMSArray : CookedShaderResourceDimension::Texture2DMS;
+				return descriptorDimension;
 			}
-			return bArray ? CookedShaderResourceDimension::Texture2DArray : CookedShaderResourceDimension::Texture2D;
+		}
+
+			{
+				const auto descriptorDimension = bArray ? CookedShaderResourceDimension::Texture2DArray : CookedShaderResourceDimension::Texture2D;
+				return descriptorDimension;
+			}
+
 		case SpvDim3D:
 			return CookedShaderResourceDimension::Texture3D;
 		case SpvDimCube:
-			return bArray ? CookedShaderResourceDimension::TextureCubeArray : CookedShaderResourceDimension::TextureCube;
+		{
+			const auto descriptorDimension = bArray ? CookedShaderResourceDimension::TextureCubeArray : CookedShaderResourceDimension::TextureCube;
+			return descriptorDimension;
+		}
+
 		case SpvDimBuffer:
 			return CookedShaderResourceDimension::Buffer;
 		default:
@@ -101,7 +131,9 @@ static void ReflectDescriptorBindings(std::span<const SpvReflectDescriptorBindin
 				.Set = descriptor->set,
 				.Slot = descriptor->binding,
 				.ArrayCount = std::max(descriptor->count, 1u)});
-		if (reflection.Bindings.back().Kind == CookedShaderResourceKind::ConstantBuffer)
+
+		const bool bIsConstantBuffer = reflection.Bindings.back().Kind == CookedShaderResourceKind::ConstantBuffer;
+		if (bIsConstantBuffer)
 		{
 			ShaderReflectionConstantBuffer& buffer = reflection.ConstantBuffers.emplace_back(descriptor->name);
 			ReadBlockMembers(descriptor->block, 0u, buffer.Members);
@@ -123,7 +155,8 @@ static void ReflectPushConstants(const SpvReflectShaderModule& module, ShaderRef
 ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, std::span<const ShaderDescriptorBinding> remaps)
 {
 	spv_reflect::ShaderModule owner(bytecode.size(), bytecode.data());
-	if (owner.GetResult() != SPV_REFLECT_RESULT_SUCCESS)
+	const bool bGetResultDiffers = owner.GetResult() != SPV_REFLECT_RESULT_SUCCESS;
+	if (bGetResultDiffers)
 	{
 		throw Diagnostics::Error("SPIR-V reflection could not read the compiler output.");
 	}
@@ -134,22 +167,40 @@ ShaderReflection NormalizeAndReflectSpirV(std::vector<std::uint8_t>& bytecode, s
 	{
 		const std::string_view name = binding.name ? binding.name : "";
 		const auto remap = std::ranges::find(remaps, name, &ShaderDescriptorBinding::Name);
-		if (remap == remaps.end())
+		const bool bMissingRemap = remap == remaps.end();
+		if (bMissingRemap)
 		{
-			throw Diagnostics::Error(std::format("SPIR-V descriptor '{}' has no unambiguous canonical binding.", name));
+			const std::string message = std::format("SPIR-V descriptor '{}' has no unambiguous canonical binding.", name);
+			throw Diagnostics::Error(message);
 		}
-		if (owner.ChangeDescriptorBindingNumbers(&binding, remap->Binding, 0) != SPV_REFLECT_RESULT_SUCCESS)
+
+		const bool bChangeDescriptorBindingNumbersDiffers = owner.ChangeDescriptorBindingNumbers(&binding, remap->Binding, 0) != SPV_REFLECT_RESULT_SUCCESS;
+		if (bChangeDescriptorBindingNumbersDiffers)
 		{
 			throw Diagnostics::Error("Could not normalize SPIR-V descriptor binding '" + remap->Name + "'.");
 		}
+
 		bindings.push_back(&binding);
 	}
+
 	// Match descriptor order after parsing the normalized binary without parsing it again.
-	std::ranges::sort(bindings, {}, [](const auto* binding) { return std::tie(binding->binding, binding->spirv_id); });
+	std::ranges::sort(
+		bindings,
+		{},
+		[](const auto* binding)
+		{
+			auto key = std::tie(binding->binding, binding->spirv_id);
+			return key;
+		});
+
 	ShaderReflection reflection;
 	ReflectDescriptorBindings(bindings, reflection);
 	ReflectPushConstants(module, reflection);
 
-	std::memcpy(bytecode.data(), owner.GetCode(), bytecode.size());
+	const auto code = owner.GetCode();
+	auto* const bytecodeData = bytecode.data();
+	const auto bytecodeSize = bytecode.size();
+	std::memcpy(bytecodeData, code, bytecodeSize);
+
 	return reflection;
 }

@@ -12,32 +12,43 @@ SDL_HitTestResult SDLCALL WindowNativeState::HitTest(SDL_Window*, const SDL_Poin
 {
 	const auto& native = *static_cast<WindowNativeState*>(userData);
 	const Window& owner = native.Owner;
-	if (owner.IsFullScreen())
+	const bool bIsFullScreen = owner.IsFullScreen();
+	if (bIsFullScreen)
 	{
 		return SDL_HITTEST_NORMAL;
 	}
 
-	if (!owner.IsMaximized())
+	const bool bIsMaximized = owner.IsMaximized();
+	if (!bIsMaximized)
 	{
 		const UINT dpi = GetDpiForWindow(native.NativeHandle);
 		const int border = GetSystemMetricsForDpi(SM_CXFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
 		const bool bLeft = point->x < border;
-		const bool bRight = point->x >= static_cast<int>(owner.GetWidth()) - border;
+		const auto width = owner.GetWidth();
+		const bool bRight = point->x >= static_cast<int>(width) - border;
 		const bool bTop = point->y < border;
-		const bool bBottom = point->y >= static_cast<int>(owner.GetHeight()) - border;
-		if (bTop || bBottom)
+		const auto height = owner.GetHeight();
+		const bool bBottom = point->y >= static_cast<int>(height) - border;
+
+		const bool bVerticalEdge = bTop || bBottom;
+		if (bVerticalEdge)
 		{
 			const SDL_HitTestResult left = bTop ? SDL_HITTEST_RESIZE_TOPLEFT : SDL_HITTEST_RESIZE_BOTTOMLEFT;
 			const SDL_HitTestResult right = bTop ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_BOTTOMRIGHT;
 			const SDL_HitTestResult edge = bTop ? SDL_HITTEST_RESIZE_TOP : SDL_HITTEST_RESIZE_BOTTOM;
-			return bLeft ? left : bRight ? right : edge;
+			const auto hitTest = bLeft ? left : bRight ? right : edge;
+			return hitTest;
 		}
-		if (bLeft || bRight)
+
+		const bool bHorizontalEdge = bLeft || bRight;
+		if (bHorizontalEdge)
 		{
-			return bLeft ? SDL_HITTEST_RESIZE_LEFT : SDL_HITTEST_RESIZE_RIGHT;
+			const auto horizontalHit = bLeft ? SDL_HITTEST_RESIZE_LEFT : SDL_HITTEST_RESIZE_RIGHT;
+			return horizontalHit;
 		}
 	}
 
 	const SDL_FPoint position{static_cast<float>(point->x), static_cast<float>(point->y)};
-	return SDL_PointInRectFloat(&position, &native.TitleBar) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+	const auto titleBarHit = SDL_PointInRectFloat(&position, &native.TitleBar) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+	return titleBarHit;
 }

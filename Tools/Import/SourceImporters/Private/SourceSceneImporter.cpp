@@ -2,7 +2,6 @@
 
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
-#include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -11,42 +10,59 @@
 
 #include <format>
 
-std::filesystem::path EmbeddedImageDirectory()
-{
-	return Filesystem::GetCookedAssetRootPath().parent_path() / "Intermediate" / "EmbeddedImages";
-}
-
 static bool HasSupportedContent(const ImportedScene& scene) noexcept
 {
-	if (scene.meshPrimitives.empty() != scene.meshInstances.empty())
+	const bool bMeshPrimitivesEmptyDiffers = scene.MeshPrimitives.empty() != scene.MeshInstances.empty();
+	if (bMeshPrimitivesEmptyDiffers)
 	{
 		return false;
 	}
 
-	const bool bGeometryOrCamera = !scene.meshPrimitives.empty() || !scene.cameras.empty();
-	const bool bLightOrAnimation = !scene.lights.empty() || scene.animation.has_value();
-	return bGeometryOrCamera || bLightOrAnimation;
+	const bool bGeometryOrCamera = !scene.MeshPrimitives.empty() || !scene.Cameras.empty();
+	const bool bLightOrAnimation = !scene.Lights.empty() || scene.Animation.has_value();
+	const bool bSupportedContent = bGeometryOrCamera || bLightOrAnimation;
+	return bSupportedContent;
 }
 
-ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
+ImportedScene ImportSourceScene(const std::filesystem::path& filePath, const SceneImportSettings& settings)
 {
 	const std::wstring extension = Paths::GetLowercaseExtension(filePath);
 	const bool bGltf = extension == L".gltf" || extension == L".glb";
 	const bool bAssimp = extension == L".fbx" || extension == L".obj";
-	if (!bGltf && !bAssimp)
+	const bool bUnsupportedFormat = !bGltf && !bAssimp;
+	if (bUnsupportedFormat)
 	{
-		throw Diagnostics::Error(
-			std::format("No source scene importer supports extension '{}' for '{}'.", extension.empty() ? std::string("<none>") : Strings::ToNarrow(extension), filePath.string()));
-	}
-	if (bAssimp && requiredAnimation)
-	{
-		throw Diagnostics::Error(std::format("Assimp source '{}' cannot provide a required skeletal animation.", filePath.string()));
+		const std::string type = extension.empty() ? "<none>" : Strings::ToNarrow(extension);
+		const auto filePathText = filePath.string();
+		const std::string message = std::format("No source scene importer supports extension '{}' for '{}'.", type, filePathText);
+		throw Diagnostics::Error(message);
 	}
 
-	auto scene = bGltf ? ImportGltfScene(filePath, requiredAnimation) : ImportAssimpScene(filePath);
-	if (!HasSupportedContent(scene))
+	const bool bUnsupportedAnimation = bAssimp && settings.RequiredAnimation;
+	if (bUnsupportedAnimation)
 	{
-		throw Diagnostics::Error(std::format("Source '{}' produced incomplete mesh content or no supported scene content.", filePath.string()));
+		const auto filePathText = filePath.string();
+		const std::string message = std::format("Assimp source '{}' cannot provide a required skeletal animation.", filePathText);
+		throw Diagnostics::Error(message);
 	}
+
+	const bool bHasImportOverrides = settings.bSpecularTextureIsOrm || settings.bNormalMapYDown;
+	const bool bUnsupportedOverrides = bGltf && bHasImportOverrides;
+	if (bUnsupportedOverrides)
+	{
+		const auto filePathText = filePath.string();
+		const std::string message = std::format("glTF source '{}' defines its own texture conventions.", filePathText);
+		throw Diagnostics::Error(message);
+	}
+
+	auto scene = bGltf ? ImportGltfScene(filePath, settings.RequiredAnimation) : ImportAssimpScene(filePath, settings);
+	const bool bHasSupportedContent = HasSupportedContent(scene);
+	if (!bHasSupportedContent)
+	{
+		const auto filePathText = filePath.string();
+		const std::string message = std::format("Source '{}' produced incomplete mesh content or no supported scene content.", filePathText);
+		throw Diagnostics::Error(message);
+	}
+
 	return scene;
 }

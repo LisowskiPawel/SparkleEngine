@@ -6,6 +6,7 @@ cbuffer Sky
 {
 	float3 SkyColor;
 	uint SkyEnabled;
+
 	// A luminance is in candela per square metre of a texel of value one, and a rotation turns its image about the up axis,
 	// from +X toward +Z.
 	float SkyLuminance;

@@ -12,7 +12,11 @@ struct RenderViewportExtent final
 	std::uint32_t Width = 0;
 	std::uint32_t Height = 0;
 
-	bool IsValid() const noexcept { return Width > 0 && Height > 0; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = Width > 0 && Height > 0;
+		return bValid;
+	}
 
 	bool operator==(const RenderViewportExtent&) const noexcept = default;
 };

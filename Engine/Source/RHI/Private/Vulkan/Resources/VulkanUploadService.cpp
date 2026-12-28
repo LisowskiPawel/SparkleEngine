@@ -17,25 +17,29 @@ static constexpr VulkanResourceStateMapping kCopyDestination{
 
 static const VulkanRecordingResource& GetNativeResource(const GpuAllocationRecord& record) noexcept
 {
-	return static_cast<const VulkanGpuAllocationRecord&>(record).Native;
+	auto& nativeResource = static_cast<const VulkanGpuAllocationRecord&>(record).Native;
+	return nativeResource;
 }
 
 static VkCommandBuffer GetNativeCommandBuffer(const RhiCommandList& commandList) noexcept
 {
-	return static_cast<const VulkanCommandList&>(commandList).GetVulkanCommandBuffer();
+	auto nativeCommandBuffer = static_cast<const VulkanCommandList&>(commandList).GetVulkanCommandBuffer();
+	return nativeCommandBuffer;
 }
 
 // A copy must start at a multiple of four bytes and of the texel block; slices are whole blocks, so only the first rule
 // can need padding.
 static VkDeviceSize PlaceSubresource(VkDeviceSize usedBytes) noexcept
 {
-	return MathUtils::AlignUp(usedBytes, VkDeviceSize{4});
+	auto placeSubresource = MathUtils::AlignUp(usedBytes, VkDeviceSize{4});
+	return placeSubresource;
 }
 
 std::uint64_t VulkanUploadService::GetBufferCapacity(const GpuAllocationRecord& destination) const noexcept
 {
 	const VulkanRecordingResource& buffer = GetNativeResource(destination);
-	return buffer.Buffer != VK_NULL_HANDLE ? buffer.ResourceSizeInBytes : 0;
+	const auto bufferCapacity = buffer.Buffer != VK_NULL_HANDLE ? buffer.ResourceSizeInBytes : 0;
+	return bufferCapacity;
 }
 
 void VulkanUploadService::RecordBufferUpload(
@@ -56,7 +60,8 @@ void VulkanUploadService::RecordBufferUpload(
 
 std::uint64_t VulkanUploadService::GetTextureStagingSize(const GpuAllocationRecord& destination, const RhiTextureUploadDesc& textureUpload) const noexcept
 {
-	if (GetNativeResource(destination).Image == VK_NULL_HANDLE)
+	const bool bMissingGetNativeResource = GetNativeResource(destination).Image == VK_NULL_HANDLE;
+	if (bMissingGetNativeResource)
 	{
 		return 0;
 	}
@@ -66,6 +71,7 @@ std::uint64_t VulkanUploadService::GetTextureStagingSize(const GpuAllocationReco
 	{
 		stagingSize = PlaceSubresource(stagingSize) + mip.SlicePitch;
 	}
+
 	return stagingSize;
 }
 
@@ -77,17 +83,21 @@ bool VulkanUploadService::RecordTextureUpload(
 	RhiResourceState finalState)
 {
 	std::vector<VkBufferImageCopy> regions;
-	regions.reserve(textureUpload.GetSubresourceCount());
-	std::span<const std::byte> texels = std::as_bytes(textureUpload.GetPayload());
+	const auto subresourceCount = textureUpload.GetSubresourceCount();
+	regions.reserve(subresourceCount);
+	const auto payload = textureUpload.GetPayload();
+	std::span<const std::byte> texels = std::as_bytes(payload);
 	VkDeviceSize usedBytes = 0;
 	for (std::uint32_t index = 0; index < textureUpload.GetSubresourceCount(); ++index)
 	{
 		const RhiTextureMipUploadData& mip = textureUpload.Subresources[index];
 		const VkDeviceSize offset = PlaceSubresource(usedBytes);
-		if (!m_memoryAllocator.WriteBuffer(staging, offset, texels.first(mip.SlicePitch)))
+		const bool bWriteBuffer = m_memoryAllocator.WriteBuffer(staging, offset, texels.first(mip.SlicePitch));
+		if (!bWriteBuffer)
 		{
 			return false;
 		}
+
 		regions.push_back(
 			{.bufferOffset = offset,
 				.imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = index % textureUpload.MipCount, .baseArrayLayer = index / textureUpload.MipCount, .layerCount = 1},
@@ -101,7 +111,9 @@ bool VulkanUploadService::RecordTextureUpload(
 	const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = textureUpload.MipCount, .layerCount = textureUpload.ArraySize};
 	const VulkanResourceStateMapping finalMapping = VulkanTypeConversions::ToResourceStateMapping(finalState);
 	RecordVulkanImageTransition(commandBuffer, image, range, {}, kCopyDestination);
-	vkCmdCopyBufferToImage(commandBuffer, GetNativeResource(staging).Buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, static_cast<std::uint32_t>(regions.size()), regions.data());
+	auto* const regionsData = regions.data();
+	vkCmdCopyBufferToImage(commandBuffer, GetNativeResource(staging).Buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, static_cast<std::uint32_t>(regions.size()), regionsData);
 	RecordVulkanImageTransition(commandBuffer, image, range, kCopyDestination, finalMapping);
+
 	return true;
 }

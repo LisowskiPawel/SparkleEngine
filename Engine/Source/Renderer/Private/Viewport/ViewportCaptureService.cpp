@@ -11,17 +11,20 @@
 static RhiTextureReadbackRequest ResolveSource(const ViewportFrameProducts& products, std::uint64_t frameId)
 {
 	const PooledResourceRef& texture = products.FinalColorLdr;
-	if (!texture)
+	const bool bHasTexture = static_cast<bool>(texture);
+	if (!bHasTexture)
 	{
 		return {};
 	}
-	return {
+
+	RhiTextureReadbackRequest source = {
 		.Resource = texture->GetResource(),
 		.Width = products.OutputExtent.Width,
 		.Height = products.OutputExtent.Height,
 		.SourceFormat = texture->GetDesc().Texture.Format,
 		.SourceState = texture->GetState(),
 		.FrameId = frameId};
+	return source;
 }
 
 ViewportCaptureService::ViewportCaptureService(RhiDeviceResources& deviceResources) noexcept :
@@ -36,21 +39,24 @@ void ViewportCaptureService::BeginCapture(std::promise<RhiTextureReadbackResult>
 		completion.set_value(RhiTextureReadbackResult{.FrameId = frameId, .FailureReason = reason});
 	};
 
-	if (m_pendingCapture)
+	const bool bHasPendingCapture = static_cast<bool>(m_pendingCapture);
+	if (bHasPendingCapture)
 	{
 		fail("Viewport capture is already in progress");
 		return;
 	}
 
 	const RhiTextureReadbackRequest source = ResolveSource(products, frameId);
-	if (!source.Resource)
+	const bool bHasResource = static_cast<bool>(source.Resource);
+	if (!bHasResource)
 	{
 		fail("Viewport output is not available");
 		return;
 	}
 
 	std::unique_ptr<RhiTextureReadback> readback = m_deviceResources.GetDynamicRhi().GetReadbackService().BeginTextureReadback(source);
-	if (readback)
+	const bool bHasReadback = static_cast<bool>(readback);
+	if (bHasReadback)
 	{
 		m_pendingCapture.emplace(std::move(completion), std::move(readback));
 	}
@@ -63,7 +69,8 @@ void ViewportCaptureService::BeginCapture(std::promise<RhiTextureReadbackResult>
 void ViewportCaptureService::CompleteCapture()
 {
 	RhiTextureReadbackResult readback;
-	if (m_pendingCapture && m_pendingCapture->Readback->TryTake(readback))
+	const bool bCaptureReady = m_pendingCapture && m_pendingCapture->Readback->TryTake(readback);
+	if (bCaptureReady)
 	{
 		auto completion = std::move(m_pendingCapture->Completion);
 		m_pendingCapture.reset();

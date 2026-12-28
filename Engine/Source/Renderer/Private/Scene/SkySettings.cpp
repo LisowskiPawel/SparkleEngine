@@ -8,5 +8,6 @@ static ConsoleVariable<bool> CVarSkyEnabled("r.Scene.Sky.Enabled", true, "Render
 
 bool IsSkyRenderingEnabled() noexcept
 {
-	return CVarSkyEnabled.Get();
+	const bool bSkyRenderingEnabled = CVarSkyEnabled.Get();
+	return bSkyRenderingEnabled;
 }

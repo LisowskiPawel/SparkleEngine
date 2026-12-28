@@ -20,32 +20,49 @@ public:
 
 	void Add(Row row) { WritableRows().push_back(std::move(row)); }
 
-	Row& EditAt(std::size_t index) { return WritableRows()[index]; }
+	Row& EditAt(std::size_t index)
+	{
+		auto& editAt = WritableRows()[index];
+		return editAt;
+	}
 
-	std::span<const Row> GetComponents() const noexcept { return m_rows ? std::span<const Row>(*m_rows) : std::span<const Row>{}; }
+	std::span<const Row> GetComponents() const noexcept
+	{
+		const auto components = m_rows ? std::span<const Row>(*m_rows) : std::span<const Row>{};
+		return components;
+	}
 
 	EntityId::Slot Find(EntityId entity) const noexcept
 	{
 		const std::span<const Row> rows = GetComponents();
 		const auto found = std::ranges::lower_bound(rows, entity, {}, &Row::Entity);
-		if (found != rows.end() && found->Entity == entity)
+		const bool bFoundEntity = found != rows.end() && found->Entity == entity;
+		if (bFoundEntity)
 		{
-			return static_cast<EntityId::Slot>(found - rows.begin());
+			auto slot = static_cast<EntityId::Slot>(found - rows.begin());
+			return slot;
 		}
+
 		return EntityId::InvalidSlot;
 	}
 
 private:
 	std::vector<Row>& WritableRows()
 	{
-		if (!m_rows)
+		const bool bHasRows = static_cast<bool>(m_rows);
+		if (!bHasRows)
 		{
 			m_rows = std::make_shared<std::vector<Row>>();
 		}
-		else if (m_rows.use_count() != 1)
+		else
 		{
-			m_rows = std::make_shared<std::vector<Row>>(*m_rows);
+			const bool bUseCountDiffers = m_rows.use_count() != 1;
+			if (bUseCountDiffers)
+			{
+				m_rows = std::make_shared<std::vector<Row>>(*m_rows);
+			}
 		}
+
 		return *m_rows;
 	}
 

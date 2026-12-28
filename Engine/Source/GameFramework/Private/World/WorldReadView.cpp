@@ -8,7 +8,8 @@
 
 Transform WorldCameraReadData::GetLocalTransform() const noexcept
 {
-	return Transform(Description.position, {Description.pitchRadians, Description.yawRadians, RollRadians}, LocalScale);
+	auto localTransform = Transform(Description.Position, {Description.PitchRadians, Description.YawRadians, RollRadians}, LocalScale);
+	return localTransform;
 }
 
 WorldReadView::WorldReadView(std::shared_ptr<const Storage> storage, std::uint64_t generation) noexcept :
@@ -19,26 +20,31 @@ WorldReadView::WorldReadView(std::shared_ptr<const Storage> storage, std::uint64
 
 const WorldCameraReadData* WorldReadView::GetActiveCamera() const noexcept
 {
-	return m_storage ? &m_storage->Cameras.GetComponents()[m_storage->ActiveCamera] : nullptr;
+	const auto activeCamera = m_storage ? &m_storage->Cameras.GetComponents()[m_storage->ActiveCamera] : nullptr;
+	return activeCamera;
 }
 
 std::span<const WorldCameraReadData> WorldReadView::GetCameras() const noexcept
 {
-	return m_storage ? m_storage->Cameras.GetComponents() : std::span<const WorldCameraReadData>{};
+	const auto cameras = m_storage ? m_storage->Cameras.GetComponents() : std::span<const WorldCameraReadData>{};
+	return cameras;
 }
 
 std::span<const WorldLightReadData> WorldReadView::GetLights() const noexcept
 {
-	return m_storage ? m_storage->Lights.GetComponents() : std::span<const WorldLightReadData>{};
+	const auto lights = m_storage ? m_storage->Lights.GetComponents() : std::span<const WorldLightReadData>{};
+	return lights;
 }
 
 std::span<const WorldMeshReadData> WorldReadView::GetMeshes() const noexcept
 {
-	return m_storage ? m_storage->Meshes.GetComponents() : std::span<const WorldMeshReadData>{};
+	const auto meshes = m_storage ? m_storage->Meshes.GetComponents() : std::span<const WorldMeshReadData>{};
+	return meshes;
 }
 
 const std::optional<SceneSkyDesc>& WorldReadView::GetSkyEnvironment() const noexcept
 {
 	static const std::optional<SceneSkyDesc> Empty;
-	return m_storage ? m_storage->Sky : Empty;
+	auto& skyEnvironment = m_storage ? m_storage->Sky : Empty;
+	return skyEnvironment;
 }

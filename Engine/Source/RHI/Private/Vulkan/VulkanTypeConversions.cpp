@@ -66,7 +66,8 @@ VkFormat VulkanTypeConversions::ToVkFormat(PixelFormat format) noexcept
 		return table;
 	}();
 	const auto index = static_cast<std::size_t>(format);
-	return index < formats.size() ? formats[index] : VK_FORMAT_UNDEFINED;
+	const auto vkFormat = index < formats.size() ? formats[index] : VK_FORMAT_UNDEFINED;
+	return vkFormat;
 }
 
 VkIndexType VulkanTypeConversions::ToVkIndexType(RhiIndexFormat format) noexcept
@@ -185,12 +186,15 @@ namespace VulkanResourceStates
 	{
 		for (std::size_t index = 0; index < std::size(Rules); ++index)
 		{
-			if (Rules[index].State != static_cast<RhiResourceState>(index))
+			const bool bStateDiffers = Rules[index].State != static_cast<RhiResourceState>(index);
+			if (bStateDiffers)
 			{
 				return false;
 			}
 		}
-		return std::size(Rules) == static_cast<std::size_t>(RhiResourceState::Count);
+
+		const bool bCoversResourceStates = std::size(Rules) == static_cast<std::size_t>(RhiResourceState::Count);
+		return bCoversResourceStates;
 	}
 
 	static_assert(CoversResourceStates());
@@ -199,17 +203,20 @@ namespace VulkanResourceStates
 VulkanResourceStateMapping VulkanTypeConversions::ToResourceStateMapping(RhiResourceState state, RhiQueueType queue) noexcept
 {
 	const auto index = static_cast<std::size_t>(state);
-	if (index >= std::size(VulkanResourceStates::Rules))
+	const bool bIndexAtOrAboveLimit = index >= std::size(VulkanResourceStates::Rules);
+	if (bIndexAtOrAboveLimit)
 	{
 		Diagnostics::Fatal(g_vulkanTypeConversionsLogger, __FILE__, __LINE__, "Unsupported Vulkan resource state.");
 	}
 
 	const auto& rule = VulkanResourceStates::Rules[index];
 	auto mapping = rule.Mapping;
-	if (queue == RhiQueueType::Compute && rule.ComputeStages != VK_PIPELINE_STAGE_2_NONE)
+	const bool bUseComputeStages = queue == RhiQueueType::Compute && rule.ComputeStages != VK_PIPELINE_STAGE_2_NONE;
+	if (bUseComputeStages)
 	{
 		mapping.StageMask = rule.ComputeStages;
 	}
+
 	return mapping;
 }
 
@@ -224,11 +231,12 @@ VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildTriangleGeometry(
 		.indexType = ToVkIndexType(geometry.IndexFormat),
 		.indexData = {.deviceAddress = indices}};
 
-	return {
+	VkAccelerationStructureGeometryKHR triangleGeometry = {
 		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
 		.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
 		.geometry = {.triangles = triangles},
 		.flags = geometry.bOpaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0u};
+	return triangleGeometry;
 }
 
 VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildInstanceGeometry(VkDeviceAddress instances) noexcept
@@ -238,7 +246,12 @@ VkAccelerationStructureGeometryKHR VulkanTypeConversions::BuildInstanceGeometry(
 		.arrayOfPointers = VK_FALSE,
 		.data = {.deviceAddress = instances}};
 
-	return {.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR, .geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR, .geometry = {.instances = input}, .flags = VK_GEOMETRY_OPAQUE_BIT_KHR};
+	VkAccelerationStructureGeometryKHR instanceGeometry = {
+		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
+		.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR,
+		.geometry = {.instances = input},
+		.flags = VK_GEOMETRY_OPAQUE_BIT_KHR};
+	return instanceGeometry;
 }
 
 VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelerationStructureInfo(
@@ -249,12 +262,14 @@ VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelera
 	VkDeviceAddress scratch) noexcept
 {
 	VkBuildAccelerationStructureFlagsKHR flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
-	if (mode != RhiTlasBuildMode::Build)
+	const bool bNotBuild = mode != RhiTlasBuildMode::Build;
+	if (bNotBuild)
 	{
 		flags |= VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
 	}
+
 	const bool bUpdate = mode == RhiTlasBuildMode::Update;
-	return {
+	VkAccelerationStructureBuildGeometryInfoKHR accelerationStructureInfo = {
 		.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
 		.type = type,
 		.flags = flags,
@@ -264,6 +279,7 @@ VkAccelerationStructureBuildGeometryInfoKHR VulkanTypeConversions::BuildAccelera
 		.geometryCount = 1,
 		.pGeometries = &geometry,
 		.scratchData = {.deviceAddress = scratch}};
+	return accelerationStructureInfo;
 }
 
 VkBufferCreateInfo VulkanTypeConversions::BuildBufferCreateInfo(const RhiBufferResourceDesc& desc, VkBufferUsageFlags extraUsage) noexcept
@@ -283,24 +299,30 @@ VkBufferCreateInfo VulkanTypeConversions::BuildBufferCreateInfo(const RhiBufferR
 			usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 			break;
 		case RhiBufferKind::Generic:
-			if (desc.StrideInBytes > 0)
+		{
+			const bool bHasStrideInBytes = desc.StrideInBytes > 0;
+			if (bHasStrideInBytes)
 			{
 				usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 			}
-			break;
+		}
+
+		break;
 		default:
 			Diagnostics::Fatal(g_vulkanTypeConversionsLogger, __FILE__, __LINE__, "Unsupported Vulkan buffer kind.");
 	}
+
 	if (desc.bAllowUnorderedAccess)
 	{
 		usage |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
 	}
+
 	if (desc.bAllowRayTracingBuildInput)
 	{
 		usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 	}
 
-	return VkBufferCreateInfo{
+	auto bufferCreateInfo = VkBufferCreateInfo{
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
 		.pNext = nullptr,
 		.flags = 0,
@@ -309,6 +331,7 @@ VkBufferCreateInfo VulkanTypeConversions::BuildBufferCreateInfo(const RhiBufferR
 		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
 		.queueFamilyIndexCount = 0,
 		.pQueueFamilyIndices = nullptr};
+	return bufferCreateInfo;
 }
 
 VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTextureResourceDesc& desc, VkImageUsageFlags extraUsage) noexcept
@@ -318,16 +341,18 @@ VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTexture
 	{
 		usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 	}
+
 	if (desc.bAllowDepthStencil)
 	{
 		usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 	}
+
 	if (desc.bAllowUnorderedAccess)
 	{
 		usage |= VK_IMAGE_USAGE_STORAGE_BIT;
 	}
 
-	return VkImageCreateInfo{
+	auto textureCreateInfo = VkImageCreateInfo{
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
 		.pNext = nullptr,
 		.flags = desc.Dimension == RhiTextureDimension::TextureCube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0u,
@@ -343,17 +368,22 @@ VkImageCreateInfo VulkanTypeConversions::BuildTextureCreateInfo(const RhiTexture
 		.queueFamilyIndexCount = 0,
 		.pQueueFamilyIndices = nullptr,
 		.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+	return textureCreateInfo;
 }
 
 VkImageAspectFlags VulkanTypeConversions::ResolveAspectMask(PixelFormat format) noexcept
 {
-	if (IsDepthStencilPixelFormat(format))
+	const bool bIsDepthStencilPixelFormat = IsDepthStencilPixelFormat(format);
+	if (bIsDepthStencilPixelFormat)
 	{
 		return VK_IMAGE_ASPECT_DEPTH_BIT;
 	}
-	if (PixelFormatHasColorAspect(format))
+
+	const bool bPixelFormatHasColorAspect = PixelFormatHasColorAspect(format);
+	if (bPixelFormatHasColorAspect)
 	{
 		return VK_IMAGE_ASPECT_COLOR_BIT;
 	}
+
 	Diagnostics::Fatal(g_vulkanTypeConversionsLogger, __FILE__, __LINE__, "Cannot resolve an aspect mask for an unknown Vulkan format.");
 }

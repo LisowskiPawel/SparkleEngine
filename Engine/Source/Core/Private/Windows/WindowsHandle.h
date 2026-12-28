@@ -16,6 +16,7 @@ namespace Windows
 
 	inline Handle OwnHandle(HANDLE handle) noexcept
 	{
-		return Handle(handle == INVALID_HANDLE_VALUE ? nullptr : handle);
+		auto ownHandle = Handle(handle == INVALID_HANDLE_VALUE ? nullptr : handle);
+		return ownHandle;
 	}
 }

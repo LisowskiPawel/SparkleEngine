@@ -43,7 +43,8 @@ namespace TransparentLayers
 	float3 TraceTransmittance(RaytracingAccelerationStructure sceneTlas, RayDesc ray, RayMedium medium)
 	{
 		float3 transmittance = 1.0f.xxx;
-		[loop] for (uint count = 0u; count < MaximumCount; ++count)
+		[loop]
+		for (uint count = 0u; count < MaximumCount; ++count)
 		{
 			const SolidTransport::Segment layer = TakeNext(sceneTlas, RayTracingInstanceMaskTransmissive, ray, medium);
 			const bool bStopTraversal = !layer.bFound || !any(transmittance > 0.0f);

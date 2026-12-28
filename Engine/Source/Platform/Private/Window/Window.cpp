@@ -30,32 +30,44 @@ Window::~Window() = default;
 
 void WindowNativeState::Initialize(std::string_view title)
 {
-	if (std::string_view(SDL_GetRevision()) != SDL_REVISION)
+	const auto linkedRevision = SDL_GetRevision();
+	const bool bStringViewDiffers = std::string_view(linkedRevision) != SDL_REVISION;
+	if (bStringViewDiffers)
 	{
 		throw std::runtime_error(std::string("SDL window runtime revision mismatch: ") + SDL_GetRevision());
 	}
 
 	SDL_SetMainReady();
-	RequireSdlOperation(SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0"), "SDL disable automatic pointer capture");
-	RequireSdlOperation(SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1"), "SDL system-scaled relative motion");
-	RequireSdlOperation(SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1"), "SDL relative motion sensitivity");
-	RequireSdlOperation(SDL_InitSubSystem(SDL_INIT_VIDEO), "SDL video initialization");
+	const bool bHintSet = SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
+	RequireSdlOperation(bHintSet, "SDL disable automatic pointer capture");
+	const bool bScaleSet = SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
+	RequireSdlOperation(bScaleSet, "SDL system-scaled relative motion");
+	const bool bSpeedSet = SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
+	RequireSdlOperation(bSpeedSet, "SDL relative motion sensitivity");
+
+	const bool bInitialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
+	RequireSdlOperation(bInitialized, "SDL video initialization");
 	bVideoInitialized = true;
 
 	const std::string ownedTitle(title);
 	const SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-	Handle = SDL_CreateWindow(ownedTitle.c_str(), 1280, 800, flags);
+	auto* const ownedTitleText = ownedTitle.c_str();
+	Handle = SDL_CreateWindow(ownedTitleText, 1280, 800, flags);
 	RequireSdlOperation(Handle != nullptr, "SDL native window creation");
 	RequireSdlOperation(SDL_GetWindowDisplayScale(Handle) > 0.0f, "SDL initial display scale");
 
 	const SDL_PropertiesID properties = SDL_GetWindowProperties(Handle);
-	NativeHandle = static_cast<HWND>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-	if (NativeHandle == nullptr)
+	const auto windowHandle = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+	NativeHandle = static_cast<HWND>(windowHandle);
+	const bool bMissingNativeHandle = NativeHandle == nullptr;
+	if (bMissingNativeHandle)
 	{
 		throw std::runtime_error("SDL window has no Win32 presentation handle");
 	}
 
-	RequireSdlOperation(SDL_SetWindowHitTest(Handle, HitTest, this), "SDL borderless hit testing");
+	const bool bHitTestSet = SDL_SetWindowHitTest(Handle, HitTest, this);
+	RequireSdlOperation(bHitTestSet, "SDL borderless hit testing");
+
 	bObservingCancellation = SetWindowSubclass(NativeHandle, ObserveCancellation, 1, reinterpret_cast<DWORD_PTR>(this)) != FALSE;
 	if (!bObservingCancellation)
 	{
@@ -70,10 +82,13 @@ WindowNativeState::~WindowNativeState()
 	{
 		RemoveWindowSubclass(NativeHandle, ObserveCancellation, 1);
 	}
-	if (Handle)
+
+	const bool bHasHandle = static_cast<bool>(Handle);
+	if (bHasHandle)
 	{
 		SDL_DestroyWindow(Handle);
 	}
+
 	if (bVideoInitialized)
 	{
 		SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -82,12 +97,14 @@ WindowNativeState::~WindowNativeState()
 
 void WindowNativeState::ReportSdlFailure(const char* operation) noexcept
 {
-	SPDLOG_LOGGER_ERROR(g_windowLogger, "{}: {}", operation, SDL_GetError());
+	const auto error = SDL_GetError();
+	SPDLOG_LOGGER_ERROR(g_windowLogger, "{}: {}", operation, error);
 }
 
 bool Window::HasValidSize() const noexcept
 {
-	return GetWidth() > 0 && GetHeight() > 0;
+	const bool bValidSize = GetWidth() > 0 && GetHeight() > 0;
+	return bValidSize;
 }
 
 void* GetWin32WindowHandle(const Window& window) noexcept

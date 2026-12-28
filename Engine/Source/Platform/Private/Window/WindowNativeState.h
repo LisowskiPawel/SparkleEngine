@@ -28,12 +28,15 @@ struct WindowNativeState final
 	Threading::OwnerThread Thread{"Window and SDL"};
 	SDL_Window* Handle = nullptr;
 	HWND NativeHandle = nullptr;
+
 	Event<void(const SdlWindowEvent&)> Events;
 	WindowShowCommand PendingShow = nullptr;
 	SDL_FRect TitleBar{};
 	float DpiScale = 0.0f;
+
 	std::uint64_t PointerEpoch = 0;
 	std::uint64_t OtherEventEpoch = 0;
+
 	bool bLastMinimized = false;
 	bool bVideoInitialized = false;
 	bool bChangingRelativeMode = false;

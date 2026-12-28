@@ -14,7 +14,8 @@ SamplerState SamplerLinearNoMipWrapClampClamp;
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (SceneDepthEncoding::IsSkyDepth(SceneDepth[pixelCoord].r, FarZ))
+	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(SceneDepth[pixelCoord].r, FarZ);
+	if (bIsSkyDepth)
 	{
 		const float3 directionWorld = ComputePixelRayDirectionWorld(pixelCoord);
 		const float3 skyRadiance = SampleSkyRadiance(SkyTexture, SecondSkyTexture, SamplerLinearNoMipWrapClampClamp, directionWorld);

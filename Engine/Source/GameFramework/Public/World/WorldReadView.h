@@ -51,11 +51,19 @@ class SPARKLE_GAMEFRAMEWORK_API WorldReadView final
 public:
 	WorldReadView() noexcept = default;
 
-	bool IsValid() const noexcept { return m_generation != 0; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = m_generation != 0;
+		return bValid;
+	}
 
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
-	bool SharesSnapshotWith(const WorldReadView& other) const noexcept { return m_storage == other.m_storage && m_generation == other.m_generation; }
+	bool SharesSnapshotWith(const WorldReadView& other) const noexcept
+	{
+		const bool bSharesSnapshotWith = m_storage == other.m_storage && m_generation == other.m_generation;
+		return bSharesSnapshotWith;
+	}
 
 	const WorldCameraReadData* GetActiveCamera() const noexcept;
 	std::span<const WorldCameraReadData> GetCameras() const noexcept;

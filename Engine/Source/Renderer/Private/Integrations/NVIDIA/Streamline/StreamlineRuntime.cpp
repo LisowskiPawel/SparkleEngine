@@ -37,6 +37,7 @@ struct StreamlineRuntimeState final
 	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
 	std::vector<const char*> VulkanInstanceExtensions;
 	std::vector<const char*> VulkanDeviceExtensions;
+
 	// What the SDK can run on the device; empty until the device is bound.
 	std::vector<sl::Feature> SupportedFeatures;
 };
@@ -50,12 +51,14 @@ static StreamlineRuntimeState s_runtime;
 static std::span<const sl::Feature> GetFeaturesToLoad(RhiBackendApi backendApi) noexcept
 {
 	static constexpr sl::Feature features[] = {sl::kFeatureDLSS, sl::kFeatureDLSS_RR, sl::kFeaturePCL, sl::kFeatureReflex};
-	return backendApi == RhiBackendApi::Vulkan ? std::span(features).first(2) : std::span(features);
+	const auto featuresToLoad = backendApi == RhiBackendApi::Vulkan ? std::span(features).first(2) : std::span(features);
+	return featuresToLoad;
 }
 
 static std::vector<sl::Feature> QuerySupportedFeatures(const RhiAdapterIdentity& adapter)
 {
-	if (adapter.NativeLuidSizeInBytes == 0u)
+	const bool bMissingNativeLuidSizeInBytes = adapter.NativeLuidSizeInBytes == 0u;
+	if (bMissingNativeLuidSizeInBytes)
 	{
 		return {};
 	}
@@ -69,45 +72,54 @@ static std::vector<sl::Feature> QuerySupportedFeatures(const RhiAdapterIdentity&
 	for (const sl::Feature feature : GetFeaturesToLoad(s_runtime.BackendApi))
 	{
 		const sl::Result result = slIsFeatureSupported(feature, info);
-		if (result == sl::Result::eOk)
+		const bool bFeatureSupported = result == sl::Result::eOk;
+		if (bFeatureSupported)
 		{
 			supported.push_back(feature);
 		}
 		else
 		{
-			SPDLOG_LOGGER_WARN(g_streamlineRuntimeLogger, "{} is not available on this device. SDK result {}.", sl::getFeatureAsStr(feature), static_cast<int>(result));
+			const auto featureName = sl::getFeatureAsStr(feature);
+			SPDLOG_LOGGER_WARN(g_streamlineRuntimeLogger, "{} is not available on this device. SDK result {}.", featureName, static_cast<int>(result));
 		}
 	}
+
 	return supported;
 }
 
 static bool IsSupported(sl::Feature feature) noexcept
 {
-	return std::ranges::find(s_runtime.SupportedFeatures, feature) != s_runtime.SupportedFeatures.end();
+	const bool bSupported = std::ranges::find(s_runtime.SupportedFeatures, feature) != s_runtime.SupportedFeatures.end();
+	return bSupported;
 }
 
 // Streamline owns the returned names until slShutdown.
 static void AppendVulkanExtensions(sl::Feature feature)
 {
 	sl::FeatureRequirements requirements{};
-	if (slGetFeatureRequirements(feature, requirements) != sl::Result::eOk)
+	const bool bRequirementsUnavailable = slGetFeatureRequirements(feature, requirements) != sl::Result::eOk;
+	if (bRequirementsUnavailable)
 	{
 		return;
 	}
+
 	s_runtime.VulkanInstanceExtensions.insert(s_runtime.VulkanInstanceExtensions.end(), requirements.vkInstanceExtensions, requirements.vkInstanceExtensions + requirements.vkNumInstanceExtensions);
 	s_runtime.VulkanDeviceExtensions.insert(s_runtime.VulkanDeviceExtensions.end(), requirements.vkDeviceExtensions, requirements.vkDeviceExtensions + requirements.vkNumDeviceExtensions);
 }
 
 static RhiVulkanExtensionRequirements GetVulkanExtensionRequirements(void*) noexcept
 {
-	return {.Instance = s_runtime.VulkanInstanceExtensions, .Device = s_runtime.VulkanDeviceExtensions};
+	RhiVulkanExtensionRequirements vulkanExtensionRequirements = {.Instance = s_runtime.VulkanInstanceExtensions, .Device = s_runtime.VulkanDeviceExtensions};
+	return vulkanExtensionRequirements;
 }
 
 static sl::Result BindNativeDevice(NativeGraphicsDeviceHandle nativeDevice) noexcept
 {
-	if (s_runtime.BackendApi != RhiBackendApi::Vulkan)
+	const bool bNotVulkan = s_runtime.BackendApi != RhiBackendApi::Vulkan;
+	if (bNotVulkan)
 	{
-		return slSetD3DDevice(nativeDevice.Value);
+		auto bindNativeDevice = slSetD3DDevice(nativeDevice.Value);
+		return bindNativeDevice;
 	}
 
 	const auto& vulkan = *static_cast<const RhiVulkanNativeDevice*>(nativeDevice.Value);
@@ -117,49 +129,61 @@ static sl::Result BindNativeDevice(NativeGraphicsDeviceHandle nativeDevice) noex
 	info.physicalDevice = static_cast<VkPhysicalDevice>(vulkan.PhysicalDevice);
 	info.computeQueueFamily = vulkan.ComputeQueueFamily;
 	info.graphicsQueueFamily = vulkan.GraphicsQueueFamily;
-	return slSetVulkanInfo(info);
+	auto bindNativeDevice = slSetVulkanInfo(info);
+	return bindNativeDevice;
 }
 
 static bool SetNativeDevice(NativeGraphicsDeviceHandle nativeDevice, const RhiAdapterIdentity& adapter, void*) noexcept
 {
 	std::unique_lock lock(s_mutex);
-	if (s_runtime.Stage == StreamlineRuntimeStage::Inactive || !nativeDevice)
+	const bool bCannotBindDevice = s_runtime.Stage == StreamlineRuntimeStage::Inactive || !nativeDevice;
+	if (bCannotBindDevice)
 	{
 		return false;
 	}
 
-	if (BindNativeDevice(nativeDevice) != sl::Result::eOk)
+	const bool bBindFailed = BindNativeDevice(nativeDevice) != sl::Result::eOk;
+	if (bBindFailed)
 	{
 		return false;
 	}
+
 	s_runtime.Stage = StreamlineRuntimeStage::DeviceBound;
 	s_runtime.SupportedFeatures = QuerySupportedFeatures(adapter);
-	if (IsSupported(sl::kFeatureReflex) && slReflexSetOptions(sl::ReflexOptions{}) != sl::Result::eOk)
+	const bool bReflexSetupFailed = IsSupported(sl::kFeatureReflex) && slReflexSetOptions(sl::ReflexOptions{}) != sl::Result::eOk;
+	if (bReflexSetupFailed)
 	{
 		Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline Reflex rejected its initial latency configuration.");
 	}
+
 	return true;
 }
 
 static bool UpgradeInterface(RhiInterposerInterfaceKind kind, void** nativeInterface, void*) noexcept
 {
 	std::shared_lock lock(s_mutex);
-	if (s_runtime.Stage < StreamlineRuntimeStage::DeviceBound || nativeInterface == nullptr)
+	const bool bCannotUpgrade = s_runtime.Stage < StreamlineRuntimeStage::DeviceBound || nativeInterface == nullptr;
+	if (bCannotUpgrade)
 	{
 		return false;
 	}
-	if (kind != RhiInterposerInterfaceKind::QueuePresentFunction)
+
+	const bool bNotQueuePresentFunction = kind != RhiInterposerInterfaceKind::QueuePresentFunction;
+	if (bNotQueuePresentFunction)
 	{
-		return slUpgradeInterface(nativeInterface) == sl::Result::eOk;
+		const bool bUpgradeInterface = slUpgradeInterface(nativeInterface) == sl::Result::eOk;
+		return bUpgradeInterface;
 	}
 
 	// Streamline runs its per-frame bookkeeping in the present proxy that the interposer module exports.
 	const HMODULE interposer = GetModuleHandleW(L"sl.interposer.dll");
 	const FARPROC present = interposer != nullptr ? GetProcAddress(interposer, "vkQueuePresentKHR") : nullptr;
-	if (present == nullptr)
+	const bool bMissingPresent = present == nullptr;
+	if (bMissingPresent)
 	{
 		return false;
 	}
+
 	*nativeInterface = reinterpret_cast<void*>(present);
 	return true;
 }
@@ -168,13 +192,16 @@ static bool ResolveNativeInterface(RhiInterposerInterfaceKind, void* externalInt
 {
 	std::shared_lock lock(s_mutex);
 	const bool bResolvable = s_runtime.Stage != StreamlineRuntimeStage::Inactive && externalInterface != nullptr;
-	return bResolvable && nativeInterface != nullptr && slGetNativeInterface(externalInterface, nativeInterface) == sl::Result::eOk;
+	const bool bCanResolve = bResolvable && nativeInterface != nullptr;
+	const bool bNativeInterface = bCanResolve && slGetNativeInterface(externalInterface, nativeInterface) == sl::Result::eOk;
+	return bNativeInterface;
 }
 
 static void SetPresentationReady(bool bReady, void*) noexcept
 {
 	std::unique_lock lock(s_mutex);
-	if (s_runtime.Stage >= StreamlineRuntimeStage::DeviceBound)
+	const bool bDeviceBound = s_runtime.Stage >= StreamlineRuntimeStage::DeviceBound;
+	if (bDeviceBound)
 	{
 		s_runtime.Stage = bReady ? StreamlineRuntimeStage::PresentationReady : StreamlineRuntimeStage::DeviceBound;
 	}
@@ -197,28 +224,37 @@ static sl::PCLMarker ToPclMarker(RhiFrameLatencyMarker marker) noexcept
 		case RhiFrameLatencyMarker::PresentEnd:
 			return sl::PCLMarker::ePresentEnd;
 	}
+
 	Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Unknown external frame marker.");
 }
 
 static void SetFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId, void*) noexcept
 {
 	std::shared_lock lock(s_mutex);
-	if (s_runtime.Stage != StreamlineRuntimeStage::PresentationReady || !IsSupported(sl::kFeaturePCL))
+	const bool bSkipFrame = s_runtime.Stage != StreamlineRuntimeStage::PresentationReady || !IsSupported(sl::kFeaturePCL);
+	if (bSkipFrame)
 	{
 		return;
 	}
 
 	const std::uint32_t frameIndex = static_cast<std::uint32_t>(frameId);
 	sl::FrameToken* frameToken = nullptr;
-	if (slGetNewFrameToken(frameToken, &frameIndex) != sl::Result::eOk || frameToken == nullptr)
+	const bool bTokenUnavailable = slGetNewFrameToken(frameToken, &frameIndex) != sl::Result::eOk || frameToken == nullptr;
+	if (bTokenUnavailable)
 	{
 		Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline could not resolve the logical frame token.");
 	}
-	if (marker == RhiFrameLatencyMarker::SimulationStart && IsSupported(sl::kFeatureReflex) && slReflexSleep(*frameToken) != sl::Result::eOk)
+
+	const bool bShouldSleep = marker == RhiFrameLatencyMarker::SimulationStart && IsSupported(sl::kFeatureReflex);
+	const bool bSleepFailed = bShouldSleep && slReflexSleep(*frameToken) != sl::Result::eOk;
+	if (bSleepFailed)
 	{
 		Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline Reflex sleep failed for the active frame.");
 	}
-	if (slPCLSetMarker(ToPclMarker(marker), *frameToken) != sl::Result::eOk)
+
+	const auto pclMarker = ToPclMarker(marker);
+	const bool bMarkerFailed = slPCLSetMarker(pclMarker, *frameToken) != sl::Result::eOk;
+	if (bMarkerFailed)
 	{
 		Diagnostics::Fatal(g_streamlineRuntimeLogger, __FILE__, __LINE__, "Streamline PCL rejected a frame marker.");
 	}
@@ -242,10 +278,12 @@ static sl::Preferences BuildPreferences(RhiBackendApi backendApi)
 void ShutdownStreamlineRuntime() noexcept
 {
 	std::unique_lock lock(s_mutex);
-	if (s_runtime.Stage != StreamlineRuntimeStage::Inactive && slShutdown() != sl::Result::eOk)
+	const bool bShutdownFailed = s_runtime.Stage != StreamlineRuntimeStage::Inactive && slShutdown() != sl::Result::eOk;
+	if (bShutdownFailed)
 	{
 		SPDLOG_LOGGER_WARN(g_streamlineRuntimeLogger, "Streamline shutdown reported a failure.");
 	}
+
 	s_runtime = {};
 }
 
@@ -253,19 +291,23 @@ RhiInterposerHooks InitializeStreamlineRuntime(RhiBackendApi backendApi)
 {
 	std::unique_lock lock(s_mutex);
 	const sl::Preferences preferences = BuildPreferences(backendApi);
-	if (slInit(preferences, sl::kSDKVersion) != sl::Result::eOk)
+	const bool bInitializationFailed = slInit(preferences, sl::kSDKVersion) != sl::Result::eOk;
+	if (bInitializationFailed)
 	{
 		return {};
 	}
 
 	s_runtime.Stage = StreamlineRuntimeStage::Initialized;
 	s_runtime.BackendApi = backendApi;
-	if (backendApi == RhiBackendApi::Vulkan)
+
+	const bool bIsVulkan = backendApi == RhiBackendApi::Vulkan;
+	if (bIsVulkan)
 	{
 		AppendVulkanExtensions(sl::kFeatureDLSS);
 		AppendVulkanExtensions(sl::kFeatureDLSS_RR);
 	}
-	return RhiInterposerHooks{
+
+	auto initializeStreamlineRuntime = RhiInterposerHooks{
 		.DeviceCreated = &SetNativeDevice,
 		.UpgradeInterface = &UpgradeInterface,
 		.ResolveNativeInterface = &ResolveNativeInterface,
@@ -273,12 +315,14 @@ RhiInterposerHooks InitializeStreamlineRuntime(RhiBackendApi backendApi)
 		.FrameMarker = &SetFrameMarker,
 		.RuntimeShutdown = [](void*) noexcept { ShutdownStreamlineRuntime(); },
 		.VulkanExtensionRequirements = &GetVulkanExtensionRequirements};
+	return initializeStreamlineRuntime;
 }
 
 bool IsStreamlineFeatureSupported(sl::Feature feature) noexcept
 {
 	std::shared_lock lock(s_mutex);
-	return IsSupported(feature);
+	const bool bStreamlineFeatureSupported = IsSupported(feature);
+	return bStreamlineFeatureSupported;
 }
 
 void SetStreamlineFrameMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept

@@ -9,18 +9,22 @@ void Window::CancelInput(InputCancellation cancellation) noexcept
 	// Each host owns one SDL window and its process-wide input queue.
 	++m_native->PointerEpoch;
 	SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL);
-	if (cancellation == InputCancellation::All)
+
+	const bool bIsAll = cancellation == InputCancellation::All;
+	if (bIsAll)
 	{
 		++m_native->OtherEventEpoch;
 		SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_TEXT_EDITING_CANDIDATES);
 	}
+
 	OnInputCanceled.Broadcast(cancellation);
 }
 
 void Window::RequestClose() noexcept
 {
 	m_native->Thread.AssertAccess();
-	if (!std::exchange(m_bShouldClose, true))
+	const bool bExchange = static_cast<bool>(std::exchange(m_bShouldClose, true));
+	if (!bExchange)
 	{
 		CancelInput(InputCancellation::All);
 	}
@@ -35,7 +39,8 @@ SdlWindowEvent::SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoc
 
 void WindowNativeState::ToggleFullscreen() noexcept
 {
-	if (!SDL_SetWindowFullscreen(Handle, !Owner.IsFullScreen()))
+	const bool bSDLSetWindowFullscreen = SDL_SetWindowFullscreen(Handle, !Owner.IsFullScreen());
+	if (!bSDLSetWindowFullscreen)
 	{
 		ReportSdlFailure("SDL fullscreen transition");
 	}
@@ -47,7 +52,8 @@ void WindowNativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
 {
 	const bool bInterruptsInput = event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED;
 	const bool bNewKeyPress = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
-	if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+	const bool bTypeMatches = event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+	if (bTypeMatches)
 	{
 		Owner.RequestClose();
 	}
@@ -58,7 +64,8 @@ void WindowNativeState::ApplyWindowEvent(const SDL_Event& event) noexcept
 	else if (bNewKeyPress)
 	{
 		const bool bAltReturn = event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0;
-		if (event.key.key == SDLK_F11 || bAltReturn)
+		const bool bToggleFullscreen = event.key.key == SDLK_F11 || bAltReturn;
+		if (bToggleFullscreen)
 		{
 			ToggleFullscreen();
 		}
@@ -81,18 +88,22 @@ void Window::PollEvents() noexcept
 	bool bRefresh = true;
 	while (SDL_PollEvent(&event))
 	{
-		if (event.type == SDL_EVENT_QUIT)
+		const bool bTypeMatches = event.type == SDL_EVENT_QUIT;
+		if (bTypeMatches)
 		{
 			RequestClose();
 			continue;
 		}
-		if (SDL_GetWindowFromEvent(&event) != m_native->Handle)
+
+		const bool bSDLGetWindowFromEventDiffers = SDL_GetWindowFromEvent(&event) != m_native->Handle;
+		if (bSDLGetWindowFromEventDiffers)
 		{
 			continue;
 		}
 
 		const bool bWindowEvent = event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST;
-		if (std::exchange(bRefresh, false) || bWindowEvent)
+		const bool bRefreshRequested = std::exchange(bRefresh, false) || bWindowEvent;
+		if (bRefreshRequested)
 		{
 			RefreshNativeState();
 		}
@@ -105,7 +116,8 @@ void Window::PollEvents() noexcept
 void Window::WaitForEvent() noexcept
 {
 	m_native->Thread.AssertAccess();
-	if (!SDL_WaitEvent(nullptr))
+	const bool bSDLWaitEvent = SDL_WaitEvent(nullptr);
+	if (!bSDLWaitEvent)
 	{
 		WindowNativeState::ReportSdlFailure("SDL event wait");
 		RequestClose();
@@ -116,7 +128,8 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 {
 	WindowNativeState& native = *window.m_native;
 	SDL_Window* handle = GetSdlWindow(window);
-	if (bEnabled && SDL_GetKeyboardFocus() != handle)
+	const bool bNeedsFocus = bEnabled && SDL_GetKeyboardFocus() != handle;
+	if (bNeedsFocus)
 	{
 		return false;
 	}
@@ -124,6 +137,7 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 	const bool bPrevious = std::exchange(native.bChangingRelativeMode, true);
 	const bool bSucceeded = SDL_SetWindowRelativeMouseMode(handle, bEnabled);
 	native.bChangingRelativeMode = bPrevious;
+
 	if (!bSucceeded)
 	{
 		WindowNativeState::ReportSdlFailure("SDL relative mouse mode");
@@ -141,19 +155,25 @@ LRESULT CALLBACK WindowNativeState::ObserveCancellation(HWND window, UINT messag
 	auto& native = *reinterpret_cast<WindowNativeState*>(userData);
 	const bool bLostCapture = message == WM_CAPTURECHANGED && reinterpret_cast<HWND>(lParam) != window;
 	const bool bInterruptedCapture = bLostCapture && !native.bChangingRelativeMode;
-	if (message == WM_CANCELMODE || bInterruptedCapture)
+	const bool bCancelCapture = message == WM_CANCELMODE || bInterruptedCapture;
+	if (bCancelCapture)
 	{
 		native.Owner.CancelInput(InputCancellation::Pointer);
 	}
-	if (message == WM_ENTERMENULOOP || message == WM_ENTERSIZEMOVE)
+
+	const bool bEnterModalLoop = message == WM_ENTERMENULOOP || message == WM_ENTERSIZEMOVE;
+	if (bEnterModalLoop)
 	{
 		native.Owner.CancelInput(InputCancellation::All);
 	}
-	if (message == WM_NCDESTROY)
+
+	const bool bMessageMatches = message == WM_NCDESTROY;
+	if (bMessageMatches)
 	{
 		native.bObservingCancellation = false;
 		RemoveWindowSubclass(window, ObserveCancellation, subclassId);
 	}
 
-	return DefSubclassProc(window, message, wParam, lParam);
+	auto observeCancellation = DefSubclassProc(window, message, wParam, lParam);
+	return observeCancellation;
 }
