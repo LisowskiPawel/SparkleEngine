@@ -1,27 +1,25 @@
+// The scene as GPU buffers, brought up to date for each frame.
+
 #pragma once
 
-#include <cstdint>
-#include <memory>
-#include <span>
+#include "Scene/GpuScene/GpuSceneEmissiveTriangleBuffers.h"
+#include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
+#include "Scene/GpuScene/GpuSceneLightBuffers.h"
+#include "Scene/GpuScene/GpuSceneRayTracingHitBuffers.h"
 
-class GpuMeshCache;
-class RhiResourceService;
-struct PreparedRenderScene;
-struct GpuSceneBuffers;
+#include <cstdint>
+#include <span>
 
 class GpuScene final
 {
 public:
-	GpuScene(RhiResourceService& resourceService, const GpuMeshCache& meshes);
-	~GpuScene() noexcept;
+	GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
 
-	GpuScene(const GpuScene&) = delete;
-	GpuScene& operator=(const GpuScene&) = delete;
-
-	const GpuSceneBuffers& Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
-	void Reset() noexcept;
+	GpuSceneBuffers Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
 private:
-	struct Impl;
-	std::unique_ptr<Impl> m_impl;
+	GpuSceneLightBuffers m_lights;
+	GpuSceneInstanceBuffers m_instances;
+	GpuSceneRayTracingHitBuffers m_hitGeometry;
+	GpuSceneEmissiveTriangleBuffers m_emissiveTriangles;
 };

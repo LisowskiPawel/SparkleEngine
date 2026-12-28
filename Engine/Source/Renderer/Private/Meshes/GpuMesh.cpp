@@ -5,34 +5,31 @@
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "Assets/Public/Scene/Meshes/Mesh.h"
-#include "Assets/Public/Scene/Meshes/MeshData.h"
 
 #include <cstddef>
 #include <span>
 #include <utility>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshLogger, "Renderer.GpuMesh");
-
-GpuMesh::GpuMesh(GpuMeshHandle handle, DynamicRhi& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData) :
-	m_rhi(rhi),
-	m_source(std::move(preparedData.Source)),
-	m_handle(handle),
-	m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax, .bValid = true}
+GpuMesh::GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableRenderMeshHandle source, const GpuMeshPreparedData& preparedData, RhiGpuDescriptorHandle staticSkinInfluences) :
+	m_dynamicRhi(dynamicRhi),
+	m_source(std::move(source)),
+	m_skinInfluencesView(staticSkinInfluences),
+	m_localBounds{.Min = preparedData.LocalBoundsMin, .Max = preparedData.LocalBoundsMax}
 {
 	const MeshData& geometry = m_source.GetResource()->Geometry;
-	m_vertexCount = geometry.GetVertexCount();
-	m_indexCount = geometry.GetIndexCount();
-
 	CreateVertexBuffer(commandList, geometry);
 	CreateIndexBuffer(commandList, geometry);
-	CreateSkinInfluenceBuffer(commandList, preparedData);
-}
 
-GpuMesh::~GpuMesh() noexcept = default;
+	const std::span<const VertexSkinInfluenceData> influences{preparedData.GpuSkinInfluences};
+	if (!influences.empty())
+	{
+		m_skinInfluences.Upload(m_dynamicRhi, commandList, std::as_bytes(influences), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_SkinInfluences");
+		m_skinInfluencesView = m_skinInfluences.GetShaderResourceView();
+	}
+}
 
 std::span<const VertexData> GpuMesh::GetVertices() const noexcept
 {
@@ -52,45 +49,26 @@ std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 
 void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
-	RhiResourceService& resources = m_rhi.GetResourceService();
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
 	const std::span<const VertexData> vertices{meshData.vertices};
-	m_vertexBuffer.Upload(m_rhi, commandList, std::as_bytes(vertices), RhiBufferKind::Vertex, sizeof(VertexData), L"GpuMesh_VertexBuffer", L"GpuMesh_VertexUpload");
+	m_vertexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(vertices), RhiBufferKind::Vertex, sizeof(VertexData), L"GpuMesh_VertexBuffer");
 
 	m_vertexBufferView = RhiVertexBufferView{
 		.Resource = resources.GetResourceHandle(m_vertexBuffer.GetResource()),
 		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetVertexBufferSize()),
-		.StrideInBytes = sizeof(VertexData)
-	};
-
-	if (!m_vertexBufferView.Resource)
-	{
-		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh vertex buffer has no resource handle.");
-	}
+		.StrideInBytes = sizeof(VertexData)};
 }
 
 void GpuMesh::CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
-	RhiResourceService& resources = m_rhi.GetResourceService();
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
 	const std::span<const std::uint32_t> indices{meshData.indices};
-	m_indexBuffer.Upload(m_rhi, commandList, std::as_bytes(indices), RhiBufferKind::Index, 0, L"GpuMesh_IndexBuffer", L"GpuMesh_IndexUpload");
+	m_indexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(indices), RhiBufferKind::Index, 0, L"GpuMesh_IndexBuffer");
 
 	m_indexBufferView = RhiIndexBufferView{
 		.Resource = resources.GetResourceHandle(m_indexBuffer.GetResource()),
 		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetIndexBufferSize()),
-		.Format = RhiIndexFormat::UInt32
-	};
-
-	if (!m_indexBufferView.Resource)
-	{
-		Diagnostics::Fatal(g_gpuMeshLogger, __FILE__, __LINE__, "GPU mesh index buffer has no resource handle.");
-	}
-}
-
-void GpuMesh::CreateSkinInfluenceBuffer(RhiCommandList& commandList, GpuMeshPreparedData& preparedData)
-{
-	const std::span<const VertexSkinInfluenceData> influences{preparedData.GpuSkinInfluences};
-
-	m_skinInfluences.Upload(m_rhi, commandList, std::as_bytes(influences), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_SkinInfluences", L"GpuMesh_SkinInfluencesUpload");
+		.Format = RhiIndexFormat::UInt32};
 }
 
 void GpuMesh::Bind(RhiCommandList& commandList) const noexcept
@@ -104,32 +82,25 @@ const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noex
 	static const RhiVertexInputDeclaration declaration{
 		.Bindings = {RhiVertexInputBinding{.Binding = 0, .StrideInBytes = sizeof(VertexData)}},
 		.Elements =
-		{
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, position)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, uv)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, normal)},
-			RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, tangent)}
-		},
+			{RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, position)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, uv)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, normal)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, tangent)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Color, .Location = 4, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, color)}},
 		.BindingCount = 1,
-		.ElementCount = 4
-	};
+		.ElementCount = 5};
 
 	return declaration;
 }
 
 RhiRayTracingGeometryDesc GpuMesh::GetRayTracingGeometry() const noexcept
 {
-	RhiResourceService& resources = m_rhi.GetResourceService();
-	const RhiResourceHandle vertexResource = resources.GetResourceHandle(m_vertexBuffer.GetResource());
-	const RhiResourceHandle indexResource = resources.GetResourceHandle(m_indexBuffer.GetResource());
-
 	return RhiRayTracingGeometryDesc{
-		.VertexBuffer = RhiRayTracingBufferBinding{.Resource = vertexResource},
+		.VertexBuffer = RhiRayTracingBufferBinding{.Resource = m_vertexBufferView.Resource},
 		.VertexStrideInBytes = m_vertexBufferView.StrideInBytes,
-		.VertexCount = m_vertexCount,
-		.IndexBuffer = RhiRayTracingBufferBinding{.Resource = indexResource},
-		.IndexCount = m_indexCount,
+		.VertexCount = static_cast<std::uint32_t>(GetVertices().size()),
+		.IndexBuffer = RhiRayTracingBufferBinding{.Resource = m_indexBufferView.Resource},
+		.IndexCount = GetIndexCount(),
 		.IndexFormat = m_indexBufferView.Format,
-		.bOpaque = true
-	};
+		.bOpaque = true};
 }

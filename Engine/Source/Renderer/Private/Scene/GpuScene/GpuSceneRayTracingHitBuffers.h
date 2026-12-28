@@ -1,33 +1,31 @@
+// The vertices and indices a ray hit reads to shade the surface it struck, for every mesh instance of the frame.
+
 #pragma once
 
-#include "Resources/OwnedStructuredBuffer.h"
 #include "Scene/GpuScene/GpuSceneBuffers.h"
-#include "Scene/GpuScene/RayTracingHitGeometryBuilder.h"
 
-#include <limits>
+#include <cstdint>
+#include <optional>
 
-class RhiResourceService;
+class GpuMeshCache;
+struct RenderSceneFrame;
 
 class GpuSceneRayTracingHitBuffers final
 {
 public:
 	GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
-	RenderSceneGpuRayTracingBindings Update(const PreparedRenderScene& preparedScene);
-	void Reset() noexcept;
+
+	GpuSceneHitGeometryBufferViews Update(const RenderSceneFrame& frame);
 
 private:
-	struct TopologyStorage final
-	{
-		OwnedStructuredBuffer Vertices;
-		OwnedStructuredBuffer SkinInfluences;
-		OwnedStructuredBuffer Indices;
-		OwnedStructuredBuffer Instances;
-	};
+	void Rebuild(const RenderSceneFrame& frame);
 
-	void UpdateTopology(const RayTracingHitGeometry& payloads);
-	TopologyStorage m_topology;
-	RhiResourceService& m_resourceService;
+	RhiResourceService& m_resources;
 	const GpuMeshCache& m_meshes;
-	std::uint64_t m_geometryRevision = (std::numeric_limits<std::uint64_t>::max)();
-	std::uint64_t m_workTopologyHash = (std::numeric_limits<std::uint64_t>::max)();
+	OwnedStructuredBuffer m_vertices;
+	OwnedStructuredBuffer m_skinInfluences;
+	OwnedStructuredBuffer m_indices;
+	OwnedStructuredBuffer m_instances;
+	// Which instances and meshes the buffers were built from; they are rebuilt only when that set changes.
+	std::optional<std::uint64_t> m_builtInstanceSetHash;
 };

@@ -1,12 +1,21 @@
-#include "/Engine/Common/Hash.hlsli"
+// Shows which scene instance covers each pixel by giving every instance its own colour.
+
+#include "/Engine/Common/Random.hlsli"
 
 RWTexture2D<float4> SceneColor;
 Texture2D<uint> GBufferInstanceIdentity;
+
+float3 InstanceColor(uint gpuSceneSlot)
+{
+	const uint word = CommonRandom::Hash(gpuSceneSlot);
+	const float3 channels = float3(word & 255u, (word >> 8u) & 255u, (word >> 16u) & 255u) / 255.0f;
+	return 0.15f.xxx + 0.85f * channels;
+}
 
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const uint identity = GBufferInstanceIdentity[pixelCoord];
-	SceneColor[pixelCoord] = identity == 0u ? 0.0f.xxxx : float4(HashIdColor(identity - 1u, 0u), 1.0f);
+	SceneColor[pixelCoord] = identity == 0u ? 0.0f.xxxx : float4(InstanceColor(identity - 1u), 1.0f);
 }

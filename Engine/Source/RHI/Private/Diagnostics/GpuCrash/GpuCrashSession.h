@@ -1,5 +1,8 @@
+// Owns GPU crash reporting from before device creation until the device is gone.
+
 #pragma once
 
+#include "Core/Public/Files/DirectoryReadLock.h"
 #include "Diagnostics/GpuCrash/AftermathCrashDumps.h"
 #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
 #include "RHI/Public/Diagnostics/RhiGpuCrash.h"
@@ -11,17 +14,12 @@
 #include <span>
 #include <string>
 
-namespace Files
-{
-	class DirectoryReadLock;
-}
-
 class GpuCrashIncidentSink;
 
 class GpuCrashSession final
 {
 public:
-	explicit GpuCrashSession(RhiBackendApi api);
+	GpuCrashSession(RhiBackendApi api, const RhiGpuCrashPaths& paths);
 	~GpuCrashSession();
 	static GpuCrashSession* Current() noexcept;
 
@@ -48,7 +46,7 @@ private:
 
 	std::once_flag m_settleOnce;
 	std::unique_ptr<GpuCrashIncidentSink> m_sink;
-	std::unique_ptr<Files::DirectoryReadLock> m_shaderPublication;
+	std::unique_ptr<Files::DirectoryReadLock> m_shaderFilesLock;
 	std::atomic<bool> m_bLossClaimed{false};
 	std::string m_incidentId;
 

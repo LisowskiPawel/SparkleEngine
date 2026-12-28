@@ -2,15 +2,13 @@
 
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderAssetHandles.h"
+#include "GameFramework/Public/Rendering/ImmutableRenderMeshHandle.h"
 #include "Meshes/GpuMeshBuffer.h"
-#include "Meshes/GpuMeshHandle.h"
-#include "Assets/Public/Scene/Meshes/MeshData.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
 #include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
 
 #include <DirectXMath.h>
 
@@ -25,14 +23,16 @@ struct GpuMeshBounds final
 {
 	DirectX::XMFLOAT3 Min = {};
 	DirectX::XMFLOAT3 Max = {};
-	bool bValid = false;
 };
 
 class GpuMesh final
 {
 public:
-	GpuMesh(GpuMeshHandle handle, DynamicRhi& rhi, RhiCommandList& commandList, GpuMeshPreparedData preparedData);
-	~GpuMesh() noexcept;
+	static constexpr RhiPrimitiveTopology PrimitiveTopology = RhiPrimitiveTopology::TriangleList;
+	static constexpr RhiFrontFaceWinding FrontFaceWinding = RhiFrontFaceWinding::Clockwise;
+
+	// A static mesh has no skin influences of its own and binds the shared buffer given here.
+	GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableRenderMeshHandle source, const GpuMeshPreparedData& preparedData, RhiGpuDescriptorHandle staticSkinInfluences);
 
 	GpuMesh(const GpuMesh&) = delete;
 	GpuMesh& operator=(const GpuMesh&) = delete;
@@ -41,23 +41,11 @@ public:
 
 	void Bind(RhiCommandList& commandList) const noexcept;
 
-	std::uint32_t GetIndexCount() const noexcept { return m_indexCount; }
-
-	std::uint32_t GetVertexCount() const noexcept { return m_vertexCount; }
-
-	bool IsValid() const noexcept { return m_vertexBuffer.GetResource() && m_indexBuffer.GetResource(); }
-
-	GpuMeshHandle GetHandle() const noexcept { return m_handle; }
+	std::uint32_t GetIndexCount() const noexcept { return static_cast<std::uint32_t>(GetRayTracingHitIndices().size()); }
 
 	const RhiVertexInputDeclaration& GetVertexInputDeclaration() const noexcept;
 
-	RhiPrimitiveTopology GetPrimitiveTopology() const noexcept { return RhiPrimitiveTopology::TriangleList; }
-
-	RhiFrontFaceWinding GetFrontFaceWinding() const noexcept { return RhiFrontFaceWinding::Clockwise; }
-
-	bool UsesDepthClipping() const noexcept { return true; }
-
-	RhiGpuDescriptorHandle GetSkinInfluencesShaderResourceView() const noexcept { return m_skinInfluences.GetShaderResourceView(); }
+	RhiGpuDescriptorHandle GetSkinInfluencesShaderResourceView() const noexcept { return m_skinInfluencesView; }
 
 	RhiRayTracingGeometryDesc GetRayTracingGeometry() const noexcept;
 
@@ -74,18 +62,14 @@ public:
 private:
 	void CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData);
 	void CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData);
-	void CreateSkinInfluenceBuffer(RhiCommandList& commandList, GpuMeshPreparedData& preparedData);
 
-	DynamicRhi& m_rhi;
+	DynamicRhi& m_dynamicRhi;
 	ImmutableRenderMeshHandle m_source;
-	GpuMeshHandle m_handle = {};
 	GpuMeshBuffer m_vertexBuffer;
 	GpuMeshBuffer m_indexBuffer;
 	GpuMeshBuffer m_skinInfluences;
+	RhiGpuDescriptorHandle m_skinInfluencesView = {};
 	RhiVertexBufferView m_vertexBufferView{};
 	RhiIndexBufferView m_indexBufferView{};
-
-	std::uint32_t m_vertexCount = 0;
-	std::uint32_t m_indexCount = 0;
 	GpuMeshBounds m_localBounds = {};
 };

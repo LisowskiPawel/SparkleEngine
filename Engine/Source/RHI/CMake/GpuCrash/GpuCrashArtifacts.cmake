@@ -1,3 +1,5 @@
+# Records which sources and symbols belong to a build, so a GPU crash report can be traced back to them.
+
 include_guard(GLOBAL)
 
 function(sparkle_configure_gpu_crash_artifacts target_name)

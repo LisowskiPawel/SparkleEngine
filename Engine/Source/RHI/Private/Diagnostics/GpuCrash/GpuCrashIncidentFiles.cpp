@@ -1,3 +1,5 @@
+// Writes the files and the manifest of a GPU crash incident to disk.
+
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 
@@ -8,6 +10,8 @@
 
 #include <Windows.h>
 #include <format>
+
+using Files::FileWriteMode;
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrashFiles, "RHI.GpuCrash.Files");
 
@@ -67,62 +71,65 @@ void GpuCrashIncidentSink::ReserveSlot(const std::filesystem::path& root)
 }
 
 void GpuCrashIncidentSink::WritePayload(const Payload& payload) noexcept
-try
 {
-	const auto path = m_directory / payload.FileName;
-	CheckDirectoryPath(m_directory);
-	if (std::filesystem::exists(path))
+	try
 	{
-		const auto expected = Hash::Sha256Hex(payload.Bytes);
-		if (Hash::Sha256Hex(path) != expected)
+		const auto path = m_directory / payload.FileName;
+		CheckDirectoryPath(m_directory);
+		if (std::filesystem::exists(path))
+		{
+			const auto expected = Hash::Sha256Hex(payload.Bytes);
+			if (Hash::Sha256Hex(path) != expected)
+			{
+				MarkIncomplete();
+			}
+			return;
+		}
+
+		constexpr auto maximumBytes = 960u * 1024u * 1024u;
+		if (m_fileCount == 65'534 || payload.Bytes.size() > maximumBytes - m_writtenBytes)
 		{
 			MarkIncomplete();
+			return;
 		}
-		return;
-	}
 
-	constexpr auto maximumBytes = 960u * 1024u * 1024u;
-	if (m_fileCount == 65'534 || payload.Bytes.size() > maximumBytes - m_writtenBytes)
+		// Charge the attempted write. An interrupted write can leave a partial file.
+		++m_fileCount;
+		m_writtenBytes += payload.Bytes.size();
+		Files::WriteFileBytes(path, payload.Bytes, FileWriteMode::CreateDurable);
+		m_bHasDump |= payload.FileName == "crash.nv-gpudmp";
+	}
+	catch (const std::exception& error)
 	{
 		MarkIncomplete();
-		return;
+		SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot write GPU crash artifact: {}", error.what());
 	}
-
-	// Charge the attempted write. An interrupted write can leave a partial file.
-	++m_fileCount;
-	m_writtenBytes += payload.Bytes.size();
-	Files::WriteFileBytes(path, payload.Bytes, Files::FileWriteMode::CreateDurable);
-	m_bHasDump |= payload.FileName == "crash.nv-gpudmp";
-}
-catch (const std::exception& error)
-{
-	MarkIncomplete();
-	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot write GPU crash artifact: {}", error.what());
 }
 
-void GpuCrashIncidentSink::PublishIncident(const CollectionResult& result) noexcept
-try
+void GpuCrashIncidentSink::WriteManifest(const CollectionResult& result) noexcept
 {
-	const bool bDumpComplete = result.bSdkFinished && m_bHasDump;
-	const bool bCollected = bDumpComplete && !m_bIncomplete.load(std::memory_order_relaxed);
-	const auto* state = result.bTimedOut ? "Timed out" : (bCollected ? "Collected" : "Partial");
-	const nlohmann::json manifest{
-	    {"incidentId", m_identity},
-	    {"state", state},
-	    {"childPid", GetCurrentProcessId()},
-	    {"candidate", m_candidate},
-	    {"nativeFailure", result.NativeFailure},
-	    {"sdkFinished", result.bSdkFinished},
-	    {"timedOut", result.bTimedOut}};
+	try
+	{
+		const bool bDumpComplete = result.bSdkFinished && m_bHasDump;
+		const bool bCollected = bDumpComplete && !m_bIncomplete.load(std::memory_order_relaxed);
+		const auto* state = result.bTimedOut ? "Timed out" : (bCollected ? "Collected" : "Partial");
+		const nlohmann::json manifest{
+			{"incidentId", m_identity},
+			{"state", state},
+			{"childPid", GetCurrentProcessId()},
+			{"candidate", m_candidate},
+			{"nativeFailure", result.NativeFailure},
+			{"sdkFinished", result.bSdkFinished},
+			{"timedOut", result.bTimedOut}};
 
-	CheckDirectoryPath(m_directory);
-	Files::WriteFileTextAtomic(m_directory / "incident.json", manifest.dump());
-	SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
-}
-
-catch (const std::exception& error)
-{
-	SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot publish GPU crash manifest: {}", error.what());
+		CheckDirectoryPath(m_directory);
+		Files::WriteFileTextAtomic(m_directory / "incident.json", manifest.dump());
+		SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
+	}
+	catch (const std::exception& error)
+	{
+		SPDLOG_LOGGER_ERROR(LogGpuCrashFiles, "Cannot write GPU crash manifest: {}", error.what());
+	}
 }
 
 void GpuCrashIncidentSink::RemoveUnusedSlot() noexcept

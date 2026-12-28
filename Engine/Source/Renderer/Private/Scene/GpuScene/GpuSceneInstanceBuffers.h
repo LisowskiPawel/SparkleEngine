@@ -1,38 +1,40 @@
+// The frame's mesh instances and their joint matrices as the per-frame GPU tables draws and hits read.
+
 #pragma once
 
-#include "RHI/Public/Device/RhiFrameConstants.h"
-#include "Scene/GpuScene/PersistentStructuredBuffer.h"
+#include "RHI/Public/Core/RhiCapabilities.h"
 #include "Scene/GpuScene/GpuSceneBuffers.h"
+#include "Scene/GpuScene/PersistentStructuredBuffer.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 #include <array>
 #include <span>
 #include <vector>
 
-class RhiResourceService;
-struct PreparedRenderScene;
+struct MeshInstance;
+struct RenderSceneFrame;
 
 class GpuSceneInstanceBuffers final
 {
 public:
 	explicit GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept;
-	RenderSceneGpuGeometryBindings Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
-	void Reset() noexcept;
+
+	GpuSceneInstanceBufferViews Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
 private:
-	struct FrameStorage final
+	struct FrameBuffers final
 	{
 		PersistentStructuredBuffer MeshInstances;
 		PersistentStructuredBuffer MeshInstanceSlots;
 		PersistentStructuredBuffer JointMatrices;
 		PersistentStructuredBuffer PreviousJointMatrices;
-		std::uint64_t MeshInstanceRevision = 0u;
 	};
 
-	void RefreshMeshInstances(const PreparedRenderScene& preparedScene);
+	void WriteMeshInstanceRows(std::span<const MeshInstance> meshInstances);
 
-	RhiResourceService& m_resourceService;
-	std::vector<MeshInstanceData> m_meshInstances;
-	std::uint64_t m_meshInstanceRevision = 0u;
-	std::array<FrameStorage, RhiFrameConstants::MaxFrameSlotCount> m_frames;
+	RhiResourceService& m_resources;
+	// One row per object slot, so a row keeps its place while other instances come and go.
+	std::vector<MeshInstanceData> m_meshInstanceRows;
+	// A frame in flight keeps reading its own tables while the next frame writes another set.
+	std::array<FrameBuffers, kRhiMaxFrameSlotCount> m_frames;
 };

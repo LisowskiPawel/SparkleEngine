@@ -1,3 +1,5 @@
+// Answers Aftermath's requests for data while it writes a crash dump.
+
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"

@@ -1,113 +1,70 @@
-#include "PCH.h"
+// The frame's mesh instances and their joint matrices as the per-frame GPU tables draws and hits read.
+
 #include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
 
 #include "Core/Public/Math/MathUtils.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
-
-#include <algorithm>
-#include <cstring>
+#include "Scene/Frame/RenderSceneFrame.h"
 
 GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept :
-	m_resourceService(resources)
+	m_resources(resources)
 {
 }
 
-static MeshInstanceData BuildMeshInstance(const PreparedRenderPrimitive& primitive) noexcept
+static MeshInstanceData BuildMeshInstanceRow(const MeshInstance& instance) noexcept
 {
-	const MeshDraw& draw = primitive.Draw;
-	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&draw.Transform.WorldMatrix);
+	const DirectX::XMMATRIX world = DirectX::XMLoadFloat4x4(&instance.WorldMatrix);
 	const DirectX::XMMATRIX inverseWorld = DirectX::XMMatrixInverse(nullptr, world);
-	DirectX::XMFLOAT4X4 worldInverse;
-	DirectX::XMStoreFloat4x4(&worldInverse, inverseWorld);
+	DirectX::XMFLOAT4X4 worldInverseMatrix;
+	DirectX::XMStoreFloat4x4(&worldInverseMatrix, inverseWorld);
 
-	const bool bSkinned = draw.Geometry.MeshKind == SceneMeshKind::Skeletal && draw.Skinning.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
-	const std::uint32_t flags = bSkinned ? MeshInstanceFlag_Skinned : 0u;
-
-	return MeshInstanceData{
-		.WorldMatrix = draw.Transform.WorldMatrix,
-		.PreviousWorldMatrix = draw.Transform.PreviousWorldMatrix,
-		.WorldInverseMatrix = worldInverse,
-		.MaterialSlot = draw.MaterialSlot,
-		.Flags = flags,
-		.JointMatrixOffset = draw.Skinning.JointMatrixOffset,
-		.GpuSceneSlot = primitive.Object.GetValue()
-	};
+	const bool bSkinned = instance.MeshKind == SceneMeshKind::Skeletal && instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
+	const std::uint32_t skinnedFlag = bSkinned ? MeshInstanceFlag_Skinned : 0u;
+	const std::uint32_t mirroredFlag = instance.bMirrored ? MeshInstanceFlag_Mirrored : 0u;
+	return {
+		.WorldMatrix = instance.WorldMatrix,
+		.PreviousWorldMatrix = instance.PreviousWorldMatrix,
+		.WorldInverseMatrix = worldInverseMatrix,
+		.MaterialSlot = instance.MaterialSlot,
+		.Flags = skinnedFlag | mirroredFlag,
+		.JointMatrixOffset = instance.JointMatrixOffset,
+		.GpuSceneSlot = instance.Object.GetValue()};
 }
 
-void GpuSceneInstanceBuffers::RefreshMeshInstances(const PreparedRenderScene& preparedScene)
+void GpuSceneInstanceBuffers::WriteMeshInstanceRows(std::span<const MeshInstance> meshInstances)
 {
-	std::size_t requiredCapacity = 1u;
-	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
+	// Mesh instances are ordered by object slot, and an empty scene still binds one row.
+	const std::size_t requiredRowCount = meshInstances.empty() ? 1u : static_cast<std::size_t>(meshInstances.back().Object.GetValue()) + 1u;
+	if (requiredRowCount > m_meshInstanceRows.size())
 	{
-		requiredCapacity = (std::max)(requiredCapacity, static_cast<std::size_t>(primitive.Object.GetValue()) + 1u);
+		m_meshInstanceRows.resize(requiredRowCount);
 	}
-
-	bool bChanged = false;
-	if (requiredCapacity > m_meshInstances.size())
+	for (const MeshInstance& instance : meshInstances)
 	{
-		m_meshInstances.resize(requiredCapacity);
-		bChanged = true;
-	}
-
-	for (const PreparedRenderPrimitive& primitive : preparedScene.primitives)
-	{
-		const std::size_t slot = primitive.Object.GetValue();
-		const MeshInstanceData value = BuildMeshInstance(primitive);
-		if (std::memcmp(&m_meshInstances[slot], &value, sizeof(value)) == 0)
-		{
-			continue;
-		}
-
-		m_meshInstances[slot] = value;
-		bChanged = true;
-	}
-
-	if (bChanged)
-	{
-		++m_meshInstanceRevision;
+		m_meshInstanceRows[instance.Object.GetValue()] = BuildMeshInstanceRow(instance);
 	}
 }
 
-RenderSceneGpuGeometryBindings GpuSceneInstanceBuffers::Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+GpuSceneInstanceBufferViews GpuSceneInstanceBuffers::Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	RefreshMeshInstances(preparedScene);
-	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
-	if (storage.MeshInstanceRevision != m_meshInstanceRevision)
-	{
-		storage.MeshInstances.Update(m_resourceService, std::span(m_meshInstances), L"MeshInstances");
-		storage.MeshInstanceRevision = m_meshInstanceRevision;
-	}
+	WriteMeshInstanceRows(frame.MeshInstances);
 
-	storage.MeshInstanceSlots.Update(m_resourceService, rasterInstanceSlots, L"MeshInstanceSlots");
-
+	// A frame without skinned meshes still binds one identity joint matrix.
 	static_assert(sizeof(DirectX::XMFLOAT4X4) == sizeof(JointMatrixData));
 	static const DirectX::XMFLOAT4X4 identity = MathUtils::IdentityFloat4x4();
-	const auto current = std::span(preparedScene.jointMatrices);
-	const auto previous = std::span(preparedScene.previousJointMatrices);
-	const auto currentPayload = current.empty() ? std::span<const DirectX::XMFLOAT4X4>(&identity, 1) : current;
-	const bool bHasPrevious = !current.empty() && previous.size() == current.size();
-	const auto previousPayload = bHasPrevious ? previous : currentPayload;
-	storage.JointMatrices.Update(m_resourceService, currentPayload, L"SkinningJointMatrices");
-	storage.PreviousJointMatrices.Update(m_resourceService, previousPayload, L"PreviousSkinningJointMatrices");
+	const std::span<const DirectX::XMFLOAT4X4> identityPalette(&identity, 1u);
+	const bool bHasJointMatrices = !frame.JointMatrices.empty();
+	const std::span<const DirectX::XMFLOAT4X4> jointMatrices = bHasJointMatrices ? std::span(frame.JointMatrices) : identityPalette;
+	const std::span<const DirectX::XMFLOAT4X4> previousJointMatrices = bHasJointMatrices ? std::span(frame.PreviousJointMatrices) : identityPalette;
 
-	return RenderSceneGpuGeometryBindings{
-		.MeshInstances = storage.MeshInstances.GetBinding(),
-		.MeshInstanceSlots = storage.MeshInstanceSlots.GetBinding(),
-		.JointMatrices = storage.JointMatrices.GetBinding(),
-		.PreviousJointMatrices = storage.PreviousJointMatrices.GetBinding()
-	};
-}
+	FrameBuffers& buffers = m_frames[frameIndex % m_frames.size()];
+	buffers.MeshInstances.Update(m_resources, std::as_bytes(std::span(m_meshInstanceRows)), sizeof(MeshInstanceData), L"MeshInstances");
+	buffers.MeshInstanceSlots.Update(m_resources, std::as_bytes(rasterInstanceSlots), sizeof(std::uint32_t), L"MeshInstanceSlots");
+	buffers.JointMatrices.Update(m_resources, std::as_bytes(jointMatrices), sizeof(JointMatrixData), L"SkinningJointMatrices");
+	buffers.PreviousJointMatrices.Update(m_resources, std::as_bytes(previousJointMatrices), sizeof(JointMatrixData), L"PreviousSkinningJointMatrices");
 
-void GpuSceneInstanceBuffers::Reset() noexcept
-{
-	m_meshInstances = std::vector<MeshInstanceData>{};
-	m_meshInstanceRevision = 0u;
-	for (FrameStorage& storage : m_frames)
-	{
-		storage.MeshInstances.Reset();
-		storage.MeshInstanceSlots.Reset();
-		storage.JointMatrices.Reset();
-		storage.PreviousJointMatrices.Reset();
-		storage.MeshInstanceRevision = 0u;
-	}
+	return {
+		.MeshInstances = buffers.MeshInstances.GetView(),
+		.MeshInstanceSlots = buffers.MeshInstanceSlots.GetView(),
+		.JointMatrices = buffers.JointMatrices.GetView(),
+		.PreviousJointMatrices = buffers.PreviousJointMatrices.GetView()};
 }

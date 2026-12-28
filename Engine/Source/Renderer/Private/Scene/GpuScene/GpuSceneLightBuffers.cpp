@@ -1,69 +1,68 @@
-#include "PCH.h"
+// The scene's lights as the per-frame GPU tables the lighting shaders read.
+
 #include "Scene/GpuScene/GpuSceneLightBuffers.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
+#include "Scene/Frame/RenderSceneFrame.h"
 
 #include <format>
 #include <string>
 #include <string_view>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderGpuLightingLogger, "Renderer.GpuSceneLightBuffers");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuSceneLightBuffersLogger, "Renderer.GpuSceneLightBuffers");
 
-static void ValidateLightCount(std::string_view lightKind, std::size_t count, std::size_t limit)
+static constexpr std::size_t kMaximumDirectionalLightCount = 2u;
+static constexpr std::size_t kMaximumLocalLightCountPerKind = 1024u;
+
+static std::uint32_t ValidateLightCount(std::string_view lightKind, std::size_t count, std::size_t limit)
 {
 	if (count > limit)
 	{
 		const std::string message = std::format("Scene contains {} {} lights, exceeding the renderer limit of {}.", count, lightKind, limit);
-
-		Diagnostics::Fatal(g_renderGpuLightingLogger, __FILE__, __LINE__, message);
+		Diagnostics::Fatal(g_gpuSceneLightBuffersLogger, __FILE__, __LINE__, message);
 	}
+	return static_cast<std::uint32_t>(count);
 }
 
 GpuSceneLightBuffers::GpuSceneLightBuffers(RhiResourceService& resources) noexcept :
-	m_resourceService(resources)
+	m_resources(resources)
 {
 }
 
-RenderSceneGpuLightingBindings GpuSceneLightBuffers::Update(const PreparedRenderScene& preparedScene, std::uint32_t frameIndex)
+void GpuSceneLightBuffers::UpdateTable(PersistentStructuredBuffer& buffer, std::vector<std::byte>& previousLights, const LightTable& table)
 {
-	FrameStorage& storage = m_frames[frameIndex % m_frames.size()];
-	const auto directional = preparedScene.directionalLights.GetShaderRows();
-	const auto point = preparedScene.pointLights.GetShaderRows();
-	const auto spot = preparedScene.spotLights.GetShaderRows();
-	const auto rect = preparedScene.rectLights.GetShaderRows();
-	ValidateLightCount("directional", directional.size(), 2u);
-	ValidateLightCount("point", point.size(), 1024u);
-	ValidateLightCount("spot", spot.size(), 1024u);
-	ValidateLightCount("rect", rect.size(), 1024u);
-	const SceneLightingUniformData uniform{
-		.DirectionalLightCount = static_cast<std::uint32_t>(directional.size()),
-		.PointLightCount = static_cast<std::uint32_t>(point.size()),
-		.SpotLightCount = static_cast<std::uint32_t>(spot.size()),
-		.RectLightCount = static_cast<std::uint32_t>(rect.size())
-	};
-
-	storage.DirectionalLights.Update(m_resourceService, directional, L"DirectionalLights");
-	storage.PointLights.Update(m_resourceService, point, L"PointLights");
-	storage.SpotLights.Update(m_resourceService, spot, L"SpotLights");
-	storage.RectLights.Update(m_resourceService, rect, L"RectLights");
-
-	return RenderSceneGpuLightingBindings{
-		.Uniform = uniform,
-		.DirectionalLights = storage.DirectionalLights.GetBinding(),
-		.PointLights = storage.PointLights.GetBinding(),
-		.SpotLights = storage.SpotLights.GetBinding(),
-		.RectLights = storage.RectLights.GetBinding()
-	};
-}
-
-void GpuSceneLightBuffers::Reset() noexcept
-{
-	for (FrameStorage& storage : m_frames)
+	// Lights that came or went drop the reservoir history, so their old rows are never read.
+	if (previousLights.size() != table.Lights.size())
 	{
-		storage.DirectionalLights.Reset();
-		storage.PointLights.Reset();
-		storage.SpotLights.Reset();
-		storage.RectLights.Reset();
+		previousLights.assign(table.Lights.begin(), table.Lights.end());
 	}
+	std::vector<std::byte> rows(table.Lights.begin(), table.Lights.end());
+	rows.insert(rows.end(), previousLights.begin(), previousLights.end());
+	buffer.Update(m_resources, rows, table.Stride, table.Name);
+	previousLights.assign(table.Lights.begin(), table.Lights.end());
+}
+
+GpuSceneLightBufferViews GpuSceneLightBuffers::Update(const RenderSceneFrame& frame, std::uint32_t frameIndex)
+{
+	const SceneLightingUniformData uniform{
+		.DirectionalLightCount = ValidateLightCount("directional", frame.DirectionalLights.size(), kMaximumDirectionalLightCount),
+		.PointLightCount = ValidateLightCount("point", frame.PointLights.size(), kMaximumLocalLightCountPerKind),
+		.SpotLightCount = ValidateLightCount("spot", frame.SpotLights.size(), kMaximumLocalLightCountPerKind),
+		.RectLightCount = ValidateLightCount("rect", frame.RectLights.size(), kMaximumLocalLightCountPerKind)};
+
+	FrameBuffers& buffers = m_frames[frameIndex % m_frames.size()];
+	UpdateTable(
+		buffers.DirectionalLights,
+		m_previousLights.Directional,
+		{.Lights = std::as_bytes(std::span(frame.DirectionalLights)), .Stride = sizeof(DirectionalLightGpuData), .Name = L"DirectionalLights"});
+	UpdateTable(buffers.PointLights, m_previousLights.Point, {.Lights = std::as_bytes(std::span(frame.PointLights)), .Stride = sizeof(PointLightGpuData), .Name = L"PointLights"});
+	UpdateTable(buffers.SpotLights, m_previousLights.Spot, {.Lights = std::as_bytes(std::span(frame.SpotLights)), .Stride = sizeof(SpotLightGpuData), .Name = L"SpotLights"});
+	UpdateTable(buffers.RectLights, m_previousLights.Rect, {.Lights = std::as_bytes(std::span(frame.RectLights)), .Stride = sizeof(RectLightGpuData), .Name = L"RectLights"});
+
+	return {
+		.Uniform = uniform,
+		.DirectionalLights = buffers.DirectionalLights.GetView(),
+		.PointLights = buffers.PointLights.GetView(),
+		.SpotLights = buffers.SpotLights.GetView(),
+		.RectLights = buffers.RectLights.GetView()};
 }

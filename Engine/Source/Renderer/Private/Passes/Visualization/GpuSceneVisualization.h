@@ -1,8 +1,10 @@
+// Colors each pixel by the GPU scene instance it shows, for the instance view mode.
+
 #pragma once
 
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
-struct RenderFrameGraphResources;
 
-void AddGpuSceneVisualizationPass(FrameGraph& graph, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddGpuSceneVisualizationPass(FrameGraph& graph, RenderViewportExtent sceneExtent, FrameGraphTextureHandle instanceIdentity, FrameGraphTextureHandle sceneColor);

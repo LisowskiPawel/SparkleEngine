@@ -2,89 +2,61 @@
 
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderAssetHandles.h"
+#include "GameFramework/Public/Rendering/ImmutableRenderMeshHandle.h"
 #include "Meshes/GpuMesh.h"
-#include "Resources/AssetResidency.h"
-#include <exception>
-#include <stop_token>
+#include "Meshes/GpuMeshHandle.h"
+#include "Resources/AssetStreaming.h"
 
-#include <utility>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
-class RhiCommandList;
 class DynamicRhi;
+class RhiCommandList;
 class RhiCommandListExecutor;
-
-namespace enki
-{
-	class TaskScheduler;
-	class LambdaPinnedTask;
-}
-
-struct GpuMeshPreparedData;
+class TaskLanes;
 
 class GpuMeshCache final
 {
 public:
-	GpuMeshCache(DynamicRhi& rhi, RhiCommandListExecutor& submissions, enki::TaskScheduler* cpu);
-	~GpuMeshCache() noexcept;
+	GpuMeshCache(DynamicRhi& dynamicRhi, const RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks);
 
 	GpuMeshCache(const GpuMeshCache&) = delete;
 	GpuMeshCache& operator=(const GpuMeshCache&) = delete;
 	GpuMeshCache(GpuMeshCache&&) = delete;
 	GpuMeshCache& operator=(GpuMeshCache&&) = delete;
 
+	// Returns no handle while the request backlog is full; the caller asks again later.
 	GpuMeshHandle Request(const ImmutableRenderMeshHandle& mesh);
 	void UploadReadyMeshes(RhiCommandList& commandList);
-	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
-	void PollResidency() noexcept;
+
+	void RecordUploadSubmission(RhiSubmissionToken token) noexcept { m_streaming.RecordUploadSubmission(token); }
+
+	void PollResidency() noexcept { m_streaming.SettleUploads(); }
+
 	void RetireSceneMeshes() noexcept;
 
 	const GpuMesh* Resolve(GpuMeshHandle handle) const noexcept;
 
 private:
-	void SettlePreparations() noexcept;
-	using CacheKey = std::pair<std::uint64_t, std::uint32_t>;
+	class MeshRequest;
+	// The asset's generation keeps a reloaded mesh from resolving to the buffers of its predecessor.
+	using MeshKey = std::pair<std::uint64_t, std::uint32_t>;
+	using MeshesByHandle = std::unordered_map<std::uint64_t, std::unique_ptr<GpuMesh>>;
 
-	struct ActiveMesh final
-	{
-		std::unique_ptr<GpuMesh> Mesh;
-		std::uint64_t ResidentBytes;
-	};
+	void AdmitUploadedMeshes();
 
-	struct MeshRequest final
-	{
-		std::stop_token Stop;
-		ImmutableRenderMeshHandle Source;
-		GpuMeshHandle Handle;
-		AssetResidencyRequest Residency;
-		std::unique_ptr<enki::LambdaPinnedTask> Preparation;
-		std::exception_ptr Failure;
-		std::unique_ptr<GpuMeshPreparedData> Prepared;
-		std::unique_ptr<GpuMesh> Uploaded;
-		bool bWanted = true;
-	};
-
-	static constexpr std::size_t kMaximumConcurrentPreparations = 16;
-
-	GpuMeshHandle AllocateHandle();
-	void LaunchPendingPreparations();
-	void LaunchPreparation(MeshRequest& request);
-	static void PrepareMesh(MeshRequest& request) noexcept;
-	void ConsumeCompletedPreparations() noexcept;
-	void ActivateResidentMeshes() noexcept;
-	void RemoveTerminalRequests() noexcept;
-
-	DynamicRhi& m_rhi;
-	RhiCommandListExecutor& m_submissions;
-	enki::TaskScheduler* m_cpu;
-	std::stop_source m_stop;
-	AssetResidency m_residency;
-	std::uint64_t m_nextGpuMeshHandle = 1u;
-	std::map<CacheKey, ActiveMesh> m_cache;
-	std::unordered_map<std::uint64_t, const GpuMesh*> m_handles;
-	std::map<CacheKey, MeshRequest> m_requests;
+	DynamicRhi& m_dynamicRhi;
+	// One zeroed element that every static mesh binds, because shaders read influences only for skinned instances.
+	GpuMeshBuffer m_staticSkinInfluences;
+	std::uint64_t m_nextHandle = 1;
+	std::map<MeshKey, GpuMeshHandle> m_requestedMeshes;
+	MeshesByHandle m_residentMeshes;
+	// On the GPU, but not drawn until they are admitted to the resident meshes.
+	MeshesByHandle m_uploadedMeshes;
+	std::uint64_t m_residentBytes = 0;
+	// Destroyed first: its requests refer to the members above.
+	AssetStreaming m_streaming;
 };

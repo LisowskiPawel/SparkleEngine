@@ -1,3 +1,4 @@
+# Ties a GPU crash build to the exact sources and symbols that a crash dump needs later.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Prepare','Publish')][string] $Action,

@@ -1,10 +1,9 @@
+// Owns GPU crash reporting from before device creation until the device is gone.
+
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #include "Diagnostics/GpuCrash/GpuCrashIdentity.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
-
-#include "Core/Public/Files/DirectoryReadLock.h"
-#include "Assets/Public/Workspace/UserStatePaths.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -19,7 +18,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogGpuCrash, "RHI.GpuCrash");
 static std::atomic<GpuCrashSession*> g_gpuCrashSession{nullptr};
 static std::atomic_flag g_gpuCrashSessionClaimed;
 
-RhiGpuCrash::RhiGpuCrash(RhiBackendApi api)
+RhiGpuCrash::RhiGpuCrash(RhiBackendApi api, const RhiGpuCrashPaths& paths)
 {
 	if (g_gpuCrashSessionClaimed.test_and_set(std::memory_order_relaxed))
 	{
@@ -27,7 +26,7 @@ RhiGpuCrash::RhiGpuCrash(RhiBackendApi api)
 	}
 
 	// Callbacks and their DLL have no documented join barrier. Retain the anchor.
-	g_gpuCrashSession.store(new GpuCrashSession(api), std::memory_order_release);
+	g_gpuCrashSession.store(new GpuCrashSession(api, paths), std::memory_order_release);
 }
 
 RhiGpuCrash::~RhiGpuCrash()
@@ -40,7 +39,7 @@ bool RhiRequiresBaselineDiagnosticScopes() noexcept
 	return GpuCrashSession::Current() != nullptr;
 }
 
-GpuCrashSession::GpuCrashSession(RhiBackendApi api)
+GpuCrashSession::GpuCrashSession(RhiBackendApi api, const RhiGpuCrashPaths& paths)
 {
 	if (ExternalToolActivity::HasGraphicsCapture() || ExternalToolActivity::HasTrace())
 	{
@@ -50,11 +49,11 @@ GpuCrashSession::GpuCrashSession(RhiBackendApi api)
 	const auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
 	m_incidentId = std::format("{}-{}", GetCurrentProcessId(), timestamp);
 
-	auto identity = ResolveGpuCrashLaunchIdentity(api, m_shaderPublication);
+	auto identity = ResolveGpuCrashLaunchIdentity(api, paths, m_shaderFilesLock);
 
 	m_aftermath.LoadStagedRuntime();
 
-	const auto outputRoot = Filesystem::GetUserStateRootPath() / "Crashes" / "GpuCrash";
+	const auto outputRoot = paths.UserStateRoot / "Crashes" / "GpuCrash";
 	m_sink = std::make_unique<GpuCrashIncidentSink>(outputRoot, m_incidentId, std::move(identity));
 
 	const AftermathCrashCallbacks callbacks{.Dump = DumpCallback, .ShaderDebug = DebugCallback, .Describe = DescriptionCallback, .ResolveMarker = MarkerCallback, .User = this};
@@ -105,5 +104,5 @@ void GpuCrashSession::Settle(std::int64_t nativeFailure) noexcept
 	}
 
 	// Late SDK callbacks retain a valid anchor. The writer has closed admission.
-	m_shaderPublication.reset();
+	m_shaderFilesLock.reset();
 }

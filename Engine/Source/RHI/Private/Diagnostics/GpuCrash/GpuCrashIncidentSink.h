@@ -1,3 +1,5 @@
+// Collects everything known about one GPU crash and stores it as an incident.
+
 #pragma once
 
 #include <nlohmann/json.hpp>
@@ -43,7 +45,7 @@ private:
 	void RunWriter() noexcept;
 	void ReserveSlot(const std::filesystem::path& root);
 	void WritePayload(const Payload& payload) noexcept;
-	void PublishIncident(const CollectionResult& result) noexcept;
+	void WriteManifest(const CollectionResult& result) noexcept;
 	void RemoveUnusedSlot() noexcept;
 
 	std::filesystem::path m_directory;

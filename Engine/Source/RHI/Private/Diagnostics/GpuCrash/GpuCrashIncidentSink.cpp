@@ -1,11 +1,13 @@
+// Collects everything known about one GPU crash and stores it as an incident.
+
 #include "PCH.h"
 #include "Diagnostics/GpuCrash/GpuCrashIncidentSink.h"
 
 #include <utility>
 
 GpuCrashIncidentSink::GpuCrashIncidentSink(const std::filesystem::path& outputRoot, std::string incidentId, nlohmann::json identity) :
-    m_identity(std::move(incidentId)),
-    m_candidate(std::move(identity))
+	m_identity(std::move(incidentId)),
+	m_candidate(std::move(identity))
 {
 	try
 	{
@@ -106,7 +108,7 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 	lock.unlock();
 	if (result.NativeFailure != 0 || m_fileCount != 0)
 	{
-		PublishIncident(result);
+		WriteManifest(result);
 	}
 	else
 	{

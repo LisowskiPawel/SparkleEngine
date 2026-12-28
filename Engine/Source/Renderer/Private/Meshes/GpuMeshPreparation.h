@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include "GameFramework/Public/Rendering/RenderAssetHandles.h"
-#include "Assets/Public/Scene/Meshes/MeshSkinningData.h"
+#include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "ShaderData/MeshInstanceShaderData.h"
 
 #include <DirectXMath.h>
@@ -13,15 +12,12 @@
 
 struct GpuMeshPreparedData final
 {
-	ImmutableRenderMeshHandle Source;
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
 	std::vector<VertexSkinInfluenceData> GpuSkinInfluences;
-
-	std::uint64_t GetDecodedByteSize() const noexcept;
-	std::uint64_t GetResidentByteSize() const noexcept;
 };
 
-std::uint64_t CalculateGpuMeshDecodedByteSize(const ImmutableRenderMeshHandle& source);
-GpuMeshPreparedData PrepareGpuMesh(const ImmutableRenderMeshHandle& source);
+// What the prepared influences of the mesh occupy, on the CPU and on the GPU alike; none for a static mesh.
+std::uint64_t CalculateSkinInfluenceBytes(const Mesh& mesh) noexcept;
+GpuMeshPreparedData PrepareGpuMesh(const Mesh& mesh);
 VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept;

@@ -1,3 +1,5 @@
+// Keeps the names of recent GPU work, so a crash report can say what was running.
+
 #include "PCH.h"
 
 #include "Diagnostics/GpuCrash/GpuCrashMarkers.h"
@@ -6,7 +8,7 @@
 #include <format>
 
 GpuCrashMarkers::GpuCrashMarkers() :
-    m_markers(std::make_unique<MarkerEntry[]>(MaximumMarkers))
+	m_markers(std::make_unique<MarkerEntry[]>(MaximumMarkers))
 {
 }
 

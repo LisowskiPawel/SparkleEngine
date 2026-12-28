@@ -3,59 +3,66 @@
 #include "PCH.h"
 #include "Meshes/GpuMeshCache.h"
 
-#include "Core/Public/Diagnostics/Verify.h"
 #include "Meshes/GpuMeshPreparation.h"
-#include "RHI/Public/Commands/RhiCommandListExecutor.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include <TaskScheduler.h>
 
+#include <array>
+#include <format>
+#include <span>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuMeshCacheLogger, "Renderer.GpuMeshCache");
 
-GpuMeshCache::GpuMeshCache(DynamicRhi& rhi, RhiCommandListExecutor& submissions, enki::TaskScheduler* cpu) :
-	m_rhi(rhi),
-	m_submissions(submissions),
-	m_cpu(cpu)
+// One scene mesh on its way from the loaded asset to the GPU.
+class GpuMeshCache::MeshRequest final : public StreamedAsset
 {
-}
-
-GpuMeshCache::~GpuMeshCache() noexcept
-{
-	SettlePreparations();
-}
-
-void GpuMeshCache::SettlePreparations() noexcept
-{
-	m_stop.request_stop();
-	bool bRegistered = false;
-	for (auto& [key, request] : m_requests)
+public:
+	MeshRequest(GpuMeshCache& cache, GpuMeshHandle handle, ImmutableRenderMeshHandle source) :
+		StreamedAsset(CalculateSkinInfluenceBytes(*source.GetResource())),
+		m_cache(cache),
+		m_handle(handle),
+		m_source(std::move(source))
 	{
-		if (!request.Preparation)
+	}
+
+private:
+	void Prepare() override { m_prepared = PrepareGpuMesh(*m_source.GetResource()); }
+
+	std::uint64_t GetUploadBytes() const noexcept override
+	{
+		const MeshData& geometry = m_source.GetResource()->Geometry;
+		return GetReservedBytes() + geometry.GetVertexBufferSize() + geometry.GetIndexBufferSize();
+	}
+
+	void Upload(RhiCommandList& commandList) override
+	{
+		const RhiGpuDescriptorHandle staticSkinInfluences = m_cache.m_staticSkinInfluences.GetShaderResourceView();
+		m_uploaded = std::make_unique<GpuMesh>(m_cache.m_dynamicRhi, commandList, m_source, m_prepared, staticSkinInfluences);
+		m_prepared = {};
+	}
+
+	void Activate() override
+	{
+		m_cache.m_residentBytes += GetUploadBytes();
+		if (!m_cache.m_uploadedMeshes.emplace(m_handle.Value, std::move(m_uploaded)).second)
 		{
-			continue;
-		}
-		if (!request.Preparation->GetIsComplete())
-		{
-			if (m_cpu->GetThreadNum() == enki::NO_THREAD_NUM)
-			{
-				if (!m_cpu->RegisterExternalTaskThread())
-				{
-					Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh teardown could not acquire its reserved native CPU registration.");
-				}
-				bRegistered = true;
-			}
-			if (!bRegistered && m_cpu->GetThreadNum() != 0)
-			{
-				Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh teardown requires its creator or the detached render owner.");
-			}
-			m_cpu->WaitforTask(request.Preparation.get());
+			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "A GPU mesh handle was activated twice.");
 		}
 	}
-	if (bRegistered)
-	{
-		m_cpu->DeRegisterExternalTaskThread();
-	}
+
+	std::string Describe() const override { return std::format("Mesh asset {}", m_source.GetAssetId()); }
+
+	GpuMeshCache& m_cache;
+	GpuMeshHandle m_handle;
+	ImmutableRenderMeshHandle m_source;
+	GpuMeshPreparedData m_prepared;
+	std::unique_ptr<GpuMesh> m_uploaded;
+};
+
+GpuMeshCache::GpuMeshCache(DynamicRhi& dynamicRhi, const RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks) :
+	m_dynamicRhi(dynamicRhi),
+	m_streaming(tasks, commandListExecutor)
+{
 }
 
 GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
@@ -65,108 +72,58 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh cache received an invalid mesh handle.");
 	}
 
-	const CacheKey key{mesh.GetAssetId(), mesh.GetGeneration()};
-	const auto active = m_cache.find(key);
-	if (active != m_cache.end())
+	const MeshKey key{mesh.GetAssetId(), mesh.GetGeneration()};
+	const auto requested = m_requestedMeshes.find(key);
+	if (requested != m_requestedMeshes.end())
 	{
-		return active->second.Mesh->GetHandle();
+		return requested->second;
 	}
-
-	const auto existing = m_requests.find(key);
-	if (existing != m_requests.end())
-	{
-		return existing->second.bWanted ? existing->second.Handle : GpuMeshHandle{};
-	}
-
-	const std::size_t maximumRequestCount = m_residency.GetBudget().MaximumRequestBacklog;
-	if (m_requests.size() >= maximumRequestCount)
-	{
-		RemoveTerminalRequests();
-	}
-	if (m_requests.size() >= maximumRequestCount || !m_residency.HasRequestCapacity())
+	if (!m_streaming.HasRequestCapacity())
 	{
 		return {};
 	}
 
-	MeshRequest request;
-	request.Source = mesh;
-	request.Prepared = std::make_unique<GpuMeshPreparedData>();
-	request.Handle = AllocateHandle();
-	request.Stop = m_stop.get_token();
-	const auto [pending, bInserted] = m_requests.emplace(key, std::move(request));
-	if (!bInserted)
-	{
-		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh request was admitted twice.");
-	}
-	if (!m_residency.BeginRequest(pending->second.Residency))
-	{
-		Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh request exceeded its backlog capacity.");
-	}
-	LaunchPendingPreparations();
-	return pending->second.Handle;
+	const GpuMeshHandle handle{m_nextHandle++};
+	m_streaming.Admit(std::make_unique<MeshRequest>(*this, handle, mesh));
+	m_requestedMeshes.emplace(key, handle);
+	return handle;
 }
 
 void GpuMeshCache::UploadReadyMeshes(RhiCommandList& commandList)
 {
-	ConsumeCompletedPreparations();
-	LaunchPendingPreparations();
-
-	for (auto& entry : m_requests)
+	if (!m_staticSkinInfluences.GetResource())
 	{
-		MeshRequest& request = entry.second;
-		const bool bHasPayload = request.bWanted && request.Prepared;
-		if (!bHasPayload || !m_residency.BeginUpload(request.Residency))
-		{
-			continue;
-		}
+		const std::array<VertexSkinInfluenceData, 1> noInfluence{};
+		m_staticSkinInfluences.Upload(m_dynamicRhi, commandList, std::as_bytes(std::span(noInfluence)), RhiBufferKind::Structured, sizeof(VertexSkinInfluenceData), L"GpuMesh_StaticSkinInfluences");
+	}
 
-		auto gpuMesh = std::make_unique<GpuMesh>(request.Handle, m_rhi, commandList, std::move(*request.Prepared));
+	AdmitUploadedMeshes();
+	m_streaming.AdvancePreparations();
+	m_streaming.UploadPrepared(commandList);
+}
 
-		request.Prepared.reset();
-		request.Uploaded = std::move(gpuMesh);
+// Every admission makes the frame rebuild the hit geometry of the whole scene. While a level loads, each admission therefore
+// at least doubles the resident meshes, so the work grows with the size of the scene and not with its square.
+void GpuMeshCache::AdmitUploadedMeshes()
+{
+	if (m_streaming.IsIdle() || m_uploadedMeshes.size() >= m_residentMeshes.size())
+	{
+		m_residentMeshes.merge(m_uploadedMeshes);
 	}
 }
 
-void GpuMeshCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
+const GpuMesh* GpuMeshCache::Resolve(GpuMeshHandle handle) const noexcept
 {
-	for (auto& [key, request] : m_requests)
-	{
-		if (!AssetResidency::RecordUploadSubmission(request.Residency, token))
-		{
-			Diagnostics::Fatal(g_gpuMeshCacheLogger, __FILE__, __LINE__, "GPU mesh upload submission could not enter residency.");
-		}
-	}
-}
-
-void GpuMeshCache::PollResidency() noexcept
-{
-	ConsumeCompletedPreparations();
-	m_residency.SettleRetirements(m_submissions);
-	ActivateResidentMeshes();
-	RemoveTerminalRequests();
+	const auto mesh = m_residentMeshes.find(handle.Value);
+	return mesh != m_residentMeshes.end() ? mesh->second.get() : nullptr;
 }
 
 void GpuMeshCache::RetireSceneMeshes() noexcept
 {
-	for (auto& [key, request] : m_requests)
-	{
-		if (!request.bWanted)
-		{
-			continue;
-		}
-		request.bWanted = false;
-		if (request.Residency.State != AssetResidencyState::Decoding)
-		{
-			m_residency.Cancel(request.Residency);
-			request.Prepared.reset();
-		}
-	}
-
-	m_handles.clear();
-	const RhiSubmissionState lastUse = m_submissions.CaptureLastSubmittedState();
-	for (const auto& [key, mesh] : m_cache)
-	{
-		m_residency.Retire(mesh.ResidentBytes, lastUse);
-	}
-	m_cache.clear();
+	m_streaming.CancelAll();
+	m_streaming.Retire(m_residentBytes);
+	m_residentBytes = 0;
+	m_requestedMeshes.clear();
+	m_residentMeshes.clear();
+	m_uploadedMeshes.clear();
 }

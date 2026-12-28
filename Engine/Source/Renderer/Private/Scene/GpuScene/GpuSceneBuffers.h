@@ -1,54 +1,49 @@
+// Where a frame finds the scene on the GPU: one view for each buffer.
+
 #pragma once
 
-#include "RHI/Public/Resources/RhiResourceHandles.h"
+#include "Resources/OwnedStructuredBuffer.h"
 #include "ShaderData/SceneLightingUniformData.h"
 
 #include <cstdint>
 
-class OwnedStructuredBuffer;
-
-struct GpuSceneBufferView final
-{
-	RhiOwnedResourceHandle Resource = {};
-	std::uint64_t SizeInBytes = 0;
-	std::uint32_t StrideInBytes = 0;
-
-	static GpuSceneBufferView FromBuffer(const OwnedStructuredBuffer& buffer) noexcept;
-	bool IsValid() const noexcept;
-	explicit operator bool() const noexcept;
-};
-
-struct RenderSceneGpuLightingBindings final
+struct GpuSceneLightBufferViews final
 {
 	SceneLightingUniformData Uniform = {};
-	GpuSceneBufferView DirectionalLights;
-	GpuSceneBufferView PointLights;
-	GpuSceneBufferView SpotLights;
-	GpuSceneBufferView RectLights;
+	StructuredBufferView DirectionalLights;
+	StructuredBufferView PointLights;
+	StructuredBufferView SpotLights;
+	StructuredBufferView RectLights;
 };
 
-struct RenderSceneGpuGeometryBindings final
+struct GpuSceneInstanceBufferViews final
 {
-	GpuSceneBufferView MeshInstances;
-	GpuSceneBufferView MeshInstanceSlots;
-	GpuSceneBufferView JointMatrices;
-	GpuSceneBufferView PreviousJointMatrices;
-
-	bool HasSkinningBuffers() const noexcept;
+	StructuredBufferView MeshInstances;
+	StructuredBufferView MeshInstanceSlots;
+	StructuredBufferView JointMatrices;
+	StructuredBufferView PreviousJointMatrices;
 };
 
-struct RenderSceneGpuRayTracingBindings final
+struct GpuSceneHitGeometryBufferViews final
 {
-	GpuSceneBufferView Vertices;
-	GpuSceneBufferView SkinInfluences;
-	GpuSceneBufferView Indices;
-	GpuSceneBufferView Instances;
+	StructuredBufferView Vertices;
+	StructuredBufferView SkinInfluences;
+	StructuredBufferView Indices;
+	StructuredBufferView Instances;
+};
+
+struct GpuSceneEmissiveTriangleBufferViews final
+{
+	StructuredBufferView Sources;
+	StructuredBufferView Offsets;
+	std::uint32_t TriangleCount = 0u;
 };
 
 struct GpuSceneBuffers final
 {
-	RenderSceneGpuLightingBindings Lighting = {};
-	RenderSceneGpuGeometryBindings Geometry = {};
-	GpuSceneBufferView Materials;
-	RenderSceneGpuRayTracingBindings RayTracing = {};
+	GpuSceneLightBufferViews Lighting = {};
+	GpuSceneInstanceBufferViews Geometry = {};
+	StructuredBufferView Materials;
+	GpuSceneHitGeometryBufferViews RayTracing = {};
+	GpuSceneEmissiveTriangleBufferViews EmissiveTriangles = {};
 };

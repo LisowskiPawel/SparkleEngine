@@ -1,63 +1,54 @@
-#include "PCH.h"
+// The vertices and indices a ray hit reads to shade the surface it struck, for every mesh instance of the frame.
+
 #include "Scene/GpuScene/GpuSceneRayTracingHitBuffers.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Hash/FnvHash.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
+#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/GpuScene/RayTracingHitGeometry.h"
 
-#include <utility>
-
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingTopologyLogger, "Renderer.RayTracingTopology");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuSceneRayTracingHitBuffersLogger, "Renderer.GpuSceneRayTracingHitBuffers");
 
 GpuSceneRayTracingHitBuffers::GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
-	m_resourceService(resources),
+	m_resources(resources),
 	m_meshes(meshes)
 {
 }
 
-RenderSceneGpuRayTracingBindings GpuSceneRayTracingHitBuffers::Update(const PreparedRenderScene& preparedScene)
+// A mesh handle is never reused, so the object slots and their mesh handles identify the geometry completely.
+static std::uint64_t HashInstanceSet(std::span<const MeshInstance> meshInstances) noexcept
 {
-	std::uint64_t topologyHash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, preparedScene.primitives.size());
-	for (const auto& primitive : preparedScene.primitives)
+	std::uint64_t hash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, meshInstances.size());
+	for (const MeshInstance& instance : meshInstances)
 	{
-		topologyHash = Hash::ContinueFnv1a64Value(topologyHash, primitive.Object.GetValue());
+		hash = Hash::ContinueFnv1a64Value(hash, instance.Object.GetValue());
+		hash = Hash::ContinueFnv1a64Value(hash, instance.Mesh.Value);
 	}
-	topologyHash = Hash::FinalizeFnv1a64(topologyHash);
-	if (preparedScene.geometryRevision != m_geometryRevision || topologyHash != m_workTopologyHash || !m_topology.Vertices)
-	{
-		const RayTracingHitGeometry payloads = BuildRayTracingHitGeometry(preparedScene, m_meshes);
-		UpdateTopology(payloads);
-		m_geometryRevision = preparedScene.geometryRevision;
-		m_workTopologyHash = topologyHash;
-	}
-
-	return RenderSceneGpuRayTracingBindings{
-		.Vertices = GpuSceneBufferView::FromBuffer(m_topology.Vertices),
-		.SkinInfluences = GpuSceneBufferView::FromBuffer(m_topology.SkinInfluences),
-		.Indices = GpuSceneBufferView::FromBuffer(m_topology.Indices),
-		.Instances = GpuSceneBufferView::FromBuffer(m_topology.Instances)
-	};
+	return Hash::FinalizeFnv1a64(hash);
 }
 
-void GpuSceneRayTracingHitBuffers::UpdateTopology(const RayTracingHitGeometry& payloads)
+GpuSceneHitGeometryBufferViews GpuSceneRayTracingHitBuffers::Update(const RenderSceneFrame& frame)
 {
-	TopologyStorage next{
-		.Vertices = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Vertices), L"RayTracingHitVertices"),
-		.SkinInfluences = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.SkinInfluences), L"RayTracingHitSkinInfluences"),
-		.Indices = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Indices), L"RayTracingHitIndices"),
-		.Instances = OwnedStructuredBuffer::Upload(m_resourceService, std::span(payloads.Instances), L"RayTracingHitInstances")
-	};
-	if (!next.Vertices || !next.SkinInfluences || !next.Indices || !next.Instances)
+	const std::uint64_t instanceSetHash = HashInstanceSet(frame.MeshInstances);
+	if (m_builtInstanceSetHash != instanceSetHash)
 	{
-		Diagnostics::Fatal(g_rayTracingTopologyLogger, __FILE__, __LINE__, "Ray-tracing topology allocation or upload failed.");
+		Rebuild(frame);
+		m_builtInstanceSetHash = instanceSetHash;
 	}
-	// Each topology buffer is written once. Its replacement retires with the old queue uses.
-	m_topology = std::move(next);
+
+	return {.Vertices = m_vertices.GetView(), .SkinInfluences = m_skinInfluences.GetView(), .Indices = m_indices.GetView(), .Instances = m_instances.GetView()};
 }
 
-void GpuSceneRayTracingHitBuffers::Reset() noexcept
+void GpuSceneRayTracingHitBuffers::Rebuild(const RenderSceneFrame& frame)
 {
-	m_topology = {};
-	m_geometryRevision = (std::numeric_limits<std::uint64_t>::max)();
-	m_workTopologyHash = (std::numeric_limits<std::uint64_t>::max)();
+	const RayTracingHitGeometry geometry = BuildRayTracingHitGeometry(frame.MeshInstances, m_meshes);
+	// Each buffer is written once; the one it replaces is released after the frames that still read it.
+	m_vertices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Vertices)), sizeof(geometry.Vertices[0]), L"RayTracingHitVertices");
+	m_skinInfluences = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.SkinInfluences)), sizeof(geometry.SkinInfluences[0]), L"RayTracingHitSkinInfluences");
+	m_indices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Indices)), sizeof(geometry.Indices[0]), L"RayTracingHitIndices");
+	m_instances = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Instances)), sizeof(geometry.Instances[0]), L"RayTracingHitInstances");
+	if (!m_vertices || !m_skinInfluences || !m_indices || !m_instances)
+	{
+		Diagnostics::Fatal(g_gpuSceneRayTracingHitBuffersLogger, __FILE__, __LINE__, "Ray-tracing hit geometry allocation or upload failed.");
+	}
 }

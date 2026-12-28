@@ -1,61 +1,25 @@
+// The scene as GPU buffers, brought up to date for each frame.
+
 #include "Scene/GpuScene/GpuScene.h"
 
-#include "RHI/Public/Device/RhiFrameConstants.h"
-#include "Scene/GpuScene/GpuSceneInstanceBuffers.h"
-#include "Scene/GpuScene/GpuSceneLightBuffers.h"
-#include "Scene/GpuScene/GpuSceneRayTracingHitBuffers.h"
-#include "Scene/Materials/GpuMaterialTable.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
+#include "Scene/Frame/RenderSceneFrame.h"
 
-#include <array>
-
-struct GpuScene::Impl final
-{
-	Impl(RhiResourceService& resourceService, const GpuMeshCache& meshes) noexcept :
-		Lighting(resourceService),
-		GeometryBuffers(resourceService),
-		RayTracing(resourceService, meshes)
-	{
-	}
-
-	const GpuSceneBuffers& Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
-	{
-		GpuSceneBuffers& bindings = Frames[frameIndex % Frames.size()];
-		bindings.Lighting = Lighting.Update(preparedScene, frameIndex);
-		bindings.Geometry = GeometryBuffers.Update(preparedScene, rasterInstanceSlots, frameIndex);
-		bindings.Materials = preparedScene.materialTable->GetMaterialBufferBinding();
-		bindings.RayTracing = RayTracing.Update(preparedScene);
-		return bindings;
-	}
-
-	void Reset() noexcept
-	{
-		Lighting.Reset();
-		GeometryBuffers.Reset();
-		RayTracing.Reset();
-		Frames = {};
-	}
-
-	GpuSceneLightBuffers Lighting;
-	GpuSceneInstanceBuffers GeometryBuffers;
-	GpuSceneRayTracingHitBuffers RayTracing;
-	// Slot reuse waits for its submission token, preserving borrowed bindings through execution.
-	std::array<GpuSceneBuffers, RhiFrameConstants::MaxFrameSlotCount> Frames;
-};
-
-GpuScene::GpuScene(RhiResourceService& resourceService, const GpuMeshCache& meshes) :
-	m_impl(std::make_unique<Impl>(resourceService, meshes))
+GpuScene::GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
+	m_lights(resources),
+	m_instances(resources),
+	m_hitGeometry(resources, meshes),
+	m_emissiveTriangles(resources, meshes)
 {
 }
 
-GpuScene::~GpuScene() noexcept = default;
-
-const GpuSceneBuffers& GpuScene::Update(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
+GpuSceneBuffers GpuScene::Update(const RenderSceneFrame& frame, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex)
 {
-	return m_impl->Update(preparedScene, rasterInstanceSlots, frameIndex);
-}
-
-void GpuScene::Reset() noexcept
-{
-	m_impl->Reset();
+	GpuSceneBuffers buffers{
+		.Lighting = m_lights.Update(frame, frameIndex),
+		.Geometry = m_instances.Update(frame, rasterInstanceSlots, frameIndex),
+		.Materials = frame.MaterialTable->GetMaterialBufferView(),
+		.RayTracing = m_hitGeometry.Update(frame),
+		.EmissiveTriangles = m_emissiveTriangles.Update(frame)};
+	buffers.Lighting.Uniform.EmissiveTriangleCount = buffers.EmissiveTriangles.TriangleCount;
+	return buffers;
 }

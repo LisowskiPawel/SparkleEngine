@@ -1,3 +1,5 @@
+// Keeps the names of recent GPU work, so a crash report can say what was running.
+
 #pragma once
 
 #include <array>
