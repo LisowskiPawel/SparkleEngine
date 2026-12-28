@@ -1,3 +1,5 @@
+// How many lights of each kind the scene holds.
+
 #pragma once
 
 struct SceneLightingUniformData

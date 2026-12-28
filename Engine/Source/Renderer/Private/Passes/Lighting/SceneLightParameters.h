@@ -3,11 +3,9 @@
 #pragma once
 
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "ShaderData/EmissiveTriangleData.h"
 #include "ShaderData/LightGpuData.h"
 #include "ShaderData/SceneLightingUniformData.h"
 
-struct EmissiveTriangleLightHandles;
 struct RenderFrame;
 struct SceneGraphResources;
 
@@ -18,9 +16,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(SceneLightParameters, )
 	SHADER_PARAMETER_BUFFER_SRV(PointLightGpuData, PointLights)
 	SHADER_PARAMETER_BUFFER_SRV(SpotLightGpuData, SpotLights)
 	SHADER_PARAMETER_BUFFER_SRV(RectLightGpuData, RectLights)
-	SHADER_PARAMETER_BUFFER_SRV(EmissiveTriangleData, EmissiveTriangles)
-	SHADER_PARAMETER_BUFFER_SRV(float, EmissiveTrianglePowerSums)
-	SHADER_PARAMETER_BUFFER_SRV(float, EmissiveBlockPowerSums)
 END_SHADER_PARAMETER_STRUCT()
 
-void BindSceneLights(SceneLightParameters& parameters, const RenderFrame& frame, const SceneGraphResources& scene, const EmissiveTriangleLightHandles& emissiveTriangles);
+void BindSceneLights(SceneLightParameters& parameters, const RenderFrame& frame, const SceneGraphResources& scene);

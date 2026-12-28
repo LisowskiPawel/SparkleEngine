@@ -14,23 +14,19 @@
 /.vs/
 *.pdb
 
-# Showcase source media is acquired explicitly through the launcher. Catalog,
-# level, provenance, and conversion records remain tracked outside these roots.
-/Projects/Showcase/Assets/Meshes/Bistro/
-/Projects/Showcase/Assets/Meshes/ModernSponza/
-/Projects/Showcase/Assets/Meshes/LPSHead/Publisher/
-/Projects/Showcase/Assets/Meshes/CornellBox/Publisher/
-/Projects/Showcase/Assets/Meshes/BrutalistHall/Publisher/
-/Projects/Showcase/Assets/Meshes/SunTemple/
-/Projects/Showcase/Assets/Meshes/AbandonedWarehouse/Publisher/
-/Projects/Showcase/Assets/Meshes/Kitchen/Publisher/
-/Projects/Showcase/Assets/Meshes/LivingRoom/Publisher/
-/Projects/Showcase/Assets/Meshes/ZeroDay/
-/Projects/Showcase/Assets/Meshes/Campfire/Publisher/
-/Projects/Showcase/Assets/Meshes/StainedGlassLamp/Publisher/
-/Projects/Showcase/Assets/Meshes/GlassVaseFlowers/Publisher/
-/Projects/Showcase/Assets/Meshes/CommercialRefrigerator/Publisher/
-/Projects/Showcase/Assets/Meshes/DiffuseTransmissionPlant/Publisher/
+# Launcher Sync owns Showcase downloads and generated media. Keep only the recipes and notices.
+/Projects/Showcase/SelectedLevels.json
+/Projects/Showcase/Assets/**
+!/Projects/Showcase/Assets/Meshes/
+!/Projects/Showcase/Assets/Meshes/*/
+!/Projects/Showcase/Assets/Meshes/*/Conversion/
+!/Projects/Showcase/Assets/Textures/
+!/Projects/Showcase/Assets/Textures/*/
+!/Projects/Showcase/Assets/Meshes/*/SourceFiles.txt
+!/Projects/Showcase/Assets/Meshes/*/COPYRIGHT.txt
+!/Projects/Showcase/Assets/Meshes/*/README.md
+!/Projects/Showcase/Assets/Meshes/*/Conversion/README.md
+!/Projects/Showcase/Assets/Textures/*/SourceFiles.txt
 
 # Keep shader debug include files tracked.
 !Engine/Assets/Shaders/Debug/
@@ -50,6 +46,3 @@ venv/
 .DS_Store
 Desktop.ini
 Thumbs.db
-
-# User-selected classic Sponza publisher acquisition (recipe stays tracked).
-/Projects/Showcase/Assets/Meshes/Sponza/Publisher/

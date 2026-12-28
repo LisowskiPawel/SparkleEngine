@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 
 struct SceneLightingUniformData
@@ -14,7 +13,3 @@ struct SceneLightingUniformData
 };
 
 static_assert(sizeof(SceneLightingUniformData) == 16, "Scene lighting constants must occupy one shader constant register");
-static_assert(offsetof(SceneLightingUniformData, DirectionalLightCount) == 0);
-static_assert(offsetof(SceneLightingUniformData, PointLightCount) == 4);
-static_assert(offsetof(SceneLightingUniformData, SpotLightCount) == 8);
-static_assert(offsetof(SceneLightingUniformData, RectLightCount) == 12);

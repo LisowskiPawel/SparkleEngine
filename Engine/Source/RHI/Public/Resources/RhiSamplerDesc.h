@@ -1,3 +1,5 @@
+// Describes how shaders filter and address textures.
+
 #pragma once
 
 #include <cstdint>
