@@ -1,3 +1,5 @@
+// Records the Vulkan barriers that move a resource between two uses.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"

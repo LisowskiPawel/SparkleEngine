@@ -1,3 +1,5 @@
+// Records the Vulkan barriers that move a resource between two uses.
+
 #include "Vulkan/Commands/VulkanBarriers.h"
 
 #include "Vulkan/VulkanTypeConversions.h"
@@ -9,8 +11,7 @@ void RecordVulkanMemoryBarrier(VkCommandBuffer commandBuffer, const VulkanResour
 		.srcStageMask = source.StageMask,
 		.srcAccessMask = source.AccessMask,
 		.dstStageMask = destination.StageMask,
-		.dstAccessMask = destination.AccessMask
-	};
+		.dstAccessMask = destination.AccessMask};
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .memoryBarrierCount = 1, .pMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }
@@ -31,8 +32,7 @@ void RecordVulkanBufferTransition(
 		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.buffer = buffer,
-		.size = sizeInBytes
-	};
+		.size = sizeInBytes};
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .bufferMemoryBarrierCount = 1, .pBufferMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }
@@ -55,8 +55,7 @@ void RecordVulkanImageTransition(
 		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.image = image,
-		.subresourceRange = range
-	};
+		.subresourceRange = range};
 	const VkDependencyInfo dependency{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &barrier};
 	vkCmdPipelineBarrier2(commandBuffer, &dependency);
 }

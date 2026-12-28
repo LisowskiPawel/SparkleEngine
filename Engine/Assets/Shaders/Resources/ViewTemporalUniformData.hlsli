@@ -1,3 +1,5 @@
+// The previous frame's camera transforms and the sub-pixel jitter of both frames.
+
 #pragma once
 
 cbuffer ViewTemporal

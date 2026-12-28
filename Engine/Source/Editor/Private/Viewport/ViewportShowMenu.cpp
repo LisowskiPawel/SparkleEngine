@@ -1,6 +1,6 @@
 // Lets the user switch individual kinds of scene content and lighting on or off in the rendered image.
 
-#include "Viewport/ViewportShowMenu.h"
+#include "Viewport/ViewportPanel.h"
 
 #include "Icons/EditorGlyphs.h"
 #include "Settings/ConsoleVariableWidgets.h"
@@ -44,27 +44,9 @@ static constexpr ShowControl showControls[] = {
 	{ShowGroup::IndirectLighting, "Diffuse", "r.Lighting.Indirect.Diffuse", EditorGlyphs::ViewDirectDiffuse},
 	{ShowGroup::IndirectLighting, "Specular", "r.Lighting.Indirect.Specular", EditorGlyphs::ViewDirectSpecular},
 	{ShowGroup::Shadows, "Direct Shadows", "r.Lighting.Shadows.Direct", EditorGlyphs::ViewAmbientOcclusion},
-	{ShowGroup::Shadows, "Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorGlyphs::ViewAmbientOcclusion}
-};
+	{ShowGroup::Shadows, "Indirect Shadows", "r.Lighting.Shadows.Indirect", EditorGlyphs::ViewAmbientOcclusion}};
 
-struct ShowMenuGroup final
-{
-	ShowGroup Group;
-	const char* Section;
-	const char* Submenu;
-	const char* Glyph;
-};
-
-static constexpr ShowMenuGroup showGroups[] = {
-	{ShowGroup::Common, "Common Show Flags", nullptr, nullptr},
-	{ShowGroup::DirectionalLights, "Light Types", nullptr, nullptr},
-	{ShowGroup::LocalLights, nullptr, "Local Lights", EditorGlyphs::PointLight},
-	{ShowGroup::DirectLighting, "Lighting Components", "Direct Lighting", EditorGlyphs::DirectionalLight},
-	{ShowGroup::IndirectLighting, nullptr, "Indirect Lighting", EditorGlyphs::Light},
-	{ShowGroup::Shadows, "Lighting Features", "Shadows", EditorGlyphs::ViewAmbientOcclusion}
-};
-
-static void DrawShowOptions(ShowGroup group, CVarControlRequest& changes)
+static void DrawShowOptions(ShowGroup group, ConsoleVariableControlRequest& changes)
 {
 	for (const ShowControl& control : showControls)
 	{
@@ -76,7 +58,7 @@ static void DrawShowOptions(ShowGroup group, CVarControlRequest& changes)
 	}
 }
 
-static void DrawShowAll(ShowGroup group, CVarControlRequest& changes)
+static void DrawShowAll(ShowGroup group, ConsoleVariableControlRequest& changes)
 {
 	unsigned int enabledOptions = 0;
 	unsigned int allOptions = 0;
@@ -101,33 +83,31 @@ static void DrawShowAll(ShowGroup group, CVarControlRequest& changes)
 	}
 }
 
-static void DrawShowGroup(const ShowMenuGroup& group, CVarControlRequest& changes)
+static void DrawShowSubmenu(const char* label, const char* glyph, ShowGroup group, ConsoleVariableControlRequest& changes)
 {
-	if (group.Section)
+	if (ImGui::BeginMenu(EditorGlyphs::Label(glyph, label).c_str()))
 	{
-		ImGui::SeparatorText(group.Section);
-	}
-	if (!group.Submenu)
-	{
-		DrawShowOptions(group.Group, changes);
-	}
-	else if (ImGui::BeginMenu(EditorGlyphs::Label(group.Glyph, group.Submenu).c_str()))
-	{
-		DrawShowAll(group.Group, changes);
+		DrawShowAll(group, changes);
 		ImGui::Separator();
-		DrawShowOptions(group.Group, changes);
+		DrawShowOptions(group, changes);
 		ImGui::EndMenu();
 	}
 }
 
-static void DrawShowControls(const CVarControlExecutor& executor, std::string& error)
+static void DrawShowControls(const ConsoleVariableControlExecutor& variables, std::string& error)
 {
-	CVarControlRequest changes{.Operation = CVarControlOperation::Set};
+	ConsoleVariableControlRequest changes{.Operation = ConsoleVariableControlOperation::Set};
 	const bool bReset = ImGui::Button(EditorGlyphs::Label(EditorGlyphs::Reset, "Use Defaults").c_str());
-	for (const ShowMenuGroup& group : showGroups)
-	{
-		DrawShowGroup(group, changes);
-	}
+	ImGui::SeparatorText("Common Show Flags");
+	DrawShowOptions(ShowGroup::Common, changes);
+	ImGui::SeparatorText("Light Types");
+	DrawShowOptions(ShowGroup::DirectionalLights, changes);
+	DrawShowSubmenu("Local Lights", EditorGlyphs::PointLight, ShowGroup::LocalLights, changes);
+	ImGui::SeparatorText("Lighting Components");
+	DrawShowSubmenu("Direct Lighting", EditorGlyphs::DirectionalLight, ShowGroup::DirectLighting, changes);
+	DrawShowSubmenu("Indirect Lighting", EditorGlyphs::Light, ShowGroup::IndirectLighting, changes);
+	ImGui::SeparatorText("Lighting Features");
+	DrawShowSubmenu("Shadows", EditorGlyphs::ViewAmbientOcclusion, ShowGroup::Shadows, changes);
 	if (bReset)
 	{
 		changes.Entries.clear();
@@ -138,7 +118,7 @@ static void DrawShowControls(const CVarControlExecutor& executor, std::string& e
 	}
 	if (!changes.Entries.empty())
 	{
-		error = executor(std::move(changes)).Error;
+		error = variables(std::move(changes)).Error;
 	}
 	if (!error.empty())
 	{
@@ -147,26 +127,17 @@ static void DrawShowControls(const CVarControlExecutor& executor, std::string& e
 	}
 }
 
-void DrawViewportShowMenu(const CVarControlExecutor& executor, bool bDisableInteraction, std::string& error)
+void ViewportPanel::DrawShowMenu()
 {
-	ImGui::BeginDisabled(bDisableInteraction);
 	if (ImGui::Button(EditorGlyphs::Label(EditorGlyphs::EyeVisible, "Show").c_str()))
 	{
 		ImGui::OpenPopup("ViewportShowMenu");
 	}
-	ImGui::EndDisabled();
 	ImGui::SetItemTooltip("Shared rendering controls for all viewports.");
 
 	if (ImGui::BeginPopup("ViewportShowMenu"))
 	{
-		if (bDisableInteraction)
-		{
-			ImGui::CloseCurrentPopup();
-		}
-		else
-		{
-			DrawShowControls(executor, error);
-		}
+		DrawShowControls(m_variables, m_showError);
 		ImGui::EndPopup();
 	}
 }

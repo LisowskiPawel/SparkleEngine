@@ -1,3 +1,5 @@
+// Builds the descriptor set layouts that realize a binding layout in Vulkan.
+
 #pragma once
 
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
@@ -14,7 +16,6 @@ class VulkanBindingLayout final : public RhiBindingLayout
 public:
 	VulkanBindingLayout(
 		VkDevice nativeDevice,
-		const ShaderParameterLayout& parameterLayout,
 		std::vector<VkDescriptorSetLayout> descriptorSetLayouts,
 		std::vector<std::vector<VkDescriptorPoolSize>> descriptorSetRequirements,
 		std::vector<RhiBindingLayoutItem> bindings) noexcept;

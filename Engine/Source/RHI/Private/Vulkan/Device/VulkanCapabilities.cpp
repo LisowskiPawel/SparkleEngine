@@ -1,9 +1,11 @@
+// Reports what the Vulkan device supports in neutral terms.
+
 #include "Vulkan/Device/VulkanCapabilities.h"
 
 #include "Vulkan/Device/VulkanDevice.h"
-#include "Vulkan/Presentation/VulkanSwapChain.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "RHI/Public/Shaders/ShaderTarget.h"
+
+#include <algorithm>
 
 static RhiFormatSupport QueryFormatSupport(VulkanDevice& device, PixelFormat format) noexcept
 {
@@ -32,18 +34,22 @@ static RhiFormatSupport QueryFormatSupport(VulkanDevice& device, PixelFormat for
 	return support;
 }
 
-RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanAdapterInfo& adapter)
+RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanDevice& device)
 {
-	RhiAdapterIdentity identity{.Name = adapter.Name, .DriverDescription = adapter.Driver, .VendorId = adapter.VendorId, .DeviceId = adapter.DeviceId};
-	if (adapter.bLuidValid)
+	VkPhysicalDeviceIDProperties id{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+	VkPhysicalDeviceProperties2 properties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &id};
+	vkGetPhysicalDeviceProperties2(device.GetPhysicalDevice(), &properties);
+
+	RhiAdapterIdentity identity{.Name = properties.properties.deviceName, .VendorId = properties.properties.vendorID, .DeviceId = properties.properties.deviceID};
+	if (id.deviceLUIDValid == VK_TRUE)
 	{
-		identity.NativeLuid = adapter.Luid;
-		identity.NativeLuidSizeInBytes = static_cast<std::uint32_t>(adapter.Luid.size());
+		std::ranges::copy(id.deviceLUID, identity.NativeLuid.begin());
+		identity.NativeLuidSizeInBytes = VK_LUID_SIZE;
 	}
 	return identity;
 }
 
-RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& swapChain) noexcept
+RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, std::uint32_t maximumFramesInFlight) noexcept
 {
 	VkPhysicalDeviceProperties properties{};
 	vkGetPhysicalDeviceProperties(device.GetPhysicalDevice(), &properties);
@@ -56,10 +62,9 @@ RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& s
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{
 		.bNonUniformSampledImages = device.GetFeatureStatus().bNonUniformSampledImagesEnabled,
-		.bSupportsPartiallyBoundDescriptorArrays = device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays
-	};
+		.bSupportsPartiallyBoundDescriptorArrays = device.GetFeatureStatus().bEnabledPartiallyBoundDescriptorArrays};
 
-	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
+	capabilities.MaximumFramesInFlight = maximumFramesInFlight;
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{
@@ -67,11 +72,9 @@ RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& s
 	}
 	capabilities.RayTracing = device.GetRayTracingCapabilities();
 	capabilities.bSupportsShaderFloat64 = device.GetFeatureStatus().bEnabledShaderFloat64;
-	const bool bHasComputeQueue = device.GetQueue(RhiQueueType::Compute) != VK_NULL_HANDLE;
-	const bool bHasCopyQueue = device.GetQueue(RhiQueueType::Copy) != VK_NULL_HANDLE;
 	capabilities.Queues.Set(RhiQueueType::Graphics, true, true);
-	capabilities.Queues.Set(RhiQueueType::Compute, bHasComputeQueue, bHasComputeQueue && device.HasIndependentQueue(RhiQueueType::Compute));
-	capabilities.Queues.Set(RhiQueueType::Copy, bHasCopyQueue, bHasCopyQueue && device.HasIndependentQueue(RhiQueueType::Copy));
-	capabilities.Adapter = BuildVulkanAdapterIdentity(device.GetAdapterInfo());
+	capabilities.Queues.Set(RhiQueueType::Compute, true, device.HasIndependentQueue(RhiQueueType::Compute));
+	capabilities.Queues.Set(RhiQueueType::Copy, true, device.HasIndependentQueue(RhiQueueType::Copy));
+	capabilities.Adapter = BuildVulkanAdapterIdentity(device);
 	return capabilities;
 }

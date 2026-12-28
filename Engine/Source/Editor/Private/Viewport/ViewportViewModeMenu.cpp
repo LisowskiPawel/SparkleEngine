@@ -1,6 +1,6 @@
 // Lets the user choose what the viewport shows: the lit image or one of its diagnostic visualizations.
 
-#include "Viewport/ViewportViewModeMenu.h"
+#include "Viewport/ViewportPanel.h"
 
 #include "Icons/EditorGlyphs.h"
 
@@ -42,8 +42,7 @@ static constexpr ViewModePresentation viewModes[] = {
 	{ViewModeGroup::Lighting, RenderViewMode::DirectSpecular, EditorGlyphs::ViewDirectSpecular, "Direct Specular"},
 	{ViewModeGroup::Lighting, RenderViewMode::DirectSubsurface, EditorGlyphs::ViewDirectSubsurface, "Direct Subsurface"},
 	{ViewModeGroup::Lighting, RenderViewMode::IndirectDiffuse, EditorGlyphs::ViewDirectDiffuse, "Indirect Diffuse"},
-	{ViewModeGroup::Lighting, RenderViewMode::IndirectSpecular, EditorGlyphs::ViewDirectSpecular, "Indirect Specular"}
-};
+	{ViewModeGroup::Lighting, RenderViewMode::IndirectSpecular, EditorGlyphs::ViewDirectSpecular, "Indirect Specular"}};
 
 static void DrawViewModeOptions(ViewModeGroup group, RenderViewMode& viewMode)
 {
@@ -74,8 +73,9 @@ static void DrawViewModeSubmenu(const char* label, ViewModeGroup group, RenderVi
 	}
 }
 
-RenderViewMode DrawViewportViewModeMenu(RenderViewMode viewMode, bool bDisableInteraction, bool bCompact)
+void ViewportPanel::DrawViewModeMenu(bool bCompact)
 {
+	RenderViewMode viewMode = m_renderRequest.ViewMode;
 	const ViewModePresentation& current = *std::ranges::find(viewModes, viewMode, &ViewModePresentation::Mode);
 	const std::string preview = EditorGlyphs::Label(current.Glyph, current.Label);
 	const float dpiScale = ImGui::GetStyle().FontScaleDpi;
@@ -83,7 +83,6 @@ RenderViewMode DrawViewportViewModeMenu(RenderViewMode viewMode, bool bDisableIn
 	const float padding = ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2.0f;
 	const float previewWidth = ImGui::CalcTextSize(preview.c_str()).x + padding;
 
-	ImGui::BeginDisabled(bDisableInteraction);
 	ImGui::SetNextItemWidth(std::clamp(previewWidth, 100.0f * dpiScale, maxWidth));
 	if (ImGui::BeginCombo("##ViewportViewMode", preview.c_str()))
 	{
@@ -93,6 +92,9 @@ RenderViewMode DrawViewportViewModeMenu(RenderViewMode viewMode, bool bDisableIn
 		DrawViewModeSubmenu("Lighting", ViewModeGroup::Lighting, viewMode);
 		ImGui::EndCombo();
 	}
-	ImGui::EndDisabled();
-	return viewMode;
+	if (m_renderRequest.ViewMode != viewMode)
+	{
+		m_renderRequest.ViewMode = viewMode;
+		++m_renderRequest.Generation;
+	}
 }

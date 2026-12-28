@@ -1,10 +1,10 @@
+// Reports what the Vulkan device supports in neutral terms.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiCapabilities.h"
 
 class VulkanDevice;
-class VulkanSwapChain;
-struct VulkanAdapterInfo;
 
-RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanAdapterInfo& adapter);
-RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, VulkanSwapChain& swapChain) noexcept;
+RhiAdapterIdentity BuildVulkanAdapterIdentity(const VulkanDevice& device);
+RhiCapabilities BuildVulkanCapabilities(VulkanDevice& device, std::uint32_t maximumFramesInFlight) noexcept;
