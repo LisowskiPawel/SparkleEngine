@@ -102,5 +102,226 @@
       "channelMask": "rgba",
       "hdrEncoding": "rgba32f"
     }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/NightSkyHDRI003_4K_HDR.exr",
+    "outputPath": "Sky/NightSkyHDRI003_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/kloppenheim_02_puresky_4k.hdr",
+    "outputPath": "Sky/kloppenheim_02_puresky_4k.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI039B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI039B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/MorningSkyHDRI011B_4K_HDR.exr",
+    "outputPath": "Sky/MorningSkyHDRI011B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI037B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI037B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI012B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI012B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI028B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI028B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI057B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI057B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI055B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI055B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI006B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI006B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI070B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI070B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/DaySkyHDRI048B_4K_HDR.exr",
+    "outputPath": "Sky/DaySkyHDRI048B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI048B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI048B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI005B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI005B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI007B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI007B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/EveningSkyHDRI017B_4K_HDR.exr",
+    "outputPath": "Sky/EveningSkyHDRI017B_4K_HDR.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
+  },
+  {
+    "sourcePath": "Assets/Textures/Sky/qwantani_moonrise_puresky_4k.hdr",
+    "outputPath": "Sky/qwantani_moonrise_puresky_4k.stex",
+    "policy": {
+      "colorSpace": "linear",
+      "mipPolicy": "generate",
+      "colorProcessingPolicy": "linear-without-sun",
+      "textureGroup": "hdr-color",
+      "dimension": "2d",
+      "channelMask": "rgba",
+      "hdrEncoding": "bc6h"
+    }
   }
 ]

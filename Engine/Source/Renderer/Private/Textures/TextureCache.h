@@ -3,45 +3,30 @@
 #pragma once
 
 #include "Assets/Public/Cooked/DefaultTexture.h"
-#include "Resources/AssetResidency.h"
+#include "Resources/AssetStreaming.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
-#include "Textures/CookedTextureLoad.h"
 #include "Textures/GpuTexture.h"
-#include "Textures/GpuTextureFactory.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
-#include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+class DynamicRhi;
 class RhiCommandList;
-class RhiDeviceResources;
 class RhiCommandListExecutor;
-class RhiDescriptorService;
-class RhiResourceService;
-class RhiUploadService;
-
-namespace enki
-{
-	class TaskScheduler;
-}
+class RhiDeviceResources;
+class TaskLanes;
 
 class TextureCache final
 {
 public:
-	TextureCache(
-		RhiResourceService& resourceService,
-		RhiDescriptorService& descriptorService,
-		RhiUploadService& uploadService,
-		RhiCommandListExecutor& submissions,
-		enki::TaskScheduler* io,
-		enki::TaskScheduler* cpu);
+	TextureCache(DynamicRhi& dynamicRhi, const RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks);
 	~TextureCache() noexcept;
 
 	TextureCache(const TextureCache&) = delete;
@@ -49,19 +34,25 @@ public:
 	TextureCache(TextureCache&&) = delete;
 	TextureCache& operator=(TextureCache&&) = delete;
 
-	void SynchronizeSceneTextures(std::span<const std::string_view> references, std::uint32_t generation);
+	void SynchronizeSceneTextures(std::span<const std::string_view> references);
 	void UpdateSceneTextures(RhiDeviceResources& deviceResources);
-	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
-	void PollResidency() noexcept;
-	void CommitBindingRevision(std::uint64_t bindingRevision) noexcept;
+
+	void RecordUploadSubmission(RhiSubmissionToken token) noexcept { m_streaming.RecordUploadSubmission(token); }
+
+	void PollResidency() noexcept { m_streaming.SettleUploads(); }
 
 	void UnloadSceneTextures() noexcept;
 
 	const GpuTexture* ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const;
 
+	// False while a scene texture is still loading. An empty path means the default texture, which always is.
+	bool IsTextureResident(const std::string& texturePath) const;
+
+	// Changes whenever a texture arrives or leaves; a material table built at another revision may bind released textures.
 	std::uint64_t GetBindingRevision() const noexcept { return m_bindingRevision; }
 
 private:
+	class SceneTextureRequest;
 	using TextureKey = std::wstring;
 
 	struct ResolvedTexturePath final
@@ -70,57 +61,19 @@ private:
 		TextureKey CacheKey;
 	};
 
-	struct TextureRequest final
-	{
-		ResolvedTexturePath Source;
-		AssetResidencyRequest Residency;
-		std::unique_ptr<CookedTextureLoad> Load;
-		std::optional<RhiTextureUploadDesc> Decoded;
-		std::optional<GpuTexture> Uploaded;
-		std::uint64_t DecodeReservationBytes = 0;
-		std::uint32_t SceneGeneration = 0;
-		bool bWanted = true;
-	};
-
-	struct ActiveTexture final
-	{
-		GpuTexture Texture;
-		std::uint32_t SceneGeneration;
-	};
-
-	struct RetiredTexture final
-	{
-		std::uint64_t BindingRevision = 0;
-		GpuTexture Texture;
-	};
-
-	static constexpr std::size_t kMaximumConcurrentLoads = 16;
-
 	void LoadDefaultTextures(RhiCommandList& commandList);
-	bool HasPendingSceneTextureUploads() const noexcept;
-	void QueueSceneTexture(const ResolvedTexturePath& source, std::uint32_t generation);
-	void CancelRequest(TextureRequest& request) noexcept;
-	void LaunchPendingRequests();
-	void ConsumeCompletedRequests() noexcept;
-	void ValidateSceneTextureCapacity() const noexcept;
-	void UploadReadyTextures(RhiCommandList& commandList, std::vector<RhiResourceHandle>& uploadedResources);
-	void ActivateResidentRequests() noexcept;
-	const GpuTexture* FindPathTexture(const TextureKey& key) const noexcept;
-	const TextureRequest* FindRequest(const TextureKey& key, std::uint32_t generation) const noexcept;
-	std::optional<ResolvedTexturePath> ResolveTexturePath(const std::filesystem::path& texturePath) const noexcept;
+	void QueueSceneTexture(const ResolvedTexturePath& source);
+	void ReleaseSceneTextures(const std::unordered_set<TextureKey>& keptKeys) noexcept;
+	static ResolvedTexturePath ResolveTexturePath(const std::filesystem::path& texturePath);
 
-	RhiResourceService& m_resourceService;
-	GpuTextureFactory m_textureFactory;
-	RhiCommandListExecutor& m_submissions;
-	enki::TaskScheduler* m_io;
-	enki::TaskScheduler* m_cpu;
-	AssetResidency m_residency;
-	std::unordered_map<TextureKey, GpuTexture> m_defaultTextures;
-	std::array<const GpuTexture*, static_cast<std::size_t>(DefaultTexture::Count)> m_semanticDefaults{};
+	DynamicRhi& m_dynamicRhi;
+	std::array<GpuTexture, static_cast<std::size_t>(DefaultTexture::Count)> m_defaultTextures;
 	std::unordered_map<std::string, TextureKey> m_sceneTextureKeys;
-	std::unordered_map<TextureKey, ActiveTexture> m_pathTextures;
-	std::vector<RetiredTexture> m_retiredTextures;
-	std::vector<TextureRequest> m_requests;
-	std::uint32_t m_sceneTextureGeneration = 0;
+	std::unordered_map<TextureKey, GpuTexture> m_pathTextures;
+	std::unordered_map<TextureKey, StreamedAsset*> m_pendingTextures;
+	// When a copy queue wrote this frame's uploads, the graphics queue still has to make them readable.
+	std::vector<RhiResourceHandle> m_frameUploads;
 	std::uint64_t m_bindingRevision = 0;
+	// Destroyed first: its requests release their textures through the members above.
+	AssetStreaming m_streaming;
 };

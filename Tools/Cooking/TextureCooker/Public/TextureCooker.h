@@ -1,26 +1,25 @@
-// Describes the texture cook requests the asset cooker hands to the texture cooker.
+// Cooks a source texture into the texture file the runtime loads.
 
 #pragma once
 
-#include "Assets/Public/Scene/Textures/TextureGroup.h"
 #include "Assets/Public/Scene/Textures/TextureProperties.h"
 
 #include <filesystem>
-#include <map>
 #include <string>
 #include <vector>
 
 enum class TextureMipPolicy : std::uint8_t
 {
-	Generate = 0,
-	PreserveExisting = 1,
-	NoMips = 2,
+	Generate,
+	PreserveExisting,
 };
 
 enum class TextureColorProcessingPolicy : std::uint8_t
 {
-	Linear = 0,
-	SrgbLinearize = 1,
+	Linear,
+	// For photographs of a sky whose sun is a directional light: keeps the sky and takes the sun's disc out.
+	LinearWithoutSun,
+	SrgbLinearize,
 };
 
 enum class TextureHdrEncoding : std::uint8_t
@@ -41,8 +40,6 @@ struct TextureCookPolicy final
 
 	bool IsSrgb() const noexcept { return colorSpace == TextureColorSpace::Srgb; }
 
-	bool IsCube() const noexcept { return dimension == TextureDimension::TextureCube; }
-
 	bool operator==(const TextureCookPolicy&) const noexcept = default;
 };
 
@@ -55,11 +52,13 @@ struct TextureCookRequest final
 	bool operator==(const TextureCookRequest&) const noexcept = default;
 };
 
-// Requests in output order. Equal requests share one output.
-using TextureCookRequestSet = std::map<std::filesystem::path, TextureCookRequest>;
+// Writes to the cooked path, so the caller decides when the request's output is replaced.
+void CookTexture(const TextureCookRequest& request, const std::filesystem::path& cookedPath);
 
-void AddTextureCookRequest(TextureCookRequestSet& requests, const TextureCookRequest& request);
+// Whether the alpha of a source texture lies below the cutoff in some places and not in others.
+bool HasAlphaCutout(const std::filesystem::path& sourcePath, float cutoff);
+
+// Part of the name of a cooked texture, so textures cooked with different policies do not share a file.
 std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy);
-
-void WriteTextureCookRequestList(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests);
-std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath);
+void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests);
+std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::path& inputPath);

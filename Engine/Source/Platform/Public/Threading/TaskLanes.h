@@ -1,4 +1,4 @@
-// Owns the engine's worker threads as three task schedulers: frame-critical, background and blocking I/O.
+// The engine's worker threads, divided into lanes so frame-critical, background and blocking I/O work cannot starve one another.
 
 #pragma once
 
@@ -27,4 +27,19 @@ private:
 	std::unique_ptr<enki::TaskScheduler> m_frameCritical;
 	std::unique_ptr<enki::TaskScheduler> m_background;
 	std::unique_ptr<enki::TaskScheduler> m_blockingIo;
+};
+
+// Holds a lane's external slot for the thread that constructs it, which may then wait on that lane's tasks.
+class SPARKLE_PLATFORM_API ExternalLaneThread final
+{
+public:
+	// A null lane is the serial path and has no slot. Throws when another thread already holds the slot.
+	explicit ExternalLaneThread(enki::TaskScheduler* lane);
+	~ExternalLaneThread() noexcept;
+
+	ExternalLaneThread(const ExternalLaneThread&) = delete;
+	ExternalLaneThread& operator=(const ExternalLaneThread&) = delete;
+
+private:
+	enki::TaskScheduler* m_lane;
 };

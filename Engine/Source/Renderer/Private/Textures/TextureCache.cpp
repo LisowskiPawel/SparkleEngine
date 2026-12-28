@@ -3,162 +3,243 @@
 #include "PCH.h"
 #include "Textures/TextureCache.h"
 
+#include "Assets/Public/Cooked/CookedAssetPaths.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Verify.h"
+#include "Core/Public/Paths/PathUtils.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Commands/RhiQueue.h"
-#include "RHI/Public/Commands/RhiCommandListExecutor.h"
-#include "RHI/Public/Device/RhiDeviceResources.h"
 #include "RHI/Public/Device/DynamicRhi.h"
+#include "RHI/Public/Device/RhiDeviceResources.h"
+#include "RHI/Public/Resources/RhiResourceService.h"
+#include "Textures/CookedTextureDecoding.h"
 
-#include <algorithm>
+#include <format>
+#include <optional>
+#include <string>
+#include <system_error>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_textureCacheLogger, "Renderer.TextureCache");
 
-TextureCache::TextureCache(
-	RhiResourceService& resourceService,
-	RhiDescriptorService& descriptorService,
-	RhiUploadService& uploadService,
-	RhiCommandListExecutor& submissions,
-	enki::TaskScheduler* io,
-	enki::TaskScheduler* cpu) :
-	m_resourceService(resourceService),
-	m_textureFactory(resourceService, descriptorService, uploadService),
-	m_submissions(submissions),
-	m_io(io),
-	m_cpu(cpu),
-	m_residency(AssetResidencyBudget{.MaximumPendingUploadBytes = 512ull * 1024ull * 1024ull})
+// One scene texture on its way from its cooked file to the GPU.
+class TextureCache::SceneTextureRequest final : public StreamedAsset
+{
+public:
+	SceneTextureRequest(TextureCache& cache, ResolvedTexturePath source, std::uint64_t reservedBytes) :
+		StreamedAsset(reservedBytes),
+		m_cache(cache),
+		m_source(std::move(source))
+	{
+	}
+
+	~SceneTextureRequest() noexcept override { ReleaseGpuTexture(m_cache.m_dynamicRhi, m_uploaded); }
+
+private:
+	bool HasSourceFile() const noexcept override { return true; }
+
+	void ReadSource() override { m_file = ReadCookedTextureFile(m_source.Path, GetReservedBytes()); }
+
+	void Prepare() override { m_decoded = DecodeCookedTexture(m_source.Path, std::move(m_file)); }
+
+	std::uint64_t GetUploadBytes() const noexcept override { return m_decoded.GetPayload().size(); }
+
+	void Upload(RhiCommandList& commandList) override
+	{
+		m_uploaded = CreateGpuTexture(m_cache.m_dynamicRhi, commandList, m_source.Path, m_decoded);
+		m_decoded = {};
+		const RhiResourceHandle resource = m_cache.m_dynamicRhi.GetResourceService().GetResourceHandle(m_uploaded.Resource);
+		m_cache.m_frameUploads.push_back(resource);
+	}
+
+	void Activate() override
+	{
+		if (!m_cache.m_pathTextures.try_emplace(m_source.CacheKey, m_uploaded).second)
+		{
+			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "A scene texture path was activated twice.");
+		}
+		m_uploaded = {};
+		m_cache.m_pendingTextures.erase(m_source.CacheKey);
+		++m_cache.m_bindingRevision;
+	}
+
+	std::string Describe() const override { return std::format("Texture '{}'", m_source.Path.string()); }
+
+	TextureCache& m_cache;
+	ResolvedTexturePath m_source;
+	std::vector<std::uint8_t> m_file;
+	RhiTextureUploadDesc m_decoded;
+	GpuTexture m_uploaded;
+};
+
+TextureCache::TextureCache(DynamicRhi& dynamicRhi, const RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks) :
+	m_dynamicRhi(dynamicRhi),
+	m_streaming(tasks, commandListExecutor, AssetStreamingBudget{.MaximumPendingUploadBytes = 512ull * 1024ull * 1024ull})
 {
 }
 
 TextureCache::~TextureCache() noexcept
 {
-	for (TextureRequest& request : m_requests)
+	for (GpuTexture& texture : m_defaultTextures)
 	{
-		if (request.Load)
+		ReleaseGpuTexture(m_dynamicRhi, texture);
+	}
+	for (auto& [key, texture] : m_pathTextures)
+	{
+		ReleaseGpuTexture(m_dynamicRhi, texture);
+	}
+}
+
+TextureCache::ResolvedTexturePath TextureCache::ResolveTexturePath(const std::filesystem::path& texturePath)
+{
+	const std::optional<std::filesystem::path> resolvedPath = Filesystem::ResolveCookedTexturePath(texturePath);
+	TextureKey cacheKey = resolvedPath ? Paths::MakePathKey(*resolvedPath) : TextureKey{};
+	if (cacheKey.empty())
+	{
+		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, std::format("Cooked texture '{}' could not be resolved.", texturePath.string()));
+	}
+	return {.Path = *resolvedPath, .CacheKey = std::move(cacheKey)};
+}
+
+void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
+{
+	if (m_defaultTextures.back())
+	{
+		return;
+	}
+
+	for (std::size_t index = 0; index < m_defaultTextures.size(); ++index)
+	{
+		const std::filesystem::path path = ResolveTexturePath(DefaultTexturePaths[index]).Path;
+		try
 		{
-			request.Load->Cancel();
+			std::vector<std::uint8_t> file = ReadCookedTextureFile(path, m_streaming.GetBudget().MaximumPreparedBytes);
+			const RhiTextureUploadDesc pixels = DecodeCookedTexture(path, std::move(file));
+			m_defaultTextures[index] = CreateGpuTexture(m_dynamicRhi, commandList, path, pixels);
+		}
+		catch (const Diagnostics::Error& error)
+		{
+			const std::string message = std::format("Default texture '{}' failed to load: {}", path.string(), error.what());
+			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 	}
-	for (TextureRequest& request : m_requests)
+	++m_bindingRevision;
+}
+
+void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> references)
+{
+	decltype(m_sceneTextureKeys) sceneKeys;
+	std::unordered_set<TextureKey> wantedKeys;
+	for (const std::string_view reference : references)
 	{
-		if (request.Load)
+		const auto [item, bInserted] = sceneKeys.try_emplace(std::string(reference));
+		if (!bInserted)
 		{
-			request.Load->Join();
+			continue;
 		}
-		if (request.Uploaded)
+
+		ResolvedTexturePath source = ResolveTexturePath(reference);
+		if (wantedKeys.insert(source.CacheKey).second)
 		{
-			m_textureFactory.Release(*request.Uploaded);
+			QueueSceneTexture(source);
 		}
+		item->second = std::move(source.CacheKey);
 	}
-	for (auto& entry : m_defaultTextures)
+
+	std::erase_if(
+		m_pendingTextures,
+		[&](const auto& pending)
+		{
+			if (wantedKeys.contains(pending.first))
+			{
+				return false;
+			}
+			pending.second->Cancel();
+			return true;
+		});
+
+	ReleaseSceneTextures(wantedKeys);
+	m_sceneTextureKeys = std::move(sceneKeys);
+}
+
+// No frame is being recorded here, and the next one rebuilds its material table before it binds a texture.
+void TextureCache::ReleaseSceneTextures(const std::unordered_set<TextureKey>& keptKeys) noexcept
+{
+	std::uint64_t releasedBytes = 0;
+	const std::size_t releasedCount = std::erase_if(
+		m_pathTextures,
+		[&](auto& texture)
+		{
+			if (keptKeys.contains(texture.first))
+			{
+				return false;
+			}
+			releasedBytes += texture.second.EstimatedByteSize;
+			ReleaseGpuTexture(m_dynamicRhi, texture.second);
+			return true;
+		});
+	if (releasedCount != 0)
 	{
-		m_textureFactory.Release(entry.second);
+		m_streaming.Retire(releasedBytes);
+		++m_bindingRevision;
 	}
-	for (auto& entry : m_pathTextures)
+}
+
+void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source)
+{
+	if (m_pathTextures.contains(source.CacheKey) || m_pendingTextures.contains(source.CacheKey))
 	{
-		m_textureFactory.Release(entry.second.Texture);
+		return;
 	}
-	for (RetiredTexture& texture : m_retiredTextures)
+
+	std::error_code error;
+	// The pixels are most of the file, so its size bounds what reading and decoding it may hold.
+	const std::uintmax_t fileBytes = std::filesystem::file_size(source.Path, error);
+	if (error)
 	{
-		m_textureFactory.Release(texture.Texture);
+		const std::string message = std::format("Scene texture '{}' cannot be measured: {}", source.Path.string(), error.message());
+		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 	}
+	StreamedAsset& admitted = m_streaming.Admit(std::make_unique<SceneTextureRequest>(*this, source, fileBytes));
+	m_pendingTextures.emplace(source.CacheKey, &admitted);
+}
+
+void TextureCache::UnloadSceneTextures() noexcept
+{
+	m_streaming.CancelAll();
+	m_pendingTextures.clear();
+	ReleaseSceneTextures({});
+	m_sceneTextureKeys.clear();
 }
 
 void TextureCache::UpdateSceneTextures(RhiDeviceResources& deviceResources)
 {
 	RhiCommandList& graphicsCommandList = deviceResources.GetCurrentGraphicsCommandList();
 	LoadDefaultTextures(graphicsCommandList);
-	ConsumeCompletedRequests();
-	LaunchPendingRequests();
+	m_streaming.AdvancePreparations();
 
+	m_frameUploads.clear();
 	const bool bIndependentCopy = deviceResources.GetDynamicRhi().GetCapabilities().Queues.SupportsIndependent(RhiQueueType::Copy);
-	std::vector<RhiResourceHandle> uploadedResources;
-	if (!bIndependentCopy || !HasPendingSceneTextureUploads())
+	if (!bIndependentCopy || !m_streaming.HasPreparedAssets())
 	{
-		UploadReadyTextures(graphicsCommandList, uploadedResources);
+		m_streaming.UploadPrepared(graphicsCommandList);
 		return;
 	}
 
 	RhiCommandRecordingLease uploadLease = deviceResources.AcquireCommandRecordingLease(RhiQueueType::Copy);
-	UploadReadyTextures(uploadLease.GetCommandList(), uploadedResources);
-	if (uploadedResources.empty())
+	m_streaming.UploadPrepared(uploadLease.GetCommandList());
+	if (m_frameUploads.empty())
 	{
 		return;
 	}
 
 	const RhiSubmissionToken uploadToken = deviceResources.SubmitCommandRecordingBatch(std::span(&uploadLease, 1));
-	RecordUploadSubmission(uploadToken);
+	m_streaming.RecordUploadSubmission(uploadToken);
 	deviceResources.QueueWait(RhiQueueType::Graphics, uploadToken);
-	for (const RhiResourceHandle resource : uploadedResources)
+	for (const RhiResourceHandle resource : m_frameUploads)
 	{
 		graphicsCommandList.TransitionResource(resource, RhiResourceState::Common, RhiResourceState::ShaderResource);
 	}
-}
-
-bool TextureCache::HasPendingSceneTextureUploads() const noexcept
-{
-	return std::any_of(
-		m_requests.begin(),
-		m_requests.end(),
-		[](const TextureRequest& request) noexcept { return request.bWanted && request.Decoded.has_value(); });
-}
-
-void TextureCache::RecordUploadSubmission(RhiSubmissionToken token) noexcept
-{
-	for (TextureRequest& request : m_requests)
-	{
-		if (!AssetResidency::RecordUploadSubmission(request.Residency, token))
-		{
-			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "GPU texture upload submission could not enter residency.");
-		}
-	}
-}
-
-void TextureCache::PollResidency() noexcept
-{
-	m_residency.SettleRetirements(m_submissions);
-	ActivateResidentRequests();
-}
-
-void TextureCache::CommitBindingRevision(std::uint64_t bindingRevision) noexcept
-{
-	if (m_retiredTextures.empty())
-	{
-		return;
-	}
-	const RhiSubmissionState lastUse = m_submissions.CaptureLastSubmittedState();
-	std::erase_if(
-		m_retiredTextures,
-		[&](RetiredTexture& texture)
-		{
-			if (texture.BindingRevision > bindingRevision)
-			{
-				return false;
-			}
-			m_residency.Retire(texture.Texture.EstimatedByteSize, lastUse);
-			m_textureFactory.Release(texture.Texture);
-			return true;
-		});
-}
-
-void TextureCache::UnloadSceneTextures() noexcept
-{
-	for (TextureRequest& request : m_requests)
-	{
-		CancelRequest(request);
-	}
-	if (!m_pathTextures.empty())
-	{
-		++m_bindingRevision;
-		for (const auto& entry : m_pathTextures)
-		{
-			m_retiredTextures.push_back({.BindingRevision = m_bindingRevision, .Texture = entry.second.Texture});
-		}
-		m_pathTextures.clear();
-	}
-	m_sceneTextureGeneration = 0;
-	m_sceneTextureKeys.clear();
 }
 
 const GpuTexture* TextureCache::ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const
@@ -170,15 +251,18 @@ const GpuTexture* TextureCache::ResolveTextureOrDefault(const std::string& textu
 		{
 			return nullptr;
 		}
-		if (const GpuTexture* texture = FindPathTexture(key->second))
+		// A scene texture that is not resident yet is still loading, and shows its fallback until it arrives.
+		const auto texture = m_pathTextures.find(key->second);
+		if (texture != m_pathTextures.end())
 		{
-			return texture;
-		}
-		if (!FindRequest(key->second, m_sceneTextureGeneration))
-		{
-			return nullptr;
+			return &texture->second;
 		}
 	}
+	return &m_defaultTextures.at(static_cast<std::size_t>(fallback));
+}
 
-	return m_semanticDefaults.at(static_cast<std::size_t>(fallback));
+bool TextureCache::IsTextureResident(const std::string& texturePath) const
+{
+	const auto key = m_sceneTextureKeys.find(texturePath);
+	return texturePath.empty() || (key != m_sceneTextureKeys.end() && m_pathTextures.contains(key->second));
 }

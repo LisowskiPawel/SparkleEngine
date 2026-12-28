@@ -5,7 +5,6 @@
 #include "Core/Public/CoreAPI.h"
 
 #include <cstdint>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>

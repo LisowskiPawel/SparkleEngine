@@ -1,8 +1,8 @@
-// Starts the task schedulers with the worker counts chosen by the task.* console variables.
+// The engine's worker threads, divided into lanes so frame-critical, background and blocking I/O work cannot starve one another.
 
 #include "Platform/Public/Threading/TaskLanes.h"
 
-#include "Core/Public/Console/CVar.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 
@@ -25,7 +25,7 @@ static std::unique_ptr<enki::TaskScheduler> StartScheduler(std::uint32_t workerC
 	enki::TaskSchedulerConfig config{.numTaskThreadsToCreate = workerCount, .numExternalTaskThreads = 1};
 	config.profilerCallbacks.threadStart = nameWorkerThread;
 
-	auto scheduler = std::make_unique<enki::TaskScheduler>();
+	std::unique_ptr<enki::TaskScheduler> scheduler = std::make_unique<enki::TaskScheduler>();
 	scheduler->Initialize(config);
 	return scheduler;
 }
@@ -55,3 +55,20 @@ TaskLanes::TaskLanes()
 }
 
 TaskLanes::~TaskLanes() = default;
+
+ExternalLaneThread::ExternalLaneThread(enki::TaskScheduler* lane) :
+	m_lane(lane)
+{
+	if (m_lane && !m_lane->RegisterExternalTaskThread())
+	{
+		throw Diagnostics::Error("The task lane's external slot is already taken by another thread.");
+	}
+}
+
+ExternalLaneThread::~ExternalLaneThread() noexcept
+{
+	if (m_lane)
+	{
+		m_lane->DeRegisterExternalTaskThread();
+	}
+}

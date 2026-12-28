@@ -1,4 +1,6 @@
-#include "TextureCooker/Public/TextureCookRequestList.h"
+// The stored form of texture cook requests: the lists content authors write and the words that name a policy.
+
+#include "TextureCooker/Public/TextureCooker.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -9,59 +11,42 @@
 #include <format>
 
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureColorSpace, {{TextureColorSpace::Linear, "linear"}, {TextureColorSpace::Srgb, "srgb"}})
-NLOHMANN_JSON_SERIALIZE_ENUM(TextureMipPolicy, {{TextureMipPolicy::Generate, "generate"}, {TextureMipPolicy::PreserveExisting, "preserve-existing"}, {TextureMipPolicy::NoMips, "no-mips"}})
-NLOHMANN_JSON_SERIALIZE_ENUM(TextureColorProcessingPolicy, {{TextureColorProcessingPolicy::Linear, "linear"}, {TextureColorProcessingPolicy::SrgbLinearize, "srgb-linearize"}})
+NLOHMANN_JSON_SERIALIZE_ENUM(TextureMipPolicy, {{TextureMipPolicy::Generate, "generate"}, {TextureMipPolicy::PreserveExisting, "preserve-existing"}})
+NLOHMANN_JSON_SERIALIZE_ENUM(
+	TextureColorProcessingPolicy,
+	{
+		{TextureColorProcessingPolicy::Linear, "linear"},
+		{TextureColorProcessingPolicy::LinearWithoutSun, "linear-without-sun"},
+		{TextureColorProcessingPolicy::SrgbLinearize, "srgb-linearize"},
+	})
 NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureGroup,
-	{{TextureGroup::Default,
-	"default"},
-	{TextureGroup::Diffuse,
-	"diffuse"},
-	{TextureGroup::NormalMap,
-	"normal-map"},
-	{TextureGroup::Roughness,
-	"roughness"},
-	{TextureGroup::Metallic,
-	"metallic"},
-	{TextureGroup::AmbientOcclusion,
-	"ambient-occlusion"},
-	{TextureGroup::Emissive,
-	"emissive"},
-	{TextureGroup::SubsurfaceColor,
-	"subsurface-color"},
-	{TextureGroup::SubsurfaceStrength,
-	"subsurface-strength"},
-	{TextureGroup::HdrColor,
-	"hdr-color"}})
+	{
+		{TextureGroup::Default, "default"},
+		{TextureGroup::Diffuse, "diffuse"},
+		{TextureGroup::NormalMap, "normal-map"},
+		{TextureGroup::Roughness, "roughness"},
+		{TextureGroup::Metallic, "metallic"},
+		{TextureGroup::AmbientOcclusion, "ambient-occlusion"},
+		{TextureGroup::Emissive, "emissive"},
+		{TextureGroup::SubsurfaceColor, "subsurface-color"},
+		{TextureGroup::SubsurfaceStrength, "subsurface-strength"},
+		{TextureGroup::Transmission, "transmission"},
+		{TextureGroup::HdrColor, "hdr-color"},
+	})
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureDimension, {{TextureDimension::Texture2D, "2d"}, {TextureDimension::TextureCube, "cube"}})
 NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureChannelMask,
-	{{TextureChannelMask::Rgba,
-	"rgba"},
-	{TextureChannelMask::Red,
-	"red"},
-	{TextureChannelMask::Green,
-	"green"},
-	{TextureChannelMask::Blue,
-	"blue"},
-	{TextureChannelMask::Alpha,
-	"alpha"}})
+	{
+		{TextureChannelMask::Rgba, "rgba"},
+		{TextureChannelMask::Red, "red"},
+		{TextureChannelMask::Green, "green"},
+		{TextureChannelMask::Blue, "blue"},
+		{TextureChannelMask::Alpha, "alpha"},
+	})
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureHdrEncoding, {{TextureHdrEncoding::Rgba32Float, "rgba32f"}, {TextureHdrEncoding::Bc6h, "bc6h"}})
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookPolicy, colorSpace, mipPolicy, colorProcessingPolicy, textureGroup, dimension, channelMask, hdrEncoding)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookRequest, sourcePath, outputPath, policy)
-
-void AddTextureCookRequest(TextureCookRequestSet& requests, const TextureCookRequest& request)
-{
-	if (request.sourcePath.empty() || request.outputPath.empty())
-	{
-		throw Diagnostics::Error("Texture cook request needs a source and an output path.");
-	}
-	const auto [existing, bInserted] = requests.try_emplace(request.outputPath, request);
-	if (!bInserted && existing->second != request)
-	{
-		throw Diagnostics::Error("Texture cook requests disagree about output '" + Strings::ToNarrow(request.outputPath.native()) + "'.");
-	}
-}
 
 std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy)
 {
@@ -73,12 +58,12 @@ std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy)
 	return description;
 }
 
-void WriteTextureCookRequestList(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests)
+void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests)
 {
 	Files::WriteFileTextAtomic(outputPath, nlohmann::ordered_json(requests).dump(1, '\t') + '\n');
 }
 
-std::vector<TextureCookRequest> LoadTextureCookRequestList(const std::filesystem::path& inputPath)
+std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::path& inputPath)
 {
 	try
 	{
