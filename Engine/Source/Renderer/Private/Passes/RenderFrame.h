@@ -18,6 +18,7 @@ struct RenderFrame final
 	RenderSceneFrame Scene = {};
 	RenderView View = {};
 	RhiOwnedResourceHandle SceneTlas = {};
+
 	// The view state owns the history; passes read last frame's entries and queue this frame's to replace them.
 	FrameHistory* History = nullptr;
 };

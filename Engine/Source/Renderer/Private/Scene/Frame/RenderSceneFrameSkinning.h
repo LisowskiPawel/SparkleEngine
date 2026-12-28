@@ -20,5 +20,6 @@ struct JointMatrixCopy final
 };
 
 void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, std::vector<JointMatrixCopy>& copies);
+
 // Few copies run on the calling thread; many are split among the frame's worker threads.
 void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> copies, RenderSceneFrame& frame);

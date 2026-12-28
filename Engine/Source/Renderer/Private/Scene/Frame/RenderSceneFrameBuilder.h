@@ -22,6 +22,7 @@ private:
 	const TaskLanes& m_tasks;
 	const GpuMeshCache& m_meshes;
 	const TextureCache& m_textures;
+
 	// Kept between frames so a frame reuses the previous frame's allocations.
 	std::vector<JointMatrixCopy> m_jointMatrixCopies;
 };

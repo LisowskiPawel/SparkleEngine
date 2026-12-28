@@ -8,7 +8,6 @@
 #include "Passes/Lighting/PathTracing/PathLightingParameters.h"
 #include "Passes/RayTracing/RayTracingMaterialPipeline.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Resources/RhiSamplerDesc.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
@@ -39,14 +38,17 @@ IMPLEMENT_GLOBAL_SHADER(RasterizedTransparencyPS, "/Engine/Passes/Transparency/R
 static std::vector<RasterMeshDraw> PrepareTransparentDraws(const RenderFrame& frame, const RasterMeshDrawPreparation& preparation)
 {
 	std::vector<RasterMeshDraw> draws;
-	for (const MeshInstanceBatch& batch : frame.View.meshBatches.BlendedBatches)
+	for (const MeshInstanceBatch& batch : frame.View.MeshBatches.BlendedBatches)
 	{
-		if (preparation.GetMaterial(batch).bDoubleSided)
+		const bool bGetMaterial = static_cast<bool>(preparation.GetMaterial(batch).bDoubleSided);
+		if (bGetMaterial)
 		{
 			preparation.AppendDraw(batch, RhiCullMode::Front, draws);
 		}
+
 		preparation.AppendDraw(batch, RhiCullMode::Back, draws);
 	}
+
 	return draws;
 }
 
@@ -67,22 +69,17 @@ static void DrawTransparentMeshes(
 		pixelParameters.RasterMaterialTextures = draw.MaterialTextures;
 		RecordRasterMeshDraw(context, draw, parameters);
 	}
+
 	context.CommandList.EndRasterPass();
 }
 
-void AddRasterizedTransparencyPass(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const GpuMeshCache& gpuMeshCache,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer,
-	FrameGraphTextureHandle sceneColor)
+void AddRasterizedTransparencyPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor)
 {
 	auto* vertexParameters = graph.AllocParameters<GBufferVS>();
-	BindGBufferVertexParameters(*vertexParameters, frame, scene.Buffers);
+	BindGBufferVertexParameters(graph, *vertexParameters, frame);
 	auto* pixelParameters = graph.AllocParameters<RasterizedTransparencyPS>();
 	pixelParameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindPathLighting(*pixelParameters, frame, scene);
+	BindPathLighting(graph, *pixelParameters, frame);
 
 	FrameGraphRenderTargetBindings attachments{.DepthStencil = {.Handle = gbuffer.DeviceZ}, .bHasDepthStencil = true};
 	attachments.Colors[0] = {.Handle = sceneColor};

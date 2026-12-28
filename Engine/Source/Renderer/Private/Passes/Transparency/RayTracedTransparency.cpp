@@ -24,19 +24,14 @@ public:
 
 IMPLEMENT_GLOBAL_SHADER(RayTracedTransparencyCS, "/Engine/Passes/Transparency/RayTracedTransparency.hlsl", "main", Compute);
 
-void AddRayTracedTransparencyPass(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer,
-	FrameGraphTextureHandle sceneColor)
+void AddRayTracedTransparencyPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor)
 {
 	auto* parameters = graph.AllocParameters<RayTracedTransparencyCS>();
 	parameters->SceneColor = sceneColor;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 	parameters->SceneDepth = gbuffer.SceneDepth;
-	BindPathLighting(*parameters, frame, scene);
+	BindPathLighting(graph, *parameters, frame);
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<RayTracedTransparencyCS>(parameters, groupCount);
 }

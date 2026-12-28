@@ -19,7 +19,8 @@ RayDesc MakeTransparencyRay(uint2 pixelCoord)
 	return ray;
 }
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
@@ -34,7 +35,8 @@ RayDesc MakeTransparencyRay(uint2 pixelCoord)
 	float3 transmittance = 1.0f.xxx;
 	bool bBlended = false;
 
-	[loop] for (uint count = 0u; count < TransparentLayers::MaximumCount; ++count)
+	[loop]
+	for (uint count = 0u; count < TransparentLayers::MaximumCount; ++count)
 	{
 		const SolidTransport::Segment layer = TransparentLayers::TakeNext(SceneTlas, RayTracingInstanceMaskBlended, ray, medium);
 		if (!layer.bFound)

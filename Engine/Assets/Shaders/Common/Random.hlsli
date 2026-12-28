@@ -62,7 +62,8 @@ namespace CommonRandom
 	// (Salmon et al. 2011, "Parallel Random Numbers: As Easy as 1, 2, 3").
 	uint4 Philox4x32(uint4 counter, uint2 key)
 	{
-		[unroll] for (uint roundIndex = 0u; roundIndex < 10u; ++roundIndex)
+		[unroll]
+		for (uint roundIndex = 0u; roundIndex < 10u; ++roundIndex)
 		{
 			counter = Philox4x32Round(counter, key);
 			key += uint2(0x9E3779B9u, 0xBB67AE85u);

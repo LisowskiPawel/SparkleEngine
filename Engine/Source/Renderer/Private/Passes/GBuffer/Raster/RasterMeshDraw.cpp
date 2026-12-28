@@ -21,33 +21,40 @@ RasterMeshDrawPreparation::RasterMeshDrawPreparation(
 
 const RenderMaterial& RasterMeshDrawPreparation::GetMaterial(const MeshInstanceBatch& batch) const noexcept
 {
-	return m_frame.Scene.MaterialTable->GetMaterials()[batch.materialSlot];
+	auto& material = m_frame.Scene.MaterialTable->GetMaterials()[batch.MaterialSlot];
+	return material;
 }
 
 const GpuMesh* RasterMeshDrawPreparation::ResolveDrawableMesh(const MeshInstanceBatch& batch) const noexcept
 {
-	const std::size_t slotCount = m_frame.View.meshBatches.RasterInstanceSlots.size();
-	const bool bValidStart = batch.instanceCount != 0 && batch.firstInstance < slotCount;
-	if (!bValidStart || batch.instanceCount > slotCount - batch.firstInstance)
+	const std::size_t slotCount = m_frame.View.MeshBatches.RasterInstanceSlots.size();
+	const bool bValidStart = batch.InstanceCount != 0 && batch.FirstInstance < slotCount;
+	const bool bInvalidBatch = !bValidStart || batch.InstanceCount > slotCount - batch.FirstInstance;
+	if (bInvalidBatch)
 	{
 		return nullptr;
 	}
-	if (!GetMaterial(batch).rasterTextureTable || !batch.bSkinningReady)
+
+	const bool bMissingBindings = !GetMaterial(batch).RasterTextureTable || !batch.bSkinningReady;
+	if (bMissingBindings)
 	{
 		return nullptr;
 	}
-	return m_gpuMeshCache.Resolve(batch.Mesh);
+
+	auto drawableMesh = m_gpuMeshCache.Resolve(batch.Mesh);
+	return drawableMesh;
 }
 
 void RasterMeshDrawPreparation::AppendDraw(const MeshInstanceBatch& batch, RhiCullMode cullMode, std::vector<RasterMeshDraw>& draws) const
 {
 	const GpuMesh* mesh = ResolveDrawableMesh(batch);
-	if (mesh == nullptr)
+	const bool bMissingMesh = mesh == nullptr;
+	if (bMissingMesh)
 	{
 		return;
 	}
 
-	const bool bWireframe = m_frame.View.viewMode == RenderViewMode::Wireframe;
+	const bool bWireframe = m_frame.View.ViewMode == RenderViewMode::Wireframe;
 	RhiGraphicsPipelineDesc drawState = m_passState;
 	drawState.PrimitiveTopology = GpuMesh::PrimitiveTopology;
 	drawState.VertexInput = mesh->GetVertexInputDeclaration();
@@ -55,15 +62,17 @@ void RasterMeshDrawPreparation::AppendDraw(const MeshInstanceBatch& batch, RhiCu
 		.FillMode = bWireframe ? RhiFillMode::Wireframe : RhiFillMode::Solid,
 		.CullMode = bWireframe ? RhiCullMode::None : cullMode,
 		.FrontFaceWinding = batch.bMirrored ? RhiFrontFaceWinding::CounterClockwise : GpuMesh::FrontFaceWinding};
-	const PipelineState pipeline = m_pipelineStateCache.GetOrCreateGraphicsPipeline(GlobalShader<GBufferVS>::GetRegistration(), m_pixelShader, drawState);
+
+	const auto& registration = GlobalShader<GBufferVS>::GetRegistration();
+	const PipelineState pipeline = m_pipelineStateCache.GetOrCreateGraphicsPipeline(registration, m_pixelShader, drawState);
 
 	draws.push_back(
 		RasterMeshDraw{
 			.Mesh = *mesh,
-			.FirstInstance = batch.firstInstance,
-			.InstanceCount = batch.instanceCount,
-			.MaterialSlot = batch.materialSlot,
-			.MaterialTextures = GetMaterial(batch).rasterTextureTable,
+			.FirstInstance = batch.FirstInstance,
+			.InstanceCount = batch.InstanceCount,
+			.MaterialSlot = batch.MaterialSlot,
+			.MaterialTextures = GetMaterial(batch).RasterTextureTable,
 			.BindingLayout = pipeline.BindingLayout,
 			.Pipeline = pipeline.Pipeline});
 }
@@ -71,8 +80,8 @@ void RasterMeshDrawPreparation::AppendDraw(const MeshInstanceBatch& batch, RhiCu
 void BeginRasterMeshPass(PassCommandContext& context, const RenderView& view, const FrameGraphRenderTargetBindings& attachments)
 {
 	RhiCommandList& commandList = context.CommandList;
-	commandList.SetViewport(view.viewport);
-	commandList.SetScissorRect(view.scissorRect);
+	commandList.SetViewport(view.Viewport);
+	commandList.SetScissorRect(view.ScissorRect);
 	context.Resources.BeginRasterPass(commandList, attachments);
 	context.Resources.BindGlobalDescriptorState(commandList);
 }
@@ -91,5 +100,7 @@ void RecordRasterMeshDraw(PassCommandContext& context, const RasterMeshDraw& dra
 	mesh.Bind(commandList);
 	commandList.SetPipeline(draw.Pipeline);
 	BindShaderParameters(commandList, context.Resources, draw.BindingLayout, parameters, RhiBindPoint::Graphics);
-	commandList.DrawIndexedInstanced(mesh.GetIndexCount(), draw.InstanceCount, 0u, 0, 0u);
+
+	const auto indexCount = mesh.GetIndexCount();
+	commandList.DrawIndexedInstanced(indexCount, draw.InstanceCount, 0u, 0, 0u);
 }

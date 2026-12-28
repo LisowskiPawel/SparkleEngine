@@ -49,6 +49,7 @@ struct RenderSceneDelta final
 	std::uint64_t SceneGeneration = 0;
 	bool bResetScene = false;
 	std::vector<RenderObjectCreate> Creates;
+
 	// Present on a scene reset only: the materials and joint ranges of a level never change while it is installed.
 	std::optional<RenderMaterialTable> Materials;
 	std::vector<RenderJointMatrixRange> JointMatrixRanges;

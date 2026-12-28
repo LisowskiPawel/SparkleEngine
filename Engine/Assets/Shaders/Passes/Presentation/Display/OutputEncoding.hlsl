@@ -5,7 +5,8 @@
 Texture2D DisplayLinearColor;
 RWTexture2D<float4> EncodedColor;
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const float4 displayLinear = DisplayLinearColor[pixelCoord];

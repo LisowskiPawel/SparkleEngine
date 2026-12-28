@@ -27,7 +27,6 @@ void RayTracingMaterialAnyHit(inout RayTracingTraceResult payload, BuiltInTriang
 	const uint primitiveIndex = PrimitiveIndex();
 	const bool bFrontFace = HitKind() == HIT_KIND_TRIANGLE_FRONT_FACE;
 	const bool bCandidateAlphaRejected = !ResolveRayTracingCandidateAlpha(instanceId, primitiveIndex, attributes.barycentrics, bFrontFace);
-
 	if (bCandidateAlphaRejected)
 	{
 		IgnoreHit();

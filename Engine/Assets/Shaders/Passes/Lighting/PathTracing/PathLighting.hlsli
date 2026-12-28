@@ -49,7 +49,8 @@ namespace PathLighting
 		Result result = (Result) 0;
 		Throughput throughput = {1.0f.xxx, 1.0f.xxx, true};
 
-		[loop] for (uint bounceIndex = 0u; bounceIndex < PathBounceCount; ++bounceIndex)
+		[loop]
+		for (uint bounceIndex = 0u; bounceIndex < PathBounceCount; ++bounceIndex)
 		{
 			const ScatterSamples random = GenerateScatterSamples(seed, bounceIndex);
 			const SurfaceBsdf::DirectionSample scatter = SurfaceBsdf::Sample(surface, random.Lobe, random.Direction);

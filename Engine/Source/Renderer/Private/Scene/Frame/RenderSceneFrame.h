@@ -30,6 +30,7 @@ struct MeshInstance final
 	DirectX::XMFLOAT4X4 PreviousWorldMatrix = {};
 	DirectX::XMFLOAT3 LocalBoundsMin = {};
 	DirectX::XMFLOAT3 LocalBoundsMax = {};
+
 	// A negative scale turns the winding of the rasterized triangles around (glTF 2.0, section 3.7.4).
 	bool bMirrored = false;
 };
@@ -61,9 +62,11 @@ struct RenderSceneFrame final
 	std::vector<PointLightGpuData> PointLights;
 	std::vector<SpotLightGpuData> SpotLights;
 	std::vector<RectLightGpuData> RectLights;
+
 	// The object behind every light row, grouped as the rows are: directional, point, spot, rect.
 	std::vector<RenderObjectId> LightObjects;
 	RenderSky Sky;
+
 	// Shared so the materials outlive a scene change while this frame is still in flight.
 	std::shared_ptr<const GpuMaterialTable> MaterialTable;
 	GpuSceneBuffers GpuBuffers;

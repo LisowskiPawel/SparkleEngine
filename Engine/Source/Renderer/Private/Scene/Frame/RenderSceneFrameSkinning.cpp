@@ -30,7 +30,8 @@ void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, 
 
 		const bool bHasInstance = instanceIndex < frame.MeshInstances.size() && frame.MeshInstances[instanceIndex].Object == range.Object;
 		const bool bHasSkin = bHasInstance && frame.MeshInstances[instanceIndex].SkeletonAssetId != Assets::InvalidAssetId;
-		if (!bHasSkin || range.JointMatrixCount == 0)
+		const bool bSkipSkinning = !bHasSkin || range.JointMatrixCount == 0;
+		if (bSkipSkinning)
 		{
 			continue;
 		}
@@ -38,7 +39,8 @@ void AssignJointMatrixRanges(const RenderScene& scene, RenderSceneFrame& frame, 
 		const std::span<const DirectX::XMFLOAT4X4> current = sceneJointMatrices.subspan(range.JointMatrixOffset, range.JointMatrixCount);
 		const std::span<const DirectX::XMFLOAT4X4> rendered = scene.FindPreviousJointMatrices(range);
 		const std::span<const DirectX::XMFLOAT4X4> previous = rendered.size() == current.size() ? rendered : current;
-		if (current.size() > (std::numeric_limits<std::uint32_t>::max)() - frameJointMatrixCount)
+		const bool bCurrentSizeAboveLimit = current.size() > (std::numeric_limits<std::uint32_t>::max)() - frameJointMatrixCount;
+		if (bCurrentSizeAboveLimit)
 		{
 			Diagnostics::Fatal(g_renderSceneFrameSkinningLogger, __FILE__, __LINE__, "The frame's joint matrices exceed the range a mesh instance can address.");
 		}
@@ -57,8 +59,9 @@ void CopyJointMatrices(const TaskLanes& tasks, std::span<const JointMatrixCopy> 
 {
 	const std::uint32_t copyCount = static_cast<std::uint32_t>(copies.size());
 	constexpr std::uint32_t minimumCopiesPerTask = 64u;
+	auto* const frameCritical = tasks.GetFrameCritical();
 	ParallelFor(
-		tasks.GetFrameCritical(),
+		frameCritical,
 		copyCount,
 		minimumCopiesPerTask,
 		[copies, &frame](std::uint32_t begin, std::uint32_t end)

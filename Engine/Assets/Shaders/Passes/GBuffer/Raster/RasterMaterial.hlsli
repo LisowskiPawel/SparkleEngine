@@ -14,7 +14,8 @@ namespace RasterMaterial
 	// glTF 2.0 alpha coverage: a masked pixel is kept when its alpha reaches the cutoff.
 	void ApplyAlphaMode(MaterialShaderData material, float alpha)
 	{
-		if (material.AlphaMode == MaterialAlpha::Mask)
+		const bool bIsMask = material.AlphaMode == MaterialAlpha::Mask;
+		if (bIsMask)
 		{
 			clip(alpha - material.AlphaCutoff);
 		}
@@ -22,13 +23,16 @@ namespace RasterMaterial
 
 	float4 SampleTexture(MaterialShaderData material, uint slot, float2 uv)
 	{
-		if (!MaterialTextures::HasTexture(material.TextureFlags, slot))
+		const bool bHasTexture = MaterialTextures::HasTexture(material.TextureFlags, slot);
+		if (!bHasTexture)
 		{
 			return 1.0f.xxxx;
 		}
+
 		const MaterialTextureMappingData mapping = material.TextureMappings[slot];
 		const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
-		return RasterMaterialTextures[slot].SampleBias(SamplerAniso16xWrap, mappedUv, TextureMipBias);
+		const float4 result = RasterMaterialTextures[slot].SampleBias(SamplerAniso16xWrap, mappedUv, TextureMipBias);
+		return result;
 	}
 
 	MaterialSurfaceSample Sample(MaterialShaderData material, float2 uv, float4 vertexColor)
@@ -45,12 +49,16 @@ namespace RasterMaterial
 		{
 			texels[slot] = slot != TextureSlotEmissive ? SampleTexture(material, slot, uv) : 1.0f.xxxx;
 		}
-		if (bEvaluateEmissive && HasTexture(material.TextureFlags, TextureSlotEmissive))
+
+		const bool bSampleEmissive = bEvaluateEmissive && HasTexture(material.TextureFlags, TextureSlotEmissive);
+		if (bSampleEmissive)
 		{
 			// A smaller mip mixes a lamp's light into the unlit parts beside it in the texture. Rays read the largest one too.
 			const float2 emissiveUv = TransformUv(uv, material.TextureMappings[TextureSlotEmissive]);
 			texels[TextureSlotEmissive] = RasterMaterialTextures[TextureSlotEmissive].SampleLevel(SamplerAniso16xWrap, emissiveUv, 0.0f);
 		}
-		return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
+
+		const MaterialSurfaceSample materialSurfaceSample = EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
+		return materialSurfaceSample;
 	}
 }

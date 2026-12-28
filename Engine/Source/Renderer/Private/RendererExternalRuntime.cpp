@@ -26,6 +26,7 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 			throw Diagnostics::Error("Aftermath and active frame capture require separate launches.");
 		}
   #endif
+
 		const std::filesystem::path shaderRoot = Filesystem::GetCookedShaderRootPath();
 		const RhiGpuCrashPaths crashPaths{
 			.UserStateRoot = Filesystem::GetUserStateRootPath(),
@@ -56,6 +57,7 @@ RendererExternalRuntime::~RendererExternalRuntime() noexcept
 {
 	m_owner.AssertAccess();
 	ShutdownStreamlineRuntime();
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_gpuCrash.reset();
 #endif

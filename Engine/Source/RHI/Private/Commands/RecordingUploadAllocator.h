@@ -29,6 +29,7 @@ public:
 
 	// The copy stays readable until the slot is reset. Fatal when the memory cannot be had.
 	Upload AllocateAndCopy(std::span<const std::byte> bytes) noexcept;
+
 	// Every page is free again. The slot calls this only after the GPU has finished the commands that read them.
 	void Reset() noexcept;
 

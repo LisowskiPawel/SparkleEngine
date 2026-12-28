@@ -27,6 +27,7 @@ namespace Logging
 			auto output = std::make_shared<spdlog::sinks::dist_sink_mt>();
 			const auto stderrSink = std::make_shared<spdlog::sinks::stderr_sink_mt>();
 			output->add_sink(stderrSink);
+
 			const auto debuggerSink = std::make_shared<spdlog::sinks::msvc_sink_mt>();
 			output->add_sink(debuggerSink);
 			output->set_pattern("[%n] [%l] %s:%# %v");

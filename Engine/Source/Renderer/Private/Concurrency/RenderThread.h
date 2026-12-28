@@ -50,6 +50,7 @@ private:
 	void RenderThreadMain(std::promise<void> started);
 	void ProcessRenderThreadCommands(RenderThreadCommandExecutor& executor);
 	void SettleAbandonedWork() noexcept;
+
 	void HandOverViewportResults(RenderThreadCommandExecutor& executor);
 	void SubmitThreadCommand(RenderThreadCommand command);
 	void SubmitResize();

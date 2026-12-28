@@ -1,5 +1,4 @@
-// NVIDIA RTXPT 303b408ab8, BSDFs/InteriorList.hlsli and PathTracerNestedDielectrics.hlsli.
-// Sparkle stores two plain material slots. If a third enters, the lowest priority is lost. RTXPT ignores the newcomer.
+// Tracks the two highest material IDs, matching RTXPT's ordering for equal priorities.
 
 #pragma once
 
@@ -9,76 +8,74 @@
 struct RayMedium
 {
 	static const uint kNoMaterial = 0xffffffffu;
+
 	uint ActiveMaterialSlot;
 	uint OverlappingMaterialSlot;
 
-	bool IsAir() { return ActiveMaterialSlot == kNoMaterial; }
+	bool IsAir()
+	{
+		const bool bAir = ActiveMaterialSlot == kNoMaterial;
+		return bAir;
+	}
 
 	float IndexOfRefraction()
 	{
-		if (IsAir())
+		const bool bIsAir = IsAir();
+		if (bIsAir)
 		{
 			return 1.0f;
 		}
-		return DielectricInterface::IndexOfRefraction(SceneMaterials[ActiveMaterialSlot].F0);
+
+		const float indexOfRefraction = DielectricInterface::IndexOfRefraction(SceneMaterials[ActiveMaterialSlot].F0);
+		return indexOfRefraction;
 	}
 
-	// Absorption only, from RTXPT Utils/HomogeneousVolumeSampler.hlsli, evalTransmittance.
-	float3 Transmittance(float distance)
+	void Enter(uint materialSlot)
 	{
-		if (IsAir())
+		const bool bBecomesActive = IsAir() || materialSlot > ActiveMaterialSlot;
+		if (bBecomesActive)
 		{
-			return 1.0f.xxx;
+			OverlappingMaterialSlot = ActiveMaterialSlot;
+			ActiveMaterialSlot = materialSlot;
 		}
-		return exp(-SceneMaterials[ActiveMaterialSlot].VolumeExtinction * distance);
-	}
-
-	// Falcor eb540f6748, MaterialData.slang and InteriorList.slang. Authored zero wins and air ranks last.
-	// In Bistro, glass (5) takes precedence over ice (4) and wine (1).
-	static uint Priority(uint materialSlot)
-	{
-		if (materialSlot == kNoMaterial)
+		else
 		{
-			return 0u;
-		}
-		const uint nestedPriority = SceneMaterials[materialSlot].nestedPriority;
-		return nestedPriority == 0u ? 15u : nestedPriority;
-	}
-
-	// Break ties by material ID so entry order does not matter.
-	static bool Outranks(uint materialSlot, uint otherSlot)
-	{
-		const uint priority = Priority(materialSlot);
-		const uint otherPriority = Priority(otherSlot);
-		return priority == otherPriority ? materialSlot > otherSlot : priority > otherPriority;
-	}
-
-	// Hidden crossings still change which material the ray can return to. Only visible boundaries bend the ray.
-	bool CrossBoundary(uint materialSlot, bool bEntering)
-	{
-		const bool bVisible = Priority(materialSlot) >= Priority(ActiveMaterialSlot);
-		if (bEntering)
-		{
-			if (Outranks(materialSlot, ActiveMaterialSlot))
-			{
-				OverlappingMaterialSlot = ActiveMaterialSlot;
-				ActiveMaterialSlot = materialSlot;
-			}
-			else if (Outranks(materialSlot, OverlappingMaterialSlot))
+			const bool bKeepOverlap = OverlappingMaterialSlot == kNoMaterial || materialSlot > OverlappingMaterialSlot;
+			if (bKeepOverlap)
 			{
 				OverlappingMaterialSlot = materialSlot;
 			}
 		}
-		else if (materialSlot == ActiveMaterialSlot)
+	}
+
+	void Leave(uint materialSlot)
+	{
+		const bool bIsActive = materialSlot == ActiveMaterialSlot;
+		if (bIsActive)
 		{
 			ActiveMaterialSlot = OverlappingMaterialSlot;
 			OverlappingMaterialSlot = kNoMaterial;
 		}
-		else if (materialSlot == OverlappingMaterialSlot)
+		else
 		{
-			OverlappingMaterialSlot = kNoMaterial;
+			const bool bIsOverlapping = materialSlot == OverlappingMaterialSlot;
+			if (bIsOverlapping)
+			{
+				OverlappingMaterialSlot = kNoMaterial;
+			}
 		}
-		return bVisible;
+	}
+
+	void CrossBoundary(uint materialSlot, bool bEntering)
+	{
+		if (bEntering)
+		{
+			Enter(materialSlot);
+		}
+		else
+		{
+			Leave(materialSlot);
+		}
 	}
 };
 

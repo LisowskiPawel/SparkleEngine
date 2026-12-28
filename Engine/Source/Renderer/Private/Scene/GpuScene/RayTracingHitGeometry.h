@@ -17,6 +17,7 @@ struct RayTracingHitGeometry final
 	std::vector<VertexData> Vertices;
 	std::vector<VertexSkinInfluenceData> SkinInfluences;
 	std::vector<std::uint32_t> Indices;
+
 	// One row per object slot: where that instance's mesh starts in the vertex and index arrays.
 	std::vector<RayTracingHitInstance> Instances;
 };

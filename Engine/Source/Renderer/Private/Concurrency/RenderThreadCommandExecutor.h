@@ -32,6 +32,7 @@ public:
 
 private:
 	void Shutdown() noexcept;
+
 	void Execute(RenderFrameCommand& command) noexcept;
 	void Execute(RenderResizeCommand& command);
 	void Execute(RenderViewportCommand& command);

@@ -23,6 +23,7 @@ struct RayTracingBlas final
 {
 	RhiResourceHandle Resource = {};
 	RhiGpuVirtualAddress GpuAddress = 0;
+
 	// A structure built by this frame's commands needs a barrier before the top level reads it.
 	bool bBuiltThisFrame = false;
 };
@@ -67,6 +68,7 @@ private:
 	DynamicRhi& m_dynamicRhi;
 	const GpuMeshCache& m_meshes;
 	std::map<EntryKey, Entry> m_entries;
+
 	// Reused for every skinned instance so posing does not allocate each frame.
 	std::vector<DirectX::XMFLOAT3> m_skinnedPositions;
 };

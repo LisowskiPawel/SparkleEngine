@@ -9,7 +9,6 @@
 #include "Passes/GBuffer/Raster/GBufferVertexShader.h"
 #include "Passes/GBuffer/Raster/RasterMeshDraw.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Resources/RhiSamplerDesc.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
@@ -54,20 +53,20 @@ static void DrawGBufferMeshes(
 		pixelParameters.RasterMaterialTextures = draw.MaterialTextures;
 		RecordRasterMeshDraw(context, draw, parameters);
 	}
+
 	context.CommandList.EndRasterPass();
 }
 
-void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const SceneGraphResources& sceneResources, const GBufferTextures& gbuffer)
+void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const GBufferTextures& gbuffer)
 {
-	const GpuSceneFrameGraphBuffers& scene = sceneResources.Buffers;
 	auto* vertexParameters = graph.AllocParameters<GBufferVS>();
-	BindGBufferVertexParameters(*vertexParameters, frame, scene);
+	BindGBufferVertexParameters(graph, *vertexParameters, frame);
 
 	auto* pixelParameters = graph.AllocParameters<GBufferPS>();
-	pixelParameters->SceneMaterials = scene.Materials;
+	pixelParameters->SceneMaterials = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Materials, "SceneMaterials");
 	pixelParameters->EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
-	pixelParameters->View = frame.View.uniform;
-	pixelParameters->ViewTemporal = frame.View.temporalUniform;
+	pixelParameters->View = frame.View.Uniform;
+	pixelParameters->ViewTemporal = frame.View.TemporalUniform;
 
 	constexpr FrameGraphAttachmentLoadAction clear = FrameGraphAttachmentLoadAction::Clear;
 	FrameGraphRenderTargetBindings attachments{
@@ -87,7 +86,7 @@ void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, c
 	const RhiGraphicsPipelineDesc passState = graph.ResolveRasterPipelineState(attachments, {.Depth = {.DepthFunc = DepthConvention::RasterComparison}});
 	const RasterMeshDrawPreparation preparation(frame, gpuMeshCache, graph.GetPipelineStateCache(), GlobalShader<GBufferPS>::GetRegistration(), passState);
 	std::vector<RasterMeshDraw> draws;
-	for (const MeshInstanceBatch& batch : frame.View.meshBatches.Batches)
+	for (const MeshInstanceBatch& batch : frame.View.MeshBatches.Batches)
 	{
 		const bool bCullBackFaces = !preparation.GetMaterial(batch).bDoubleSided;
 		preparation.AppendDraw(batch, bCullBackFaces ? RhiCullMode::Back : RhiCullMode::None, draws);

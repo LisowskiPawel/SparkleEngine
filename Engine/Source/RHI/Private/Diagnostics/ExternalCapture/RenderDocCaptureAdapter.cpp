@@ -101,12 +101,14 @@ std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::strin
 			module = LoadLibraryExW(pathText, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 		}
 	}
+
 	const bool bModulePresent = static_cast<bool>(module);
 	if (!bModulePresent)
 	{
 		error = "RenderDoc is not installed at its standard location or could not be loaded.";
 		return {};
 	}
+
 	// Hooked modules stay loaded through process exit. Never FreeLibrary on recovery.
 	const auto getApi = reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(module, "RENDERDOC_GetAPI"));
 	RENDERDOC_API_1_6_0* api = nullptr;
@@ -117,6 +119,7 @@ std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::strin
 		error = "Loaded RenderDoc does not expose the required application API. Restart with a compatible installation.";
 		return {};
 	}
+
 	api->SetCaptureKeys(nullptr, 0);
 	api->SetFocusToggleKeys(nullptr, 0);
 	auto renderDocCaptureAdapter = std::make_unique<RenderDocCaptureAdapter>(*api);

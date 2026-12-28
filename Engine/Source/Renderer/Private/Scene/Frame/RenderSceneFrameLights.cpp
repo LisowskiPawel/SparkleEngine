@@ -11,63 +11,71 @@
 
 static bool IsShown(const SceneLightDesc& light) noexcept
 {
-	return light.common.bVisible && IsLightRenderingEnabled(light.GetKind());
+	if (!light.Common.bVisible)
+	{
+		return false;
+	}
+
+	const auto kind = light.GetKind();
+	const bool bShown = IsLightRenderingEnabled(kind);
+	return bShown;
 }
 
 static DirectX::XMFLOAT3 GetPosition(const SceneLightDesc& light) noexcept
 {
-	const DirectX::XMFLOAT4X4& transform = light.common.worldTransform;
-	return {transform._41, transform._42, transform._43};
+	const DirectX::XMFLOAT4X4& transform = light.Common.WorldTransform;
+	DirectX::XMFLOAT3 position = {transform._41, transform._42, transform._43};
+	return position;
 }
 
 static void AppendRow(const SceneLightDesc& light, const DirectionalLightDesc& directional, RenderSceneFrame& frame)
 {
 	frame.DirectionalLights.push_back(
-		{.Direction = directional.direction,
-			.Illuminance = directional.illuminance,
-			.Color = GetEmittedColor(light.common),
-			.AngularSizeRadians = directional.angularSizeRadians,
-			.CastShadow = light.common.bCastShadow ? 1u : 0u});
+		{.Direction = directional.Direction,
+			.Illuminance = directional.Illuminance,
+			.Color = GetEmittedColor(light.Common),
+			.AngularSizeRadians = directional.AngularSizeRadians,
+			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
 static void AppendRow(const SceneLightDesc& light, const PointLightDesc& point, RenderSceneFrame& frame)
 {
 	frame.PointLights.push_back(
 		{.Position = GetPosition(light),
-			.Range = point.attenuationRange,
-			.Color = GetEmittedColor(light.common),
-			.LuminousIntensity = point.intensity * GetCandelaPerUnit(point),
-			.Radius = point.sourceRadius,
-			.CastShadow = light.common.bCastShadow ? 1u : 0u});
+			.Range = point.AttenuationRange,
+			.Color = GetEmittedColor(light.Common),
+			.LuminousIntensity = point.Intensity * GetCandelaPerUnit(point),
+			.Radius = point.SourceRadius,
+			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
 static void AppendRow(const SceneLightDesc& light, const SpotLightDesc& spot, RenderSceneFrame& frame)
 {
 	frame.SpotLights.push_back(
 		{.Position = GetPosition(light),
-			.Range = spot.attenuationRange,
-			.Direction = spot.direction,
-			.InnerAngleCosine = std::cos(spot.innerAngleRadians),
-			.Color = GetEmittedColor(light.common),
-			.LuminousIntensity = spot.intensity * GetCandelaPerUnit(spot),
-			.Radius = spot.sourceRadius,
-			.OuterAngleCosine = std::cos(spot.outerAngleRadians),
-			.CastShadow = light.common.bCastShadow ? 1u : 0u});
+			.Range = spot.AttenuationRange,
+			.Direction = spot.Direction,
+			.InnerAngleCosine = std::cos(spot.InnerAngleRadians),
+			.Color = GetEmittedColor(light.Common),
+			.LuminousIntensity = spot.Intensity * GetCandelaPerUnit(spot),
+			.Radius = spot.SourceRadius,
+			.OuterAngleCosine = std::cos(spot.OuterAngleRadians),
+			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
 static void AppendRow(const SceneLightDesc& light, const RectLightDesc& rect, RenderSceneFrame& frame)
 {
-	const float area = rect.width * rect.height;
-	const float luminousIntensity = rect.intensity * GetCandelaPerUnit(rect);
+	const float area = rect.Width * rect.Height;
+	const float luminousIntensity = rect.Intensity * GetCandelaPerUnit(rect);
 	frame.RectLights.push_back(
 		{.Position = GetPosition(light),
-			.Width = rect.width,
-			.Direction = rect.direction,
-			.Height = rect.height,
-			.Tangent = rect.tangent,
-			.Luminance = area > 0.0f ? luminousIntensity / area : 0.0f,
-			.Color = GetEmittedColor(light.common),
-			.CastShadow = light.common.bCastShadow ? 1u : 0u});
+			.Width = rect.Width,
+			.Direction = rect.Direction,
+			.Height = rect.Height,
+			.Tangent = rect.Tangent,
+			.Luminance = luminousIntensity / area,
+			.Color = GetEmittedColor(light.Common),
+			.CastShadow = light.Common.bCastShadow ? 1u : 0u});
 }
 
 // A light without a kind is never shown.
@@ -89,9 +97,10 @@ void GatherLights(std::span<const RenderLightData> lights, RenderSceneFrame& fra
 		for (const RenderLightData& light : lights)
 		{
 			const SceneLightDesc& description = light.Description;
-			if (description.GetKind() == kind && IsShown(description))
+			const bool bVisibleLight = description.GetKind() == kind && IsShown(description);
+			if (bVisibleLight)
 			{
-				std::visit([&](const auto& payload) { AppendRow(description, payload, frame); }, description.payload);
+				std::visit([&](const auto& payload) { AppendRow(description, payload, frame); }, description.Payload);
 				frame.LightObjects.push_back(light.Object);
 			}
 		}

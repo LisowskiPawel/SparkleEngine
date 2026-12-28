@@ -169,9 +169,11 @@ std::unique_ptr<ExternalCaptureAdapter> CreateNsightCaptureAdapter([[maybe_unuse
 		auto nsightCaptureAdapter = std::make_unique<NsightCaptureAdapter>(api);
 		return nsightCaptureAdapter;
 	}
+
 	error = "Nsight Graphics is not installed or could not be loaded.";
 #else
 	error = "The Nsight Graphics SDK was unavailable when this build was configured.";
 #endif
+
 	return {};
 }

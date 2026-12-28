@@ -30,7 +30,8 @@ namespace RayEndpoints
 	float3 TransformGeometricNormal(float3 normalObject, MeshInstanceData mesh)
 	{
 		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
-		return transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
+		const float3 transformGeometricNormal = transformedNormal * rsqrt(dot(transformedNormal, transformedNormal));
+		return transformGeometricNormal;
 	}
 
 	float SurfaceErrorBound(RayTracingEvaluatedTriangle evaluatedTriangle, MeshInstanceData mesh, float3 positionObject, float3 positionWorld, float3 normalObject)
@@ -40,6 +41,7 @@ namespace RayEndpoints
 		const float3 extent3 = abs(edge1) + abs(edge2) + abs(abs(edge1) - abs(edge2));
 		const float extent = max(extent3.x, max(extent3.y, extent3.z));
 		const float3 objectError = ReconstructionError * abs(evaluatedTriangle.V0.Position) + TriangleIntersectionError * extent;
+
 		const float3x3 worldLinear = (float3x3) mesh.WorldMatrix;
 		const float3 worldTranslation = float3(mesh.WorldMatrix._41, mesh.WorldMatrix._42, mesh.WorldMatrix._43);
 
@@ -48,6 +50,7 @@ namespace RayEndpoints
 		const float3 transformedNormal = mul((float3x3) mesh.WorldInverseMatrix, normalObject);
 		const float inverseNormalLength = rsqrt(dot(transformedNormal, transformedNormal));
 		const float3 normalWorld = transformedNormal * inverseNormalLength;
+
 		const float worldOffset = dot(abs(normalWorld), worldError);
 		const float objectOffset = inverseNormalLength * dot(abs(normalObject), objectError);
 		const float4 objectNormalMagnitude = float4(abs(normalObject), 0.0f);
@@ -55,7 +58,8 @@ namespace RayEndpoints
 
 		const float baseOffset = worldOffset + objectOffset;
 		const float4 traversalSensitivity = TransformError * inverseNormalLength * traversalProjection;
-		return baseOffset + dot(float4(abs(positionWorld), 1.0f), traversalSensitivity);
+		const float surfaceErrorBound = baseOffset + dot(float4(abs(positionWorld), 1.0f), traversalSensitivity);
+		return surfaceErrorBound;
 	}
 
 	float3 OffsetSurface(float3 position, float3 geometricNormal, float errorBound, float3 direction)

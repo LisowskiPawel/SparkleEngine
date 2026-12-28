@@ -83,7 +83,9 @@ private:
 	void ApplyStructure(RenderSceneDelta& delta);
 	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
 	void ResetScene();
+
 	void CreatePrimitives(std::span<RenderObjectCreate> creates);
+
 	void ApplyMaterialsAndSky(RenderSceneDelta& delta);
 	void DrawSkyOnceResident();
 	void SynchronizeTextures();

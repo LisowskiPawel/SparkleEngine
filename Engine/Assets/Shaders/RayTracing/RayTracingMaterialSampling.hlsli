@@ -48,7 +48,8 @@ MaterialSurfaceSample SampleRayTracingMaterial(RayTracingHitTriangle hitTriangle
 	const MaterialShaderData material = hitTriangle.Material;
 	float4 texels[TextureSlotCount];
 
-	[unroll] for (uint slot = TextureSlotBaseColor; slot < TextureSlotCount; ++slot)
+	[unroll]
+	for (uint slot = TextureSlotBaseColor; slot < TextureSlotCount; ++slot)
 	{
 		const bool bSampleSlot = slot != TextureSlotEmissive || bEvaluateEmissive;
 		texels[slot] = bSampleSlot ? SampleRayTracingMaterialTexture(material, slot, hitTriangle.TexCoord0) : 1.0f.xxxx;

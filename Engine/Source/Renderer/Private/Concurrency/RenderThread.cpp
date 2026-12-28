@@ -36,7 +36,8 @@ RenderThread::~RenderThread() noexcept
 void RenderThread::StageFrameSubmission(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta)
 {
 	m_producerOwner.AssertAccess();
-	if (m_pendingFrame)
+	const bool bHasPendingFrame = static_cast<bool>(m_pendingFrame);
+	if (bHasPendingFrame)
 	{
 		RenderFrame();
 	}
@@ -53,12 +54,14 @@ void RenderThread::StageUiRenderPacket(UiRenderPacket packet)
 void RenderThread::RenderFrame()
 {
 	m_producerOwner.AssertAccess();
-	if (!m_pendingFrame)
+	const bool bHasPendingFrame = static_cast<bool>(m_pendingFrame);
+	if (!bHasPendingFrame)
 	{
 		return;
 	}
 
-	if (m_pendingUi)
+	const bool bHasPendingUi = static_cast<bool>(m_pendingUi);
+	if (bHasPendingUi)
 	{
 		m_pendingFrame->Ui = std::move(*m_pendingUi);
 		m_pendingUi.reset();
@@ -77,7 +80,8 @@ void RenderThread::SubmitResize()
 void RenderThread::SubmitThreadCommand(RenderThreadCommand command)
 {
 	m_producerOwner.AssertAccess();
-	if (!m_threadCommandQueue.WaitPush(std::move(command)))
+	const bool bWaitPush = m_threadCommandQueue.WaitPush(std::move(command));
+	if (!bWaitPush)
 	{
 		Diagnostics::Fatal(g_renderThreadLogger, __FILE__, __LINE__, "Render-thread command queue rejected submission after closing.");
 	}
@@ -104,11 +108,13 @@ ConsoleVariableControlResult RenderThread::ExecuteConsoleVariables(ConsoleVariab
 
 	try
 	{
-		return result.get();
+		auto resolvedExecuteConsoleVariables = result.get();
+		return resolvedExecuteConsoleVariables;
 	}
 	catch (const std::exception& error)
 	{
-		return {.Error = error.what()};
+		ConsoleVariableControlResult executeConsoleVariables = {.Error = error.what()};
+		return executeConsoleVariables;
 	}
 }
 
@@ -118,21 +124,25 @@ std::future<RhiTextureReadbackResult> RenderThread::RequestViewportCapture()
 	std::promise<RhiTextureReadbackResult> completion;
 	auto result = completion.get_future();
 	const RenderThreadCommandAdmission admission = m_threadCommandQueue.TryPush(RenderCaptureCommand{std::move(completion)});
-	if (admission != RenderThreadCommandAdmission::Accepted)
+	const bool bNotAccepted = admission != RenderThreadCommandAdmission::Accepted;
+	if (bNotAccepted)
 	{
 		const char* reason = admission == RenderThreadCommandAdmission::Full ? "Render request capacity is full." : "Render owner is closed.";
 		throw Diagnostics::Error(reason);
 	}
+
 	return result;
 }
 
 void RenderThread::RequestExternalCapture([[maybe_unused]] std::uint64_t viewportGeneration) noexcept
 {
 	m_producerOwner.AssertAccess();
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	RhiExternalCapture* const capture = m_deviceDesc.ExternalCapture;
 	const std::uint64_t id = capture ? capture->Reserve(viewportGeneration) : 0;
-	if (id != 0 && m_threadCommandQueue.TryPush(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted)
+	const bool bCaptureQueued = id != 0 && m_threadCommandQueue.TryPush(RenderExternalCaptureCommand{id}) != RenderThreadCommandAdmission::Accepted;
+	if (bCaptureQueued)
 	{
 		capture->Reject(id, "Render command queue rejected capture admission.");
 	}

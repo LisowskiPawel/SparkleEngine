@@ -73,6 +73,7 @@ void RenderThreadCommandExecutor::Execute(RenderFrameCommand& command) noexcept
 		m_externalCapture->InvalidateTarget(generation);
 	}
 #endif
+
 	m_pipeline->Render(std::move(command.Submission), command.UnscaledDelta, command.Ui);
 }
 

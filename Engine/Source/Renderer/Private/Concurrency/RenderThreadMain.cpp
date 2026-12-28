@@ -106,6 +106,7 @@ void RenderThread::SettleAbandonedWork() noexcept
 			variables->Completion.set_exception(stopped);
 			continue;
 		}
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 		auto* externalCapture = std::get_if<RenderExternalCaptureCommand>(&command);
 		const bool bExternalCapture = externalCapture != nullptr;

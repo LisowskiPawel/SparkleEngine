@@ -51,6 +51,7 @@ private:
 	RayTracingBlasCache m_blasCache;
 	RayTracingBuildBuffers m_tlasBuffers;
 	RhiOwnedResourceHandle m_tlasInstanceBuffer = {};
+
 	// A refit is valid only for a top level that was built to allow it and still holds the same number of instances.
 	bool m_bTlasAllowsUpdate = false;
 	bool m_bTlasCanRefit = false;
