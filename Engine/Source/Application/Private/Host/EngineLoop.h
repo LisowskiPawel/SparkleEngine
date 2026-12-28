@@ -4,6 +4,7 @@
 
 #include "Application/Public/ApplicationAPI.h"
 #include "GameFramework/Public/Level/LevelSession.h"
+#include "GameFramework/Public/TimeOfDay/TimeOfDay.h"
 #include "GameFramework/Public/World/GameWorld.h"
 #include "Platform/Public/Input/InputSystem.h"
 #include "Platform/Public/Threading/TaskLanes.h"
@@ -47,6 +48,8 @@ public:
 
 	LevelSession& GetLevels() noexcept { return m_levels; }
 
+	TimeOfDay& GetTimeOfDay() noexcept { return m_timeOfDay; }
+
 	Renderer& GetRenderer() noexcept { return *m_renderer; }
 
 private:
@@ -60,5 +63,6 @@ private:
 	GameWorld m_world;
 	// Declared after the task lanes so level work settles before their workers stop.
 	LevelSession m_levels;
+	TimeOfDay m_timeOfDay;
 	std::unique_ptr<Renderer> m_renderer;
 };

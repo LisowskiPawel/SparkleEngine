@@ -11,11 +11,14 @@
 #include <memory>
 #include <utility>
 
-template <typename Signature, std::size_t Capacity = 8> class Event;
+template <typename Signature> class Event;
 
-template <typename... Args, std::size_t Capacity> class Event<void(Args...), Capacity>
+// The listener signature is checked where a listener subscribes; an event holds at most MaximumListenerCount listeners.
+template <typename... Args> class Event<void(Args...)>
 {
 public:
+	static constexpr std::size_t MaximumListenerCount = 16;
+
 	using CallbackType = std::function<void(Args...)>;
 
 	Event() noexcept = default;
@@ -58,7 +61,7 @@ private:
 		const auto slot = std::ranges::find(m_slots, Slot{});
 		if (slot == m_slots.end())
 		{
-			assert(false && "Event capacity exceeded. Increase template Capacity parameter.");
+			assert(false && "Event listener capacity exceeded.");
 			return nullptr;
 		}
 
@@ -68,5 +71,5 @@ private:
 
 	static void Disconnect(void* slot) noexcept { static_cast<Slot*>(slot)->reset(); }
 
-	std::array<Slot, Capacity> m_slots{};
+	std::array<Slot, MaximumListenerCount> m_slots{};
 };

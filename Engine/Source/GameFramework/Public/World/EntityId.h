@@ -1,13 +1,12 @@
+// Identifies one entity of the installed level.
+
 #pragma once
 
 #include <compare>
 #include <cstdint>
 #include <limits>
 
-namespace ECS
-{
-	class GameWorldState;
-}
+class GameWorldState;
 
 class EntityId final
 {
@@ -25,7 +24,7 @@ public:
 	constexpr auto operator<=>(const EntityId&) const noexcept = default;
 
 private:
-	friend class ECS::GameWorldState;
+	friend class GameWorldState;
 
 	explicit constexpr EntityId(Slot slot) noexcept :
 		m_slot(slot)

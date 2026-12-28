@@ -1,3 +1,5 @@
+// Empties the luminance histogram before a frame is counted.
+
 #include "/Engine/Passes/PostProcessing/Exposure/ExposureHistogram.hlsli"
 
 RWStructuredBuffer<uint> HistogramCounts;

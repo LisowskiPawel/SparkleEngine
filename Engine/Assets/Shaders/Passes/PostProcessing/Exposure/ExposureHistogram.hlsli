@@ -1,3 +1,5 @@
+// The luminance histogram that exposure metering bins the scene into, and the trimmed average it resolves to.
+
 #pragma once
 
 #include "/Engine/Display/Exposure.hlsli"
@@ -7,6 +9,7 @@ namespace ExposureHistogram
 	static const uint BinCount = 512u;
 	static const float MinimumLogLuminance = -16.0f;
 	static const float MaximumLogLuminance = 16.0f;
+	// Unreal's defaults, AutoExposureLowPercent and AutoExposureHighPercent: the extremes do not set the exposure.
 	static const float LowPercentile = 0.1f;
 	static const float HighPercentile = 0.9f;
 
@@ -40,7 +43,6 @@ namespace ExposureHistogram
 		{
 			sampleCount += histogramCounts[bin];
 		}
-
 		return sampleCount;
 	}
 
@@ -62,7 +64,6 @@ namespace ExposureHistogram
 			retainedCount += weight;
 			cumulativeCount = nextCount;
 		}
-
 		return max(weightedLuminance / max(retainedCount, 1.0e-4f), Exposure::MinimumMeteredLuminance);
 	}
 }

@@ -1,3 +1,5 @@
+// Counts the scene's pixels into the luminance histogram.
+
 #include "/Engine/Passes/PostProcessing/Exposure/ExposureHistogram.hlsli"
 
 RWStructuredBuffer<uint> HistogramCounts;

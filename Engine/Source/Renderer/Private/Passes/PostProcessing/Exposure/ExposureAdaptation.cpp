@@ -1,32 +1,61 @@
+// Moves the exposure toward what the metered luminance asks for, at the speed the eye would adapt.
+
 #include "Passes/PostProcessing/Exposure/ExposureAdaptation.h"
 
-#include "Passes/RenderFrame.h"
-#include "Passes/RenderFrameGraphResources.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/PostProcessing/Exposure/ExposureAdaptationShader.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Passes/FrameHistory.h"
+#include "Passes/PostProcessing/Exposure/ExposureResources.h"
+#include "Passes/RenderFrame.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 #include "ShaderData/FrameUniformData.h"
-#include "View/RenderView.h"
 
-void AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, FrameGraphTextureHandle luminanceMoments, const RenderFrameGraphResources& resources)
+class ExposureAdaptationCS final : public GlobalShader<ExposureAdaptationCS>
 {
-	auto& parameters = graph.AllocParameters<ExposureAdaptationCS>();
-	parameters->LuminanceMoments = luminanceMoments;
-	parameters->PreviousExposureTexture = resources.History.Exposure.Previous;
-	parameters->ExposureHistoryTexture = resources.History.Exposure.Current;
-	parameters->ExposureTexture = resources.Transient.Exposure;
+public:
+	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, ExposureAdaptationCS)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ExposureTexture)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, ExposureHistoryTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousExposureTexture)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, AverageLuminance)
+		SHADER_PARAMETER(std::uint32_t, ExposureMode)
+		SHADER_PARAMETER(std::uint32_t, ExposureHistoryValid)
+		SHADER_PARAMETER(float, ManualEv100)
+		SHADER_PARAMETER(float, ExposureCompensation)
+		SHADER_PARAMETER(float, ExposureTargetLuminance)
+		SHADER_PARAMETER(float, MinimumEv100)
+		SHADER_PARAMETER(float, MaximumEv100)
+		SHADER_PARAMETER(float, ExposureAdaptationSpeedUp)
+		SHADER_PARAMETER(float, ExposureAdaptationSpeedDown)
+		SHADER_PARAMETER_CBUFFER(FrameUniformData, Frame)
+	END_SHADER_PARAMETER_STRUCT()
+};
 
-	const EngineExposureSettings& exposure = frame.View.displaySettings.Exposure;
-	parameters->ExposureMode = static_cast<std::uint32_t>(exposure.Mode);
-	parameters->ExposureHistoryValid = graph.IsTextureHistoryValid(resources.History.Exposure) ? 1u : 0u;
-	parameters->ManualExposure = exposure.ManualExposure;
-	parameters->ExposureCompensation = exposure.Compensation;
-	parameters->ExposureTargetLuminance = exposure.TargetLuminance;
-	parameters->ExposureMin = exposure.Minimum;
-	parameters->ExposureMax = exposure.Maximum;
-	parameters->ExposureAdaptationSpeedUp = exposure.AdaptationSpeedUp;
-	parameters->ExposureAdaptationSpeedDown = exposure.AdaptationSpeedDown;
+IMPLEMENT_GLOBAL_SHADER(ExposureAdaptationCS, "/Engine/Passes/PostProcessing/Exposure/ExposureAdaptation.hlsl", "main", Compute);
 
+FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, const EngineExposureSettings& settings, FrameGraphTextureHandle averageLuminance)
+{
+	PooledResourceRef& history = frame.History->Exposure;
+	const ExposureTextures textures = CreateExposureTextures(graph, history);
+
+	auto* parameters = graph.AllocParameters<ExposureAdaptationCS>();
+	parameters->ExposureTexture = textures.Exposure;
+	parameters->ExposureHistoryTexture = textures.Adapted;
+	parameters->PreviousExposureTexture = textures.Previous;
+	parameters->AverageLuminance = averageLuminance;
+	parameters->ExposureHistoryValid = textures.bPreviousValid ? 1u : 0u;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
 
-	graph.Dispatch<ExposureAdaptationCS>(parameters, ComputeDispatchDesc{1u, 1u, 1u}, RhiQueueType::Compute);
+	parameters->ExposureMode = static_cast<std::uint32_t>(settings.Mode);
+	parameters->ManualEv100 = settings.ManualEv100;
+	parameters->ExposureCompensation = settings.Compensation;
+	parameters->ExposureTargetLuminance = settings.TargetLuminance;
+	parameters->MinimumEv100 = settings.MinimumEv100;
+	parameters->MaximumEv100 = settings.MaximumEv100;
+	parameters->ExposureAdaptationSpeedUp = settings.AdaptationSpeedUp;
+	parameters->ExposureAdaptationSpeedDown = settings.AdaptationSpeedDown;
+
+	graph.Dispatch<ExposureAdaptationCS>(parameters, {1u, 1u, 1u}, RhiQueueType::Compute);
+	graph.QueueTextureExtraction(textures.Adapted, &history);
+	return textures.Exposure;
 }
