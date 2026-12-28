@@ -8,7 +8,8 @@ namespace D3D12DebugEvents
 {
 	UINT64 ToColor(RhiDiagnosticLabelColor color) noexcept
 	{
-		return PIX_COLOR(color.Red, color.Green, color.Blue);
+		auto resolvedColor = PIX_COLOR(color.Red, color.Green, color.Blue);
+		return resolvedColor;
 	}
 
 	void BeginEvent(ID3D12GraphicsCommandList* commandList, UINT64 color, const char* label) noexcept

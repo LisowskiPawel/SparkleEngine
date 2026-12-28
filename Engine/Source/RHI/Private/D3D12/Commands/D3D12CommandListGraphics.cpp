@@ -27,27 +27,36 @@ void D3D12CommandList::RecordIndexBuffer(const RhiIndexBufferView& view) noexcep
 void D3D12CommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil) noexcept
 {
 	std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> targets;
-	if (colors.size() > targets.size())
+	const bool bColorsSizeAboveLimit = colors.size() > targets.size();
+	if (bColorsSizeAboveLimit)
 	{
 		Diagnostics::Fatal(g_d3d12CommandListLogger, __FILE__, __LINE__, "D3D12 raster pass exceeds the color attachment limit.");
 	}
+
 	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
 		targets[index] = D3D12TypeConversions::ToCpuDescriptor(colors[index].View);
 	}
+
 	const auto depthView = D3D12TypeConversions::ToCpuDescriptor(depthStencil.View);
 	auto* const targetsData = targets.data();
 	m_commandList->OMSetRenderTargets(static_cast<UINT>(colors.size()), targetsData, FALSE, depthStencil.View ? &depthView : nullptr);
 
 	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
-		if (const auto& clear = colors[index].Clear)
 		{
-			auto* const clearData = clear->data();
-			m_commandList->ClearRenderTargetView(targets[index], clearData, 0, nullptr);
+			const auto& clear = colors[index].Clear;
+			const bool bHasClear = static_cast<bool>(clear);
+			if (bHasClear)
+			{
+				auto* const clearData = clear->data();
+				m_commandList->ClearRenderTargetView(targets[index], clearData, 0, nullptr);
+			}
 		}
 	}
-	if (depthStencil.ClearDepth)
+
+	const bool bHasClearDepth = static_cast<bool>(depthStencil.ClearDepth);
+	if (bHasClearDepth)
 	{
 		m_commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, *depthStencil.ClearDepth, 0, 0, nullptr);
 	}

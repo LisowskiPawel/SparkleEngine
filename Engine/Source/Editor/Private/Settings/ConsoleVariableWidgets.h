@@ -20,6 +20,7 @@ int ReadConsoleVariableInt(const char* name);
 float ReadConsoleVariableFloat(const char* name);
 
 void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVariableControlRequest& edits);
+
 // Returns the selection, including any edit made during this frame.
 int DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits);
 void DrawConsoleVariableFloat(const char* label, const char* name, float step, const char* format, ConsoleVariableControlRequest& edits);

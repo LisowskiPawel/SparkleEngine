@@ -16,36 +16,43 @@ static bool IsRelativeAssetPath(const std::filesystem::path& path)
 	const bool bRelativeName = path.has_filename() && !path.has_root_path();
 	const auto isTraversal = [](const auto& part)
 	{
-		return part == L"." || part == L"..";
+		const bool bMatches = part == L"." || part == L"..";
+		return bMatches;
 	};
-	return bRelativeName && std::ranges::none_of(path, isTraversal);
+	const bool bRelativeAssetPath = bRelativeName && std::ranges::none_of(path, isTraversal);
+	return bRelativeAssetPath;
 }
 
 namespace Filesystem
 {
 	std::filesystem::path GetCookedShaderRootPath()
 	{
-		return GetCookedAssetRootPath() / "Shaders";
+		const auto cookedShaderRootPath = GetCookedAssetRootPath() / "Shaders";
+		return cookedShaderRootPath;
 	}
 
 	std::filesystem::path GetCookedShaderSymbolsRootPath()
 	{
-		return GetCookedAssetRootPath() / "ShaderSymbols";
+		const auto cookedShaderSymbolsRootPath = GetCookedAssetRootPath() / "ShaderSymbols";
+		return cookedShaderSymbolsRootPath;
 	}
 
 	std::filesystem::path GetCookedTextureRootPath()
 	{
-		return GetCookedAssetRootPath() / "Textures";
+		const auto cookedTextureRootPath = GetCookedAssetRootPath() / "Textures";
+		return cookedTextureRootPath;
 	}
 
 	bool IsCookedTextureReference(const std::filesystem::path& reference)
 	{
-		return Paths::GetLowercaseExtension(reference) == L".stex" && IsRelativeAssetPath(reference);
+		const bool bCookedTextureReference = Paths::GetLowercaseExtension(reference) == L".stex" && IsRelativeAssetPath(reference);
+		return bCookedTextureReference;
 	}
 
 	std::optional<std::filesystem::path> ResolveCookedTexturePath(const std::filesystem::path& reference)
 	{
-		if (!IsCookedTextureReference(reference))
+		const bool bIsCookedTextureReference = IsCookedTextureReference(reference);
+		if (!bIsCookedTextureReference)
 		{
 			return std::nullopt;
 		}
@@ -56,11 +63,14 @@ namespace Filesystem
 			const std::filesystem::path path = root / reference;
 			std::error_code error;
 			const bool bExists = std::filesystem::is_regular_file(path, error);
-			if (bExists && Paths::IsUnderRoot(path, textureRoot))
+			const bool bExistingTexture = bExists && Paths::IsUnderRoot(path, textureRoot);
+			if (bExistingTexture)
 			{
-				return Paths::Normalize(path);
+				auto cookedTexturePath = Paths::Normalize(path);
+				return cookedTexturePath;
 			}
 		}
+
 		return std::nullopt;
 	}
 }
@@ -71,7 +81,8 @@ namespace Paths
 	{
 		const bool bContainsFieldDelimiter = path.native().find_first_of(L"|:\r\n") != std::wstring::npos;
 		const bool bPlainName = !path.has_extension() && !bContainsFieldDelimiter;
-		return bPlainName && IsRelativeAssetPath(path);
+		const bool bSceneAssetName = bPlainName && IsRelativeAssetPath(path);
+		return bSceneAssetName;
 	}
 
 	std::filesystem::path CookedSceneAsset(const std::filesystem::path& sceneAsset, const std::filesystem::path& cookedRoot)
@@ -79,10 +90,12 @@ namespace Paths
 		const std::filesystem::path root = cookedRoot / "SceneManifests";
 		std::filesystem::path path = root / sceneAsset;
 		path += ".sscn";
-		if (!IsSceneAssetName(sceneAsset) || !IsUnderRoot(path, root))
+		const bool bInvalidScenePath = !IsSceneAssetName(sceneAsset) || !IsUnderRoot(path, root);
+		if (bInvalidScenePath)
 		{
 			throw Diagnostics::Error("Invalid scene asset name: " + sceneAsset.generic_string());
 		}
+
 		return path;
 	}
 
@@ -95,6 +108,7 @@ namespace Paths
 			std::pair{"Animations", ".sanim"},
 		};
 		const auto [directory, extension] = layouts[static_cast<std::size_t>(kind)];
-		return cookedRoot / directory / (Formatting::FormatHexUInt64(id) + extension);
+		const auto cookedResource = cookedRoot / directory / (Formatting::FormatHexUInt64(id) + extension);
+		return cookedResource;
 	}
 }

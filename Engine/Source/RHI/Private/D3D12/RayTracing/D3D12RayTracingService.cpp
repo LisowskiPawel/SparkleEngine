@@ -23,32 +23,38 @@ static RhiRayTracingAccelerationStructurePrebuildInfo QueryPrebuildInfo(D3D12Dev
 {
 	D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO nativeInfo{};
 	device.GetNativeDevice()->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &nativeInfo);
-	return {
+
+	RhiRayTracingAccelerationStructurePrebuildInfo queryPrebuildInfo = {
 		.ResultDataMaxSizeInBytes = nativeInfo.ResultDataMaxSizeInBytes,
 		.ScratchDataSizeInBytes = nativeInfo.ScratchDataSizeInBytes,
 		.UpdateScratchDataSizeInBytes = nativeInfo.UpdateScratchDataSizeInBytes};
+	return queryPrebuildInfo;
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingService::QueryBlasSizes(const RhiRayTracingGeometryDesc& geometry) const noexcept
 {
 	const auto nativeGeometry = D3D12TypeConversions::BuildTriangleGeometry(geometry);
 	const auto inputs = D3D12TypeConversions::BuildBlasInputs(nativeGeometry);
-	return QueryPrebuildInfo(m_device, inputs);
+	auto queryBlasSizes = QueryPrebuildInfo(m_device, inputs);
+	return queryBlasSizes;
 }
 
 RhiRayTracingAccelerationStructurePrebuildInfo D3D12RayTracingService::QueryTlasSizes(std::uint32_t instanceCount, RhiTlasBuildMode buildMode) const noexcept
 {
 	const auto inputs = D3D12TypeConversions::BuildTlasInputs(instanceCount, buildMode);
-	return QueryPrebuildInfo(m_device, inputs);
+	auto queryTlasSizes = QueryPrebuildInfo(m_device, inputs);
+	return queryTlasSizes;
 }
 
 std::unique_ptr<GpuAllocationRecord> D3D12RayTracingService::CreateScratchBuffer(std::uint64_t sizeInBytes, std::wstring_view debugName)
 {
 	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(sizeInBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
-	return m_memoryAllocator.CreateBuffer(desc, RhiMemoryResidencyClass::DeviceLocal, debugName);
+	auto scratchBuffer = m_memoryAllocator.CreateBuffer(desc, RhiMemoryResidencyClass::DeviceLocal, debugName);
+	return scratchBuffer;
 }
 
 std::unique_ptr<GpuAllocationRecord> D3D12RayTracingService::CreateAccelerationStructure(std::uint64_t sizeInBytes, RhiRayTracingAccelerationStructureType, std::wstring_view debugName)
 {
-	return m_memoryAllocator.CreateAccelerationStructure(sizeInBytes, debugName);
+	auto accelerationStructure = m_memoryAllocator.CreateAccelerationStructure(sizeInBytes, debugName);
+	return accelerationStructure;
 }

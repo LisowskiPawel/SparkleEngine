@@ -30,7 +30,8 @@ public:
 
 	D3D12_STATE_OBJECT_DESC BuildDesc() const noexcept
 	{
-		return D3D12_STATE_OBJECT_DESC{.Type = D3D12_STATE_OBJECT_TYPE_RAYTRACING_PIPELINE, .NumSubobjects = static_cast<UINT>(m_subobjects.size()), .pSubobjects = m_subobjects.data()};
+		auto desc = D3D12_STATE_OBJECT_DESC{.Type = D3D12_STATE_OBJECT_TYPE_RAYTRACING_PIPELINE, .NumSubobjects = static_cast<UINT>(m_subobjects.size()), .pSubobjects = m_subobjects.data()};
+		return desc;
 	}
 
 private:
@@ -53,10 +54,12 @@ private:
 		for (const RhiRayTracingShaderExportDesc& shaderExport : desc.ShaderExports)
 		{
 			const ShaderBytecode bytecode = shaderExport.Shader->GetBytecode();
-			if (shaderExport.Shader->Entry->BinaryFormat != ShaderBinaryFormat::Dxil || !bytecode.IsValid())
+			const bool bInvalidExport = shaderExport.Shader->Entry->BinaryFormat != ShaderBinaryFormat::Dxil || !bytecode.IsValid();
+			if (bInvalidExport)
 			{
 				throw Diagnostics::Error("D3D12 ray-tracing pipeline requires valid DXIL library code.");
 			}
+
 			const std::wstring shaderExportWide = Strings::ToWide(shaderExport.ExportName);
 			m_exportNames.push_back(shaderExportWide);
 			m_exportDescs.push_back(D3D12_EXPORT_DESC{.Name = m_exportNames.back().c_str(), .ExportToRename = nullptr, .Flags = D3D12_EXPORT_FLAG_NONE});
@@ -74,8 +77,10 @@ private:
 		{
 			const std::wstring hitGroupWide = Strings::ToWide(hitGroup.ExportName);
 			m_hitGroupNames.push_back(hitGroupWide);
+
 			auto closestHitName = Strings::ToWide(hitGroup.ClosestHitExport);
 			m_closestHitNames.push_back(std::move(closestHitName));
+
 			auto anyHitName = Strings::ToWide(hitGroup.AnyHitExport);
 			m_anyHitNames.push_back(std::move(anyHitName));
 
@@ -132,7 +137,8 @@ D3D12RayTracingPipeline::D3D12RayTracingPipeline(D3D12Device& device, const RhiR
 	RhiRayTracingPipeline(desc, device.GetRayTracingCapabilities())
 {
 	CreateD3D12RayTracingPipeline(device, desc, m_stateObject, m_properties);
-	if (desc.DebugName != nullptr)
+	const bool bHasDebugName = desc.DebugName != nullptr;
+	if (bHasDebugName)
 	{
 		m_stateObject->SetName(desc.DebugName);
 	}
@@ -143,5 +149,6 @@ std::span<const std::byte> D3D12RayTracingPipeline::FindShaderIdentifier(std::st
 	const std::wstring wideName = Strings::ToWide(exportName);
 	auto* const wideNameText = wideName.c_str();
 	const void* const identifier = m_properties->GetShaderIdentifier(wideNameText);
-	return {static_cast<const std::byte*>(identifier), identifier != nullptr ? std::size_t{D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES} : 0};
+	std::span<const std::byte> shaderIdentifier = {static_cast<const std::byte*>(identifier), identifier != nullptr ? std::size_t{D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES} : 0};
+	return shaderIdentifier;
 }

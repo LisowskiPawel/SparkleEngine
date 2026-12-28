@@ -23,10 +23,12 @@ D3D12DescriptorService::~D3D12DescriptorService() noexcept
 	{
 		FreeRetiredShaderVisibleDescriptors(frameIndex);
 	}
+
 	for (std::uint32_t slot = 0; slot < m_descriptorTables.size(); ++slot)
 	{
 		DestroyNativeTable(slot);
 	}
+
 	for (std::uint32_t slot = 0; slot < m_resourceViews.size(); ++slot)
 	{
 		DestroyNativeView(slot);
@@ -48,12 +50,14 @@ void D3D12DescriptorService::BindGlobalDescriptorState(RhiCommandList& commandLi
 
 ID3D12DescriptorHeap* D3D12DescriptorService::GetShaderResourceDescriptorHeap() const noexcept
 {
-	return m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).GetNativeHeap();
+	auto shaderResourceDescriptorHeap = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).GetNativeHeap();
+	return shaderResourceDescriptorHeap;
 }
 
 D3D12DescriptorHandle D3D12DescriptorService::AllocateShaderVisibleDescriptor()
 {
-	return m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Allocate();
+	auto allocateShaderVisibleDescriptor = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV).Allocate();
+	return allocateShaderVisibleDescriptor;
 }
 
 void D3D12DescriptorService::RetireShaderVisibleDescriptor(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept
@@ -68,6 +72,7 @@ void D3D12DescriptorService::FreeRetiredShaderVisibleDescriptors(std::uint32_t f
 	{
 		heap.Free(cpu);
 	}
+
 	m_retiredShaderVisibleDescriptors[frameIndex].clear();
 }
 
@@ -95,6 +100,7 @@ bool D3D12DescriptorService::CreateNativeView(std::uint32_t slot, const RhiResou
 	const auto viewCount = std::max<std::size_t>(resourceViewCount, slot + 1u);
 	m_resourceViews.resize(viewCount);
 	m_resourceViews[slot] = record;
+
 	return true;
 }
 
@@ -108,7 +114,13 @@ void D3D12DescriptorService::DestroyNativeView(std::uint32_t slot) noexcept
 
 bool D3D12DescriptorService::CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots)
 {
-	const bool bShaderVisible = std::ranges::all_of(viewSlots, [this](std::uint32_t viewSlot) { return m_resourceViews[viewSlot].CopySource.IsValid(); });
+	const bool bShaderVisible = std::ranges::all_of(
+		viewSlots,
+		[this](std::uint32_t viewSlot)
+		{
+			const bool bCopySourceValid = m_resourceViews[viewSlot].CopySource.IsValid();
+			return bCopySourceValid;
+		});
 	if (!bShaderVisible)
 	{
 		return false;
@@ -127,6 +139,7 @@ bool D3D12DescriptorService::CreateNativeTable(std::uint32_t slot, std::span<con
 	const auto tableCount = std::max<std::size_t>(descriptorTableCount, slot + 1u);
 	m_descriptorTables.resize(tableCount);
 	m_descriptorTables[slot] = {.DescriptorCount = descriptorCount, .NativeHandle = table};
+
 	return true;
 }
 
@@ -140,23 +153,27 @@ void D3D12DescriptorService::DestroyNativeTable(std::uint32_t slot) noexcept
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12DescriptorService::GetDescriptorTableGpuHandle(RhiDescriptorTableHandle table) const noexcept
 {
 	const std::uint32_t slot = m_descriptorTableSlots.Find(table.Value);
-	return slot != RhiDescriptorSlots::InvalidIndex ? m_descriptorTables[slot].NativeHandle.GetGPU() : D3D12_GPU_DESCRIPTOR_HANDLE{};
+	const auto descriptorTableGpuHandle = slot != RhiDescriptorSlots::InvalidIndex ? m_descriptorTables[slot].NativeHandle.GetGPU() : D3D12_GPU_DESCRIPTOR_HANDLE{};
+	return descriptorTableGpuHandle;
 }
 
 RhiCpuDescriptorHandle D3D12DescriptorService::GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept
 {
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
-	return slot != RhiDescriptorSlots::InvalidIndex ? RhiCpuDescriptorHandle{m_resourceViews[slot].GetCpuHandle().ptr} : RhiCpuDescriptorHandle{};
+	const auto resourceViewCpuHandle = slot != RhiDescriptorSlots::InvalidIndex ? RhiCpuDescriptorHandle{m_resourceViews[slot].GetCpuHandle().ptr} : RhiCpuDescriptorHandle{};
+	return resourceViewCpuHandle;
 }
 
 RhiGpuDescriptorHandle D3D12DescriptorService::GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept
 {
 	const std::uint32_t slot = m_resourceViewSlots.Find(view.Value);
-	return slot != RhiDescriptorSlots::InvalidIndex ? RhiGpuDescriptorHandle{m_resourceViews[slot].NativeHandle.GetGPU().ptr} : RhiGpuDescriptorHandle{};
+	const auto resourceViewGpuHandle = slot != RhiDescriptorSlots::InvalidIndex ? RhiGpuDescriptorHandle{m_resourceViews[slot].NativeHandle.GetGPU().ptr} : RhiGpuDescriptorHandle{};
+	return resourceViewGpuHandle;
 }
 
 NativeTextureViewInfo D3D12DescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle, RhiResourceHandle resource, RhiResourceState state) const noexcept
 {
 	const auto resourceStates = D3D12TypeConversions::ToResourceStates(state);
-	return NativeTextureViewInfo{.Resource = NativeResourceHandle{resource.Value}, .NativeState = static_cast<std::uint32_t>(resourceStates)};
+	auto nativeTextureViewInfo = NativeTextureViewInfo{.Resource = NativeResourceHandle{resource.Value}, .NativeState = static_cast<std::uint32_t>(resourceStates)};
+	return nativeTextureViewInfo;
 }

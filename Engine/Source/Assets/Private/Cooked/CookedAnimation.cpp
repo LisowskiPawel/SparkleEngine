@@ -17,6 +17,7 @@ namespace Assets
 		AnimationAsset animation;
 		animation.DurationSeconds = reader.Read<float>();
 		animation.TargetSkeletonAssetId = reader.Read<AssetId>();
+
 		const auto remainingByteCount = reader.GetRemainingByteCount();
 		animation.OzzArchive = reader.ReadBytes(remainingByteCount);
 		return animation;
@@ -28,6 +29,7 @@ namespace Assets
 		output.WriteValue(kAnimationMagic);
 		output.WriteValue(animation.DurationSeconds);
 		output.WriteValue(animation.TargetSkeletonAssetId);
+
 		auto* const ozzArchiveData = animation.OzzArchive.data();
 		const auto ozzArchiveSize = animation.OzzArchive.size();
 		output.WriteBytes(ozzArchiveData, ozzArchiveSize);

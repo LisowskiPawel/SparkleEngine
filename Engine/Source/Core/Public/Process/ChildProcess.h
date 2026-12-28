@@ -36,6 +36,7 @@ namespace Process
 		bool bCancelled = false;
 		bool bExecutableNotFound = false;
 		int ExitCode = -1;
+
 		// Empty for a readiness launch.
 		std::string CapturedOutput;
 		std::string FailureReason;

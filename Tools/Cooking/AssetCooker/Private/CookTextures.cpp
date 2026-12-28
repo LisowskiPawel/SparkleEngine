@@ -26,9 +26,11 @@ static std::filesystem::path BuildRecordPath(const TextureCookRequest& request, 
 	const auto sourcePathText = request.SourcePath.generic_string();
 	const auto outputPathText = request.OutputPath.generic_string();
 	const std::string identity = std::format("{}|{}|{}", policy, sourcePathText, outputPathText);
+
 	const auto identityHash = Hash::Fnv1a64(identity);
 	const std::string hash = Formatting::FormatHexUInt64(identityHash);
-	return cache / "Textures" / (hash + ".json");
+	const auto recordPath = cache / "Textures" / (hash + ".json");
+	return recordPath;
 }
 
 static std::vector<StaleTexture> FindStaleTextures(std::span<const TextureCookRequest> requests, const std::filesystem::path& cache)
@@ -38,11 +40,14 @@ static std::vector<StaleTexture> FindStaleTextures(std::span<const TextureCookRe
 	for (const TextureCookRequest& request : requests)
 	{
 		std::filesystem::path recordPath = BuildRecordPath(request, cache);
-		if (!IsCookCurrent(recordPath))
+		const bool bIsCookCurrent = IsCookCurrent(recordPath);
+		if (!bIsCookCurrent)
 		{
 			StaleTexture& texture = stale.emplace_back(request, std::move(recordPath), tools);
+
 			// Before the first texture is cooked, so a missing source ends the run at once.
-			if (IsEmbeddedImage(request.SourcePath))
+			const bool bIsEmbeddedImage = IsEmbeddedImage(request.SourcePath);
+			if (bIsEmbeddedImage)
 			{
 				RecordCookProduct(texture.Record, {.StagedPath = request.SourcePath, .FinalPath = request.SourcePath});
 			}
@@ -52,17 +57,20 @@ static std::vector<StaleTexture> FindStaleTextures(std::span<const TextureCookRe
 			}
 		}
 	}
+
 	return stale;
 }
 
 void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& cache)
 {
 	const std::vector<TextureCookRequest> requests = CollectTextureCookRequests(plan, cache);
+
 	std::vector<std::filesystem::path> directories;
 	for (const TextureCookRequest& request : requests)
 	{
 		directories.push_back(request.OutputPath.parent_path());
 	}
+
 	SparkleTools::StagedFileSet files(directories);
 
 	std::vector<StaleTexture> stale = FindStaleTextures(requests, cache);
@@ -70,10 +78,12 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& cac
 	const auto requestCount = requests.size();
 	const std::string progressMessage = std::format("Textures to cook: {} of {} requested.", staleCount, requestCount);
 	CookConsole::Progress(progressMessage);
+
 	for (StaleTexture& texture : stale)
 	{
 		texture.File = files.StageFile(texture.Request.OutputPath);
 	}
+
 	RunCookRange(
 		"Textures",
 		stale.size(),
@@ -86,6 +96,7 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& cac
 		[&](std::size_t index) -> std::filesystem::path { return stale[index].Request.SourcePath; });
 
 	files.Commit();
+
 	for (const StaleTexture& texture : stale)
 	{
 		WriteCookRecord(texture.RecordPath, texture.Record);

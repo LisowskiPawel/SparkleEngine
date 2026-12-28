@@ -10,9 +10,11 @@ namespace Process
 	DWORD TerminateProcessTree(const WindowsOwnedProcess& child) noexcept
 	{
 		const auto jobHandle = child.Job.get();
-		if (!TerminateJobObject(jobHandle, 1))
+		const bool bTerminateJobObject = TerminateJobObject(jobHandle, 1);
+		if (!bTerminateJobObject)
 		{
-			return GetLastError();
+			auto terminateProcessTree = GetLastError();
+			return terminateProcessTree;
 		}
 
 		// Termination is asynchronous: the job counts a process until it has exited.
@@ -24,16 +26,22 @@ namespace Process
 			const bool bQueriedAccounting = QueryInformationJobObject(jobHandle, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr);
 			if (!bQueriedAccounting)
 			{
-				return GetLastError();
+				auto terminateProcessTree = GetLastError();
+				return terminateProcessTree;
 			}
-			if (accounting.ActiveProcesses == 0)
+
+			const bool bMissingActiveProcesses = accounting.ActiveProcesses == 0;
+			if (bMissingActiveProcesses)
 			{
 				return ERROR_SUCCESS;
 			}
-			if (GetTickCount64() >= deadline)
+
+			const bool bGetTickCount64AtOrAboveLimit = GetTickCount64() >= deadline;
+			if (bGetTickCount64AtOrAboveLimit)
 			{
 				return ERROR_TIMEOUT;
 			}
+
 			Sleep(TerminationPollMilliseconds);
 		}
 	}

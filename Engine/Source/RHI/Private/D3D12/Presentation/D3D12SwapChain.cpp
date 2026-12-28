@@ -20,7 +20,8 @@ static bool QueryTearingSupport(IDXGIFactory7& factory) noexcept
 {
 	BOOL bAllowTearing = FALSE;
 	const HRESULT result = factory.CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &bAllowTearing, sizeof(bAllowTearing));
-	return SUCCEEDED(result) && bAllowTearing == TRUE;
+	const bool bQueryTearingSupport = SUCCEEDED(result) && bAllowTearing == TRUE;
+	return bQueryTearingSupport;
 }
 
 D3D12SwapChain::D3D12SwapChain(D3D12Device& device, Window& window, D3D12DescriptorHeaps& descriptorHeaps) :
@@ -34,16 +35,19 @@ D3D12SwapChain::D3D12SwapChain(D3D12Device& device, Window& window, D3D12Descrip
 	{
 		backBuffer.RenderTargetView = m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Allocate();
 	}
+
 	Create();
 
 	IDXGISwapChain3& swapChain = GetPresentationInterface();
 	const auto result = swapChain.SetMaximumFrameLatency(m_maximumFramesInFlight);
 	D3D12Result::RequireSuccess(result, "IDXGISwapChain2::SetMaximumFrameLatency", g_d3d12SwapChainLogger);
 	m_waitableObject = swapChain.GetFrameLatencyWaitableObject();
-	if (m_waitableObject == nullptr)
+	const bool bMissingWaitableObject = m_waitableObject == nullptr;
+	if (bMissingWaitableObject)
 	{
 		Diagnostics::Fatal(g_d3d12SwapChainLogger, __FILE__, __LINE__, "D3D12 swap chain did not expose its frame-latency waitable object.");
 	}
+
 	LoadBackBuffers();
 }
 
@@ -54,14 +58,17 @@ D3D12SwapChain::~D3D12SwapChain() noexcept
 		backBuffer.Resource.Reset();
 		m_descriptorHeaps.GetHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV).Free(backBuffer.RenderTargetView);
 	}
+
 	CloseHandle(m_waitableObject);
+
 	// The interposer's wrapper goes before the swap chain it wraps.
 	m_externalSwapChain.Reset();
 }
 
 UINT D3D12SwapChain::ComputeSwapChainFlags() const noexcept
 {
-	return DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | (m_bAllowsTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u);
+	const auto swapChainFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT | (m_bAllowsTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u);
+	return swapChainFlags;
 }
 
 // The window switches to a borderless full screen itself. DXGI would answer the same Alt+Enter with an exclusive one, in
@@ -90,6 +97,7 @@ void D3D12SwapChain::Create()
 		.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
 		.AlphaMode = DXGI_ALPHA_MODE_IGNORE,
 		.Flags = ComputeSwapChainFlags()};
+
 	const bool bInterposed = TryCreateInterposed(desc);
 	if (!bInterposed)
 	{
@@ -100,6 +108,7 @@ void D3D12SwapChain::Create()
 		const auto result = swapChain.As(&m_swapChain);
 		D3D12Result::RequireSuccess(result, "IDXGISwapChain1::QueryInterface", g_d3d12SwapChainLogger);
 	}
+
 	LeaveFullscreenToWindow(*m_swapChain.Get(), windowHandle);
 	m_device.NotifyInterposerPresentationReady(bInterposed);
 }
@@ -126,6 +135,7 @@ bool D3D12SwapChain::TryCreateInterposed(const DXGI_SWAP_CHAIN_DESC1& desc)
 	{
 		m_externalSwapChain.Reset();
 	}
+
 	return bResolved;
 }
 
@@ -159,13 +169,15 @@ void D3D12SwapChain::LoadBackBuffers()
 		const auto resourceHandle = backBuffer.Resource.Get();
 		m_device.GetNativeDevice()->CreateRenderTargetView(resourceHandle, &viewDesc, cpu);
 	}
+
 	m_currentBackBufferIndex = swapChain.GetCurrentBackBufferIndex();
 }
 
 void D3D12SwapChain::WaitForPresentationSlot() noexcept
 {
 	const DWORD waitResult = WaitForSingleObject(m_waitableObject, INFINITE);
-	if (waitResult != WAIT_OBJECT_0)
+	const bool bWaitResultDiffers = waitResult != WAIT_OBJECT_0;
+	if (bWaitResultDiffers)
 	{
 		const auto failureMessage = std::format("D3D12 frame-latency wait failed with result 0x{:08X}.", waitResult);
 		Diagnostics::Fatal(g_d3d12SwapChainLogger, __FILE__, __LINE__, failureMessage);
@@ -184,29 +196,35 @@ void D3D12SwapChain::Present() noexcept
 	const bool bVSync = CVarVSync.Get();
 	const UINT presentFlags = !bVSync && m_bAllowsTearing ? DXGI_PRESENT_ALLOW_TEARING : 0u;
 	const HRESULT result = GetPresentationInterface().Present(bVSync ? 1u : 0u, presentFlags);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	m_device.ObserveGpuCrash(result);
 #endif
+
 	D3D12Result::RequireSuccess(result, "IDXGISwapChain::Present", g_d3d12SwapChainLogger);
 }
 
 RhiResourceHandle D3D12SwapChain::GetBackBuffer() const noexcept
 {
-	return RhiResourceHandle{m_backBuffers[m_currentBackBufferIndex].Resource.Get()};
+	auto backBuffer = RhiResourceHandle{m_backBuffers[m_currentBackBufferIndex].Resource.Get()};
+	return backBuffer;
 }
 
 RhiCpuDescriptorHandle D3D12SwapChain::GetBackBufferView() const noexcept
 {
-	return RhiCpuDescriptorHandle{m_backBuffers[m_currentBackBufferIndex].RenderTargetView.GetCPU().ptr};
+	auto backBufferView = RhiCpuDescriptorHandle{m_backBuffers[m_currentBackBufferIndex].RenderTargetView.GetCPU().ptr};
+	return backBufferView;
 }
 
 RhiViewport D3D12SwapChain::GetViewport() const noexcept
 {
 	const D3D12_RESOURCE_DESC desc = m_backBuffers[m_currentBackBufferIndex].Resource->GetDesc();
-	return {.Width = static_cast<float>(desc.Width), .Height = static_cast<float>(desc.Height), .MaxDepth = 1.0f};
+	RhiViewport viewport = {.Width = static_cast<float>(desc.Width), .Height = static_cast<float>(desc.Height), .MaxDepth = 1.0f};
+	return viewport;
 }
 
 IDXGISwapChain3& D3D12SwapChain::GetPresentationInterface() const noexcept
 {
-	return m_externalSwapChain != nullptr ? *m_externalSwapChain.Get() : *m_swapChain.Get();
+	auto& presentationInterface = m_externalSwapChain != nullptr ? *m_externalSwapChain.Get() : *m_swapChain.Get();
+	return presentationInterface;
 }

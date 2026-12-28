@@ -41,20 +41,24 @@ D3D12DynamicRhi::D3D12DynamicRhi(
 
 std::unique_ptr<RhiBindingLayout> D3D12DynamicRhi::CreateBindingLayout(const RhiBindingLayoutDesc& desc)
 {
-	return CompileD3D12BindingLayout(m_device, desc);
+	auto bindingLayout = CompileD3D12BindingLayout(m_device, desc);
+	return bindingLayout;
 }
 
 std::unique_ptr<RhiPipeline> D3D12DynamicRhi::CreateGraphicsPipeline(const RhiGraphicsPipelineDesc& desc)
 {
-	return std::make_unique<D3D12Pipeline>(m_device, desc);
+	auto graphicsPipeline = std::make_unique<D3D12Pipeline>(m_device, desc);
+	return graphicsPipeline;
 }
 
 std::unique_ptr<RhiPipeline> D3D12DynamicRhi::CreateComputePipeline(const RhiComputePipelineDesc& desc)
 {
-	return std::make_unique<D3D12Pipeline>(m_device, desc);
+	auto computePipeline = std::make_unique<D3D12Pipeline>(m_device, desc);
+	return computePipeline;
 }
 
 std::unique_ptr<RhiRayTracingPipeline> D3D12DynamicRhi::CreateRayTracingPipeline(const RhiRayTracingPipelineDesc& desc)
 {
-	return std::make_unique<D3D12RayTracingPipeline>(m_device, desc);
+	auto rayTracingPipeline = std::make_unique<D3D12RayTracingPipeline>(m_device, desc);
+	return rayTracingPipeline;
 }

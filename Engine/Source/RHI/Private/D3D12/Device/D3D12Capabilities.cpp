@@ -13,7 +13,8 @@ RhiAdapterIdentity BuildD3D12AdapterIdentity(const D3D12Device& device) noexcept
 {
 	DXGI_ADAPTER_DESC1 desc{};
 	const auto result = device.GetAdapter()->GetDesc1(&desc);
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		return {};
 	}
@@ -29,7 +30,8 @@ RhiAdapterIdentity BuildD3D12AdapterIdentity(const D3D12Device& device) noexcept
 static RhiFormatSupport QueryFormatSupport(D3D12Device& device, PixelFormat format) noexcept
 {
 	RhiFormatSupport support{.Format = format};
-	if (format == PixelFormat::Unknown)
+	const bool bIsUnknown = format == PixelFormat::Unknown;
+	if (bIsUnknown)
 	{
 		return support;
 	}
@@ -37,7 +39,8 @@ static RhiFormatSupport QueryFormatSupport(D3D12Device& device, PixelFormat form
 	D3D12_FEATURE_DATA_FORMAT_SUPPORT data{};
 	data.Format = D3D12TypeConversions::ToDxgiFormat(format);
 	const HRESULT supportResult = device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &data, sizeof(data));
-	if (data.Format == DXGI_FORMAT_UNKNOWN || FAILED(supportResult))
+	const bool bUnsupportedFormat = data.Format == DXGI_FORMAT_UNKNOWN || FAILED(supportResult);
+	if (bUnsupportedFormat)
 	{
 		return support;
 	}
@@ -67,7 +70,9 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, std::uint32_t maximu
 	{
 		capabilities.FormatSupport[index] = QueryFormatSupport(device, kRhiCapabilityPixelFormats[index]);
 	}
+
 	capabilities.RayTracing = device.GetRayTracingCapabilities();
+
 	D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
 	const auto result = device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options));
 	capabilities.bSupportsShaderFloat64 = SUCCEEDED(result) && options.DoublePrecisionFloatShaderOps != FALSE;

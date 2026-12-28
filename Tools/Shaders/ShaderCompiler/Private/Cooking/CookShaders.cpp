@@ -23,18 +23,21 @@ static std::vector<ShaderCompileResult> CompileShaderJobs(ShaderCookPlan& plan, 
 		},
 		[&](std::size_t index) -> std::filesystem::path { return plan.Jobs[index].Shader.Registration.SourcePath; },
 		maximumParallelCompiles);
+
 	for (std::size_t index = 0; index < results.size(); ++index)
 	{
 		std::set<std::string>& dependencies = plan.Dependencies[std::string(plan.Jobs[index].Shader.Registration.ShaderName)];
 		dependencies.insert(results[index].Dependencies.begin(), results[index].Dependencies.end());
 	}
+
 	return results;
 }
 
 bool CookShaders(const ShaderCookSettings& settings)
 {
 	ShaderCookPlan plan = BuildShaderCookPlan(settings);
-	if (plan.Jobs.empty() && plan.RemovedShaderCount == 0)
+	const bool bNothingToCook = plan.Jobs.empty() && plan.RemovedShaderCount == 0;
+	if (bNothingToCook)
 	{
 		CookConsole::Progress("Shaders up to date.");
 		return false;
@@ -42,6 +45,7 @@ bool CookShaders(const ShaderCookSettings& settings)
 
 	ShaderSourceSnapshot sources;
 	const auto results = CompileShaderJobs(plan, sources, settings.MaximumParallelCompiles);
+
 	CookConsole::Progress("Finalizing shaders...");
 	sources.VerifyCurrent();
 	ReplaceShaderArtifacts(plan, results, sources, settings);

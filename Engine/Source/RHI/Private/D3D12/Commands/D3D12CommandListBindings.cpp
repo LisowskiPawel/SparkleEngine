@@ -9,7 +9,8 @@
 bool D3D12CommandList::RecordConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const GpuAllocationRecord& page, std::uint64_t offsetInBytes, std::uint32_t) noexcept
 {
 	const D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = static_cast<const D3D12GpuAllocationRecord&>(page).Resource->GetGPUVirtualAddress() + offsetInBytes;
-	if (bindPoint == RhiBindPoint::Graphics)
+	const bool bIsGraphics = bindPoint == RhiBindPoint::Graphics;
+	if (bIsGraphics)
 	{
 		m_commandList->SetGraphicsRootConstantBufferView(bindingIndex, gpuAddress);
 	}
@@ -17,13 +18,15 @@ bool D3D12CommandList::RecordConstantBuffer(RhiBindPoint bindPoint, std::uint32_
 	{
 		m_commandList->SetComputeRootConstantBufferView(bindingIndex, gpuAddress);
 	}
+
 	return true;
 }
 
 void D3D12CommandList::BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept
 {
 	const D3D12_GPU_VIRTUAL_ADDRESS gpuAddress = ResolveBufferAddress(resource);
-	if (bindPoint == RhiBindPoint::Graphics)
+	const bool bIsGraphics = bindPoint == RhiBindPoint::Graphics;
+	if (bIsGraphics)
 	{
 		m_commandList->SetGraphicsRootShaderResourceView(bindingIndex, gpuAddress);
 	}
@@ -35,7 +38,8 @@ void D3D12CommandList::BindAccelerationStructure(RhiBindPoint bindPoint, std::ui
 
 void D3D12CommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept
 {
-	if (tableBinding)
+	const bool bHasTableBinding = static_cast<bool>(tableBinding);
+	if (bHasTableBinding)
 	{
 		const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = m_descriptorService.GetDescriptorTableGpuHandle(tableBinding);
 		BindDescriptorTable(bindPoint, bindingIndex, RhiGpuDescriptorHandle{descriptor.ptr});
@@ -45,7 +49,8 @@ void D3D12CommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t
 void D3D12CommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept
 {
 	const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = D3D12TypeConversions::ToGpuDescriptor(baseDescriptor);
-	if (bindPoint == RhiBindPoint::Graphics)
+	const bool bIsGraphics = bindPoint == RhiBindPoint::Graphics;
+	if (bIsGraphics)
 	{
 		m_commandList->SetGraphicsRootDescriptorTable(bindingIndex, descriptor);
 	}

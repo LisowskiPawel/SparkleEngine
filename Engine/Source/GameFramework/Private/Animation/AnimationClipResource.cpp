@@ -14,7 +14,8 @@ AnimationClipResource LoadAnimationClip(std::span<const std::uint8_t> bytes, std
 {
 	const Assets::AnimationAsset asset = Assets::ReadAnimation(bytes);
 	const auto skeleton = std::ranges::find(skeletons, asset.TargetSkeletonAssetId, &SkeletonResource::AssetId);
-	if (skeleton == skeletons.end())
+	const bool bMissingSkeleton = skeleton == skeletons.end();
+	if (bMissingSkeleton)
 	{
 		throw Diagnostics::Error("The skeleton this animation targets was not loaded with the scene.");
 	}
@@ -32,9 +33,11 @@ AnimationClipResource LoadAnimationClip(std::span<const std::uint8_t> bytes, std
 	}
 
 	// Ozz leaves the animation empty when the archive is of a version it cannot read.
-	if (clip.Animation.num_tracks() != skeleton->Evaluation.num_joints())
+	const bool bNumTracksDiffers = clip.Animation.num_tracks() != skeleton->Evaluation.num_joints();
+	if (bNumTracksDiffers)
 	{
 		throw Diagnostics::Error("The animation does not fit its skeleton; recook the asset.");
 	}
+
 	return clip;
 }

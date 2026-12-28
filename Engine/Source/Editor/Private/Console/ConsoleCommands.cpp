@@ -23,15 +23,18 @@ static std::pair<std::string_view, std::string_view> SplitFirstToken(std::string
 	const auto end = std::ranges::find_if(text, Strings::IsAsciiWhitespace);
 	const std::string_view token(text.begin(), end);
 	const auto tokenLength = token.size();
-	return {token, Strings::TrimAsciiWhitespace(text.substr(tokenLength))};
+	std::pair<std::string_view, std::string_view> splitFirstToken = {token, Strings::TrimAsciiWhitespace(text.substr(tokenLength))};
+	return splitFirstToken;
 }
 
 static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions, ConsoleVariableControlRequest request)
 {
 	ConsoleVariableControlResult result = actions.Variables(std::move(request));
-	if (!result.Error.empty())
+	const bool bErrorEmpty = result.Error.empty();
+	if (!bErrorEmpty)
 	{
-		return ConsoleOutputRecord::Error(std::move(result.Error));
+		auto executeVariables = ConsoleOutputRecord::Error(std::move(result.Error));
+		return executeVariables;
 	}
 
 	std::string text;
@@ -40,50 +43,65 @@ static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions
 		const std::string_view separator = value.Description.empty() ? "" : " - ";
 		text += std::format("{} = {} ({}){}{}\n", value.Name, value.Value, value.Type, separator, value.Description);
 	}
-	return ConsoleOutputRecord::Success(text.empty() ? "no CVars matched" : std::move(text));
+
+	auto executeVariables = ConsoleOutputRecord::Success(text.empty() ? "no CVars matched" : std::move(text));
+	return executeVariables;
 }
 
 static std::optional<ConsoleOutputRecord> ListVariables(const ConsoleCommandActions& actions, std::string_view filter)
 {
-	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::List, .Filter = Strings::UnquoteCopy(filter)});
+	auto listVariables = ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::List, .Filter = Strings::UnquoteCopy(filter)});
+	return listVariables;
 }
 
 static std::optional<ConsoleOutputRecord> GetVariable(const ConsoleCommandActions& actions, std::string_view name)
 {
-	if (name.empty())
+	const bool bNameEmpty = name.empty();
+	if (bNameEmpty)
 	{
 		return std::nullopt;
 	}
-	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Query, .Entries = {{Strings::UnquoteCopy(name), {}}}});
+
+	auto variable = ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Query, .Entries = {{Strings::UnquoteCopy(name), {}}}});
+	return variable;
 }
 
 static std::optional<ConsoleOutputRecord> SetVariable(const ConsoleCommandActions& actions, std::string_view argument)
 {
 	const auto [name, value] = SplitFirstToken(argument);
-	if (value.empty())
+	const bool bValueEmpty = value.empty();
+	if (bValueEmpty)
 	{
 		return std::nullopt;
 	}
-	return ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Set, .Entries = {{Strings::UnquoteCopy(name), Strings::UnquoteCopy(value)}}});
+
+	auto setVariable = ExecuteVariables(actions, {.Operation = ConsoleVariableControlOperation::Set, .Entries = {{Strings::UnquoteCopy(name), Strings::UnquoteCopy(value)}}});
+	return setVariable;
 }
 
 static std::optional<ConsoleOutputRecord> CompileShaders(const ConsoleCommandActions& actions, std::string_view option)
 {
 	const bool bGenerateSymbols = option == "symbols";
-	if (!bGenerateSymbols && !option.empty())
+	const bool bUnexpectedOption = !bGenerateSymbols && !option.empty();
+	if (bUnexpectedOption)
 	{
 		return std::nullopt;
 	}
-	return actions.RequestShaderCompile(bGenerateSymbols);
+
+	auto compileShaders = actions.RequestShaderCompile(bGenerateSymbols);
+	return compileShaders;
 }
 
 static std::optional<ConsoleOutputRecord> ReloadShaders(const ConsoleCommandActions& actions, std::string_view argument)
 {
-	if (!argument.empty())
+	const bool bArgumentEmpty = argument.empty();
+	if (!bArgumentEmpty)
 	{
 		return std::nullopt;
 	}
-	return actions.ReloadShaders();
+
+	auto reloadShaders = actions.ReloadShaders();
+	return reloadShaders;
 }
 
 static std::optional<ConsoleOutputRecord> PrintHelp(const ConsoleCommandActions& actions, std::string_view filter);
@@ -102,33 +120,49 @@ static std::optional<ConsoleOutputRecord> PrintHelp(const ConsoleCommandActions&
 	for (const ConsoleCommand& command : commands)
 	{
 		const std::string usage = std::format("{} - {}\n", command.Syntax, command.Description);
-		if (Strings::ContainsIgnoreCase(usage, filter))
+		const bool bContainsIgnoreCase = Strings::ContainsIgnoreCase(usage, filter);
+		if (bContainsIgnoreCase)
 		{
 			text += usage;
 		}
 	}
-	return ConsoleOutputRecord::Success(text.empty() ? "no commands matched" : std::move(text));
+
+	auto printHelp = ConsoleOutputRecord::Success(text.empty() ? "no commands matched" : std::move(text));
+	return printHelp;
 }
 
 ConsoleOutputRecord ConsoleCommandActions::RequestShaderCompile(bool bGenerateSymbols) const
 {
-	return CompileShaders ? CompileShaders(bGenerateSymbols) : ConsoleOutputRecord::Error("Shader compilation owner is unavailable.");
+	const auto requestShaderCompile = CompileShaders ? CompileShaders(bGenerateSymbols) : ConsoleOutputRecord::Error("Shader compilation owner is unavailable.");
+	return requestShaderCompile;
 }
 
 ConsoleOutputRecord ExecuteConsoleLine(const ConsoleCommandActions& actions, std::string_view line)
 {
 	const auto [name, argument] = SplitFirstToken(line);
-	const auto command = std::ranges::find_if(commands, [name](const ConsoleCommand& entry) { return Strings::EqualsIgnoreCase(entry.Name, name); });
-	if (command == std::end(commands))
+	const auto command = std::ranges::find_if(
+		commands,
+		[name](const ConsoleCommand& entry)
+		{
+			const bool bMatches = Strings::EqualsIgnoreCase(entry.Name, name);
+			return bMatches;
+		});
+	const bool bMissingCommand = command == std::end(commands);
+	if (bMissingCommand)
 	{
 		const std::string message = std::format("unknown command: {}", name);
-		return ConsoleOutputRecord::Error(message);
+		auto executeConsoleLine = ConsoleOutputRecord::Error(message);
+		return executeConsoleLine;
 	}
+
 	const std::optional<ConsoleOutputRecord> result = command->Execute(actions, argument);
-	if (result)
+	const bool bHasResult = static_cast<bool>(result);
+	if (bHasResult)
 	{
 		return *result;
 	}
+
 	const std::string usage = std::format("Usage: {}", command->Syntax);
-	return ConsoleOutputRecord::Error(usage);
+	auto executeConsoleLine = ConsoleOutputRecord::Error(usage);
+	return executeConsoleLine;
 }

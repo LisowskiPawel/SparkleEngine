@@ -13,7 +13,8 @@ namespace Files
 
 	std::span<const std::uint8_t> BinarySpanReader::ReadArrayBytes(std::size_t count, std::size_t elementSize)
 	{
-		if (elementSize != 0 && count > m_bytes.size() / elementSize)
+		const bool bRangeTooLarge = elementSize != 0 && count > m_bytes.size() / elementSize;
+		if (bRangeTooLarge)
 		{
 			throw Diagnostics::Error("Unexpected end of binary data.");
 		}
@@ -26,12 +27,14 @@ namespace Files
 
 	std::span<const std::uint8_t> BinarySpanReader::ReadBytes(std::size_t byteCount)
 	{
-		return ReadArrayBytes(byteCount, 1);
+		auto bytes = ReadArrayBytes(byteCount, 1);
+		return bytes;
 	}
 
 	std::string BinarySpanReader::ReadString(std::size_t byteCount)
 	{
 		const std::span<const std::uint8_t> bytes = ReadBytes(byteCount);
-		return bytes.empty() ? std::string{} : std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+		const auto resolvedString = bytes.empty() ? std::string{} : std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+		return resolvedString;
 	}
 }

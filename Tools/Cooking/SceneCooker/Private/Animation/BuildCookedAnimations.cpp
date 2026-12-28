@@ -17,15 +17,21 @@ static void FillRestPoseTracks(const ozz::animation::Skeleton& skeleton, ozz::an
 	{
 		const auto rest = ozz::animation::GetJointRestPoseLocalSpace(skeleton, joint);
 		auto& track = raw.tracks[joint];
-		if (track.translations.empty())
+
+		const bool bTranslationsEmpty = track.translations.empty();
+		if (bTranslationsEmpty)
 		{
 			track.translations.push_back({0.0f, rest.translation});
 		}
-		if (track.rotations.empty())
+
+		const bool bRotationsEmpty = track.rotations.empty();
+		if (bRotationsEmpty)
 		{
 			track.rotations.push_back({0.0f, rest.rotation});
 		}
-		if (track.scales.empty())
+
+		const bool bScalesEmpty = track.scales.empty();
+		if (bScalesEmpty)
 		{
 			track.scales.push_back({0.0f, rest.scale});
 		}
@@ -39,6 +45,7 @@ static ozz::animation::Animation PrepareAnimation(const ImportedAnimationClip& c
 	const auto nameLength = clip.Name.size();
 	raw.name.assign(nameData, nameLength);
 	raw.duration = clip.DurationSeconds > 0.0f ? clip.DurationSeconds : 1.0f;
+
 	const auto jointCount = skeleton.Evaluation.num_joints();
 	raw.tracks.resize(jointCount);
 
@@ -48,19 +55,23 @@ static ozz::animation::Animation PrepareAnimation(const ImportedAnimationClip& c
 		const auto& joint = skeleton.Joints[channel.TargetJointIndex];
 		auto& track = raw.tracks[joint.EvaluationJointIndex];
 		keyCount += BakeAnimationPreviewTrack(channel, clip.DurationSeconds, track);
-		if (keyCount > Assets::kMaxAnimationKeys)
+		const bool bKeyCountAboveLimit = keyCount > Assets::kMaxAnimationKeys;
+		if (bKeyCountAboveLimit)
 		{
 			throw Diagnostics::Error("Animation preview exceeds the supported key capacity.");
 		}
 	}
 
 	FillRestPoseTracks(skeleton.Evaluation, raw);
+
 	ozz::animation::offline::AnimationBuilder builder;
 	auto animation = builder(raw);
-	if (!animation)
+	const bool bHasAnimation = static_cast<bool>(animation);
+	if (!bHasAnimation)
 	{
 		throw Diagnostics::Error("Could not prepare the animation preview.");
 	}
+
 	return std::move(*animation);
 }
 
@@ -72,18 +83,21 @@ static CookedAnimationAssetBuild BuildAsset(std::string_view sourceId, const Imp
 		const std::string message = std::format("Imported animation clip {} exceeds the cooked name limit.", importedClip.SourceAnimationIndex);
 		throw Diagnostics::Error(message);
 	}
+
 	const auto& skeleton = build.SkeletonAssets[importedClip.TargetSkeletonIndex];
 	const auto animationIdentity = std::format("{}#animation#{}", sourceId, importedClip.SourceAnimationIndex);
-	return {
+	CookedAnimationAssetBuild asset = {
 		.AssetId = Hash::Fnv1a64(animationIdentity),
 		.TargetSkeletonAssetId = skeleton.AssetId,
 		.DurationSeconds = importedClip.DurationSeconds,
 		.Animation = PrepareAnimation(importedClip, skeleton)};
+	return asset;
 }
 
 void BuildCookedAnimations(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
 {
-	if (importedScene.Animation)
+	const bool bHasAnimation = static_cast<bool>(importedScene.Animation);
+	if (bHasAnimation)
 	{
 		auto animationAsset = BuildAsset(sourceId, *importedScene.Animation, outBuild);
 		const auto& asset = outBuild.AnimationAssets.emplace_back(std::move(animationAsset));

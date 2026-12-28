@@ -18,17 +18,23 @@ static void PopulateVertices(const aiMesh& mesh, bool bNormalMapYDown, MeshData&
 		VertexData& vertex = geometry.Vertices[index];
 		vertex.Position = {mesh.mVertices[index].x, mesh.mVertices[index].y, mesh.mVertices[index].z};
 		vertex.Normal = {mesh.mNormals[index].x, mesh.mNormals[index].y, mesh.mNormals[index].z};
-		if (mesh.HasTextureCoords(0))
+
+		const bool bHasTextureCoords = mesh.HasTextureCoords(0);
+		if (bHasTextureCoords)
 		{
 			vertex.Uv = {mesh.mTextureCoords[0][index].x, mesh.mTextureCoords[0][index].y};
 		}
-		if (mesh.HasTangentsAndBitangents())
+
+		const bool bHasTangentsAndBitangents = mesh.HasTangentsAndBitangents();
+		if (bHasTangentsAndBitangents)
 		{
 			const aiVector3D& tangent = mesh.mTangents[index];
 			const float handedness = (mesh.mNormals[index] ^ tangent) * mesh.mBitangents[index] < 0.0f ? -1.0f : 1.0f;
 			vertex.Tangent = {tangent.x, tangent.y, tangent.z, bNormalMapYDown ? -handedness : handedness};
 		}
-		if (mesh.HasVertexColors(0))
+
+		const bool bHasVertexColors = mesh.HasVertexColors(0);
+		if (bHasVertexColors)
 		{
 			const aiColor4D& color = mesh.mColors[0][index];
 			vertex.Color = {color.r, color.g, color.b, color.a};
@@ -38,21 +44,25 @@ static void PopulateVertices(const aiMesh& mesh, bool bNormalMapYDown, MeshData&
 
 static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* material, bool bNormalMapYDown)
 {
-	if (mesh.HasBones() || mesh.mNumAnimMeshes > 0)
+	const bool bAnimatedMesh = mesh.HasBones() || mesh.mNumAnimMeshes > 0;
+	if (bAnimatedMesh)
 	{
 		const char* sourceName = mesh.mName.C_Str();
 		const std::string message = std::format("Assimp mesh '{}' contains unsupported skinning or morph targets. Use glTF for skeletal animation.", sourceName);
 		throw Diagnostics::Error(message);
 	}
 
-	if (!mesh.HasNormals())
+	const bool bHasNormals = mesh.HasNormals();
+	if (!bHasNormals)
 	{
 		const char* sourceName = mesh.mName.C_Str();
 		const std::string message = std::format("Assimp mesh '{}' has no authored normals.", sourceName);
 		throw Diagnostics::Error(message);
 	}
+
 	const bool bNormalMapped = material && material->FindTexture(TextureGroup::NormalMap);
-	if (bNormalMapped && (!mesh.HasTextureCoords(0) || !mesh.HasTangentsAndBitangents()))
+	const bool bMissingAttributes = bNormalMapped && (!mesh.HasTextureCoords(0) || !mesh.HasTangentsAndBitangents());
+	if (bMissingAttributes)
 	{
 		const char* sourceName = mesh.mName.C_Str();
 		const std::string message = std::format("Assimp mesh '{}' requires UVs and a tangent frame for its normal map.", sourceName);
@@ -61,17 +71,21 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* 
 
 	MeshData geometry;
 	PopulateVertices(mesh, bNormalMapped && bNormalMapYDown, geometry);
+
 	geometry.Indices.reserve(static_cast<std::size_t>(mesh.mNumFaces) * 3u);
 	for (const aiFace& face : std::span(mesh.mFaces, mesh.mNumFaces))
 	{
-		if (face.mNumIndices != 3)
+		const bool bMNumIndicesDiffers = face.mNumIndices != 3;
+		if (bMNumIndicesDiffers)
 		{
 			const char* sourceName = mesh.mName.C_Str();
 			const std::string message = std::format("Assimp mesh '{}' contains a face with {} indices.", sourceName, face.mNumIndices);
 			throw Diagnostics::Error(message);
 		}
+
 		geometry.Indices.insert(geometry.Indices.end(), face.mIndices, face.mIndices + 3);
 	}
+
 	return geometry;
 }
 
@@ -79,6 +93,7 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 {
 	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
+
 	// Assimp stores column-vector matrices in row order; the engine multiplies row vectors.
 	const aiMatrix4x4 engineTransform = aiMatrix4x4(worldTransform).Transpose();
 	nodes.push_back({&node, DirectX::XMFLOAT4X4(&engineTransform.a1)});
@@ -87,19 +102,23 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 	for (const unsigned int sceneMeshIndex : std::span(node.mMeshes, node.mNumMeshes))
 	{
 		const aiMesh& mesh = *scene.mMeshes[sceneMeshIndex];
+
 		// Publisher-authored helper curves and points carry no triangles to rasterize.
-		if ((mesh.mPrimitiveTypes & (aiPrimitiveType_TRIANGLE | aiPrimitiveType_POLYGON)) == 0)
+		const bool bNoFaces = (mesh.mPrimitiveTypes & (aiPrimitiveType_TRIANGLE | aiPrimitiveType_POLYGON)) == 0;
+		if (bNoFaces)
 		{
 			continue;
 		}
 
 		std::optional<std::uint32_t> primitiveIndex = importedScene.FindMeshPrimitive(sceneMeshIndex, 0);
-		if (!primitiveIndex)
+		const bool bHasPrimitiveIndex = static_cast<bool>(primitiveIndex);
+		if (!bHasPrimitiveIndex)
 		{
 			const auto* material = scene.HasMaterials() ? &importedScene.Materials.at(mesh.mMaterialIndex) : nullptr;
 			MeshData geometry = ExtractMeshGeometry(mesh, material, bNormalMapYDown);
 			primitiveIndex = importedScene.AppendMeshPrimitive({.Geometry = std::move(geometry), .SourceMeshIndex = sceneMeshIndex});
 		}
+
 		importedScene.MeshInstances.push_back(
 			{.MeshAssetIndex = *primitiveIndex,
 				.MaterialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : kInvalidSceneMaterialIndex,

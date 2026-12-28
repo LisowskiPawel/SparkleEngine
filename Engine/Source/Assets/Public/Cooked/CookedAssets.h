@@ -36,12 +36,14 @@ namespace Assets
 	SPARKLE_ASSETS_API void WriteScene(const std::filesystem::path& path, const SceneDesc& scene);
 
 	SPARKLE_ASSETS_API Mesh ReadMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind);
+
 	// A mesh with skin influences is written as skeletal and needs one influence per vertex.
 	SPARKLE_ASSETS_API void WriteMesh(
 		const std::filesystem::path& path,
 		std::span<const VertexData> vertices,
 		std::span<const std::uint32_t> indices,
 		std::span<const VertexSkinInfluence> skinInfluences);
+
 	// True when the bytes hold a whole mesh of the expected kind.
 	SPARKLE_ASSETS_API bool IsCompleteMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind) noexcept;
 

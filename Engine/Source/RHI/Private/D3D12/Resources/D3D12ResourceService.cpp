@@ -21,23 +21,27 @@ std::unique_ptr<GpuAllocationRecord> D3D12ResourceService::CreateNativeTexture(
 	const D3D12_RESOURCE_STATES resourceState = D3D12TypeConversions::ToResourceStates(initialState);
 	const D3D12_CLEAR_VALUE clearValue = D3D12TypeConversions::BuildClearValue(desc.ClearValue);
 	const bool bHasClearValue = desc.ClearValue.ValueType != RhiClearValueType::None;
-	return m_memoryAllocator.CreateTexture(resourceDesc, resourceState, bHasClearValue ? &clearValue : nullptr, residencyClass, debugName);
+	auto nativeTexture = m_memoryAllocator.CreateTexture(resourceDesc, resourceState, bHasClearValue ? &clearValue : nullptr, residencyClass, debugName);
+	return nativeTexture;
 }
 
 std::unique_ptr<GpuAllocationRecord> D3D12ResourceService::CreateNativeBuffer(const RhiBufferResourceDesc& desc, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
 	const D3D12_RESOURCE_DESC resourceDesc = D3D12TypeConversions::BuildBufferResourceDesc(desc);
-	return m_memoryAllocator.CreateBuffer(resourceDesc, residencyClass, debugName);
+	auto nativeBuffer = m_memoryAllocator.CreateBuffer(resourceDesc, residencyClass, debugName);
+	return nativeBuffer;
 }
 
 RhiGpuVirtualAddress D3D12ResourceService::GetAccelerationStructureAddress(RhiOwnedResourceHandle resource) const noexcept
 {
 	const GpuAllocationRecord* const record = GetGpuAllocationRecord(resource);
-	return record != nullptr ? m_memoryAllocator.GetBufferAddress(*record) : 0;
+	const auto accelerationStructureAddress = record != nullptr ? m_memoryAllocator.GetBufferAddress(*record) : 0;
+	return accelerationStructureAddress;
 }
 
 bool D3D12ResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) const noexcept
 {
 	ID3D12Resource* const nativeResource = D3D12TypeConversions::ToResource(resource);
-	return nativeResource != nullptr && (nativeResource->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) != 0;
+	const bool bUnorderedAccess = nativeResource != nullptr && (nativeResource->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) != 0;
+	return bUnorderedAccess;
 }

@@ -11,9 +11,21 @@ struct D3D12DescriptorHandle final
 	D3D12_CPU_DESCRIPTOR_HANDLE Cpu = {};
 	D3D12_GPU_DESCRIPTOR_HANDLE Gpu = {};
 
-	bool IsValid() const noexcept { return Cpu.ptr != 0; }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = Cpu.ptr != 0;
+		return bValid;
+	}
 
-	D3D12_CPU_DESCRIPTOR_HANDLE GetCPU(UINT offset = 0) const noexcept { return {Cpu.ptr + SIZE_T{Increment} * offset}; }
+	D3D12_CPU_DESCRIPTOR_HANDLE GetCPU(UINT offset = 0) const noexcept
+	{
+		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = {Cpu.ptr + SIZE_T{Increment} * offset};
+		return cpuHandle;
+	}
 
-	D3D12_GPU_DESCRIPTOR_HANDLE GetGPU(UINT offset = 0) const noexcept { return Gpu.ptr ? D3D12_GPU_DESCRIPTOR_HANDLE{Gpu.ptr + UINT64{Increment} * offset} : D3D12_GPU_DESCRIPTOR_HANDLE{}; }
+	D3D12_GPU_DESCRIPTOR_HANDLE GetGPU(UINT offset = 0) const noexcept
+	{
+		const auto gpuHandle = Gpu.ptr ? D3D12_GPU_DESCRIPTOR_HANDLE{Gpu.ptr + UINT64{Increment} * offset} : D3D12_GPU_DESCRIPTOR_HANDLE{};
+		return gpuHandle;
+	}
 };

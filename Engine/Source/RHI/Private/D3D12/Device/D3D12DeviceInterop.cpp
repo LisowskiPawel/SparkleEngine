@@ -19,12 +19,14 @@ ComPtr<ID3D12CommandQueue> D3D12Device::CreateInterposerGraphicsQueue() noexcept
 	if (bUpgraded)
 	{
 		const HRESULT result = externalDevice->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&externalQueue));
-		if (SUCCEEDED(result))
+		const bool bResultSucceeded = SUCCEEDED(result);
+		if (bResultSucceeded)
 		{
 			auto* const queue = externalQueue.Get();
 			bResolved = TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsQueue, queue, IID_PPV_ARGS(&nativeQueue));
 		}
 	}
+
 	if (!bResolved)
 	{
 		DisableInterposer();
@@ -40,33 +42,39 @@ bool D3D12Device::TryUpgradeInterposerInterface(RhiInterposerInterfaceKind kind,
 {
 	const bool bUpgradeUnavailable = !m_bInterposerActive || m_interposerHooks.UpgradeInterface == nullptr;
 	const bool bMissingInterface = nativeInterface == nullptr || upgradedInterface == nullptr;
-	if (bUpgradeUnavailable || bMissingInterface)
+	const bool bCannotUpgrade = bUpgradeUnavailable || bMissingInterface;
+	if (bCannotUpgrade)
 	{
 		return false;
 	}
 
 	*upgradedInterface = nullptr;
 	void* candidate = nativeInterface;
-	if (!m_interposerHooks.UpgradeInterface(kind, &candidate, m_interposerHooks.UserData) || candidate == nullptr)
+	const bool bUpgradeFailed = !m_interposerHooks.UpgradeInterface(kind, &candidate, m_interposerHooks.UserData) || candidate == nullptr;
+	if (bUpgradeFailed)
 	{
 		return false;
 	}
 
 	IUnknown* candidateInterface = static_cast<IUnknown*>(candidate);
 	const HRESULT result = candidateInterface->QueryInterface(requestedInterface, upgradedInterface);
-	if (candidateInterface != nativeInterface)
+	const bool bCandidateInterfaceDiffers = candidateInterface != nativeInterface;
+	if (bCandidateInterfaceDiffers)
 	{
 		// Interface upgrades transfer the initial proxy reference. QueryInterface
 		// above produced the reference retained by the RHI.
 		candidateInterface->Release();
 	}
-	return SUCCEEDED(result) && *upgradedInterface != nullptr;
+
+	const bool bUpgradeInterposerInterface = SUCCEEDED(result) && *upgradedInterface != nullptr;
+	return bUpgradeInterposerInterface;
 }
 
 bool D3D12Device::TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUnknown* externalInterface, REFIID requestedInterface, void** nativeInterface) noexcept
 {
 	const bool bCannotResolve = m_interposerHooks.ResolveNativeInterface == nullptr || externalInterface == nullptr;
-	if (bCannotResolve || nativeInterface == nullptr)
+	const bool bMissingNativeInterface = bCannotResolve || nativeInterface == nullptr;
+	if (bMissingNativeInterface)
 	{
 		return false;
 	}
@@ -75,7 +83,6 @@ bool D3D12Device::TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUn
 	void* resolved = nullptr;
 	const bool bInterfaceResolved = m_interposerHooks.ResolveNativeInterface(kind, externalInterface, &resolved, m_interposerHooks.UserData);
 	const bool bInterfaceAvailable = bInterfaceResolved && resolved != nullptr;
-
 	if (!bInterfaceAvailable)
 	{
 		return false;
@@ -83,8 +90,10 @@ bool D3D12Device::TryResolveNativeInterface(RhiInterposerInterfaceKind kind, IUn
 
 	IUnknown* resolvedInterface = static_cast<IUnknown*>(resolved);
 	const HRESULT result = resolvedInterface->QueryInterface(requestedInterface, nativeInterface);
+
 	// Native-interface resolution transfers one reference regardless of whether
 	// the returned pointer aliases the input.
 	resolvedInterface->Release();
-	return SUCCEEDED(result) && *nativeInterface != nullptr;
+	const bool bResolveNativeInterface = SUCCEEDED(result) && *nativeInterface != nullptr;
+	return bResolveNativeInterface;
 }

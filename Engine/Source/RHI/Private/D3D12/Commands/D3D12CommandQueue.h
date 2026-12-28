@@ -38,6 +38,7 @@ private:
 	void WaitForNativeSubmission(std::uint64_t submissionValue) noexcept override;
 	void SubmitNative(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits, std::uint64_t submissionValue) noexcept override;
 	void Signal(std::uint64_t submissionValue) noexcept;
+
 	// A failure is first shown to the GPU crash session, then it is fatal.
 	void RequireSuccess(HRESULT result, std::string_view operation, std::source_location caller = std::source_location::current()) const noexcept;
 

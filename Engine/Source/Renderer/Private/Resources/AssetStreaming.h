@@ -54,6 +54,7 @@ private:
 	virtual void Prepare() = 0;
 	virtual std::uint64_t GetUploadBytes() const noexcept = 0;
 	virtual void Upload(RhiCommandList& commandList) = 0;
+
 	// Hands the uploaded asset to its cache once the GPU holds it.
 	virtual void Activate() = 0;
 	virtual std::string Describe() const = 0;
@@ -65,6 +66,7 @@ private:
 	std::uint64_t m_uploadBytes = 0;
 	Stage m_stage = Stage::Queued;
 	RhiSubmissionToken m_uploadSubmission;
+
 	// The one member both the render thread and a worker may touch while the asset is being prepared.
 	std::atomic<bool> m_bCancelled = false;
 	std::exception_ptr m_failure;
@@ -85,6 +87,7 @@ class AssetStreaming final
 {
 public:
 	AssetStreaming(const TaskLanes& tasks, const RhiCommandListExecutor& commandListExecutor, const AssetStreamingBudget& budget = {}) noexcept;
+
 	// Cancels every preparation and waits for its worker.
 	~AssetStreaming() noexcept;
 
@@ -93,10 +96,18 @@ public:
 
 	const AssetStreamingBudget& GetBudget() const noexcept { return m_budget; }
 
-	bool HasRequestCapacity() const noexcept { return m_assets.size() < m_budget.MaximumRequestBacklog; }
+	bool HasRequestCapacity() const noexcept
+	{
+		const bool bRequestCapacity = m_assets.size() < m_budget.MaximumRequestBacklog;
+		return bRequestCapacity;
+	}
 
 	// Whether every requested asset has been activated or its cancellation has settled.
-	bool IsIdle() const noexcept { return m_assets.empty(); }
+	bool IsIdle() const noexcept
+	{
+		const bool bIdle = m_assets.empty();
+		return bIdle;
+	}
 
 	StreamedAsset& Admit(std::unique_ptr<StreamedAsset> asset);
 	void CancelAll() noexcept;
@@ -106,6 +117,7 @@ public:
 	void UploadPrepared(RhiCommandList& commandList);
 	void RecordUploadSubmission(RhiSubmissionToken token) noexcept;
 	void SettleUploads() noexcept;
+
 	// Releases the budget of activated assets once the GPU has finished the last frame that used them.
 	void Retire(std::uint64_t residentBytes);
 
@@ -126,6 +138,7 @@ private:
 	const TaskLanes& m_tasks;
 	const RhiCommandListExecutor& m_commandListExecutor;
 	AssetStreamingBudget m_budget;
+
 	// In request order. An asset leaves when it is activated or its cancellation has settled.
 	std::vector<std::unique_ptr<StreamedAsset>> m_assets;
 	// Counts uploads from the moment they are recorded, and activated assets until their retirement has settled.

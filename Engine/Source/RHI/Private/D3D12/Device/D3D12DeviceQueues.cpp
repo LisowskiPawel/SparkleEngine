@@ -17,10 +17,12 @@ void D3D12Device::CreateCommandQueues()
 
 D3D12CommandQueue& D3D12Device::GetCommandQueue(RhiQueueType queueType) const noexcept
 {
-	return static_cast<D3D12CommandQueue&>(*m_queues[RhiQueueTypeToIndex(queueType)]);
+	auto& commandQueue = static_cast<D3D12CommandQueue&>(*m_queues[RhiQueueTypeToIndex(queueType)]);
+	return commandQueue;
 }
 
 ID3D12CommandQueue* D3D12Device::GetPresentationCommandQueue() const noexcept
 {
-	return m_externalCommandQueue != nullptr ? m_externalCommandQueue.Get() : GetCommandQueue(RhiQueueType::Graphics).GetNativeQueue().Get();
+	const auto presentationCommandQueue = m_externalCommandQueue != nullptr ? m_externalCommandQueue.Get() : GetCommandQueue(RhiQueueType::Graphics).GetNativeQueue().Get();
+	return presentationCommandQueue;
 }

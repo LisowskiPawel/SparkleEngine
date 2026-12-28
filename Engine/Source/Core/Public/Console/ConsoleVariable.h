@@ -46,6 +46,7 @@ public:
 	virtual std::string GetValueAsString() const = 0;
 	virtual std::string GetDefaultValueAsString() const = 0;
 	virtual const char* GetValueTypeName() const noexcept = 0;
+
 	// Returns the reason a value cannot be assigned, or null when it can.
 	virtual const char* CheckValue(std::string_view text) const = 0;
 	virtual void AssignValue(std::string_view text) = 0;
@@ -66,33 +67,48 @@ public:
 	{
 	}
 
-	T Get() const noexcept { return m_value.load(); }
+	T Get() const noexcept
+	{
+		auto result = m_value.load();
+		return result;
+	}
 
 	void Set(T value) noexcept { m_value.store(value); }
 
 	std::string GetValueAsString() const override
 	{
 		const auto value = Get();
-		return FormatValue(value);
+		auto valueAsString = FormatValue(value);
+		return valueAsString;
 	}
 
-	std::string GetDefaultValueAsString() const override { return FormatValue(m_default); }
+	std::string GetDefaultValueAsString() const override
+	{
+		auto defaultValueAsString = FormatValue(m_default);
+		return defaultValueAsString;
+	}
 
 	// The text form that ParseValue reads back.
 	static std::string FormatValue(T value)
 	{
 		if constexpr (bBool)
 		{
-			return value ? "true" : "false";
+			const auto formatValue = value ? "true" : "false";
+			return formatValue;
 		}
-		if constexpr (std::is_floating_point_v<T>)
+
+		constexpr bool bFloatingPoint = std::is_floating_point_v<T>;
+		if constexpr (bFloatingPoint)
 		{
 			// The shortest text that parses back to the same value.
 			char buffer[32];
 			const char* end = std::to_chars(buffer, buffer + sizeof(buffer), value).ptr;
-			return std::string(buffer, static_cast<std::size_t>(end - buffer));
+			auto resolvedFormatValue = std::string(buffer, static_cast<std::size_t>(end - buffer));
+			return resolvedFormatValue;
 		}
-		return std::to_string(static_cast<Scalar>(value));
+
+		auto resolvedFormatValue = std::to_string(static_cast<Scalar>(value));
+		return resolvedFormatValue;
 	}
 
 	const char* GetValueTypeName() const noexcept override
@@ -100,19 +116,22 @@ public:
 		constexpr const char* integerName = std::is_signed_v<T> ? "integer" : "unsigned integer";
 		constexpr const char* numberName = std::is_integral_v<T> ? integerName : "float";
 		constexpr const char* scalarName = bEnum ? "enum" : numberName;
-		return bBool ? "bool" : scalarName;
+		const auto valueTypeName = bBool ? "bool" : scalarName;
+		return valueTypeName;
 	}
 
 	const char* CheckValue(std::string_view text) const override
 	{
 		T value{};
-		return ParseValue(text, value);
+		const char* error = ParseValue(text, value);
+		return error;
 	}
 
 	void AssignValue(std::string_view text) override
 	{
 		T value{};
-		if (ParseValue(text, value) == nullptr)
+		const bool bParsed = ParseValue(text, value) == nullptr;
+		if (bParsed)
 		{
 			Set(value);
 		}
@@ -127,7 +146,8 @@ private:
 	{
 		if constexpr (bBool)
 		{
-			return Strings::TryParseBool(text, value) ? nullptr : "expected bool value: true/false, 1/0, on/off, or yes/no";
+			const auto boolError = Strings::TryParseBool(text, value) ? nullptr : "expected bool value: true/false, 1/0, on/off, or yes/no";
+			return boolError;
 		}
 		else
 		{
@@ -136,24 +156,31 @@ private:
 			Scalar scalar{};
 			auto* const textBegin = text.data();
 			const std::from_chars_result parsed = std::from_chars(textBegin, end, scalar);
-			if (parsed.ec != std::errc{} || parsed.ptr != end)
+			const bool bParseFailed = parsed.ec != std::errc{} || parsed.ptr != end;
+			if (bParseFailed)
 			{
-				return std::is_floating_point_v<T> ? "expected floating-point value" : "expected integer value";
+				const auto numberError = std::is_floating_point_v<T> ? "expected floating-point value" : "expected integer value";
+				return numberError;
 			}
-			if constexpr (std::is_floating_point_v<T>)
+
+			constexpr bool bFloatingPoint = std::is_floating_point_v<T>;
+			if constexpr (bFloatingPoint)
 			{
 				// The text forms of infinity and NaN parse as numbers.
-				if (!std::isfinite(scalar))
+				const bool bFiniteScalar = std::isfinite(scalar);
+				if (!bFiniteScalar)
 				{
 					return "expected finite floating-point value";
 				}
 			}
+
 			value = static_cast<T>(scalar);
 			return nullptr;
 		}
 	}
 
 	const T m_default;
+
 	// Atomic values protect incidental readers; batches still require the execution owner.
 	std::atomic<T> m_value;
 };

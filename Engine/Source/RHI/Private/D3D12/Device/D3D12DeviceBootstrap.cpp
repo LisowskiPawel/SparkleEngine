@@ -18,15 +18,19 @@ void D3D12Device::InitializeDebugLayer() noexcept
 {
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	constexpr bool bEnableValidation = ENGINE_GPU_VALIDATION != 0;
+
   #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	const bool bRequireDred = GpuCrashSession::Current() != nullptr;
   #else
 	constexpr bool bRequireDred = false;
   #endif
-	if (bEnableValidation || bRequireDred)
+
+	const bool bNeedDebugLayer = bEnableValidation || bRequireDred;
+	if (bNeedDebugLayer)
 	{
 		m_debugLayer = std::make_unique<D3D12DebugLayer>(bEnableValidation, bRequireDred);
-		if (bRequireDred && !m_debugLayer->SupportsCrashDiagnostics())
+		const bool bMissingDred = bRequireDred && !m_debugLayer->SupportsCrashDiagnostics();
+		if (bMissingDred)
 		{
 			Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "Requested GPU crash diagnostics require pre-device DRED configuration.");
 		}
@@ -45,6 +49,7 @@ void D3D12Device::CreateFactory()
 #else
 	UINT dxgiFactoryFlags = 0;
 #endif
+
 	ComPtr<IDXGIFactory7> createdFactory;
 	const HRESULT factoryResult = CreateDXGIFactory2(dxgiFactoryFlags, IID_PPV_ARGS(createdFactory.ReleaseAndGetAddressOf()));
 	D3D12Result::RequireSuccess(factoryResult, "CreateDXGIFactory2", g_d3d12RhiLogger);
@@ -60,13 +65,15 @@ static bool SupportsRequiredDevice(IDXGIAdapter1& adapter) noexcept
 {
 	DXGI_ADAPTER_DESC1 desc{};
 	const auto result = adapter.GetDesc1(&desc);
-	if (FAILED(result) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
+	const bool bSkipAdapter = FAILED(result) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+	if (bSkipAdapter)
 	{
 		return false;
 	}
 
 	const auto deviceCreationResult = D3D12CreateDevice(&adapter, RequiredFeatureLevel, _uuidof(ID3D12Device), nullptr);
-	return SUCCEEDED(deviceCreationResult);
+	const bool bRequiredDevice = SUCCEEDED(deviceCreationResult);
+	return bRequiredDevice;
 }
 
 void D3D12Device::SelectAdapter() noexcept
@@ -78,12 +85,14 @@ void D3D12Device::SelectAdapter() noexcept
 	{
 		ComPtr<IDXGIAdapter1> candidate;
 		const HRESULT enumerationResult = m_dxgiFactory->EnumAdapterByGpuPreference(adapterIndex, preference, IID_PPV_ARGS(candidate.ReleaseAndGetAddressOf()));
-		if (enumerationResult != S_OK)
+		const bool bEnumerationResultDiffers = enumerationResult != S_OK;
+		if (bEnumerationResultDiffers)
 		{
 			Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "No hardware adapter supports the D3D12 feature level the engine requires.");
 		}
 
-		if (SupportsRequiredDevice(*candidate.Get()))
+		const bool bSupportsRequiredDevice = static_cast<bool>(SupportsRequiredDevice(*candidate.Get()));
+		if (bSupportsRequiredDevice)
 		{
 			m_adapter = candidate;
 			return;
@@ -105,12 +114,15 @@ void D3D12Device::CreateDevice()
 	{
 		m_device = std::move(createdDevice);
 	}
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::Initialize(m_device.Get());
 #endif
+
 	const RhiAdapterIdentity adapterIdentity = BuildD3D12AdapterIdentity(*this);
 	StartInterposer(NativeGraphicsDeviceHandle{m_device.Get()}, adapterIdentity);
 	BuildRayTracingCapabilities();
+
 #if ENGINE_GPU_VALIDATION
 	m_debugLayer->StartMessageLog(*m_device.Get());
 #endif
@@ -121,7 +133,8 @@ void D3D12Device::RequireShaderModel66() const noexcept
 	D3D12_FEATURE_DATA_SHADER_MODEL shaderModel = {};
 	shaderModel.HighestShaderModel = D3D_SHADER_MODEL_6_6;
 	const HRESULT supportResult = m_device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shaderModel, sizeof(shaderModel));
-	if (FAILED(supportResult) || shaderModel.HighestShaderModel < D3D_SHADER_MODEL_6_6)
+	const bool bUnsupportedShaderModel = FAILED(supportResult) || shaderModel.HighestShaderModel < D3D_SHADER_MODEL_6_6;
+	if (bUnsupportedShaderModel)
 	{
 		Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "Device does not support the engine minimum Shader Model 6.6.");
 	}
@@ -130,7 +143,8 @@ void D3D12Device::RequireShaderModel66() const noexcept
 void D3D12Device::LogCrashDiagnostics() noexcept
 {
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_debugLayer != nullptr)
+	const bool bHasDebugLayer = m_debugLayer != nullptr;
+	if (bHasDebugLayer)
 	{
 		for (const std::string& line : m_debugLayer->CollectCrashDiagnostics(*m_device.Get()))
 		{

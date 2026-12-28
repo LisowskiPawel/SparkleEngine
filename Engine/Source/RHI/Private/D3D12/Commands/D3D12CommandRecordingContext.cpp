@@ -45,6 +45,7 @@ private:
 		const auto allocatorHandle = m_allocator.Get();
 		const auto resetResult = m_nativeList->Reset(allocatorHandle, nullptr);
 		D3D12Result::RequireSuccess(resetResult, "ID3D12GraphicsCommandList::Reset", g_d3d12CommandRecordingLogger);
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		static_cast<D3D12CommandList&>(*m_commandList).BeginDiagnosticRecording();
 #endif
@@ -53,7 +54,8 @@ private:
 	void CloseNative() noexcept override
 	{
 		const HRESULT result = m_nativeList->Close();
-		if (FAILED(result))
+		const bool bResultFailed = FAILED(result);
+		if (bResultFailed)
 		{
 			const std::string message = std::format("close (HRESULT=0x{:08X})", static_cast<std::uint32_t>(result));
 			Fail(message);

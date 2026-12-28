@@ -9,5 +9,6 @@ ComputeDispatchDesc ComputeDispatchDesc::Cover2D(RenderViewportExtent extent, st
 {
 	const std::uint32_t groupsX = MathUtils::DivideRoundUp(extent.Width, threadsX);
 	const std::uint32_t groupsY = MathUtils::DivideRoundUp(extent.Height, threadsY);
-	return {groupsX, groupsY, 1u};
+	ComputeDispatchDesc cover2D = {groupsX, groupsY, 1u};
+	return cover2D;
 }

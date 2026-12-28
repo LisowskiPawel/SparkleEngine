@@ -19,7 +19,11 @@ public:
 	D3D12DescriptorHeap(D3D12Device& device, D3D12_DESCRIPTOR_HEAP_TYPE type, D3D12_DESCRIPTOR_HEAP_FLAGS flags, UINT count, const wchar_t* name) noexcept;
 	~D3D12DescriptorHeap() noexcept;
 
-	ID3D12DescriptorHeap* GetNativeHeap() const noexcept { return m_heap.Get(); }
+	ID3D12DescriptorHeap* GetNativeHeap() const noexcept
+	{
+		auto nativeHeap = m_heap.Get();
+		return nativeHeap;
+	}
 
 	D3D12DescriptorHandle Allocate(UINT count = 1);
 	void Free(const D3D12DescriptorHandle& handle, UINT count = 1) noexcept;

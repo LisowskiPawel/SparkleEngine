@@ -28,32 +28,46 @@ void AnimationPlayback::Prepare(
 
 	for (std::uint32_t meshIndex = 0; meshIndex < meshes.size(); ++meshIndex)
 	{
-		if (meshes[meshIndex].Kind != SceneMeshKind::Skeletal)
+		const bool bNotSkeletal = meshes[meshIndex].Kind != SceneMeshKind::Skeletal;
+		if (bNotSkeletal)
 		{
 			continue;
 		}
+
 		const MeshInstance& mesh = bindings[meshIndex];
 		const auto pose = std::ranges::find_if(
 			m_poses,
 			[&](const Pose& candidate)
 			{
 				const bool bMatchesSkeleton = m_skeletons[candidate.Clip.SkeletonIndex].AssetId == mesh.SkeletonAssetId;
-				return bMatchesSkeleton && candidate.Clip.SourceInstanceId == mesh.SourceInstanceId;
+				const bool bMatches = bMatchesSkeleton && candidate.Clip.SourceInstanceId == mesh.SourceInstanceId;
+				return bMatches;
 			});
-		if (pose == m_poses.end())
+		const bool bMissingPose = pose == m_poses.end();
+		if (bMissingPose)
 		{
 			continue;
 		}
-		if (pose->JointMatrixOffset == kUnboundJointOffset)
+
+		const bool bJointMatrixOffsetMatches = pose->JointMatrixOffset == kUnboundJointOffset;
+		if (bJointMatrixOffsetMatches)
 		{
 			BindPoseOutput(*pose);
 		}
+
 		m_jointMatrixRanges.push_back(
 			{.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
 				.JointMatrixOffset = pose->JointMatrixOffset,
 				.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.SkeletonIndex].Joints.size())});
 	}
-	std::erase_if(m_poses, [](const Pose& pose) { return pose.JointMatrixOffset == kUnboundJointOffset; });
+
+	std::erase_if(
+		m_poses,
+		[](const Pose& pose)
+		{
+			const bool bMatches = pose.JointMatrixOffset == kUnboundJointOffset;
+			return bMatches;
+		});
 }
 
 void AnimationPlayback::BindPoseOutput(Pose& pose)
@@ -61,12 +75,15 @@ void AnimationPlayback::BindPoseOutput(Pose& pose)
 	const SkeletonResource& skeleton = m_skeletons[pose.Clip.SkeletonIndex];
 	const std::size_t jointCount = skeleton.Joints.size();
 	const std::size_t offset = m_jointMatrices.size();
-	if (jointCount > kUnboundJointOffset - offset)
+	const bool bJointCountAboveLimit = jointCount > kUnboundJointOffset - offset;
+	if (bJointCountAboveLimit)
 	{
 		throw Diagnostics::Error("Scene joint matrices exceed the render submission range.");
 	}
+
 	const auto evaluationJointCount = skeleton.Evaluation.num_joints();
 	pose.Context = std::make_unique<ozz::animation::SamplingJob::Context>(evaluationJointCount);
+
 	const auto soaJointCount = skeleton.Evaluation.num_soa_joints();
 	pose.LocalTransforms.resize(soaJointCount);
 	pose.ModelSpaceTransforms.resize(evaluationJointCount);
@@ -87,7 +104,8 @@ bool AnimationPlayback::EvaluatePose(Pose& pose) noexcept
 	hierarchy.skeleton = &skeleton.Evaluation;
 	hierarchy.input = ozz::make_span(pose.LocalTransforms);
 	hierarchy.output = ozz::make_span(pose.ModelSpaceTransforms);
-	if (!sampling.Run() || !hierarchy.Run())
+	const bool bBuildFailed = !sampling.Run() || !hierarchy.Run();
+	if (bBuildFailed)
 	{
 		return false;
 	}
@@ -103,11 +121,13 @@ bool AnimationPlayback::EvaluatePose(Pose& pose) noexcept
 		{
 			ozz::math::StorePtrU(model.cols[row], rowModel.m[row]);
 		}
+
 		const DirectX::XMMATRIX inverseBind = DirectX::XMLoadFloat4x4(&joint.InverseBindMatrix);
 		const DirectX::XMMATRIX modelTransform = DirectX::XMLoadFloat4x4(&rowModel);
 		const DirectX::XMMATRIX skinning = DirectX::XMMatrixMultiply(inverseBind, modelTransform);
 		DirectX::XMStoreFloat4x4(&matrices[index], skinning);
 	}
+
 	return true;
 }
 
@@ -116,14 +136,18 @@ bool AnimationPlayback::Evaluate(std::uint32_t begin, std::uint32_t end, float d
 	for (Pose& pose : std::span(m_poses).subspan(begin, end - begin))
 	{
 		const float duration = pose.Clip.DurationSeconds;
-		if (duration > 0.0f)
+		const bool bHasDuration = duration > 0.0f;
+		if (bHasDuration)
 		{
 			pose.TimeSeconds = std::fmod(pose.TimeSeconds + deltaSeconds, duration);
 		}
-		if (!std::isfinite(pose.TimeSeconds) || !EvaluatePose(pose))
+
+		const bool bPoseFailed = !std::isfinite(pose.TimeSeconds) || !EvaluatePose(pose);
+		if (bPoseFailed)
 		{
 			return false;
 		}
 	}
+
 	return true;
 }

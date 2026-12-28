@@ -17,7 +17,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(LogApplicationLaunch, "Application.Launch");
 // Automated runs must fail with an exit code instead of waiting on a dialog.
 static bool AreDialogsSuppressed() noexcept
 {
-	return Environment::GetFlag("SPARKLE_SUPPRESS_CRASH_DIALOGS");
+	const bool bDialogsSuppressed = Environment::GetFlag("SPARKLE_SUPPRESS_CRASH_DIALOGS");
+	return bDialogsSuppressed;
 }
 
 static void SuppressCrashDialogs() noexcept
@@ -29,7 +30,9 @@ static void SuppressCrashDialogs() noexcept
 static void ReportFailure(const char* title, const std::exception& failure) noexcept
 {
 	SPDLOG_LOGGER_CRITICAL(LogApplicationLaunch, "{}. {}", title, failure.what());
-	if (!AreDialogsSuppressed())
+
+	const bool bAreDialogsSuppressed = AreDialogsSuppressed();
+	if (!bAreDialogsSuppressed)
 	{
 		const char* reason = failure.what();
 		MessageBoxA(nullptr, reason, title, MB_OK | MB_ICONERROR);
@@ -41,7 +44,9 @@ int LaunchApplication(const wchar_t* threadRole, const char* failureTitle, const
 	try
 	{
 		Threading::SetCurrentThreadRole(threadRole);
-		if (AreDialogsSuppressed())
+
+		const bool bAreDialogsSuppressed = AreDialogsSuppressed();
+		if (bAreDialogsSuppressed)
 		{
 			SuppressCrashDialogs();
 		}

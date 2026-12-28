@@ -38,7 +38,8 @@ namespace D3D12GpuCrash
 void D3D12GpuCrash::Initialize(ID3D12Device* device)
 {
 	auto* const session = GpuCrashSession::Current();
-	if (session == nullptr)
+	const bool bMissingSession = session == nullptr;
+	if (bMissingSession)
 	{
 		return;
 	}
@@ -49,7 +50,8 @@ void D3D12GpuCrash::Initialize(ID3D12Device* device)
 		const auto& exports = GetAftermathExports(aftermath);
 		constexpr std::uint32_t flags = GFSDK_Aftermath_FeatureFlags_EnableMarkers | GFSDK_Aftermath_FeatureFlags_EnableResourceTracking | GFSDK_Aftermath_FeatureFlags_GenerateShaderDebugInfo
 			| GFSDK_Aftermath_FeatureFlags_EnableShaderErrorReporting;
-		if (exports.Initialize(GFSDK_Aftermath_Version_API, flags, device) != GFSDK_Aftermath_Result_Success)
+		const bool bInitializeDiffers = exports.Initialize(GFSDK_Aftermath_Version_API, flags, device) != GFSDK_Aftermath_Result_Success;
+		if (bInitializeDiffers)
 		{
 			Diagnostics::Fatal(LogD3D12GpuCrash, __FILE__, __LINE__, "Aftermath rejected the selected D3D12 device/driver; requested launch cannot continue.");
 		}
@@ -63,13 +65,18 @@ void D3D12GpuCrash::Initialize(ID3D12Device* device)
 
 void D3D12GpuCrash::Resource(ID3D12Resource* resource) noexcept
 {
-	if (auto* session = GpuCrashSession::Current(); session != nullptr && resource != nullptr)
 	{
-		const auto& aftermath = session->Aftermath();
-		const auto update = GetAftermathExports(aftermath).UpdateResource;
-		if (update(resource) != GFSDK_Aftermath_Result_Success)
+		auto* session = GpuCrashSession::Current();
+		const bool bCanTrackResource = session != nullptr && resource != nullptr;
+		if (bCanTrackResource)
 		{
-			session->Incomplete();
+			const auto& aftermath = session->Aftermath();
+			const auto update = GetAftermathExports(aftermath).UpdateResource;
+			const bool bUpdateDiffers = update(resource) != GFSDK_Aftermath_Result_Success;
+			if (bUpdateDiffers)
+			{
+				session->Incomplete();
+			}
 		}
 	}
 }
@@ -83,6 +90,7 @@ static void CollectDredReport(ID3D12Device& device, const D3D12DebugLayer& diagn
 		{
 			report += line + '\n';
 		}
+
 		session.Enqueue("dred.txt", std::as_bytes(std::span(report)));
 	}
 	catch (...)
@@ -103,12 +111,14 @@ void D3D12GpuCrash::ObserveLoss(ID3D12Device* device, HRESULT result, const D3D1
 
 	const HRESULT removalReason = device->GetDeviceRemovedReason();
 	const bool bDeviceRemoved = FAILED(removalReason);
-	if (!bDeviceRemoved || !session->BeginLoss())
+	const bool bSkipLoss = !bDeviceRemoved || !session->BeginLoss();
+	if (bSkipLoss)
 	{
 		return;
 	}
 
-	if (diagnostics != nullptr)
+	const bool bHasDiagnostics = diagnostics != nullptr;
+	if (bHasDiagnostics)
 	{
 		CollectDredReport(*device, *diagnostics, *session);
 	}
@@ -122,10 +132,16 @@ void D3D12GpuCrash::ObserveLoss(ID3D12Device* device, HRESULT result, const D3D1
 
 std::unique_ptr<D3D12GpuCrashContext> D3D12GpuCrashContext::CreateIfEnabled(ID3D12GraphicsCommandList* commands, RhiQueueType queue)
 {
-	if (auto* session = GpuCrashSession::Current())
 	{
-		return std::unique_ptr<D3D12GpuCrashContext>(new D3D12GpuCrashContext(*session, commands, queue));
+		auto* session = GpuCrashSession::Current();
+		const bool bHasSession = static_cast<bool>(session);
+		if (bHasSession)
+		{
+			auto ifEnabled = std::unique_ptr<D3D12GpuCrashContext>(new D3D12GpuCrashContext(*session, commands, queue));
+			return ifEnabled;
+		}
 	}
+
 	return {};
 }
 
@@ -136,7 +152,8 @@ D3D12GpuCrashContext::D3D12GpuCrashContext(GpuCrashSession& session, ID3D12Graph
 {
 	const auto& aftermath = session.Aftermath();
 	const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
-	if (exports.CreateContext(commands, &m_context) != GFSDK_Aftermath_Result_Success)
+	const bool bCreateContextDiffers = exports.CreateContext(commands, &m_context) != GFSDK_Aftermath_Result_Success;
+	if (bCreateContextDiffers)
 	{
 		Diagnostics::Fatal(LogD3D12GpuCrash, __FILE__, __LINE__, "Aftermath command-list context creation failed.");
 	}
@@ -146,7 +163,8 @@ D3D12GpuCrashContext::~D3D12GpuCrashContext()
 {
 	const auto& aftermath = m_session.Aftermath();
 	const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
-	if (m_context != nullptr && exports.ReleaseContext(m_context) != GFSDK_Aftermath_Result_Success)
+	const bool bReleaseFailed = m_context != nullptr && exports.ReleaseContext(m_context) != GFSDK_Aftermath_Result_Success;
+	if (bReleaseFailed)
 	{
 		m_session.Incomplete();
 	}
@@ -154,7 +172,8 @@ D3D12GpuCrashContext::~D3D12GpuCrashContext()
 
 void D3D12GpuCrashContext::Emit(const void* token) noexcept
 {
-	if (m_context != nullptr && token != nullptr)
+	const bool bCanSetMarker = m_context != nullptr && token != nullptr;
+	if (bCanSetMarker)
 	{
 		try
 		{
@@ -162,14 +181,17 @@ void D3D12GpuCrashContext::Emit(const void* token) noexcept
 			std::array<char, 128> text{};
 			auto* const textData = text.data();
 			const auto written = std::format_to_n(textData, text.size() - 1, "q={} c={} r={} {}", static_cast<unsigned>(m_queue), m_contextId, m_recordingId, scope);
-			if (written.size >= text.size())
+			const bool bWrittenSizeAtOrAboveLimit = written.size >= text.size();
+			if (bWrittenSizeAtOrAboveLimit)
 			{
 				m_session.Incomplete();
 			}
+
 			const auto size = std::min<std::size_t>(written.size, text.size() - 1);
 			const auto& aftermath = m_session.Aftermath();
 			const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
-			if (exports.SetMarker(m_context, text.data(), static_cast<std::uint32_t>(size)) != GFSDK_Aftermath_Result_Success)
+			const bool bSetMarkerDiffers = exports.SetMarker(m_context, text.data(), static_cast<std::uint32_t>(size)) != GFSDK_Aftermath_Result_Success;
+			if (bSetMarkerDiffers)
 			{
 				m_session.Incomplete();
 			}

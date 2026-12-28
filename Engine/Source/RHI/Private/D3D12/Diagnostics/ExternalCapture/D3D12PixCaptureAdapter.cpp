@@ -18,29 +18,37 @@ public:
 		PIXCaptureParameters parameters{};
 		parameters.GpuCaptureParameters.FileName = m_artifact.c_str();
 		const auto result = PIXBeginCapture(PIX_CAPTURE_GPU, &parameters);
-		if (FAILED(result))
+		const bool bResultFailed = FAILED(result);
+		if (bResultFailed)
 		{
 			error = "PIX could not begin GPU capture.";
 			return false;
 		}
+
 		return true;
 	}
 
 	ExternalCaptureNativeResult End(const ExternalCaptureNativeTarget&) override
 	{
 		const auto result = PIXEndCapture(FALSE);
-		if (FAILED(result))
+		const bool bResultFailed = FAILED(result);
+		if (bResultFailed)
 		{
-			return {.State = ExternalCaptureState::Quarantined, .Message = "PIX could not end capture. Restart before retrying."};
+			ExternalCaptureNativeResult resolvedEnd = {.State = ExternalCaptureState::Quarantined, .Message = "PIX could not end capture. Restart before retrying."};
+			return resolvedEnd;
 		}
 
 		std::error_code error;
 		const auto size = std::filesystem::file_size(m_artifact, error);
-		if (error || size == 0)
+		const bool bMissingData = error || size == 0;
+		if (bMissingData)
 		{
-			return {.Message = "PIX ended capture without producing a readable artifact."};
+			ExternalCaptureNativeResult resolvedEnd2 = {.Message = "PIX ended capture without producing a readable artifact."};
+			return resolvedEnd2;
 		}
-		return {.State = ExternalCaptureState::Completed, .Artifact = m_artifact, .Message = "PIX capture saved."};
+
+		ExternalCaptureNativeResult resolvedEnd3 = {.State = ExternalCaptureState::Completed, .Artifact = m_artifact, .Message = "PIX capture saved."};
+		return resolvedEnd3;
 	}
 
 private:
@@ -51,13 +59,17 @@ private:
 std::unique_ptr<ExternalCaptureAdapter> CreatePixCaptureAdapter(std::string& error)
 {
 #if SPARKLE_RHI_WITH_PIX_CAPTURE
-	if (PIXLoadLatestWinPixGpuCapturerLibrary())
+	const bool bPIXLoadLatestWinPixGpuCapturerLibrary = static_cast<bool>(PIXLoadLatestWinPixGpuCapturerLibrary());
+	if (bPIXLoadLatestWinPixGpuCapturerLibrary)
 	{
-		return std::make_unique<PixCaptureAdapter>();
+		auto pixCaptureAdapter = std::make_unique<PixCaptureAdapter>();
+		return pixCaptureAdapter;
 	}
+
 	error = "PIX GPU Capturer is not installed or could not be loaded.";
 #else
 	error = "Official PIX capture headers were unavailable when this build was configured.";
 #endif
+
 	return {};
 }

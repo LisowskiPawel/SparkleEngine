@@ -21,14 +21,29 @@ static D3D12MA::ALLOCATION_DESC ToAllocationDesc(RhiMemoryResidencyClass residen
 	switch (residencyClass)
 	{
 		case RhiMemoryResidencyClass::DeviceLocalDedicated:
-			return {.Flags = D3D12MA::ALLOCATION_FLAG_COMMITTED, .HeapType = D3D12_HEAP_TYPE_DEFAULT};
+		{
+			D3D12MA::ALLOCATION_DESC allocationDesc = {.Flags = D3D12MA::ALLOCATION_FLAG_COMMITTED, .HeapType = D3D12_HEAP_TYPE_DEFAULT};
+			return allocationDesc;
+		}
+
 		case RhiMemoryResidencyClass::HostUpload:
-			return {.HeapType = D3D12_HEAP_TYPE_UPLOAD};
+		{
+			D3D12MA::ALLOCATION_DESC allocationDesc = {.HeapType = D3D12_HEAP_TYPE_UPLOAD};
+			return allocationDesc;
+		}
+
 		case RhiMemoryResidencyClass::HostReadback:
-			return {.HeapType = D3D12_HEAP_TYPE_READBACK};
+		{
+			D3D12MA::ALLOCATION_DESC allocationDesc = {.HeapType = D3D12_HEAP_TYPE_READBACK};
+			return allocationDesc;
+		}
+
 		case RhiMemoryResidencyClass::DeviceLocal:
 		default:
-			return {.HeapType = D3D12_HEAP_TYPE_DEFAULT};
+		{
+			D3D12MA::ALLOCATION_DESC allocationDesc = {.HeapType = D3D12_HEAP_TYPE_DEFAULT};
+			return allocationDesc;
+		}
 	}
 }
 
@@ -72,7 +87,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateBuffer(
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(residencyClass);
 	const D3D12_RESOURCE_STATES initialState = GetInitialBufferState(allocationDesc.HeapType);
 	auto record = std::make_unique<D3D12GpuAllocationRecord>();
-	return CreateResource(std::move(record), desc, allocationDesc, initialState, nullptr, debugName);
+	auto buffer = CreateResource(std::move(record), desc, allocationDesc, initialState, nullptr, debugName);
+	return buffer;
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAccelerationStructure(std::uint64_t sizeInBytes, std::wstring_view debugName) noexcept
@@ -80,7 +96,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAcceler
 	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(sizeInBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(RhiMemoryResidencyClass::DeviceLocal);
 	auto record = std::make_unique<D3D12GpuAllocationRecord>();
-	return CreateResource(std::move(record), desc, allocationDesc, D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE, nullptr, debugName);
+	auto accelerationStructure = CreateResource(std::move(record), desc, allocationDesc, D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE, nullptr, debugName);
+	return accelerationStructure;
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateTexture(
@@ -92,7 +109,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateTexture
 {
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(residencyClass);
 	auto record = std::make_unique<D3D12GpuAllocationRecord>();
-	return CreateResource(std::move(record), desc, allocationDesc, initialState, optimizedClearValue, debugName);
+	auto result = CreateResource(std::move(record), desc, allocationDesc, initialState, optimizedClearValue, debugName);
+	return result;
 }
 
 std::unique_ptr<GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateHostBuffer(GpuHostBufferKind kind, std::uint64_t sizeInBytes, std::wstring_view debugName) noexcept
@@ -102,12 +120,14 @@ std::unique_ptr<GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateHostBuffer(G
 	const D3D12_RESOURCE_STATES initialState = GetInitialBufferState(allocationDesc.HeapType);
 	auto record = std::make_unique<D3D12GpuAllocationRecord>();
 	record->bRecordingSlotOwned = kind == GpuHostBufferKind::RecordingUpload;
-	return CreateResource(std::move(record), desc, allocationDesc, initialState, nullptr, debugName);
+	auto hostBuffer = CreateResource(std::move(record), desc, allocationDesc, initialState, nullptr, debugName);
+	return hostBuffer;
 }
 
 RhiGpuVirtualAddress D3D12GpuMemoryAllocator::GetBufferAddress(const GpuAllocationRecord& buffer) const noexcept
 {
-	return static_cast<const D3D12GpuAllocationRecord&>(buffer).Resource->GetGPUVirtualAddress();
+	auto bufferAddress = static_cast<const D3D12GpuAllocationRecord&>(buffer).Resource->GetGPUVirtualAddress();
+	return bufferAddress;
 }
 
 bool D3D12GpuMemoryAllocator::FlushMappedRange(const GpuAllocationRecord&, std::uint64_t, std::uint64_t) noexcept
@@ -121,12 +141,15 @@ bool D3D12GpuMemoryAllocator::InvalidateMappedRange(const GpuAllocationRecord& b
 	// A nested Map makes GPU writes visible on adapters whose readback heaps are not coherent.
 	ID3D12Resource& resource = *static_cast<const D3D12GpuAllocationRecord&>(buffer).Resource.Get();
 	const auto result = resource.Map(0, nullptr, nullptr);
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		return false;
 	}
+
 	constexpr D3D12_RANGE writtenRange{0, 0};
 	resource.Unmap(0, &writtenRange);
+
 	return true;
 }
 
@@ -146,7 +169,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 		record->Allocation.ReleaseAndGetAddressOf(),
 		IID_PPV_ARGS(record->Resource.ReleaseAndGetAddressOf()));
 
-	if (SUCCEEDED(result) && allocationDesc.HeapType != D3D12_HEAP_TYPE_DEFAULT)
+	const bool bAllocated = SUCCEEDED(result) && allocationDesc.HeapType != D3D12_HEAP_TYPE_DEFAULT;
+	if (bAllocated)
 	{
 		// The mapping lasts until the resource is destroyed, which also ends it.
 		void* mapping = nullptr;
@@ -154,7 +178,9 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 		result = record->Resource->Map(0, &readRange, &mapping);
 		record->CpuMemory = {static_cast<std::byte*>(mapping), static_cast<std::size_t>(desc.Width)};
 	}
-	if (FAILED(result))
+
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		const std::string debugNameText = Strings::ToNarrow(debugName);
 		SPDLOG_LOGGER_WARN(
@@ -177,8 +203,10 @@ void D3D12GpuMemoryAllocator::RegisterResource(D3D12GpuAllocationRecord& record,
 {
 	ID3D12Resource* const resource = record.Resource.Get();
 	resource->SetName(std::wstring(debugName).c_str());
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	D3D12GpuCrash::Resource(resource);
 #endif
+
 	RegisterRecord(record, RhiResourceHandle{resource});
 }

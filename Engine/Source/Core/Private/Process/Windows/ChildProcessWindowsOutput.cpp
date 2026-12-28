@@ -32,24 +32,29 @@ namespace Process
 		OVERLAPPED read{};
 		DWORD count = 0;
 		auto* const bufferData = buffer.data();
-		if (ReadFile(pipe, bufferData, static_cast<DWORD>(buffer.size()), &count, &read))
+		const bool bReadFile = static_cast<bool>(ReadFile(pipe, bufferData, static_cast<DWORD>(buffer.size()), &count, &read));
+		if (bReadFile)
 		{
 			return count;
 		}
 
 		DWORD error = GetLastError();
-		if (error == ERROR_IO_PENDING)
+		const bool bPending = error == ERROR_IO_PENDING;
+		if (bPending)
 		{
 			const std::stop_callback interrupt(stop, [&]() noexcept { CancelIoEx(pipe, &read); });
-			if (GetOverlappedResult(pipe, &read, &count, TRUE))
+			const bool bGetOverlappedResult = static_cast<bool>(GetOverlappedResult(pipe, &read, &count, TRUE));
+			if (bGetOverlappedResult)
 			{
 				return count;
 			}
+
 			error = GetLastError();
 		}
 
 		const bool bReadInterrupted = error == ERROR_OPERATION_ABORTED && stop.stop_requested();
-		if (error != ERROR_BROKEN_PIPE && !bReadInterrupted)
+		const bool bReadFailed = error != ERROR_BROKEN_PIPE && !bReadInterrupted;
+		if (bReadFailed)
 		{
 			Windows::ThrowError("Failed to read child output", error);
 		}
@@ -63,20 +68,24 @@ namespace Process
 		std::array<char, 4096> buffer{};
 		for (;;)
 		{
-			if (stop.stop_requested())
+			const bool bStopRequested = stop.stop_requested();
+			if (bStopRequested)
 			{
 				result.bCancelled = true;
 				stop = {};
-				if (TerminateProcessTree(child) != ERROR_SUCCESS)
+				const bool bTerminateProcessTreeDiffers = TerminateProcessTree(child) != ERROR_SUCCESS;
+				if (bTerminateProcessTreeDiffers)
 				{
 					return;
 				}
 			}
 
 			const std::optional<DWORD> count = ReadChildPipe(pipe, stop, buffer);
-			if (!count)
+			const bool bHasCount = static_cast<bool>(count);
+			if (!bHasCount)
 			{
-				if (stop.stop_requested())
+				const bool bIsStopRequested = stop.stop_requested();
+				if (bIsStopRequested)
 				{
 					continue;
 				}
@@ -94,15 +103,18 @@ namespace Process
 		Windows::Handle reader;
 		Windows::Handle writer;
 		CreateChildOutputPipe(reader, writer);
+
 		const auto writerHandle = writer.get();
 		LaunchOwnedWindowsProcess(request, request.Environment, writerHandle, child, result);
 		writer.reset();
+
 		const auto readerHandle = reader.get();
 		DrainChildOutput(request, readerHandle, child, result);
 
 		const HANDLE waits[]{child.Process.get(), cancel};
 		const DWORD state = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
 		Windows::Require(state != WAIT_FAILED, "Failed while waiting for the child process");
+
 		result.bCancelled = result.bCancelled || state == WAIT_OBJECT_0 + 1;
 		if (!result.bCancelled)
 		{

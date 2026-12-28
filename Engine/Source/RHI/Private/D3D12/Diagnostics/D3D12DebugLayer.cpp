@@ -27,6 +27,7 @@ D3D12DebugLayer::D3D12DebugLayer(bool bEnableValidation, bool bEnableDred) noexc
 	{
 		EnableDred();
 	}
+
 	if (bEnableValidation)
 	{
 		ComPtr<ID3D12Debug> debug;
@@ -47,11 +48,14 @@ D3D12DebugLayer::~D3D12DebugLayer() noexcept
 void D3D12DebugLayer::StartMessageLog(ID3D12Device& device) noexcept
 {
 	HRESULT result = device.QueryInterface(IID_PPV_ARGS(m_infoQueue.ReleaseAndGetAddressOf()));
-	if (SUCCEEDED(result))
+	const bool bResultSucceeded = SUCCEEDED(result);
+	if (bResultSucceeded)
 	{
 		result = m_infoQueue->RegisterMessageCallback(&LogMessage, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &m_messageCallback);
 	}
-	if (FAILED(result))
+
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		LogUnavailable("D3D12 validation messages", result);
 		return;
@@ -77,7 +81,8 @@ void D3D12DebugLayer::EnableDred() noexcept
 {
 	ComPtr<ID3D12DeviceRemovedExtendedDataSettings> settings;
 	const HRESULT result = D3D12GetDebugInterface(IID_PPV_ARGS(settings.GetAddressOf()));
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		LogUnavailable("D3D12 crash diagnostics", result);
 		return;
@@ -88,23 +93,27 @@ void D3D12DebugLayer::EnableDred() noexcept
 	settings->SetWatsonDumpEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
 	ComPtr<ID3D12DeviceRemovedExtendedDataSettings1> contextSettings;
 	const auto asResult = settings.As(&contextSettings);
-	if (SUCCEEDED(asResult))
+	const bool bAsResultSucceeded = SUCCEEDED(asResult);
+	if (bAsResultSucceeded)
 	{
 		contextSettings->SetBreadcrumbContextEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
 	}
+
 	m_bSupportsCrashDiagnostics = true;
 }
 
 void D3D12DebugLayer::InitDXGIDebug() noexcept
 {
 	const HRESULT result = DXGIGetDebugInterface1(0, IID_PPV_ARGS(m_dxgiDebug.GetAddressOf()));
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		LogUnavailable("DXGI live-object reporting", result);
 		return;
 	}
 
-	if (!m_dxgiDebug->IsLeakTrackingEnabledForThread())
+	const bool bIsLeakTrackingEnabledForThread = m_dxgiDebug->IsLeakTrackingEnabledForThread();
+	if (!bIsLeakTrackingEnabledForThread)
 	{
 		m_dxgiDebug->EnableLeakTrackingForThread();
 		m_bEnabledDXGILeakTracking = true;
@@ -115,7 +124,8 @@ void D3D12DebugLayer::ReportLiveDeviceObjects(ID3D12Device& device) noexcept
 {
 	// The report below lists every live object as a message, which belongs in the debugger and not in the log. Dropping
 	// the queue also removes the debug layer's own reference to the device from that list.
-	if (m_infoQueue != nullptr)
+	const bool bHasInfoQueue = m_infoQueue != nullptr;
+	if (bHasInfoQueue)
 	{
 		m_infoQueue->UnregisterMessageCallback(m_messageCallback);
 		m_infoQueue.Reset();
@@ -123,12 +133,15 @@ void D3D12DebugLayer::ReportLiveDeviceObjects(ID3D12Device& device) noexcept
 
 	ComPtr<ID3D12DebugDevice> debugDevice;
 	HRESULT result = device.QueryInterface(IID_PPV_ARGS(debugDevice.GetAddressOf()));
-	if (SUCCEEDED(result))
+	const bool bResultSucceeded = SUCCEEDED(result);
+	if (bResultSucceeded)
 	{
 		OutputDebugStringW(L"D3D12 live device objects (detail + summary):\n");
 		result = debugDevice->ReportLiveDeviceObjects(D3D12_RLDO_DETAIL | D3D12_RLDO_SUMMARY | D3D12_RLDO_IGNORE_INTERNAL);
 	}
-	if (FAILED(result))
+
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		LogUnavailable("D3D12 live-object report", result);
 	}
@@ -136,14 +149,16 @@ void D3D12DebugLayer::ReportLiveDeviceObjects(ID3D12Device& device) noexcept
 
 void D3D12DebugLayer::ReportLiveDXGIObjects() noexcept
 {
-	if (m_dxgiDebug == nullptr)
+	const bool bMissingDxgiDebug = m_dxgiDebug == nullptr;
+	if (bMissingDxgiDebug)
 	{
 		return;
 	}
 
 	OutputDebugStringW(L"DXGI live objects (detail + summary):\n");
 	const HRESULT result = m_dxgiDebug->ReportLiveObjects(DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		LogUnavailable("DXGI live-object report", result);
 	}

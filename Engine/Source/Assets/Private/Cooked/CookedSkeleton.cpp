@@ -15,13 +15,15 @@ namespace Assets
 		Files::BinarySpanReader reader(bytes);
 		RequireMagic(reader, kSkeletonMagic, "skeleton");
 		const auto jointCount = reader.Read<std::uint32_t>();
-		if (jointCount == 0 || jointCount > kMaxAnimationEvaluationJoints)
+		const bool bInvalidJointCount = jointCount == 0 || jointCount > kMaxAnimationEvaluationJoints;
+		if (bInvalidJointCount)
 		{
 			throw Diagnostics::Error("Cooked skeleton joint count is outside the supported range; recook the asset.");
 		}
 
 		SkeletonAsset skeleton;
 		skeleton.Joints = reader.ReadArray<SkeletonJoint>(jointCount);
+
 		const auto remainingByteCount = reader.GetRemainingByteCount();
 		skeleton.OzzArchive = reader.ReadBytes(remainingByteCount);
 		return skeleton;
@@ -34,6 +36,7 @@ namespace Assets
 		const auto jointCount = GetCount(skeleton.Joints.size(), "skeleton");
 		output.WriteValue(jointCount);
 		output.WriteArray(skeleton.Joints);
+
 		auto* const ozzArchiveData = skeleton.OzzArchive.data();
 		const auto ozzArchiveSize = skeleton.OzzArchive.size();
 		output.WriteBytes(ozzArchiveData, ozzArchiveSize);

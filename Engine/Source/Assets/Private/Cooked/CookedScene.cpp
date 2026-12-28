@@ -23,7 +23,8 @@ namespace Assets
 	static std::string ReadName(Files::BinarySpanReader& reader)
 	{
 		const auto byteCount = reader.Read<std::uint32_t>();
-		return reader.ReadString(byteCount);
+		auto name = reader.ReadString(byteCount);
+		return name;
 	}
 
 	static void WriteName(Files::BinaryFileWriter& output, const std::string& name)
@@ -64,13 +65,29 @@ namespace Assets
 		switch (kind)
 		{
 			case SceneLightKind::Directional:
-				return reader.Read<DirectionalLightDesc>();
+			{
+				auto lightPayload = reader.Read<DirectionalLightDesc>();
+				return lightPayload;
+			}
+
 			case SceneLightKind::Point:
-				return reader.Read<PointLightDesc>();
+			{
+				auto lightPayload = reader.Read<PointLightDesc>();
+				return lightPayload;
+			}
+
 			case SceneLightKind::Spot:
-				return reader.Read<SpotLightDesc>();
+			{
+				auto lightPayload = reader.Read<SpotLightDesc>();
+				return lightPayload;
+			}
+
 			case SceneLightKind::Rect:
-				return reader.Read<RectLightDesc>();
+			{
+				auto lightPayload = reader.Read<RectLightDesc>();
+				return lightPayload;
+			}
+
 			default:
 				throw Diagnostics::Error("Cooked scene light has an unknown kind.");
 		}
@@ -91,7 +108,8 @@ namespace Assets
 
 	static void WriteLight(Files::BinaryFileWriter& output, const SceneLightDesc& light)
 	{
-		if (light.GetKind() == SceneLightKind::Unknown)
+		const bool bIsUnknown = light.GetKind() == SceneLightKind::Unknown;
+		if (bIsUnknown)
 		{
 			throw Diagnostics::Error("Scene light has no kind to cook.");
 		}
@@ -109,7 +127,8 @@ namespace Assets
 	static void RequireUniqueAssetIds(std::span<AssetId> ids)
 	{
 		std::ranges::sort(ids);
-		if (std::ranges::adjacent_find(ids) != ids.end())
+		const bool bFoundAdjacentFind = std::ranges::adjacent_find(ids) != ids.end();
+		if (bFoundAdjacentFind)
 		{
 			throw Diagnostics::Error("Cooked scene contains duplicate resource asset references.");
 		}
@@ -123,23 +142,29 @@ namespace Assets
 		{
 			const SceneMeshReference& reference = scene.MeshAssetReferences[index];
 			const bool bKnownKind = reference.MeshAssetKind == SceneMeshKind::Static || reference.MeshAssetKind == SceneMeshKind::Skeletal;
-			if (reference.MeshAssetId == InvalidAssetId || !bKnownKind)
+			const bool bInvalidMeshReference = reference.MeshAssetId == InvalidAssetId || !bKnownKind;
+			if (bInvalidMeshReference)
 			{
 				const std::string message = std::format("Cooked scene mesh reference {} has an invalid asset ID or kind.", index);
 				throw Diagnostics::Error(message);
 			}
+
 			ids.push_back(reference.MeshAssetId);
 		}
+
 		RequireUniqueAssetIds(ids);
 
 		ids.assign(scene.MaterialAssetReferences.begin(), scene.MaterialAssetReferences.end());
-		if (std::ranges::find(ids, InvalidAssetId) != ids.end())
+		const bool bFoundFind = std::ranges::find(ids, InvalidAssetId) != ids.end();
+		if (bFoundFind)
 		{
 			throw Diagnostics::Error("Cooked scene contains an invalid material asset reference.");
 		}
+
 		RequireUniqueAssetIds(ids);
 
-		if (std::ranges::find(scene.SkeletonRefs, InvalidAssetId) != scene.SkeletonRefs.end())
+		const bool bIsFoundFind = std::ranges::find(scene.SkeletonRefs, InvalidAssetId) != scene.SkeletonRefs.end();
+		if (bIsFoundFind)
 		{
 			throw Diagnostics::Error("Cooked scene contains an invalid skeleton asset reference.");
 		}
@@ -147,39 +172,47 @@ namespace Assets
 
 	static bool IsOptionalReferenceInRange(std::uint32_t index, std::size_t count, std::uint32_t absent)
 	{
-		return index == absent || index < count;
+		const bool bOptionalReferenceInRange = index == absent || index < count;
+		return bOptionalReferenceInRange;
 	}
 
 	static bool IsValidInstance(const SceneDesc& scene, const SceneInstanceDesc& instance)
 	{
 		const bool bHasMesh = instance.MeshAssetIndex < scene.MeshAssetReferences.size();
-		if (!bHasMesh || instance.SourceInstanceId == 0)
+		const bool bInvalidInstance = !bHasMesh || instance.SourceInstanceId == 0;
+		if (bInvalidInstance)
 		{
 			return false;
 		}
 
 		const auto materialAssetReferenceCount = scene.MaterialAssetReferences.size();
 		const bool bValidMaterial = IsOptionalReferenceInRange(instance.MaterialAssetIndex, materialAssetReferenceCount, kInvalidSceneMaterialIndex);
+
 		const bool bHasSkeleton = instance.SkeletonRefIndex != kInvalidSceneSkeletonIndex;
 		const bool bSkeletalMesh = scene.MeshAssetReferences[instance.MeshAssetIndex].MeshAssetKind == SceneMeshKind::Skeletal;
 		const bool bValidBinding = bHasSkeleton == bSkeletalMesh && IsOptionalReferenceInRange(instance.SkeletonRefIndex, scene.SkeletonRefs.size(), kInvalidSceneSkeletonIndex);
-		return bValidMaterial && bValidBinding;
+		const bool bValidInstance = bValidMaterial && bValidBinding;
+		return bValidInstance;
 	}
 
 	static void ValidateScene(const SceneDesc& scene)
 	{
 		ValidateResourceReferences(scene);
+
 		for (std::size_t index = 0; index < scene.Instances.size(); ++index)
 		{
-			if (!IsValidInstance(scene, scene.Instances[index]))
+			const bool bIsValidInstance = IsValidInstance(scene, scene.Instances[index]);
+			if (!bIsValidInstance)
 			{
 				const std::string message = std::format("Cooked scene instance {} has invalid data or references.", index);
 				throw Diagnostics::Error(message);
 			}
 		}
+
 		for (const SceneAnimationReference& reference : scene.AnimationReferences)
 		{
-			if (reference.AnimationAssetId == InvalidAssetId || reference.SourceInstanceId == 0)
+			const bool bInvalidAnimationReference = reference.AnimationAssetId == InvalidAssetId || reference.SourceInstanceId == 0;
+			if (bInvalidAnimationReference)
 			{
 				throw Diagnostics::Error("Cooked scene contains an invalid animation reference.");
 			}
@@ -205,25 +238,30 @@ namespace Assets
 			const auto kind = reader.Read<SceneMeshKind>();
 			scene.MeshAssetReferences.push_back({id, kind});
 		}
+
 		scene.MaterialAssetReferences = reader.ReadArray<AssetId>(materialCount);
 		scene.Instances = reader.ReadArray<SceneInstanceDesc>(instanceCount);
 		scene.SkeletonRefs = reader.ReadArray<AssetId>(skeletonCount);
 		scene.AnimationReferences = reader.ReadArray<SceneAnimationReference>(animationCount);
+
 		for (std::uint32_t index = 0; index < cameraCount; ++index)
 		{
 			CameraDesc camera = ReadCamera(reader);
 			scene.Cameras.push_back(std::move(camera));
 		}
+
 		for (std::uint32_t index = 0; index < lightCount; ++index)
 		{
 			SceneLightDesc light = ReadLight(reader);
 			scene.Lights.push_back(std::move(light));
 		}
 
-		if (reader.GetRemainingByteCount() != 0)
+		const bool bHasTrailingBytes = reader.GetRemainingByteCount() != 0;
+		if (bHasTrailingBytes)
 		{
 			throw Diagnostics::Error("Cooked scene contains unexpected trailing bytes; recook the asset.");
 		}
+
 		ValidateScene(scene);
 		return scene;
 	}
@@ -254,18 +292,22 @@ namespace Assets
 			output.WriteValue(reference.MeshAssetId);
 			output.WriteValue(reference.MeshAssetKind);
 		}
+
 		output.WriteArray(scene.MaterialAssetReferences);
 		output.WriteArray(scene.Instances);
 		output.WriteArray(scene.SkeletonRefs);
 		output.WriteArray(scene.AnimationReferences);
+
 		for (const CameraDesc& camera : scene.Cameras)
 		{
 			WriteCamera(output, camera);
 		}
+
 		for (const SceneLightDesc& light : scene.Lights)
 		{
 			WriteLight(output, light);
 		}
+
 		output.Close();
 	}
 }

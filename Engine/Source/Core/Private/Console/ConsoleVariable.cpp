@@ -17,7 +17,8 @@ ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view
 	m_description(description),
 	m_scope(scope)
 {
-	if (Find(name) != nullptr)
+	const bool bAlreadyRegistered = Find(name) != nullptr;
+	if (bAlreadyRegistered)
 	{
 		Diagnostics::Fatal(LogCoreConsole, __FILE__, __LINE__, "Duplicate console variable registration for '" + std::string(name) + "'");
 	}
@@ -27,12 +28,14 @@ ConsoleVariableBase::ConsoleVariableBase(std::string_view name, std::string_view
 
 std::span<ConsoleVariableBase* const> ConsoleVariableBase::GetRegistered() noexcept
 {
-	return RegisteredVariables();
+	const auto& registered = RegisteredVariables();
+	return registered;
 }
 
 ConsoleVariableBase* ConsoleVariableBase::Find(std::string_view name) noexcept
 {
 	const std::span<ConsoleVariableBase* const> variables = GetRegistered();
 	const auto variable = std::ranges::find(variables, name, &ConsoleVariableBase::GetName);
-	return variable != variables.end() ? *variable : nullptr;
+	const auto consoleVariableBase = variable != variables.end() ? *variable : nullptr;
+	return consoleVariableBase;
 }

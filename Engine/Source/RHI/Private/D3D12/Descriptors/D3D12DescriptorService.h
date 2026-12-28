@@ -40,18 +40,25 @@ private:
 	{
 		D3D12_DESCRIPTOR_HEAP_TYPE HeapType = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
 		D3D12DescriptorHandle NativeHandle;
+
 		// D3D12 cannot copy from a shader-visible heap, so tables are filled from this one.
 		D3D12DescriptorHandle CopySource;
 
-		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandle() const noexcept { return CopySource.IsValid() ? CopySource.GetCPU() : NativeHandle.GetCPU(); }
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandle() const noexcept
+		{
+			const auto cpuHandle = CopySource.IsValid() ? CopySource.GetCPU() : NativeHandle.GetCPU();
+			return cpuHandle;
+		}
 	};
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept override;
+
 	bool CreateNativeView(std::uint32_t slot, const RhiResourceViewDesc& desc) override;
 	void DestroyNativeView(std::uint32_t slot) noexcept override;
 	bool CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots) override;
 	void DestroyNativeTable(std::uint32_t slot) noexcept override;
 	NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept override;
+
 	void FreeRetiredShaderVisibleDescriptors(std::uint32_t frameIndex) noexcept;
 
 	D3D12Device& m_device;

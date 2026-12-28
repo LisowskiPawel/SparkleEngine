@@ -11,7 +11,8 @@ namespace Process
 		DWORD code = 0;
 		const auto processHandle = child.Process.get();
 		Windows::Require(GetExitCodeProcess(processHandle, &code) != FALSE, "Failed to read the child exit code");
-		return static_cast<int>(code);
+		const int childExitCode = static_cast<int>(code);
+		return childExitCode;
 	}
 
 	static void SuperviseChildProcess(const ChildProcessRequest& request, WindowsOwnedProcess& child, ChildProcessResult& result)
@@ -20,7 +21,8 @@ namespace Process
 		Windows::Require(cancel != nullptr, "Failed to create the child cancellation event");
 		const std::stop_callback wake(request.Cancellation, [event = cancel.get()]() noexcept { SetEvent(event); });
 
-		if (request.ReadinessValue)
+		const bool bHasReadinessValue = static_cast<bool>(request.ReadinessValue);
+		if (bHasReadinessValue)
 		{
 			const auto cancelHandle = cancel.get();
 			RunWindowsChildProcessUntilReady(request, cancelHandle, child, result);
@@ -36,7 +38,8 @@ namespace Process
 	{
 		const bool bChildOwned = child.Process && child.Job;
 		const DWORD error = bChildOwned ? TerminateProcessTree(child) : ERROR_SUCCESS;
-		if (error != ERROR_SUCCESS)
+		const bool bOperationFailed = error != ERROR_SUCCESS;
+		if (bOperationFailed)
 		{
 			result.FailureReason += result.FailureReason.empty() ? "" : " ";
 			result.FailureReason += "Failed to settle the child process tree: " + Windows::DescribeError(error);
@@ -70,6 +73,7 @@ namespace Process
 		const bool bCompleted = bReady || ExitCode == 0;
 		const bool bAccepted = ProcessId != 0 && !bCancelled;
 		const bool bSucceeded = bCompleted && FailureReason.empty();
-		return bAccepted && bSucceeded;
+		const bool bIsSucceeded = bAccepted && bSucceeded;
+		return bIsSucceeded;
 	}
 }

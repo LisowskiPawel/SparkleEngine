@@ -6,7 +6,8 @@ void D3D12Device::BuildRayTracingCapabilities() noexcept
 {
 	D3D12_FEATURE_DATA_D3D12_OPTIONS5 options{};
 	const HRESULT result = m_device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options));
-	if (FAILED(result) || options.RaytracingTier < D3D12_RAYTRACING_TIER_1_0)
+	const bool bUnsupportedRayTracing = FAILED(result) || options.RaytracingTier < D3D12_RAYTRACING_TIER_1_0;
+	if (bUnsupportedRayTracing)
 	{
 		return;
 	}

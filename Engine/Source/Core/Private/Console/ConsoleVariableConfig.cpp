@@ -19,12 +19,15 @@ static void ApplyConfigLine(std::string_view line)
 	using enum Strings::SectionedTextLineKind;
 
 	const Strings::SectionedTextLine field = Strings::ReadSectionedTextLine(line);
-	if (field.Kind == Malformed)
+	const bool bKindMatches = field.Kind == Malformed;
+	if (bKindMatches)
 	{
 		const std::string_view text = Strings::TrimAsciiWhitespace(line);
 		throw Diagnostics::Error("Expected name=value: " + std::string(text));
 	}
-	if (field.Kind != Field)
+
+	const bool bKindDiffers = field.Kind != Field;
+	if (bKindDiffers)
 	{
 		return;
 	}
@@ -37,16 +40,22 @@ static void ApplyConfigLine(std::string_view line)
 		return;
 	}
 
-	if (const char* error = variable->CheckValue(field.Value))
 	{
-		throw Diagnostics::Error("Invalid " + std::string(field.Key) + ": " + error);
+		const char* error = variable->CheckValue(field.Value);
+		const bool bHasError = static_cast<bool>(error);
+		if (bHasError)
+		{
+			throw Diagnostics::Error("Invalid " + std::string(field.Key) + ": " + error);
+		}
 	}
+
 	variable->AssignValue(field.Value);
 }
 
 void LoadConsoleVariableConfig(const std::filesystem::path& path)
 {
-	if (!std::filesystem::exists(path))
+	const bool bExists = std::filesystem::exists(path);
+	if (!bExists)
 	{
 		return;
 	}
@@ -69,7 +78,8 @@ void LoadConsoleVariableConfig(const std::filesystem::path& path)
 static SettingValues ReadSavedSettings(const std::filesystem::path& path)
 {
 	SettingValues settings;
-	if (!std::filesystem::exists(path))
+	const bool bExists = std::filesystem::exists(path);
+	if (!bExists)
 	{
 		return settings;
 	}
@@ -78,11 +88,13 @@ static SettingValues ReadSavedSettings(const std::filesystem::path& path)
 	for (const std::string_view line : Strings::Split(document, '\n'))
 	{
 		const Strings::SectionedTextLine field = Strings::ReadSectionedTextLine(line);
-		if (field.Kind == Strings::SectionedTextLineKind::Field)
+		const bool bIsField = field.Kind == Strings::SectionedTextLineKind::Field;
+		if (bIsField)
 		{
 			settings.insert_or_assign(std::string(field.Key), std::string(field.Value));
 		}
 	}
+
 	return settings;
 }
 
@@ -93,12 +105,14 @@ static void ApplyEdits(SettingValues& settings, std::span<const ConsoleVariableC
 	for (const ConsoleVariableControlValue& value : edited)
 	{
 		const ConsoleVariableBase* variable = ConsoleVariableBase::Find(value.Name);
-		if (!variable || variable->GetScope() != ConsoleVariableScope::UserSetting)
+		const bool bSkipVariable = !variable || variable->GetScope() != ConsoleVariableScope::UserSetting;
+		if (bSkipVariable)
 		{
 			continue;
 		}
 
-		if (value.Value == variable->GetDefaultValueAsString())
+		const bool bValueValueMatches = value.Value == variable->GetDefaultValueAsString();
+		if (bValueValueMatches)
 		{
 			settings.erase(value.Name);
 		}

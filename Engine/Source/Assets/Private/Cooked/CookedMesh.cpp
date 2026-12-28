@@ -36,18 +36,22 @@ namespace Assets
 		const bool bGeometryLayout = header.VertexStride == sizeof(VertexData) && header.IndexStride == sizeof(std::uint32_t);
 		const std::uint32_t skinCount = bSkeletal ? header.VertexCount : 0u;
 		const bool bSkinLayout = header.SkinInfluenceCount == skinCount && header.SkinInfluenceStride == sizeof(VertexSkinInfluence);
+
 		const bool bInvalidGeometry = !bMeshHeader || !bGeometryLayout;
-		if (bInvalidGeometry || !bSkinLayout)
+		const bool bInvalidMesh = bInvalidGeometry || !bSkinLayout;
+		if (bInvalidMesh)
 		{
 			return std::nullopt;
 		}
 
-		return sizeof(header) + sizeof(VertexData) * header.VertexCount + sizeof(std::uint32_t) * header.IndexCount + sizeof(VertexSkinInfluence) * skinCount;
+		const auto measureMesh = sizeof(header) + sizeof(VertexData) * header.VertexCount + sizeof(std::uint32_t) * header.IndexCount + sizeof(VertexSkinInfluence) * skinCount;
+		return measureMesh;
 	}
 
 	bool IsCompleteMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind) noexcept
 	{
-		if (bytes.size() < sizeof(MeshFileHeader))
+		const bool bBytesSizeBelowLimit = bytes.size() < sizeof(MeshFileHeader);
+		if (bBytesSizeBelowLimit)
 		{
 			return false;
 		}
@@ -55,12 +59,14 @@ namespace Assets
 		MeshFileHeader header;
 		auto* const bytesData = bytes.data();
 		std::memcpy(&header, bytesData, sizeof(header));
-		return header.Kind == expectedKind && MeasureMesh(header) == bytes.size();
+		const bool bCompleteMesh = header.Kind == expectedKind && MeasureMesh(header) == bytes.size();
+		return bCompleteMesh;
 	}
 
 	Mesh ReadMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind)
 	{
-		if (!IsCompleteMesh(bytes, expectedKind))
+		const bool bIsCompleteMesh = IsCompleteMesh(bytes, expectedKind);
+		if (!bIsCompleteMesh)
 		{
 			throw Diagnostics::Error("Cooked mesh layout, length or kind is invalid; recook the asset.");
 		}
@@ -82,22 +88,27 @@ namespace Assets
 			.IndexCount = GetCount(indices.size(), "mesh"),
 			.SkinInfluenceCount = GetCount(skinInfluences.size(), "mesh"),
 			.Kind = skinInfluences.empty() ? SceneMeshKind::Static : SceneMeshKind::Skeletal};
-		if (!MeasureMesh(header))
+		const bool bMeshSizeKnown = MeasureMesh(header).has_value();
+		if (!bMeshSizeKnown)
 		{
 			throw Diagnostics::Error("A skeletal mesh needs one skin influence per vertex.");
 		}
 
 		Files::BinaryFileWriter output(path);
 		output.WriteValue(header);
+
 		auto* const verticesData = vertices.data();
 		const auto vertexBytes = vertices.size_bytes();
 		output.WriteBytes(verticesData, vertexBytes);
+
 		auto* const indicesData = indices.data();
 		const auto indexBytes = indices.size_bytes();
 		output.WriteBytes(indicesData, indexBytes);
+
 		auto* const skinInfluencesData = skinInfluences.data();
 		const auto skinInfluenceBytes = skinInfluences.size_bytes();
 		output.WriteBytes(skinInfluencesData, skinInfluenceBytes);
+
 		output.Close();
 	}
 }

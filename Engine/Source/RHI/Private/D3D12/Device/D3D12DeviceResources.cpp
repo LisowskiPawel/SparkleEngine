@@ -44,7 +44,8 @@ private:
 
 std::unique_ptr<RhiDeviceResources> CreateD3D12DeviceResources(Window& window, const RhiDeviceDesc& desc) noexcept
 {
-	return std::make_unique<D3D12DeviceResources>(window, desc);
+	auto d3D12DeviceResources = std::make_unique<D3D12DeviceResources>(window, desc);
+	return d3D12DeviceResources;
 }
 
 D3D12DeviceResources::D3D12DeviceResources(Window& window, const RhiDeviceDesc& desc) noexcept :
@@ -62,11 +63,13 @@ D3D12DeviceResources::~D3D12DeviceResources() noexcept
 {
 	AssertOwner();
 	DiscardCurrentGraphicsRecording();
+
 	// Streamline shutdown requires the native swap chain and device to remain alive.
 	m_device.ShutdownInterposer();
 }
 
 void* D3D12DeviceResources::GetExternalCaptureRoot() noexcept
 {
-	return m_device.GetNativeDevice().Get();
+	auto externalCaptureRoot = m_device.GetNativeDevice().Get();
+	return externalCaptureRoot;
 }

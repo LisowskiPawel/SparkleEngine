@@ -33,7 +33,9 @@ namespace Assets
 		properties.AlphaCutoff = reader.Read<float>();
 		properties.EmissiveColor = reader.Read<DirectX::XMFLOAT3>();
 		properties.bDoubleSided = reader.Read<std::uint32_t>() != 0;
-		if (properties.AlphaMode > AlphaMode::Blend)
+
+		const bool bAlphaModeAboveLimit = properties.AlphaMode > AlphaMode::Blend;
+		if (bAlphaModeAboveLimit)
 		{
 			const std::string message = std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(properties.AlphaMode));
 			throw Diagnostics::Error(message);
@@ -62,18 +64,22 @@ namespace Assets
 	static void AddTextureReference(MaterialDesc& material, MaterialTextureReference&& reference)
 	{
 		const TextureGroup group = reference.TextureGroup;
-		if (reference.TexturePath.empty())
+		const bool bTexturePathEmpty = reference.TexturePath.empty();
+		if (bTexturePathEmpty)
 		{
 			const std::string message = std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(group));
 			throw Diagnostics::Error(message);
 		}
-		if (group < TextureGroup::Diffuse || group > TextureGroup::Transmission)
+
+		const bool bInvalidGroup = group < TextureGroup::Diffuse || group > TextureGroup::Transmission;
+		if (bInvalidGroup)
 		{
 			return;
 		}
 
 		const auto existing = std::ranges::find(material.TextureReferences, group, &MaterialTextureReference::TextureGroup);
-		if (existing != material.TextureReferences.end())
+		const bool bFoundExisting = existing != material.TextureReferences.end();
+		if (bFoundExisting)
 		{
 			*existing = std::move(reference);
 		}
@@ -98,7 +104,8 @@ namespace Assets
 			const auto pathByteCount = records.Read<std::uint32_t>();
 			const auto group = records.Read<std::uint32_t>();
 			const auto mapping = records.Read<TextureCoordinateMapping>();
-			if (group > static_cast<std::uint32_t>(TextureGroup::HdrColor))
+			const bool bGroupAboveLimit = group > static_cast<std::uint32_t>(TextureGroup::HdrColor);
+			if (bGroupAboveLimit)
 			{
 				const std::string message = std::format("Cooked material contains unknown texture group {}", group);
 				throw Diagnostics::Error(message);
@@ -108,7 +115,8 @@ namespace Assets
 			AddTextureReference(material, std::move(reference));
 		}
 
-		if (reader.GetRemainingByteCount() != 0)
+		const bool bHasTrailingBytes = reader.GetRemainingByteCount() != 0;
+		if (bHasTrailingBytes)
 		{
 			throw Diagnostics::Error("Cooked material asset contains unexpected trailing bytes");
 		}
@@ -123,6 +131,7 @@ namespace Assets
 		const auto textureReferenceCount = GetCount(material.TextureReferences.size(), "material");
 		output.WriteValue(textureReferenceCount);
 		WriteProperties(output, material.Properties);
+
 		for (const MaterialTextureReference& reference : material.TextureReferences)
 		{
 			const auto texturePathCount = GetCount(reference.TexturePath.size(), "material texture path");
@@ -130,12 +139,14 @@ namespace Assets
 			output.WriteValue(static_cast<std::uint32_t>(reference.TextureGroup));
 			output.WriteValue(reference.Mapping);
 		}
+
 		for (const MaterialTextureReference& reference : material.TextureReferences)
 		{
 			auto* const texturePathData = reference.TexturePath.data();
 			const auto texturePathLength = reference.TexturePath.size();
 			output.WriteBytes(texturePathData, texturePathLength);
 		}
+
 		output.Close();
 	}
 }

@@ -39,10 +39,12 @@ private:
 
 	void ResizeNative() noexcept override;
 	void Create();
+
 	// False when the interposer is inactive or cannot wrap the swap chain.
 	bool TryCreateInterposed(const DXGI_SWAP_CHAIN_DESC1& desc);
 	void LoadBackBuffers();
 	UINT ComputeSwapChainFlags() const noexcept;
+
 	// What the frame presents to: the interposer's wrapper when there is one.
 	IDXGISwapChain3& GetPresentationInterface() const noexcept;
 

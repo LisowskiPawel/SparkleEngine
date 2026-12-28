@@ -27,13 +27,15 @@ static D3D12_SHADER_VISIBILITY ToD3D12Visibility(ShaderStageMask visibilityMask)
 		ShaderStageMask::Geometry | ShaderStageMask::Hull | ShaderStageMask::Domain | ShaderStageMask::Compute | ShaderStageMask::AllRayTracing);
 
 	const bool bVertexWithoutPixel = bHasVertex && !bHasPixel;
-	if (bVertexWithoutPixel && !bHasOther)
+	const bool bMissingPixelShader = bVertexWithoutPixel && !bHasOther;
+	if (bMissingPixelShader)
 	{
 		return D3D12_SHADER_VISIBILITY_VERTEX;
 	}
 
 	const bool bPixelWithoutVertex = bHasPixel && !bHasVertex;
-	if (bPixelWithoutVertex && !bHasOther)
+	const bool bMissingVertexShader = bPixelWithoutVertex && !bHasOther;
+	if (bMissingVertexShader)
 	{
 		return D3D12_SHADER_VISIBILITY_PIXEL;
 	}
@@ -77,6 +79,7 @@ static void WriteRootParameter(CD3DX12_ROOT_PARAMETER& parameter, std::vector<CD
 			parameter.InitAsDescriptorTable(1, &range, visibility);
 			break;
 		}
+
 		default:
 			assert(false);
 			break;
@@ -93,7 +96,8 @@ static D3D12_FILTER ToD3D12Filter(RhiSamplerMinMagFilter minMag, RhiSamplerMipFi
 	const std::uint32_t minMagBit = (minMag == RhiSamplerMinMagFilter::Linear) ? 1u : 0u;
 	const std::uint32_t mipBit = (mip == RhiSamplerMipFilter::Linear) ? 1u : 0u;
 
-	return D3D12_ENCODE_BASIC_FILTER(minMagBit, minMagBit, mipBit, D3D12_FILTER_REDUCTION_TYPE_STANDARD);
+	auto d3D12Filter = D3D12_ENCODE_BASIC_FILTER(minMagBit, minMagBit, mipBit, D3D12_FILTER_REDUCTION_TYPE_STANDARD);
+	return d3D12Filter;
 }
 
 static D3D12_TEXTURE_ADDRESS_MODE ToD3D12Address(RhiSamplerAddressMode address)
@@ -107,6 +111,7 @@ static D3D12_TEXTURE_ADDRESS_MODE ToD3D12Address(RhiSamplerAddressMode address)
 		case RhiSamplerAddressMode::Mirror:
 			return D3D12_TEXTURE_ADDRESS_MODE_MIRROR;
 	}
+
 	Diagnostics::Fatal(g_d3d12BindingLayoutLogger, __FILE__, __LINE__, "D3D12 received an unsupported sampler address mode.");
 }
 
@@ -114,7 +119,7 @@ static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const RhiBindingLayoutItem&
 {
 	const RhiSamplerDesc& sampler = binding.Sampler;
 	const auto maxAnisotropy = static_cast<std::uint32_t>(sampler.MaxAnisotropy);
-	return {
+	D3D12_STATIC_SAMPLER_DESC staticSampler = {
 		.Filter = ToD3D12Filter(sampler.MinMagFilter, sampler.MipFilter, maxAnisotropy > 1),
 		.AddressU = ToD3D12Address(sampler.Address.U),
 		.AddressV = ToD3D12Address(sampler.Address.V),
@@ -126,6 +131,7 @@ static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const RhiBindingLayoutItem&
 		.ShaderRegister = binding.BindingPoint.Binding,
 		.RegisterSpace = binding.BindingPoint.Set,
 		.ShaderVisibility = ToD3D12Visibility(binding.VisibilityMask)};
+	return staticSampler;
 }
 
 static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std::span<RhiBindingLayoutItem> bindings, const RhiBindingLayoutDesc& desc)
@@ -139,12 +145,14 @@ static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std:
 	parameters.reserve(bindings.size());
 	for (RhiBindingLayoutItem& binding : bindings)
 	{
-		if (binding.Type == RhiBindingType::ImmutableSampler)
+		const bool bIsImmutableSampler = binding.Type == RhiBindingType::ImmutableSampler;
+		if (bIsImmutableSampler)
 		{
 			const auto sampler = CreateStaticSampler(binding);
 			samplers.push_back(sampler);
 			continue;
 		}
+
 		binding.BindingIndex = static_cast<std::uint32_t>(parameters.size());
 		auto& parameter = parameters.emplace_back();
 		WriteRootParameter(parameter, ranges, binding);
@@ -176,5 +184,6 @@ std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Device& devic
 {
 	auto bindings = CompileReflectedBindings(desc, std::numeric_limits<std::size_t>::max());
 	auto rootSignature = CreateRootSignature(device, bindings, desc);
-	return std::make_unique<D3D12BindingLayout>(std::move(rootSignature), std::move(bindings));
+	auto compileD3D12BindingLayout = std::make_unique<D3D12BindingLayout>(std::move(rootSignature), std::move(bindings));
+	return compileD3D12BindingLayout;
 }

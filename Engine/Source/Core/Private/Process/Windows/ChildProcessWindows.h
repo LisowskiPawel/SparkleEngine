@@ -17,6 +17,7 @@ namespace Process
 	void LaunchOwnedWindowsProcess(const ChildProcessRequest& request, const std::vector<EnvironmentOverride>& overrides, HANDLE output, WindowsOwnedProcess& child, ChildProcessResult& result);
 	DWORD TerminateProcessTree(const WindowsOwnedProcess& child) noexcept;
 	int ReadChildExitCode(const WindowsOwnedProcess& child);
+
 	void RunWindowsChildProcessUntilReady(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);
 	void RunWindowsChildProcessToExit(const ChildProcessRequest& request, HANDLE cancel, WindowsOwnedProcess& child, ChildProcessResult& result);
 }

@@ -33,6 +33,7 @@ namespace Process
 		std::vector<EnvironmentOverride> environment = request.Environment;
 		environment.push_back({ReadinessEventEnvironmentVariable, name});
 		environment.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
+
 		const Windows::Handle output = OpenInheritableNullDevice(GENERIC_WRITE);
 		const auto outputHandle = output.get();
 		LaunchOwnedWindowsProcess(request, environment, outputHandle, child, result);
@@ -41,12 +42,15 @@ namespace Process
 		const HANDLE waits[]{child.Process.get(), cancel, ready.get()};
 		const DWORD state = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
 		Windows::Require(state != WAIT_FAILED, "Failed while waiting for child readiness");
+
 		result.bCancelled = request.Cancellation.stop_requested();
 		if (result.bCancelled)
 		{
 			return;
 		}
-		if (state == WAIT_OBJECT_0)
+
+		const bool bSignaled = state == WAIT_OBJECT_0;
+		if (bSignaled)
 		{
 			result.ExitCode = ReadChildExitCode(child);
 			result.FailureReason = "Child process exited before reporting application readiness.";

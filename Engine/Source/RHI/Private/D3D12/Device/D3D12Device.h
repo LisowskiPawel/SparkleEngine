@@ -45,6 +45,7 @@ private:
 	void SelectAdapter() noexcept;
 	void CreateFactory();
 	void CreateDevice();
+
 	void RequireShaderModel66() const noexcept;
 	void BuildRayTracingCapabilities() noexcept;
 	void CreateCommandQueues();

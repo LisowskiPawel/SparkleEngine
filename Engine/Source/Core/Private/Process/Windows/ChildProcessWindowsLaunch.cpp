@@ -16,7 +16,8 @@ namespace Process
 		std::size_t backslashes = 0;
 		for (const wchar_t character : text)
 		{
-			if (character == L'\\')
+			const bool bCharacterMatches = character == L'\\';
+			if (bCharacterMatches)
 			{
 				++backslashes;
 				continue;
@@ -36,6 +37,7 @@ namespace Process
 		std::wstring commandLine;
 		const auto& nativeExecutablePath = request.ExecutablePath.native();
 		AppendQuotedArgument(commandLine, nativeExecutablePath);
+
 		for (const std::string& argument : request.Arguments)
 		{
 			commandLine += L' ';
@@ -43,7 +45,8 @@ namespace Process
 			AppendQuotedArgument(commandLine, argumentWide);
 		}
 
-		if (commandLine.find(L'\0') != std::wstring::npos)
+		const bool bNotNpos = commandLine.find(L'\0') != std::wstring::npos;
+		if (bNotNpos)
 		{
 			throw std::invalid_argument("Child process command line contains a NUL.");
 		}
@@ -60,12 +63,15 @@ namespace Process
 		{
 			auto* const leftText = left.c_str();
 			auto* const rightText = right.c_str();
-			return CompareStringOrdinal(leftText, -1, rightText, -1, TRUE) == CSTR_LESS_THAN;
+			const bool bMatches = CompareStringOrdinal(leftText, -1, rightText, -1, TRUE) == CSTR_LESS_THAN;
+			return bMatches;
 		};
+
 		std::map<std::wstring, std::wstring, decltype(compareNames)> entries(compareNames);
 		for (const wchar_t* current = inherited.get(); *current != L'\0';)
 		{
 			const std::wstring_view entry(current);
+
 			// A drive's working directory has a name starting with '='.
 			const std::size_t separator = entry.find(L'=', 1);
 			entries.try_emplace(std::wstring(entry.substr(0, separator)), entry);
@@ -78,7 +84,8 @@ namespace Process
 			const std::wstring value = Strings::ToWide(entry.Value);
 			const bool bValidName = !name.empty() && name.find(L'=') == std::wstring::npos;
 			const bool bContainsNul = name.find(L'\0') != std::wstring::npos || value.find(L'\0') != std::wstring::npos;
-			if (!bValidName || bContainsNul)
+			const bool bInvalidVariable = !bValidName || bContainsNul;
+			if (bInvalidVariable)
 			{
 				throw std::invalid_argument("Child environment override contains an invalid name or a NUL.");
 			}
@@ -102,6 +109,7 @@ namespace Process
 	{
 		const auto jobHandle = CreateJobObjectW(nullptr, nullptr);
 		child.Job.reset(jobHandle);
+
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
 		limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
 		const bool bJobConfigured = child.Job && SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits));

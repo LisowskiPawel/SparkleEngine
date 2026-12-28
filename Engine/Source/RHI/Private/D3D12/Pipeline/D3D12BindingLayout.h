@@ -23,7 +23,11 @@ public:
 	D3D12BindingLayout(D3D12BindingLayout&&) = delete;
 	D3D12BindingLayout& operator=(D3D12BindingLayout&&) = delete;
 
-	ID3D12RootSignature* GetRootSignature() const noexcept { return m_rootSignature.Get(); }
+	ID3D12RootSignature* GetRootSignature() const noexcept
+	{
+		auto rootSignature = m_rootSignature.Get();
+		return rootSignature;
+	}
 
 private:
 	ComPtr<ID3D12RootSignature> m_rootSignature;

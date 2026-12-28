@@ -26,7 +26,8 @@ void D3D12CommandList::RecordTransition(RhiResourceHandle resource, RhiResourceS
 {
 	const D3D12_RESOURCE_STATES nativeBefore = ResolveResourceState(before);
 	const D3D12_RESOURCE_STATES nativeAfter = ResolveResourceState(after);
-	if (nativeBefore != nativeAfter)
+	const bool bNativeBeforeDiffers = nativeBefore != nativeAfter;
+	if (bNativeBeforeDiffers)
 	{
 		const auto nativeResource = D3D12TypeConversions::ToResource(resource);
 		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(nativeResource, nativeBefore, nativeAfter);
@@ -43,9 +44,12 @@ void D3D12CommandList::RecordUnorderedAccessBarrier(RhiResourceHandle resource) 
 
 D3D12_RESOURCE_STATES D3D12CommandList::ResolveResourceState(RhiResourceState state) const noexcept
 {
-	if (m_queueType == RhiQueueType::Compute && state == RhiResourceState::ShaderResource)
+	const bool bComputeTransition = m_queueType == RhiQueueType::Compute && state == RhiResourceState::ShaderResource;
+	if (bComputeTransition)
 	{
 		return D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 	}
-	return D3D12TypeConversions::ToResourceStates(state);
+
+	auto resourceState = D3D12TypeConversions::ToResourceStates(state);
+	return resourceState;
 }

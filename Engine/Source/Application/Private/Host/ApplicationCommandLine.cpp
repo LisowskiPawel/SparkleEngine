@@ -24,7 +24,8 @@ static void ApplyStartupCVar(const std::string& assignment)
 {
 	std::string_view key;
 	std::string_view value;
-	if (!Strings::TrySplitKeyValue(assignment, '=', key, value))
+	const bool bTrySplitKeyValue = Strings::TrySplitKeyValue(assignment, '=', key, value);
+	if (!bTrySplitKeyValue)
 	{
 		SPDLOG_LOGGER_WARN(LogApplicationCVars, "Startup CVar override expects name=value: {}", assignment);
 		return;
@@ -32,7 +33,8 @@ static void ApplyStartupCVar(const std::string& assignment)
 
 	const ConsoleVariableControlRequest request{.Operation = ConsoleVariableControlOperation::Set, .Entries = {{std::string(key), std::string(value)}}};
 	const ConsoleVariableControlResult result = ExecuteConsoleVariableControl(request);
-	if (!result.Error.empty())
+	const bool bErrorEmpty = result.Error.empty();
+	if (!bErrorEmpty)
 	{
 		SPDLOG_LOGGER_WARN(LogApplicationCVars, "Startup CVar override: {}", result.Error);
 	}
@@ -44,11 +46,13 @@ static ExternalCaptureProvider ParseCaptureProvider(const std::string& argument)
 {
 	for (const ExternalCaptureTool& tool : ExternalCaptureTools)
 	{
-		if (Strings::EqualsIgnoreCase(tool.Argument, argument))
+		const bool bEqualsIgnoreCase = Strings::EqualsIgnoreCase(tool.Argument, argument);
+		if (bEqualsIgnoreCase)
 		{
 			return tool.Provider;
 		}
 	}
+
 	throw Diagnostics::Error("Use --capture-provider with none, pix, renderdoc or nsight.");
 }
 #endif
@@ -61,6 +65,7 @@ RendererGraphicsLaunch ApplyApplicationCommandLine()
 	options.set_help_flag();
 	options.allow_extras();
 	const CLI::Option* backendOption = options.add_option("--graphics-api", backend)->ignore_case()->take_first();
+
 #if !SPARKLE_BUILD_SHIPPING
 	options.add_option_function<std::string>("--cvar", ApplyStartupCVar)->ignore_case()->trigger_on_parse();
 #endif
@@ -78,15 +83,19 @@ RendererGraphicsLaunch ApplyApplicationCommandLine()
 
 	RendererGraphicsLaunch launch{.BackendApi = ResolveBuildDefaultRhiBackendApi(), .bGpuCrashDebugging = bGpuCrashDebugging};
 	const bool bHasBackend = backendOption->count() != 0 || Environment::TryGetVariable("SPARKLE_RHI_BACKEND", backend);
-	if (bHasBackend && !TryParseRhiBackendApi(backend, launch.BackendApi))
+	const bool bInvalidBackend = bHasBackend && !TryParseRhiBackendApi(backend, launch.BackendApi);
+	if (bInvalidBackend)
 	{
 		throw Diagnostics::Error("Invalid graphics backend selection. Use D3D12 or Vulkan with SPARKLE_RHI_BACKEND or --graphics-api.");
 	}
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	if (!captureProvider.empty())
+	const bool bCaptureProviderEmpty = captureProvider.empty();
+	if (!bCaptureProviderEmpty)
 	{
 		launch.CaptureProvider = ParseCaptureProvider(captureProvider);
 	}
 #endif
+
 	return launch;
 }

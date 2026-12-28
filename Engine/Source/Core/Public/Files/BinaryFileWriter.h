@@ -24,6 +24,7 @@ namespace Files
 	public:
 		explicit BinaryFileWriter(const std::filesystem::path& path, FileWriteMode mode = FileWriteMode::Replace);
 		~BinaryFileWriter();
+
 		BinaryFileWriter(const BinaryFileWriter&) = delete;
 		BinaryFileWriter& operator=(const BinaryFileWriter&) = delete;
 

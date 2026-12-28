@@ -9,7 +9,8 @@
 
 void D3D12Result::RequireSuccess(HRESULT result, std::string_view operation, const Logging::LogCategory& logger, std::source_location caller) noexcept
 {
-	if (SUCCEEDED(result))
+	const bool bResultSucceeded = SUCCEEDED(result);
+	if (bResultSucceeded)
 	{
 		return;
 	}
@@ -21,12 +22,15 @@ void D3D12Result::RequireSuccess(HRESULT result, std::string_view operation, con
 	while (!systemMessage.empty())
 	{
 		const char last = systemMessage.back();
-		if (last != '\r' && last != '\n')
+		const bool bNeedsNewline = last != '\r' && last != '\n';
+		if (bNeedsNewline)
 		{
 			break;
 		}
+
 		systemMessage.remove_suffix(1);
 	}
+
 	const std::string failureMessage = std::format("{} failed with HRESULT 0x{:08X}: {}", operation, static_cast<std::uint32_t>(result), systemMessage);
 	Diagnostics::Fatal(logger, caller.file_name(), caller.line(), failureMessage);
 }

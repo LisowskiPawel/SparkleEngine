@@ -34,13 +34,15 @@ namespace Files
 			static_assert(std::is_trivially_copyable_v<T>);
 			const std::span<const std::uint8_t> bytes = ReadArrayBytes(count, sizeof(T));
 			std::vector<T> values(count);
-			if (!bytes.empty())
+			const bool bBytesEmpty = bytes.empty();
+			if (!bBytesEmpty)
 			{
 				auto* const valuesData = values.data();
 				auto* const bytesData = bytes.data();
 				const auto byteCount = bytes.size();
 				std::memcpy(valuesData, bytesData, byteCount);
 			}
+
 			return values;
 		}
 
@@ -48,7 +50,11 @@ namespace Files
 		SPARKLE_CORE_API std::span<const std::uint8_t> ReadBytes(std::size_t byteCount);
 		SPARKLE_CORE_API std::string ReadString(std::size_t byteCount);
 
-		std::size_t GetRemainingByteCount() const noexcept { return m_bytes.size(); }
+		std::size_t GetRemainingByteCount() const noexcept
+		{
+			const std::size_t remainingByteCount = m_bytes.size();
+			return remainingByteCount;
+		}
 
 	private:
 		std::span<const std::uint8_t> m_bytes;

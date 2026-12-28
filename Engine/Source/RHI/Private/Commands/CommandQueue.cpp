@@ -23,44 +23,54 @@ void CommandQueue::AssertOwner(std::source_location location) const noexcept
 RhiSubmissionToken CommandQueue::Submit(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits) noexcept
 {
 	AssertOwner();
-	if (commandLists.empty())
+	const bool bCommandListsEmpty = commandLists.empty();
+	if (bCommandListsEmpty)
 	{
 		Diagnostics::Fatal(g_commandQueueLogger, __FILE__, __LINE__, "Submit called without a command list");
 	}
 
 	const std::uint64_t submissionValue = m_lastSubmittedValue + 1;
 	SubmitNative(commandLists, waits, submissionValue);
-	return RecordSubmission(submissionValue);
+
+	auto rhiSubmissionToken = RecordSubmission(submissionValue);
+	return rhiSubmissionToken;
 }
 
 bool CommandQueue::HasSubmitted(std::uint64_t submissionValue) const noexcept
 {
 	AssertOwner();
-	return submissionValue != 0 && submissionValue <= m_lastSubmittedValue;
+	const bool bSubmitted = submissionValue != 0 && submissionValue <= m_lastSubmittedValue;
+	return bSubmitted;
 }
 
 RhiSubmissionToken CommandQueue::GetLastSubmittedToken() const noexcept
 {
 	AssertOwner();
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = m_lastSubmittedValue};
+	auto lastSubmittedToken = RhiSubmissionToken{.Queue = m_queueType, .Value = m_lastSubmittedValue};
+	return lastSubmittedToken;
 }
 
 bool CommandQueue::IsSubmissionComplete(std::uint64_t submissionValue) const noexcept
 {
 	AssertOwner();
-	return submissionValue == 0 || GetCompletedSubmissionValue() >= submissionValue;
+	const bool bSubmissionComplete = submissionValue == 0 || GetCompletedSubmissionValue() >= submissionValue;
+	return bSubmissionComplete;
 }
 
 void CommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcept
 {
-	if (IsSubmissionComplete(submissionValue))
+	const bool bIsSubmissionComplete = IsSubmissionComplete(submissionValue);
+	if (bIsSubmissionComplete)
 	{
 		return;
 	}
-	if (!HasSubmitted(submissionValue))
+
+	const bool bHasSubmitted = HasSubmitted(submissionValue);
+	if (!bHasSubmitted)
 	{
 		Diagnostics::Fatal(g_commandQueueLogger, __FILE__, __LINE__, "CPU wait rejected an unsubmitted value");
 	}
+
 	WaitForNativeSubmission(submissionValue);
 }
 
@@ -69,5 +79,6 @@ RhiSubmissionToken CommandQueue::RecordSubmission(std::uint64_t submittedValue) 
 	AssertOwner();
 	assert(submittedValue == m_lastSubmittedValue + 1);
 	m_lastSubmittedValue = submittedValue;
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = submittedValue};
+	auto recordSubmission = RhiSubmissionToken{.Queue = m_queueType, .Value = submittedValue};
+	return recordSubmission;
 }

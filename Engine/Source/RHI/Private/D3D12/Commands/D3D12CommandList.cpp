@@ -37,13 +37,15 @@ RhiBackendApi D3D12CommandList::GetBackendApi() const noexcept
 
 NativeGraphicsCommandListHandle D3D12CommandList::GetNativeHandle() const noexcept
 {
-	return NativeGraphicsCommandListHandle{m_commandList};
+	auto nativeHandle = NativeGraphicsCommandListHandle{m_commandList};
+	return nativeHandle;
 }
 
 bool D3D12CommandList::SupportsDiagnosticScopes() const noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_gpuCrash != nullptr)
+	const bool bHasGpuCrash = m_gpuCrash != nullptr;
+	if (bHasGpuCrash)
 	{
 		return true;
 	}
@@ -58,7 +60,8 @@ bool D3D12CommandList::SupportsDiagnosticScopes() const noexcept
 void D3D12CommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_gpuCrash != nullptr)
+	const bool bHasGpuCrash = m_gpuCrash != nullptr;
+	if (bHasGpuCrash)
 	{
 		m_gpuCrash->Begin(label);
 	}
@@ -73,7 +76,8 @@ void D3D12CommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosti
 void D3D12CommandList::EndDiagnosticScope() noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_gpuCrash != nullptr)
+	const bool bHasGpuCrash = m_gpuCrash != nullptr;
+	if (bHasGpuCrash)
 	{
 		m_gpuCrash->End();
 	}
@@ -86,13 +90,15 @@ void D3D12CommandList::EndDiagnosticScope() noexcept
 void D3D12CommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color) noexcept
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	if (m_gpuCrash != nullptr)
+	const bool bHasGpuCrash = m_gpuCrash != nullptr;
+	if (bHasGpuCrash)
 	{
 		m_gpuCrash->Insert(label);
 	}
 #endif
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
-	if (label.empty())
+	const bool bLabelEmpty = label.empty();
+	if (bLabelEmpty)
 	{
 		return;
 	}
@@ -108,8 +114,10 @@ void D3D12CommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 	const auto& d3d12Pipeline = static_cast<const D3D12Pipeline&>(pipeline);
 	const auto pipelineState = d3d12Pipeline.Get().Get();
 	m_commandList->SetPipelineState(pipelineState);
+
 	const auto topology = d3d12Pipeline.GetPrimitiveTopology();
-	if (topology != D3D_PRIMITIVE_TOPOLOGY_UNDEFINED)
+	const bool bTopologyDiffers = topology != D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+	if (bTopologyDiffers)
 	{
 		m_commandList->IASetPrimitiveTopology(topology);
 	}
@@ -119,7 +127,8 @@ void D3D12CommandList::SetBindingLayout(RhiBindPoint bindPoint, const RhiBinding
 {
 	const auto& nativeLayout = static_cast<const D3D12BindingLayout&>(bindingLayout);
 	ID3D12RootSignature* const signature = nativeLayout.GetRootSignature();
-	if (bindPoint == RhiBindPoint::Graphics)
+	const bool bIsGraphics = bindPoint == RhiBindPoint::Graphics;
+	if (bIsGraphics)
 	{
 		m_commandList->SetGraphicsRootSignature(signature);
 	}
@@ -132,7 +141,8 @@ void D3D12CommandList::SetBindingLayout(RhiBindPoint bindPoint, const RhiBinding
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 void D3D12CommandList::BeginDiagnosticRecording() noexcept
 {
-	if (m_gpuCrash != nullptr)
+	const bool bHasGpuCrash = m_gpuCrash != nullptr;
+	if (bHasGpuCrash)
 	{
 		m_gpuCrash->Reset();
 	}

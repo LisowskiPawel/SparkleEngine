@@ -27,6 +27,7 @@ static D3D12_CULL_MODE ToD3D12CullMode(RhiCullMode cullMode) noexcept
 		case RhiCullMode::Back:
 			return D3D12_CULL_MODE_BACK;
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported cull mode.");
 }
 
@@ -39,6 +40,7 @@ static BOOL ToD3D12FrontCounterClockwise(RhiFrontFaceWinding winding) noexcept
 		case RhiFrontFaceWinding::CounterClockwise:
 			return TRUE;
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported front-face winding.");
 }
 
@@ -51,6 +53,7 @@ static D3D12_FILL_MODE ToD3D12FillMode(RhiFillMode fillMode) noexcept
 		case RhiFillMode::Wireframe:
 			return D3D12_FILL_MODE_WIREFRAME;
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported fill mode.");
 }
 
@@ -61,6 +64,7 @@ static D3D12_PRIMITIVE_TOPOLOGY_TYPE ToD3D12PrimitiveTopologyType(RhiPrimitiveTo
 		case RhiPrimitiveTopology::TriangleList:
 			return D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported primitive topology.");
 }
 
@@ -75,6 +79,7 @@ static DXGI_FORMAT ToD3D12VertexFormat(RhiVertexElementFormat format) noexcept
 		case RhiVertexElementFormat::Float3:
 			return DXGI_FORMAT_R32G32B32_FLOAT;
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported vertex element format.");
 }
 
@@ -93,6 +98,7 @@ static const char* ToD3D12Semantic(RhiVertexSemantic semantic) noexcept
 		case RhiVertexSemantic::Position:
 			return "POSITION";
 	}
+
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported vertex semantic.");
 }
 
@@ -112,18 +118,21 @@ static std::vector<D3D12_INPUT_ELEMENT_DESC> BuildVertexInput(const RhiVertexInp
 				D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
 				0u});
 	}
+
 	return result;
 }
 
 static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resolvedShader, std::string_view pipelineName)
 {
-	if (resolvedShader == nullptr || !resolvedShader->IsValid())
+	const bool bInvalidShader = resolvedShader == nullptr || !resolvedShader->IsValid();
+	if (bInvalidShader)
 	{
 		return {};
 	}
 
 	const ResolvedShader& shader = *resolvedShader;
-	if (shader.Entry->BinaryFormat != ShaderBinaryFormat::Dxil)
+	const bool bNotDxil = shader.Entry->BinaryFormat != ShaderBinaryFormat::Dxil;
+	if (bNotDxil)
 	{
 		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
 		const auto failureMessage = std::format("Pipeline '{}' received non-DXIL code for shader stage '{}'", pipelineName, shaderStagePrefix);
@@ -131,7 +140,8 @@ static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resol
 	}
 
 	const ShaderBytecode bytecode = shader.GetBytecode();
-	if (!bytecode.IsValid())
+	const bool bBytecodeValid = bytecode.IsValid();
+	if (!bBytecodeValid)
 	{
 		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
 		const auto failureMessage = std::format("Pipeline '{}' has invalid cooked shader bytecode for stage '{}'", pipelineName, shaderStagePrefix);
@@ -144,11 +154,12 @@ static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resol
 
 static D3D12_RASTERIZER_DESC BuildRasterizationState(const RhiRasterizerState& rasterizer) noexcept
 {
-	return {
+	D3D12_RASTERIZER_DESC rasterizationState = {
 		.FillMode = ToD3D12FillMode(rasterizer.FillMode),
 		.CullMode = ToD3D12CullMode(rasterizer.CullMode),
 		.FrontCounterClockwise = ToD3D12FrontCounterClockwise(rasterizer.FrontFaceWinding),
 		.DepthClipEnable = rasterizer.bDepthClipEnable ? TRUE : FALSE};
+	return rasterizationState;
 }
 
 static D3D12_DEPTH_STENCIL_DESC BuildDepthStencilState(const RhiDepthState& depth) noexcept
@@ -163,7 +174,8 @@ static D3D12_DEPTH_STENCIL_DESC BuildDepthStencilState(const RhiDepthState& dept
 static D3D12_BLEND_DESC BuildBlendState(RhiBlendMode blend) noexcept
 {
 	CD3DX12_BLEND_DESC state(D3D12_DEFAULT);
-	if (blend == RhiBlendMode::AddOverTransmitted)
+	const bool bIsAddOverTransmitted = blend == RhiBlendMode::AddOverTransmitted;
+	if (bIsAddOverTransmitted)
 	{
 		D3D12_RENDER_TARGET_BLEND_DESC& target = state.RenderTarget[0];
 		target.BlendEnable = TRUE;
@@ -172,6 +184,7 @@ static D3D12_BLEND_DESC BuildBlendState(RhiBlendMode blend) noexcept
 		target.SrcBlendAlpha = D3D12_BLEND_ZERO;
 		target.DestBlendAlpha = D3D12_BLEND_ONE;
 	}
+
 	return state;
 }
 
@@ -197,10 +210,12 @@ static D3D12_GRAPHICS_PIPELINE_STATE_DESC BuildGraphicsState(
 	psoDesc.DepthStencilState = BuildDepthStencilState(desc.Depth);
 
 	psoDesc.NumRenderTargets = desc.ColorAttachmentCount;
+
 	for (std::uint32_t renderTargetIndex = 0; renderTargetIndex < desc.ColorAttachmentCount; ++renderTargetIndex)
 	{
 		psoDesc.RTVFormats[renderTargetIndex] = D3D12TypeConversions::ToDxgiFormat(desc.ColorAttachmentFormats[renderTargetIndex]);
 	}
+
 	psoDesc.DSVFormat = D3D12TypeConversions::ToDxgiFormat(desc.DepthStencilAttachmentFormat);
 
 	psoDesc.SampleMask = UINT_MAX;
@@ -222,7 +237,8 @@ D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiGraphicsPipelineDesc&
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = BuildGraphicsState(desc, vertexLayout, vertexShader, pixelShader);
 
 	HRESULT hr = m_device.GetNativeDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
-	if (FAILED(hr))
+	const bool bHrFailed = FAILED(hr);
+	if (bHrFailed)
 	{
 		HandlePsoCreateFailure(hr);
 	}
@@ -242,7 +258,8 @@ D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiComputePipelineDesc& 
 	psoDesc.CS = computeShader;
 
 	HRESULT hr = m_device.GetNativeDevice()->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
-	if (FAILED(hr))
+	const bool bHrFailed = FAILED(hr);
+	if (bHrFailed)
 	{
 		HandlePsoCreateFailure(hr);
 	}

@@ -28,11 +28,13 @@ namespace Files
 	{
 		const bool bReplace = mode == FileWriteMode::Replace;
 		const std::filesystem::path directory = path.parent_path();
-		if (bReplace && !directory.empty())
+		const bool bCreateDirectory = bReplace && !directory.empty();
+		if (bCreateDirectory)
 		{
 			std::error_code error;
 			std::filesystem::create_directories(directory, error);
-			if (error)
+			const bool bHasError = static_cast<bool>(error);
+			if (bHasError)
 			{
 				ThrowOutputError(directory, "create output directory", error);
 			}
@@ -41,7 +43,8 @@ namespace Files
 		auto* const pathText = path.c_str();
 		const auto outputFile = _wfsopen(pathText, bReplace ? L"wbN" : L"wbxN", _SH_DENYWR);
 		m_output.reset(outputFile);
-		if (!m_output)
+		const bool bHasOutput = static_cast<bool>(m_output);
+		if (!bHasOutput)
 		{
 			ThrowOutputError(path, "open output");
 		}
@@ -51,12 +54,14 @@ namespace Files
 
 	void BinaryFileWriter::WriteBytes(const void* bytes, std::size_t byteCount)
 	{
-		if (!m_output)
+		const bool bHasOutput = static_cast<bool>(m_output);
+		if (!bHasOutput)
 		{
 			throw Diagnostics::Error("Binary output is closed.");
 		}
 
-		if (byteCount != 0 && std::fwrite(bytes, 1, byteCount, m_output.get()) != byteCount)
+		const bool bWriteFailed = byteCount != 0 && std::fwrite(bytes, 1, byteCount, m_output.get()) != byteCount;
+		if (bWriteFailed)
 		{
 			ThrowOutputError(m_path, "write output");
 		}
@@ -64,27 +69,33 @@ namespace Files
 
 	void BinaryFileWriter::Close()
 	{
-		if (!m_output)
+		const bool bHasOutput = static_cast<bool>(m_output);
+		if (!bHasOutput)
 		{
 			return;
 		}
 
-		if (m_mode == FileWriteMode::CreateDurable)
+		const bool bIsCreateDurable = m_mode == FileWriteMode::CreateDurable;
+		if (bIsCreateDurable)
 		{
 			const auto outputHandle = m_output.get();
-			if (std::fflush(outputHandle) != 0)
+			const bool bFlushFailed = std::fflush(outputHandle) != 0;
+			if (bFlushFailed)
 			{
 				ThrowOutputError(m_path, "commit output");
 			}
+
 			const int descriptor = _fileno(outputHandle);
-			if (_commit(descriptor) != 0)
+			const bool bHasCommit = _commit(descriptor) != 0;
+			if (bHasCommit)
 			{
 				ThrowOutputError(m_path, "commit output");
 			}
 		}
 
 		const auto file = m_output.release();
-		if (std::fclose(file) != 0)
+		const bool bCloseFailed = std::fclose(file) != 0;
+		if (bCloseFailed)
 		{
 			ThrowOutputError(m_path, "close output");
 		}

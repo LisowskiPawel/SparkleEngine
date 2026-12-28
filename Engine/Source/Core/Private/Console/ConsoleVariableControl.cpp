@@ -12,7 +12,8 @@ static ConsoleVariableControlValue ReadVariable(const ConsoleVariableBase& varia
 {
 	const auto name = variable.GetName();
 	const auto description = variable.GetDescription();
-	return {.Name = std::string(name), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(description)};
+	ConsoleVariableControlValue resolvedVariable = {.Name = std::string(name), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(description)};
+	return resolvedVariable;
 }
 
 static ConsoleVariableControlResult ListVariables(std::string_view filter)
@@ -23,7 +24,8 @@ static ConsoleVariableControlResult ListVariables(std::string_view filter)
 		const auto name = variable->GetName();
 		const bool bNameMatches = Strings::ContainsIgnoreCase(name, filter);
 		const auto description = variable->GetDescription();
-		if (bNameMatches || Strings::ContainsIgnoreCase(description, filter))
+		const bool bMatchesFilter = bNameMatches || Strings::ContainsIgnoreCase(description, filter);
+		if (bMatchesFilter)
 		{
 			auto variableValue = ReadVariable(*variable);
 			result.Values.push_back(std::move(variableValue));
@@ -35,9 +37,11 @@ static ConsoleVariableControlResult ListVariables(std::string_view filter)
 
 ConsoleVariableControlResult ExecuteConsoleVariableControl(const ConsoleVariableControlRequest& request)
 {
-	if (request.Operation == ConsoleVariableControlOperation::List)
+	const bool bIsList = request.Operation == ConsoleVariableControlOperation::List;
+	if (bIsList)
 	{
-		return ListVariables(request.Filter);
+		auto computedResolvedExecuteConsoleVariableControl = ListVariables(request.Filter);
+		return computedResolvedExecuteConsoleVariableControl;
 	}
 
 	// A batch applies only after every entry is accepted.
@@ -48,13 +52,21 @@ ConsoleVariableControlResult ExecuteConsoleVariableControl(const ConsoleVariable
 	for (const ConsoleVariableControlEntry& entry : request.Entries)
 	{
 		ConsoleVariableBase* variable = ConsoleVariableBase::Find(entry.Name);
-		if (variable == nullptr)
+		const bool bMissingVariable = variable == nullptr;
+		if (bMissingVariable)
 		{
-			return {.Error = "unknown CVar: " + entry.Name};
+			ConsoleVariableControlResult executeConsoleVariableControl = {.Error = "unknown CVar: " + entry.Name};
+			return executeConsoleVariableControl;
 		}
-		if (const char* error = bSet ? variable->CheckValue(entry.Value) : nullptr)
+
 		{
-			return {.Error = "failed to set " + entry.Name + ": " + error};
+			const char* error = bSet ? variable->CheckValue(entry.Value) : nullptr;
+			const bool bHasError = static_cast<bool>(error);
+			if (bHasError)
+			{
+				ConsoleVariableControlResult resolvedExecuteConsoleVariableControl = {.Error = "failed to set " + entry.Name + ": " + error};
+				return resolvedExecuteConsoleVariableControl;
+			}
 		}
 
 		variables.push_back(variable);

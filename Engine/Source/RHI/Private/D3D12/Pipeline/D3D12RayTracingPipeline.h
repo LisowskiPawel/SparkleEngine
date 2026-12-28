@@ -17,7 +17,11 @@ class D3D12RayTracingPipeline final : public RhiRayTracingPipeline
 public:
 	D3D12RayTracingPipeline(D3D12Device& device, const RhiRayTracingPipelineDesc& desc);
 
-	ID3D12StateObject* GetStateObject() const noexcept { return m_stateObject.Get(); }
+	ID3D12StateObject* GetStateObject() const noexcept
+	{
+		auto stateObject = m_stateObject.Get();
+		return stateObject;
+	}
 
 	std::span<const std::byte> FindShaderIdentifier(std::string_view exportName) const noexcept override;
 

@@ -12,7 +12,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12TypeConversionsLogger, "RHI.D3D12.Type
 static DXGI_FORMAT ResolveTextureResourceFormat(const RhiTextureResourceDesc& desc) noexcept
 {
 	const bool bTypelessDepth = desc.bAllowDepthStencil && desc.Format == PixelFormat::D32_Float;
-	return bTypelessDepth ? DXGI_FORMAT_R32_TYPELESS : D3D12TypeConversions::ToDxgiFormat(desc.Format);
+	const auto textureResourceFormat = bTypelessDepth ? DXGI_FORMAT_R32_TYPELESS : D3D12TypeConversions::ToDxgiFormat(desc.Format);
+	return textureResourceFormat;
 }
 
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32G32B32A32_Float) == DXGI_FORMAT_R32G32B32A32_FLOAT);
@@ -43,12 +44,14 @@ static_assert(static_cast<DXGI_FORMAT>(PixelFormat::Unknown) == DXGI_FORMAT_UNKN
 DXGI_FORMAT D3D12TypeConversions::ToDxgiFormat(PixelFormat format) noexcept
 {
 	const auto admittedFormat = PixelFormatFromSerializedTextureFormat(static_cast<std::uint32_t>(format));
-	return static_cast<DXGI_FORMAT>(admittedFormat);
+	auto dxgiFormat = static_cast<DXGI_FORMAT>(admittedFormat);
+	return dxgiFormat;
 }
 
 DXGI_FORMAT D3D12TypeConversions::ToDxgiShaderResourceViewFormat(PixelFormat format) noexcept
 {
-	return format == PixelFormat::D32_Float ? DXGI_FORMAT_R32_FLOAT : ToDxgiFormat(format);
+	const auto dxgiShaderResourceViewFormat = format == PixelFormat::D32_Float ? DXGI_FORMAT_R32_FLOAT : ToDxgiFormat(format);
+	return dxgiShaderResourceViewFormat;
 }
 
 D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compareOp) noexcept
@@ -78,22 +81,26 @@ D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compar
 
 ID3D12GraphicsCommandList* D3D12TypeConversions::ToGraphicsCommandList(NativeGraphicsCommandListHandle handle) noexcept
 {
-	return static_cast<ID3D12GraphicsCommandList*>(handle.Value);
+	auto graphicsCommandList = static_cast<ID3D12GraphicsCommandList*>(handle.Value);
+	return graphicsCommandList;
 }
 
 ID3D12Resource* D3D12TypeConversions::ToResource(RhiResourceHandle handle) noexcept
 {
-	return static_cast<ID3D12Resource*>(handle.Value);
+	auto resource = static_cast<ID3D12Resource*>(handle.Value);
+	return resource;
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToCpuDescriptor(RhiCpuDescriptorHandle handle) noexcept
 {
-	return D3D12_CPU_DESCRIPTOR_HANDLE{handle.Value};
+	auto cpuDescriptor = D3D12_CPU_DESCRIPTOR_HANDLE{handle.Value};
+	return cpuDescriptor;
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToGpuDescriptor(RhiGpuDescriptorHandle handle) noexcept
 {
-	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
+	auto gpuDescriptor = D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
+	return gpuDescriptor;
 }
 
 D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState state) noexcept
@@ -110,7 +117,11 @@ D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState st
 		case RhiResourceState::DepthRead:
 			return D3D12_RESOURCE_STATE_DEPTH_READ;
 		case RhiResourceState::ShaderResource:
-			return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+		{
+			const auto resourceStates = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+			return resourceStates;
+		}
+
 		case RhiResourceState::UnorderedAccess:
 			return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		case RhiResourceState::RayTracingAccelerationStructure:
@@ -168,14 +179,17 @@ D3D12_RESOURCE_DESC D3D12TypeConversions::BuildTextureResourceDesc(const RhiText
 	{
 		resourceDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 	}
+
 	if (desc.bAllowDepthStencil)
 	{
 		resourceDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 	}
+
 	if (desc.bAllowUnorderedAccess)
 	{
 		resourceDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 	}
+
 	return resourceDesc;
 }
 
@@ -210,14 +224,19 @@ D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS D3D12TypeConversions::Build
 	inputs.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
 	inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
 	inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
-	if (mode != RhiTlasBuildMode::Build)
+
+	const bool bNotBuild = mode != RhiTlasBuildMode::Build;
+	if (bNotBuild)
 	{
 		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
 	}
-	if (mode == RhiTlasBuildMode::Update)
+
+	const bool bIsUpdate = mode == RhiTlasBuildMode::Update;
+	if (bIsUpdate)
 	{
 		inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
 	}
+
 	inputs.NumDescs = count;
 	inputs.InstanceDescs = instances;
 	return inputs;
@@ -244,7 +263,9 @@ D3D12_CLEAR_VALUE D3D12TypeConversions::BuildClearValue(const RhiOptimizedClearV
 {
 	D3D12_CLEAR_VALUE nativeClearValue{};
 	nativeClearValue.Format = ToDxgiFormat(clearValue.Format);
-	if (clearValue.ValueType == RhiClearValueType::DepthStencil)
+
+	const bool bIsDepthStencil = clearValue.ValueType == RhiClearValueType::DepthStencil;
+	if (bIsDepthStencil)
 	{
 		nativeClearValue.DepthStencil.Depth = clearValue.Depth;
 	}
@@ -255,5 +276,6 @@ D3D12_CLEAR_VALUE D3D12TypeConversions::BuildClearValue(const RhiOptimizedClearV
 			nativeClearValue.Color[index] = clearValue.Color[index];
 		}
 	}
+
 	return nativeClearValue;
 }

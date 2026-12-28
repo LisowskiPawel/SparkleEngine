@@ -19,19 +19,22 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 	CookedShaderLibrary library;
 	Files::BinarySpanReader reader(file.GetBytes());
 	const auto header = reader.Read<CookedShaderLibraryHeader>();
-	if (header.Magic != kCookedShaderLibraryMagic)
+	const bool bMagicDiffers = header.Magic != kCookedShaderLibraryMagic;
+	if (bMagicDiffers)
 	{
 		const auto pathText = path.string();
 		const std::string message = std::format("Invalid cooked shader library header in '{}'.", pathText);
 		throw Diagnostics::Error(message);
 	}
 
-	if (header.CookHash == 0)
+	const bool bMissingCookHash = header.CookHash == 0;
+	if (bMissingCookHash)
 	{
 		throw Diagnostics::Error("Cooked shader library does not name the cook that wrote it.");
 	}
 
-	if (MeasureCookedShaderLibrary(header) != file.GetBytes().size())
+	const bool bMeasureCookedShaderLibraryDiffers = MeasureCookedShaderLibrary(header) != file.GetBytes().size();
+	if (bMeasureCookedShaderLibraryDiffers)
 	{
 		const auto pathText = path.string();
 		const std::string message = std::format("Cooked shader library '{}' does not match its declared byte count.", pathText);
@@ -51,37 +54,54 @@ void CookedShaderLibrary::ValidateCodeRecords() const
 	for (const CookedShaderCodeRecord& record : m_records)
 	{
 		const bool bOutOfOrder = previousHash != 0 && record.CodeHash <= previousHash;
-		if (record.CodeHash == 0 || bOutOfOrder)
+		const bool bInvalidRecord = record.CodeHash == 0 || bOutOfOrder;
+		if (bInvalidRecord)
 		{
 			throw Diagnostics::Error("Cooked shader library index is not strictly ordered by unique code hash.");
 		}
-		if (!ContainsCode(m_codeBlob, record.Code))
+
+		const bool bContainsCode = ContainsCode(m_codeBlob, record.Code);
+		if (!bContainsCode)
 		{
 			throw Diagnostics::Error("Cooked shader library contains a truncated code record.");
 		}
 
 		const std::uint8_t* code = m_codeBlob.data() + record.Code.OffsetInBytes;
-		if (Hash::Fnv1a64(code, record.Code.SizeInBytes) != record.CodeHash)
+		const bool bFnv1a64Differs = Hash::Fnv1a64(code, record.Code.SizeInBytes) != record.CodeHash;
+		if (bFnv1a64Differs)
 		{
 			const auto hex = Formatting::FormatHexUInt64(record.CodeHash);
 			const std::string message = std::format("Cooked shader library code hash {} does not match its bytes.", hex);
 			throw Diagnostics::Error(message);
 		}
+
 		previousHash = record.CodeHash;
 	}
 }
 
 const CookedShaderCodeRecord* CookedShaderLibrary::Find(ShaderCodeHash codeHash) const noexcept
 {
-	const auto found = std::lower_bound(m_records.begin(), m_records.end(), codeHash, [](const CookedShaderCodeRecord& record, ShaderCodeHash value) { return record.CodeHash < value; });
-	return found != m_records.end() && found->CodeHash == codeHash ? &*found : nullptr;
+	const auto found = std::lower_bound(
+		m_records.begin(),
+		m_records.end(),
+		codeHash,
+		[](const CookedShaderCodeRecord& record, ShaderCodeHash value)
+		{
+			const bool bMatches = record.CodeHash < value;
+			return bMatches;
+		});
+	const auto cookedShaderCodeRecord = found != m_records.end() && found->CodeHash == codeHash ? &*found : nullptr;
+	return cookedShaderCodeRecord;
 }
 
 ShaderBytecode CookedShaderLibrary::GetBytecode(const CookedShaderCodeRecord& record) const noexcept
 {
-	if (!ContainsCode(m_codeBlob, record.Code))
+	const bool bContainsCode = ContainsCode(m_codeBlob, record.Code);
+	if (!bContainsCode)
 	{
 		return {};
 	}
-	return ShaderBytecode{m_codeBlob.data() + record.Code.OffsetInBytes, record.Code.SizeInBytes};
+
+	auto bytecode = ShaderBytecode{m_codeBlob.data() + record.Code.OffsetInBytes, record.Code.SizeInBytes};
+	return bytecode;
 }

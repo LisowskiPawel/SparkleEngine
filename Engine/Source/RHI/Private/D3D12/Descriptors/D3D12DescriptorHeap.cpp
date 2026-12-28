@@ -17,7 +17,9 @@ D3D12DescriptorHeap::D3D12DescriptorHeap(D3D12Device& device, D3D12_DESCRIPTOR_H
 	m_heap->SetName(name);
 	m_first.Increment = nativeDevice->GetDescriptorHandleIncrementSize(type);
 	m_first.Cpu = m_heap->GetCPUDescriptorHandleForHeapStart();
-	if (flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE)
+
+	const bool bFlagsSet = (flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE) != 0;
+	if (bFlagsSet)
 	{
 		m_first.Gpu = m_heap->GetGPUDescriptorHandleForHeapStart();
 	}
@@ -35,7 +37,8 @@ D3D12DescriptorHeap::~D3D12DescriptorHeap() noexcept
 
 D3D12DescriptorHandle D3D12DescriptorHeap::Allocate(UINT count)
 {
-	if (count == 0)
+	const bool bMissingCount = count == 0;
+	if (bMissingCount)
 	{
 		return {};
 	}
@@ -43,22 +46,26 @@ D3D12DescriptorHandle D3D12DescriptorHeap::Allocate(UINT count)
 	std::lock_guard<std::mutex> lock(m_mutex);
 	D3D12MA::VIRTUAL_ALLOCATION_DESC allocationDesc{};
 	allocationDesc.Size = count;
+
 	D3D12MA::VirtualAllocation allocation{};
 	UINT64 offset = 0;
 	const HRESULT result = m_block->Allocate(&allocationDesc, &allocation, &offset);
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		Diagnostics::Fatal(LogD3D12DescriptorAllocator, __FILE__, __LINE__, "Descriptor heap cannot allocate the requested contiguous range.");
 	}
 
 	const UINT index = static_cast<UINT>(offset);
 	m_allocations.emplace(index, allocation);
-	return {.Index = index, .Increment = m_first.Increment, .Cpu = m_first.GetCPU(index), .Gpu = m_first.GetGPU(index)};
+	D3D12DescriptorHandle resolvedAllocate = {.Index = index, .Increment = m_first.Increment, .Cpu = m_first.GetCPU(index), .Gpu = m_first.GetGPU(index)};
+	return resolvedAllocate;
 }
 
 void D3D12DescriptorHeap::Free(const D3D12DescriptorHandle& handle, UINT count) noexcept
 {
-	if (handle.IsValid() && count != 0)
+	const bool bHasDescriptors = handle.IsValid() && count != 0;
+	if (bHasDescriptors)
 	{
 		FreeRange(handle.Index, count);
 	}
@@ -66,13 +73,16 @@ void D3D12DescriptorHeap::Free(const D3D12DescriptorHandle& handle, UINT count) 
 
 void D3D12DescriptorHeap::Free(D3D12_CPU_DESCRIPTOR_HANDLE cpu) noexcept
 {
-	if (cpu.ptr < m_first.Cpu.ptr || m_first.Increment == 0)
+	const bool bInvalidAddress = cpu.ptr < m_first.Cpu.ptr || m_first.Increment == 0;
+	if (bInvalidAddress)
 	{
 		return;
 	}
+
 	const auto offset = cpu.ptr - m_first.Cpu.ptr;
 	const auto index = offset / m_first.Increment;
-	if (offset % m_first.Increment == 0 && index < m_capacity)
+	const bool bValidIndex = offset % m_first.Increment == 0 && index < m_capacity;
+	if (bValidIndex)
 	{
 		FreeRange(static_cast<UINT>(index), 1);
 	}
@@ -82,17 +92,20 @@ void D3D12DescriptorHeap::FreeRange(UINT index, UINT count) noexcept
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
 	const auto allocation = m_allocations.find(index);
-	if (allocation == m_allocations.end())
+	const bool bMissingAllocation = allocation == m_allocations.end();
+	if (bMissingAllocation)
 	{
 		Diagnostics::Fatal(LogD3D12DescriptorAllocator, __FILE__, __LINE__, "Descriptor range is not allocated.");
 	}
 
 	D3D12MA::VIRTUAL_ALLOCATION_INFO allocationInfo{};
 	m_block->GetAllocationInfo(allocation->second, &allocationInfo);
-	if (allocationInfo.Size != count)
+	const bool bAllocationInfoSizeDiffers = allocationInfo.Size != count;
+	if (bAllocationInfoSizeDiffers)
 	{
 		Diagnostics::Fatal(LogD3D12DescriptorAllocator, __FILE__, __LINE__, "Descriptor release must cover the complete allocated range.");
 	}
+
 	m_block->FreeAllocation(allocation->second);
 	m_allocations.erase(allocation);
 }

@@ -23,30 +23,37 @@ CommandRecordingSlot::~CommandRecordingSlot() noexcept = default;
 
 RhiCommandList& CommandRecordingSlot::BeginRecording() noexcept
 {
-	if (m_status != CommandRecordingStatus::Recording)
+	const bool bNotRecording = m_status != CommandRecordingStatus::Recording;
+	if (bNotRecording)
 	{
 		Fail("begin outside its recording lease");
 	}
 
 	const std::thread::id thread = std::this_thread::get_id();
-	if (m_recordingThread != thread)
+	const bool bRecordingThreadDiffers = m_recordingThread != thread;
+	if (bRecordingThreadDiffers)
 	{
-		if (m_recordingThread != std::thread::id{})
+		const bool bNotId = m_recordingThread != std::thread::id{};
+		if (bNotId)
 		{
 			Fail("record from a second thread");
 		}
+
 		BeginNative();
 		m_recordingThread = thread;
 	}
+
 	return *m_commandList;
 }
 
 void CommandRecordingSlot::Close() noexcept
 {
-	if (m_status == CommandRecordingStatus::Closed)
+	const bool bIsClosed = m_status == CommandRecordingStatus::Closed;
+	if (bIsClosed)
 	{
 		return;
 	}
+
 	BeginRecording();
 	CloseNative();
 	m_status = CommandRecordingStatus::Closed;
@@ -55,22 +62,26 @@ void CommandRecordingSlot::Close() noexcept
 void CommandRecordingSlot::Release() noexcept
 {
 	// The native list never executed, so its memory is reusable without a queue token.
-	if (m_recordingThread != std::thread::id{})
+	const bool bNotId = m_recordingThread != std::thread::id{};
+	if (bNotId)
 	{
 		Close();
 	}
+
 	Reset();
 }
 
 void CommandRecordingSlot::Reset() noexcept
 {
-	if (m_recordingThread != std::thread::id{})
+	const bool bNotId = m_recordingThread != std::thread::id{};
+	if (bNotId)
 	{
 		m_commandList->ResetTrackedResources();
 		m_commandList->ResetBoundState();
 		m_uploads.Reset();
 		ResetNative();
 	}
+
 	m_recordingThread = {};
 	m_status = CommandRecordingStatus::Available;
 }
@@ -78,13 +89,15 @@ void CommandRecordingSlot::Reset() noexcept
 std::string CommandRecordingSlot::MakeDebugName(std::string_view object) const
 {
 	const auto queueName = RhiQueueTypeToString(m_queueType);
-	return std::format("Sparkle {} {} Frame {} Context {}", queueName, object, m_frameSlot, m_contextIndex);
+	auto debugName = std::format("Sparkle {} {} Frame {} Context {}", queueName, object, m_frameSlot, m_contextIndex);
+	return debugName;
 }
 
 std::wstring CommandRecordingSlot::MakeWideDebugName(std::string_view object) const
 {
 	const std::string name = MakeDebugName(object);
-	return Strings::ToWide(name);
+	auto wideDebugName = Strings::ToWide(name);
+	return wideDebugName;
 }
 
 [[noreturn]] void CommandRecordingSlot::Fail(std::string_view operation) const noexcept
@@ -104,6 +117,7 @@ CommandRecordingContext::CommandRecordingContext(const CommandQueues& queues, st
 CommandRecordingContext::~CommandRecordingContext() noexcept
 {
 	m_owner.AssertAccess();
+
 	for (RhiSubmissionState& frame : m_frameRetirements)
 	{
 		WaitForFrame(frame);
@@ -115,15 +129,21 @@ void CommandRecordingContext::BeginFrame(std::uint32_t frameIndex) noexcept
 	m_owner.AssertAccess();
 	const auto frameSlot = frameIndex % m_frameRetirements.size();
 	WaitForFrame(m_frameRetirements[frameSlot]);
+
 	for (const auto& slot : std::span(m_slots).subspan(frameSlot * SlotsPerFrame, SlotsPerFrame))
 	{
-		if (slot->m_status == CommandRecordingStatus::Submitted)
+		const bool bIsSubmitted = slot->m_status == CommandRecordingStatus::Submitted;
+		if (bIsSubmitted)
 		{
 			slot->Reset();
 		}
-		else if (slot->m_status != CommandRecordingStatus::Available)
+		else
 		{
-			slot->Fail("begin a frame while its recording lease is active");
+			const bool bNotAvailable = slot->m_status != CommandRecordingStatus::Available;
+			if (bNotAvailable)
+			{
+				slot->Fail("begin a frame while its recording lease is active");
+			}
 		}
 	}
 }
@@ -133,8 +153,15 @@ RhiCommandRecordingLease CommandRecordingContext::Acquire(RhiQueueType queueType
 	m_owner.AssertAccess();
 	const auto offset = frameIndex % m_frameRetirements.size() * SlotsPerFrame + RhiQueueTypeToIndex(queueType) * RhiRecordingLeasesPerFrameQueue;
 	const auto slots = std::span(m_slots).subspan(offset, RhiRecordingLeasesPerFrameQueue);
-	const auto available = std::ranges::find_if(slots, [](const auto& slot) { return slot->m_status == CommandRecordingStatus::Available; });
-	if (available == slots.end())
+	const auto available = std::ranges::find_if(
+		slots,
+		[](const auto& slot)
+		{
+			const bool bMatches = slot->m_status == CommandRecordingStatus::Available;
+			return bMatches;
+		});
+	const bool bMissingAvailable = available == slots.end();
+	if (bMissingAvailable)
 	{
 		slots.back()->Fail("be acquired because every recording context is in use");
 	}
@@ -142,12 +169,14 @@ RhiCommandRecordingLease CommandRecordingContext::Acquire(RhiQueueType queueType
 	CommandRecordingSlot& slot = **available;
 	slot.m_status = CommandRecordingStatus::Recording;
 	slot.m_commandList->m_recordingOwner = owner;
-	return RhiCommandRecordingLease(slot);
+	auto acquire = RhiCommandRecordingLease(slot);
+	return acquire;
 }
 
 bool CommandRecordingContext::CanSubmit(std::span<const RhiCommandRecordingLease> leases) const noexcept
 {
-	if (leases.empty() || leases.size() > RhiRecordingLeasesPerFrameQueue)
+	const bool bInvalidLeaseCount = leases.empty() || leases.size() > RhiRecordingLeasesPerFrameQueue;
+	if (bInvalidLeaseCount)
 	{
 		return false;
 	}
@@ -155,16 +184,26 @@ bool CommandRecordingContext::CanSubmit(std::span<const RhiCommandRecordingLease
 	const auto* const first = leases.front().m_slot;
 	const auto matches = [this, first](const RhiCommandRecordingLease& lease)
 	{
-		const bool bOwned = std::ranges::any_of(m_slots, [&lease](const auto& slot) { return slot.get() == lease.m_slot; });
-		return bOwned && lease.m_slot->m_queueType == first->m_queueType;
+		const bool bOwned = std::ranges::any_of(
+			m_slots,
+			[&lease](const auto& slot)
+			{
+				const bool bMatches = slot.get() == lease.m_slot;
+				return bMatches;
+			});
+		const bool bMatches = bOwned && lease.m_slot->m_queueType == first->m_queueType;
+		return bMatches;
 	};
-	return std::ranges::all_of(leases, matches);
+
+	const bool bSubmit = std::ranges::all_of(leases, matches);
+	return bSubmit;
 }
 
 RhiSubmissionToken CommandRecordingContext::Submit(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
 {
 	m_owner.AssertAccess();
 	RequireSubmitted(waits);
+
 	const RhiQueueType queueType = leases.front().GetQueueType();
 	std::array<NativeGraphicsCommandListHandle, RhiRecordingLeasesPerFrameQueue> commandLists{};
 	for (std::size_t index = 0; index < leases.size(); ++index)
@@ -182,6 +221,7 @@ RhiSubmissionToken CommandRecordingContext::Submit(std::span<RhiCommandRecording
 		slot.m_status = CommandRecordingStatus::Submitted;
 		m_frameRetirements[slot.m_frameSlot].MarkUsed(token);
 	}
+
 	return token;
 }
 
@@ -191,7 +231,8 @@ void CommandRecordingContext::RequireSubmitted(const RhiSubmissionState& waits) 
 	{
 		const auto queueType = producer->GetQueueType();
 		const RhiSubmissionToken token = waits.GetToken(queueType);
-		if (token.IsValid() && !producer->HasSubmitted(token.Value))
+		const bool bNotSubmitted = token.IsValid() && !producer->HasSubmitted(token.Value);
+		if (bNotSubmitted)
 		{
 			Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, "A submission waits for a queue value that was never submitted.");
 		}
@@ -206,5 +247,6 @@ void CommandRecordingContext::WaitForFrame(RhiSubmissionState& frame) noexcept
 		const RhiSubmissionToken token = frame.GetToken(queueType);
 		queue->WaitForSubmission(token.Value);
 	}
+
 	frame.Clear();
 }

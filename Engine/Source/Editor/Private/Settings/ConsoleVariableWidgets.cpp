@@ -14,12 +14,14 @@
 static std::string ReadConsoleVariableText(const char* name)
 {
 	const ConsoleVariableBase* variable = ConsoleVariableBase::Find(name);
-	return variable ? variable->GetValueAsString() : std::string{};
+	const auto consoleVariableText = variable ? variable->GetValueAsString() : std::string{};
+	return consoleVariableText;
 }
 
 bool ReadConsoleVariableBool(const char* name)
 {
-	return ReadConsoleVariableText(name) == "true";
+	const bool bConsoleVariableBool = ReadConsoleVariableText(name) == "true";
+	return bConsoleVariableBool;
 }
 
 int ReadConsoleVariableInt(const char* name)
@@ -44,7 +46,8 @@ bool SelectOption(const char* label, int& value, std::span<const ComboOption> op
 {
 	const auto current = std::ranges::find(options, value, &ComboOption::Value);
 	const char* preview = current != options.end() ? current->Label : "";
-	if (!ImGui::BeginCombo(label, preview))
+	const bool bComboOpen = ImGui::BeginCombo(label, preview);
+	if (!bComboOpen)
 	{
 		return false;
 	}
@@ -53,12 +56,14 @@ bool SelectOption(const char* label, int& value, std::span<const ComboOption> op
 	for (const ComboOption& option : options)
 	{
 		const bool bSelected = option.Value == value;
-		if (ImGui::Selectable(option.Label, bSelected) && !bSelected)
+		const bool bSelectionChanged = ImGui::Selectable(option.Label, bSelected) && !bSelected;
+		if (bSelectionChanged)
 		{
 			value = option.Value;
 			bChanged = true;
 		}
 	}
+
 	ImGui::EndCombo();
 	return bChanged;
 }
@@ -66,7 +71,8 @@ bool SelectOption(const char* label, int& value, std::span<const ComboOption> op
 void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVariableControlRequest& edits)
 {
 	bool bValue = ReadConsoleVariableBool(name);
-	if (ImGui::Checkbox(label, &bValue))
+	const bool bValueChanged = ImGui::Checkbox(label, &bValue);
+	if (bValueChanged)
 	{
 		edits.Entries.push_back({name, bValue ? "true" : "false"});
 	}
@@ -75,17 +81,20 @@ void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVar
 int DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits)
 {
 	int value = ReadConsoleVariableInt(name);
-	if (SelectOption(label, value, options))
+	const bool bSelectOption = SelectOption(label, value, options);
+	if (bSelectOption)
 	{
 		edits.Entries.push_back({name, std::to_string(value)});
 	}
+
 	return value;
 }
 
 void DrawConsoleVariableFloat(const char* label, const char* name, float step, const char* format, ConsoleVariableControlRequest& edits)
 {
 	float value = ReadConsoleVariableFloat(name);
-	if (ImGui::InputFloat(label, &value, step, step * 10.0f, format))
+	const bool bInputFloat = ImGui::InputFloat(label, &value, step, step * 10.0f, format);
+	if (bInputFloat)
 	{
 		edits.Entries.push_back({name, ConsoleVariable<float>::FormatValue(value)});
 	}

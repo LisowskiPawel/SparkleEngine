@@ -14,7 +14,8 @@
 
 static DirectX::XMVECTOR ReflectAttachmentVector(const aiVector3D& source) noexcept
 {
-	return DirectX::XMVectorSet(source.x, source.y, -source.z, 0.0f);
+	auto reflectAttachmentVector = DirectX::XMVectorSet(source.x, source.y, -source.z, 0.0f);
+	return reflectAttachmentVector;
 }
 
 static DirectX::XMMATRIX BuildAttachedOrientation(DirectX::FXMVECTOR position, const aiVector3D& sourceDirection, const aiVector3D& sourceUp)
@@ -23,25 +24,37 @@ static DirectX::XMMATRIX BuildAttachedOrientation(DirectX::FXMVECTOR position, c
 	const auto up = ReflectAttachmentVector(sourceUp);
 	const auto perpendicular = DirectX::XMVector3Cross(up, direction);
 	const auto lengthSquared = DirectX::XMVector3LengthSq(perpendicular);
-	if (DirectX::XMVectorGetX(lengthSquared) <= 1.0e-8f)
+	const bool bXMVectorGetXAtOrBelowLimit = DirectX::XMVectorGetX(lengthSquared) <= 1.0e-8f;
+	if (bXMVectorGetXAtOrBelowLimit)
 	{
 		throw Diagnostics::Error("FBX node attachment has no usable orientation basis.");
 	}
+
 	const auto viewMatrix = DirectX::XMMatrixLookToLH(position, direction, up);
-	return DirectX::XMMatrixInverse(nullptr, viewMatrix);
+	auto attachedOrientation = DirectX::XMMatrixInverse(nullptr, viewMatrix);
+	return attachedOrientation;
 }
 
 static std::uint32_t RequireSourceNodeIndex(std::span<const AssimpSceneNode> nodes, const aiString& name)
 {
 	// The preorder matches Assimp's first-match lookup for duplicate node names.
-	const auto found = std::ranges::find_if(nodes, [&name](const AssimpSceneNode& node) { return node.Node->mName == name; });
-	if (found == nodes.end())
+	const auto found = std::ranges::find_if(
+		nodes,
+		[&name](const AssimpSceneNode& node)
+		{
+			const bool bMatches = node.Node->mName == name;
+			return bMatches;
+		});
+	const bool bMissingFound = found == nodes.end();
+	if (bMissingFound)
 	{
 		const char* nameText = name.C_Str();
 		const std::string message = std::format("FBX attachment '{}' has no source node.", nameText);
 		throw Diagnostics::Error(message);
 	}
-	return static_cast<std::uint32_t>(found - nodes.begin());
+
+	const std::uint32_t requireSourceNodeIndex = static_cast<std::uint32_t>(found - nodes.begin());
+	return requireSourceNodeIndex;
 }
 
 static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
@@ -49,7 +62,8 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 	for (const aiCamera* source : std::span(scene.mCameras, scene.mNumCameras))
 	{
 		const auto cameraIndex = importedScene.Cameras.size();
-		if (source->mOrthographicWidth != 0.0f)
+		const bool bHasMOrthographicWidth = source->mOrthographicWidth != 0.0f;
+		if (bHasMOrthographicWidth)
 		{
 			const std::string message = std::format("FBX camera {} uses an unsupported projection.", cameraIndex);
 			throw Diagnostics::Error(message);
@@ -67,6 +81,7 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 		const auto reflectedPosition = ReflectAttachmentVector(source->mPosition);
 		const auto position = DirectX::XMVectorScale(reflectedPosition, sourceMetersPerUnit);
 		const auto localPose = BuildAttachedOrientation(position, authoredDirection, source->mUp);
+
 		const auto nodeIndex = RequireSourceNodeIndex(nodes, source->mName);
 		const auto worldTransform = localPose * DirectX::XMLoadFloat4x4(&nodes[nodeIndex].WorldTransform);
 		importedScene.AppendCamera(std::move(camera), worldTransform);
@@ -76,23 +91,28 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 static DirectX::XMMATRIX BuildLightWorldTransform(const aiLight& source, const DirectX::XMFLOAT4X4& nodeWorldTransform, float metersPerUnit)
 {
 	using namespace DirectX;
+
 	const auto reflectedPosition = ReflectAttachmentVector(source.mPosition);
 	const auto position = XMVectorScale(reflectedPosition, metersPerUnit);
+
 	const bool bPoint = source.mType == aiLightSource_POINT;
 	const auto localPose = bPoint ? XMMatrixTranslationFromVector(position) : BuildAttachedOrientation(position, source.mDirection, source.mUp);
-	return localPose * XMLoadFloat4x4(&nodeWorldTransform);
+	const auto lightWorldTransform = localPose * XMLoadFloat4x4(&nodeWorldTransform);
+	return lightWorldTransform;
 }
 
 // The peak colour channel carries the light's strength in the unit of its kind.
 static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMATRIX worldTransform, float peak, float metersPerUnit)
 {
 	using namespace DirectX;
+
 	XMFLOAT3 direction;
 	XMFLOAT3 tangent;
 	const auto forwardVector = XMLoadFloat3(&WorldCoordinates::kForward);
 	const auto worldForward = XMVector3TransformNormal(forwardVector, worldTransform);
 	const auto rightVector = XMLoadFloat3(&WorldCoordinates::kRight);
 	const auto worldRight = XMVector3TransformNormal(rightVector, worldTransform);
+
 	const auto normalizedVector = XMVector3Normalize(worldForward);
 	XMStoreFloat3(&direction, normalizedVector);
 	const auto unitRight = XMVector3Normalize(worldRight);
@@ -101,14 +121,30 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 	switch (source.mType)
 	{
 		case aiLightSource_DIRECTIONAL:
-			return DirectionalLightDesc{.Direction = direction, .Illuminance = peak};
+		{
+			auto lightPayload = DirectionalLightDesc{.Direction = direction, .Illuminance = peak};
+			return lightPayload;
+		}
+
 		case aiLightSource_POINT:
-			return PointLightDesc{.Intensity = peak};
+		{
+			auto lightPayload = PointLightDesc{.Intensity = peak};
+			return lightPayload;
+		}
+
 		case aiLightSource_SPOT:
 			// FBX stores full cone angles; the scene stores the angle from the axis.
-			return SpotLightDesc{.Direction = direction, .Intensity = peak, .InnerAngleRadians = source.mAngleInnerCone * 0.5f, .OuterAngleRadians = source.mAngleOuterCone * 0.5f};
+			{
+				auto lightPayload = SpotLightDesc{.Direction = direction, .Intensity = peak, .InnerAngleRadians = source.mAngleInnerCone * 0.5f, .OuterAngleRadians = source.mAngleOuterCone * 0.5f};
+				return lightPayload;
+			}
+
 		case aiLightSource_AREA:
-			return RectLightDesc{.Direction = direction, .Intensity = peak, .Width = source.mSize.x * metersPerUnit, .Tangent = tangent, .Height = source.mSize.y * metersPerUnit};
+		{
+			auto lightPayload = RectLightDesc{.Direction = direction, .Intensity = peak, .Width = source.mSize.x * metersPerUnit, .Tangent = tangent, .Height = source.mSize.y * metersPerUnit};
+			return lightPayload;
+		}
+
 		default:
 		{
 			const char* sourceName = source.mName.C_Str();
@@ -124,6 +160,7 @@ static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> 
 	{
 		const auto& sourceColor = source->mColorDiffuse;
 		const float peak = std::max({sourceColor.r, sourceColor.g, sourceColor.b});
+
 		const auto nodeIndex = RequireSourceNodeIndex(nodes, source->mName);
 		const auto worldTransform = BuildLightWorldTransform(*source, nodes[nodeIndex].WorldTransform, sourceMetersPerUnit);
 

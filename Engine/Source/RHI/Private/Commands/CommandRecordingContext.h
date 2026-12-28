@@ -48,6 +48,7 @@ protected:
 	virtual void BeginNative() noexcept = 0;
 	virtual void CloseNative() noexcept = 0;
 	virtual void ResetNative() noexcept = 0;
+
 	std::string MakeDebugName(std::string_view object) const;
 	std::wstring MakeWideDebugName(std::string_view object) const;
 	[[noreturn]] void Fail(std::string_view operation) const noexcept;
@@ -80,8 +81,10 @@ public:
 
 	void BeginFrame(std::uint32_t frameIndex) noexcept;
 	RhiCommandRecordingLease Acquire(RhiQueueType queueType, std::uint32_t frameIndex, RhiCommandRecordingOwner owner) noexcept;
+
 	// True for leases of this context that all record for one queue and fit one submission.
 	bool CanSubmit(std::span<const RhiCommandRecordingLease> leases) const noexcept;
+
 	// Ends the recordings, submits them to their queue and takes the slots out of the leases.
 	RhiSubmissionToken Submit(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept;
 
