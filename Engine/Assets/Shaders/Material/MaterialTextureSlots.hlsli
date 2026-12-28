@@ -18,6 +18,7 @@ namespace MaterialTextures
 	// The flag of a slot sits one bit above its index.
 	bool HasTexture(uint textureFlags, uint textureSlot)
 	{
-		return (textureFlags & (2u << textureSlot)) != 0u;
+		const bool bTexture = (textureFlags & (2u << textureSlot)) != 0u;
+		return bTexture;
 	}
 }

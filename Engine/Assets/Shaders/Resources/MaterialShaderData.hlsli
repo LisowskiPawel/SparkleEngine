@@ -1,9 +1,17 @@
+// The material record shared with the CPU, and the scene buffer that holds one per material.
+
 #pragma once
 
+#include "/Engine/Material/MaterialShaderFlags.hlsli"
 #include "/Engine/Material/MaterialTextureSlots.hlsli"
 #include "/Engine/Resources/MaterialTextureMappingData.hlsli"
 
-#include "/Engine/Material/MaterialShaderFlags.hlsli"
+// Values of MaterialShaderData::AlphaMode.
+namespace MaterialAlpha
+{
+	static const uint Mask = 1u;
+	static const uint Blend = 2u;
+}
 
 struct MaterialShaderData
 {
@@ -17,9 +25,9 @@ struct MaterialShaderData
 	uint TextureFlags;
 	float3 SubsurfaceColor;
 	float SubsurfaceStrength;
+	float TransmissionFactor;
 	uint Flags;
-	uint4 TextureIndices0;
-	uint4 TextureIndices1;
+	uint TextureIndices[MaterialTextures::TextureSlotCount];
 	MaterialTextureMappingData TextureMappings[MaterialTextures::TextureSlotCount];
 };
 

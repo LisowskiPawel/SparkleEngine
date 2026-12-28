@@ -2,4 +2,4 @@
 
 #include "View/MeshInstanceBatchSettings.h"
 
-ConsoleVariable<bool> CVarRendererMeshAutoBatching("r.MeshAutoBatching", true, "Build renderer-side auto batches for compatible flat mesh instances.", ConsoleVariableScope::UserSetting);
+ConsoleVariable<bool> CVarRendererMeshAutoBatching("r.Scene.Meshes.AutoBatching", true, "Build renderer-side auto batches for compatible flat mesh instances.", ConsoleVariableScope::UserSetting);

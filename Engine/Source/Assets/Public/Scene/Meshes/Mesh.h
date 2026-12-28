@@ -15,29 +15,41 @@ enum class SceneMeshKind : std::uint32_t
 
 struct VertexData
 {
-	DirectX::XMFLOAT3 position = {0.0f, 0.0f, 0.0f};
-	DirectX::XMFLOAT2 uv = {0.0f, 0.0f};
-	DirectX::XMFLOAT4 color = {1.0f, 1.0f, 1.0f, 1.0f};
-	DirectX::XMFLOAT3 normal = {0.0f, 1.0f, 0.0f};
-	DirectX::XMFLOAT4 tangent = {1.0f, 0.0f, 0.0f, 1.0f};
+	DirectX::XMFLOAT3 Position = {0.0f, 0.0f, 0.0f};
+	DirectX::XMFLOAT2 Uv = {0.0f, 0.0f};
+	DirectX::XMFLOAT4 Color = {1.0f, 1.0f, 1.0f, 1.0f};
+	DirectX::XMFLOAT3 Normal = {0.0f, 1.0f, 0.0f};
+	DirectX::XMFLOAT4 Tangent = {1.0f, 0.0f, 0.0f, 1.0f};
 };
 
 struct VertexSkinInfluence
 {
-	std::uint16_t jointIndices[8] = {};
-	float jointWeights[8] = {};
+	std::uint16_t JointIndices[8] = {};
+	float JointWeights[8] = {};
 };
 
 struct MeshData
 {
-	std::vector<VertexData> vertices;
-	std::vector<std::uint32_t> indices;
+	std::vector<VertexData> Vertices;
+	std::vector<std::uint32_t> Indices;
 
-	bool IsValid() const noexcept { return !vertices.empty() && !indices.empty(); }
+	bool IsValid() const noexcept
+	{
+		const bool bValid = !Vertices.empty() && !Indices.empty();
+		return bValid;
+	}
 
-	std::size_t GetVertexBufferSize() const noexcept { return vertices.size() * sizeof(VertexData); }
+	std::size_t GetVertexBufferSize() const noexcept
+	{
+		const auto vertexBufferSize = Vertices.size() * sizeof(VertexData);
+		return vertexBufferSize;
+	}
 
-	std::size_t GetIndexBufferSize() const noexcept { return indices.size() * sizeof(std::uint32_t); }
+	std::size_t GetIndexBufferSize() const noexcept
+	{
+		const auto indexBufferSize = Indices.size() * sizeof(std::uint32_t);
+		return indexBufferSize;
+	}
 };
 
 // A skeletal mesh has one skin influence per vertex; a static mesh has none.

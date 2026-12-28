@@ -32,17 +32,20 @@ namespace MaterialTextures
 			const float remaining = saturate(1.0f - lengthSquared);
 			normalZ = sqrt(remaining);
 		}
-		return SafeNormalize(float3(decodedNormalXY * normalScale, normalZ));
+		const float3 decodeTangentNormal = SafeNormalize(float3(decodedNormalXY * normalScale, normalZ));
+		return decodeTangentNormal;
 	}
 
 	float EvaluateOpacity(MaterialShaderData material, float alpha)
 	{
-		return material.AlphaMode == MaterialAlpha::Blend ? alpha : 1.0f;
+		const float opacity = material.AlphaMode == MaterialAlpha::Blend ? alpha : 1.0f;
+		return opacity;
 	}
 
 	float3 EvaluateEmission(MaterialShaderData material, float3 texel)
 	{
-		return texel * material.EmissiveColor / LUMINOUS_EFFICACY;
+		const float3 emission = texel * material.EmissiveColor / LUMINOUS_EFFICACY;
+		return emission;
 	}
 
 	MaterialSurfaceSample EvaluateSurface(MaterialShaderData material, float4 baseColor, float4 texels[TextureSlotCount], bool bEvaluateEmissive)

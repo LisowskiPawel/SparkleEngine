@@ -11,9 +11,9 @@
 struct MeshInstanceBatch final
 {
 	GpuMeshHandle Mesh;
-	std::uint32_t materialSlot = 0;
-	std::uint32_t firstInstance = 0;
-	std::uint32_t instanceCount = 0;
+	std::uint32_t MaterialSlot = 0;
+	std::uint32_t FirstInstance = 0;
+	std::uint32_t InstanceCount = 0;
 	// False while a skinned instance of the batch has no joint matrices yet; such a batch is not drawn.
 	bool bSkinningReady = true;
 	bool bMirrored = false;

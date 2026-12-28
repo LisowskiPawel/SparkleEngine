@@ -4,17 +4,23 @@
 
 #include "Core/Public/Console/ConsoleVariable.h"
 
-static ConsoleVariable<bool> CVarStaticMeshes("r.Meshes.Static", true, "Render static meshes in raster and ray-traced scene geometry.");
-static ConsoleVariable<bool> CVarSkinnedMeshes("r.Meshes.Skinned", true, "Render skinned meshes in raster and ray-traced scene geometry.");
+static ConsoleVariable<bool> CVarStaticMeshes("r.Scene.Meshes.Static", true, "Render static meshes in raster and ray-traced scene geometry.");
+static ConsoleVariable<bool> CVarSkinnedMeshes("r.Scene.Meshes.Skinned", true, "Render skinned meshes in raster and ray-traced scene geometry.");
 
 bool IsMeshRenderingEnabled(SceneMeshKind kind) noexcept
 {
 	switch (kind)
 	{
 		case SceneMeshKind::Static:
-			return CVarStaticMeshes.Get();
+		{
+			const bool bMeshRenderingEnabled = CVarStaticMeshes.Get();
+			return bMeshRenderingEnabled;
+		}
 		case SceneMeshKind::Skeletal:
-			return CVarSkinnedMeshes.Get();
+		{
+			const bool bMeshRenderingEnabled = CVarSkinnedMeshes.Get();
+			return bMeshRenderingEnabled;
+		}
 	}
 	return false;
 }

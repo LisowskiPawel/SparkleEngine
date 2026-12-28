@@ -15,18 +15,23 @@ namespace MaterialTextures
 	int AddressTexel(int texel, uint extent, uint mode)
 	{
 		const int size = int(extent);
-		if (mode == AddressClampToEdge)
+		const bool bClampToEdge = mode == AddressClampToEdge;
+		if (bClampToEdge)
 		{
-			return clamp(texel, 0, size - 1);
+			const int computedResolvedAddressTexel = clamp(texel, 0, size - 1);
+			return computedResolvedAddressTexel;
 		}
-		if (mode == AddressMirroredRepeat)
+		const bool bMirrorRepeat = mode == AddressMirroredRepeat;
+		if (bMirrorRepeat)
 		{
 			const int period = size * 2;
 			const int wrapped = ((texel % period) + period) % period;
-			return wrapped < size ? wrapped : period - 1 - wrapped;
+			const int addressTexel = wrapped < size ? wrapped : period - 1 - wrapped;
+			return addressTexel;
 		}
 
-		return ((texel % size) + size) % size;
+		const int resolvedAddressTexel = ((texel % size) + size) % size;
+		return resolvedAddressTexel;
 	}
 
 	// Ray hits have no screen-space derivatives, so they filter the most detailed mip by hand.
@@ -36,7 +41,8 @@ namespace MaterialTextures
 		uint height;
 		MaterialTextureTable[NonUniformResourceIndex(textureIndex)].GetDimensions(width, height);
 		const float2 texelPosition = uv * float2(width, height) - 0.5f;
-		const int2 first = int2(floor(texelPosition));
+		const float2 firstTexel = floor(texelPosition);
+		const int2 first = int2(firstTexel);
 		const float2 weight = frac(texelPosition);
 		const uint addressU = addressModes & 3u;
 		const uint addressV = (addressModes >> 2u) & 3u;
@@ -51,6 +57,7 @@ namespace MaterialTextures
 		const float4 texel11 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(nextU, nextV, 0));
 		const float4 row0 = lerp(texel00, texel10, weight.x);
 		const float4 row1 = lerp(texel01, texel11, weight.x);
-		return lerp(row0, row1, weight.y);
+		const float4 baseLevelBilinear = lerp(row0, row1, weight.y);
+		return baseLevelBilinear;
 	}
 }

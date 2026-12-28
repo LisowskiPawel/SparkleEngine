@@ -27,8 +27,10 @@ static FrustumPlanes ExtractFrustumPlanes(const DirectX::XMFLOAT4X4& m) noexcept
 	for (DirectX::XMFLOAT4& plane : planes)
 	{
 		const DirectX::XMVECTOR planeVector = DirectX::XMLoadFloat4(&plane);
-		const float normalLength = DirectX::XMVectorGetX(DirectX::XMVector3Length(planeVector));
-		if (normalLength > 0.0001f)
+		const auto vectorLength = DirectX::XMVector3Length(planeVector);
+		const float normalLength = DirectX::XMVectorGetX(vectorLength);
+		const bool bNormalLengthAboveLimit = normalLength > 0.0001f;
+		if (bNormalLengthAboveLimit)
 		{
 			const DirectX::XMVECTOR normalizedPlane = DirectX::XMVectorScale(planeVector, 1.0f / normalLength);
 			DirectX::XMStoreFloat4(&plane, normalizedPlane);
@@ -55,9 +57,12 @@ static bool IntersectsFrustum(const FrustumPlanes& frustum, const MeshInstance& 
 	{
 		const DirectX::XMVECTOR planeVector = DirectX::XMLoadFloat4(&plane);
 		const DirectX::XMVECTOR planeNormalMagnitude = DirectX::XMVectorAbs(planeVector);
-		const float centerDistance = DirectX::XMVectorGetX(DirectX::XMPlaneDotCoord(planeVector, center));
-		const float reach = DirectX::XMVectorGetX(DirectX::XMVector3Dot(planeNormalMagnitude, extents));
-		if (centerDistance + reach < 0.0f)
+		const auto planeDistance = DirectX::XMPlaneDotCoord(planeVector, center);
+		const float centerDistance = DirectX::XMVectorGetX(planeDistance);
+		const auto dotProduct = DirectX::XMVector3Dot(planeNormalMagnitude, extents);
+		const float reach = DirectX::XMVectorGetX(dotProduct);
+		const bool bReachBelowLimit = centerDistance + reach < 0.0f;
+		if (bReachBelowLimit)
 		{
 			return false;
 		}
@@ -67,11 +72,13 @@ static bool IntersectsFrustum(const FrustumPlanes& frustum, const MeshInstance& 
 
 static MeshInstanceViewRelevance ResolveDrawnRelevance(const RenderMaterial& material) noexcept
 {
-	if (material.transparency == MaterialTransparency::Blended)
+	const bool bIsBlended = material.Transparency == MaterialTransparency::Blended;
+	if (bIsBlended)
 	{
 		return MeshInstanceViewRelevance::Blended;
 	}
-	return material.alphaMode == AlphaMode::Mask ? MeshInstanceViewRelevance::AlphaTested : MeshInstanceViewRelevance::Opaque;
+	const auto drawnRelevance = material.AlphaMode == AlphaMode::Mask ? MeshInstanceViewRelevance::AlphaTested : MeshInstanceViewRelevance::Opaque;
+	return drawnRelevance;
 }
 
 void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLOAT4X4& worldToClip, const RenderSceneFrame& scene, std::vector<MeshInstanceViewRelevance>& relevance)
@@ -82,8 +89,9 @@ void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLO
 	const std::uint32_t instanceCount = static_cast<std::uint32_t>(instances.size());
 	constexpr std::uint32_t minimumInstancesPerTask = 128u;
 	relevance.resize(instances.size());
+	auto* const frameCritical = tasks.GetFrameCritical();
 	ParallelFor(
-		tasks.GetFrameCritical(),
+		frameCritical,
 		instanceCount,
 		minimumInstancesPerTask,
 		[&](std::uint32_t begin, std::uint32_t end)
@@ -92,7 +100,8 @@ void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLO
 			{
 				// An animation moves a skinned mesh out of its bounds, which describe the bind pose.
 				const bool bHasFixedShape = instances[index].MeshKind == SceneMeshKind::Static;
-				if (bHasFixedShape && !IntersectsFrustum(frustum, instances[index]))
+				const bool bOutsideFrustum = bHasFixedShape && !IntersectsFrustum(frustum, instances[index]);
+				if (bOutsideFrustum)
 				{
 					relevance[index] = MeshInstanceViewRelevance::Rejected;
 					continue;

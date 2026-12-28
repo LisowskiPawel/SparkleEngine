@@ -12,16 +12,19 @@ namespace Microfacet
 	// (Filament, "Physically Based Rendering in Filament" 4.4.1). A mirror has no density.
 	float Distribution(float3 normal, float3 halfVector, float alpha)
 	{
-		if (alpha == 0.0f)
+		const bool bMissingAlpha = alpha == 0.0f;
+		if (bMissingAlpha)
 		{
 			return 0.0f;
 		}
 
-		const float NoH = saturate(dot(normal, halfVector));
+		const float normalDotHalf = dot(normal, halfVector);
+		const float NoH = saturate(normalDotHalf);
 		const float3 tangentHalfVector = cross(normal, halfVector);
 		const float sinTheta2 = dot(tangentHalfVector, tangentHalfVector);
 		const float ratio = alpha / (sinTheta2 + alpha * alpha * NoH * NoH);
-		return ratio * ratio * INV_PI;
+		const float distribution = ratio * ratio * INV_PI;
+		return distribution;
 	}
 
 	// Smith masking of one direction, G1 = 1 / (1 + Lambda) (Heitz 2014, "Understanding the Masking-Shadowing
@@ -30,7 +33,8 @@ namespace Microfacet
 	{
 		const float NoX2 = NoX * NoX;
 		const float tanTheta2 = (1.0f - NoX2) / NoX2;
-		return 2.0f / (1.0f + sqrt(1.0f + alpha * alpha * tanTheta2));
+		const float masking = 2.0f / (1.0f + sqrt(1.0f + alpha * alpha * tanTheta2));
+		return masking;
 	}
 
 	// Height-correlated masking-shadowing over 4 NoL NoV (Heitz 2014; PBRT-v4 9.6.3), in the form of Lagarde and
@@ -40,7 +44,8 @@ namespace Microfacet
 		const float alpha2 = alpha * alpha;
 		const float lambdaV = NoL * sqrt(NoV * NoV * (1.0f - alpha2) + alpha2);
 		const float lambdaL = NoV * sqrt(NoL * NoL * (1.0f - alpha2) + alpha2);
-		return 0.5f / max(lambdaV + lambdaL, 1.0e-6f);
+		const float visibility = 0.5f / max(lambdaV + lambdaL, 1.0e-6f);
+		return visibility;
 	}
 
 	// Half vector drawn from the normals visible along the view direction, in the frame whose Z axis is the normal
@@ -56,16 +61,22 @@ namespace Microfacet
 		const float phi = TWO_PI * sample.y;
 		const float diskX = radius * cos(phi);
 		const float blend = 0.5f * (1.0f + stretchedView.z);
-		const float diskY = lerp(sqrt(max(0.0f, 1.0f - diskX * diskX)), radius * sin(phi), blend);
-		const float projectedZ = sqrt(max(0.0f, 1.0f - diskX * diskX - diskY * diskY));
+		const float diskHeightSquared = max(0.0f, 1.0f - diskX * diskX);
+		const float diskHeight = sqrt(diskHeightSquared);
+		const float diskY = lerp(diskHeight, radius * sin(phi), blend);
+		const float projectedZSquared = max(0.0f, 1.0f - diskX * diskX - diskY * diskY);
+		const float projectedZ = sqrt(projectedZSquared);
 		const float3 visibleNormal = diskX * basis1 + diskY * basis2 + projectedZ * stretchedView;
-		return normalize(float3(alpha * visibleNormal.xy, max(visibleNormal.z, 0.0f)));
+		const float visibleZ = max(visibleNormal.z, 0.0f);
+		const float3 resolvedVisibleNormal = normalize(float3(alpha * visibleNormal.xy, visibleZ));
+		return resolvedVisibleNormal;
 	}
 
 	// Solid-angle density of the direction that mirrors the view about a sampled visible normal:
 	// D_v(H) / (4 VoH) = D(H) G1(V) / (4 NoV) (Heitz 2018, section 2; PBRT-v4 9.6.4 and 9.6.5).
 	float VisibleNormalReflectionPdf(float3 normal, float3 halfVector, float NoV, float alpha)
 	{
-		return Distribution(normal, halfVector, alpha) * Masking(NoV, alpha) / (4.0f * NoV);
+		const float visibleNormalReflectionPdf = Distribution(normal, halfVector, alpha) * Masking(NoV, alpha) / (4.0f * NoV);
+		return visibleNormalReflectionPdf;
 	}
 }
