@@ -1,56 +1,39 @@
+// One frame of rendering as a graph: passes declare what they create, read and write, then the graph executes them once.
+
 #pragma once
 
-#include "FrameGraph/Execution/RenderCommandContext.h"
-#include "FrameGraph/Builder/PassResourceBuilder.h"
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
-#include "FrameGraph/Execution/PassCommandContext.h"
-#include "FrameGraph/FrameGraphBufferDesc.h"
-#include "FrameGraph/FrameGraphPassKind.h"
-#include "FrameGraph/FrameGraphResourceRegistry.h"
-#include "FrameGraph/FrameGraphTextureDesc.h"
-#include "FrameGraph/FrameGraphTextureHistory.h"
 #include "FrameGraph/ComputeDispatchDesc.h"
-#include "FrameGraph/Pipeline/PipelineStateCache.h"
-#include "RHI/Public/Commands/RhiCommandList.h"
-#include "RHI/Public/Device/RhiFrameConstants.h"
+#include "FrameGraph/FrameGraphBufferDesc.h"
+#include "FrameGraph/FrameGraphRenderTargetBindings.h"
+#include "FrameGraph/FrameGraphTextureDesc.h"
+#include "FrameGraph/Resources/FrameGraphResource.h"
+#include "FrameGraph/ShaderParameters/ShaderParameterBinding.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "RHI/Public/Resources/RhiResourceDesc.h"
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
-#include "FrameGraph/ShaderParameters/TypedPassParameterInstance.h"
+#include "RHI/Public/Shaders/GlobalShader.h"
 
-#include <array>
-#include <cstdint>
 #include <functional>
 #include <memory>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-class RhiCommandListExecutor;
-class FrameGraphTransientAllocator;
-class FrameGraphRecordingChunkRecorder;
 class DynamicRhi;
-class RhiResourceService;
-struct RenderViewportExtent;
+class PipelineStateCache;
+class RhiCommandListExecutor;
+class TaskLanes;
+class TransientResourcePool;
+struct RayTracingPipelineInitializer;
 
-namespace enki
-{
-	class TaskScheduler;
-}
-
-// Declares, compiles, and records one frame of passes. Passes and parameters last one frame; histories and transient memory last as long as the graph.
+// Built on the render thread for one frame, filled by the pass functions, executed once and destroyed. Nothing in it
+// survives the frame: textures and buffers come from the pool, and what the next frame needs is extracted to whoever keeps it.
 class FrameGraph final
 {
-	friend class FrameGraphRecordingChunkRecorder;
-	friend class FrameGraphPassResources;
-
 public:
-	using SetupCallback = std::function<void(PassResourceBuilder&)>;
-	using ExecuteCallback = FrameGraphPassNode::ExecuteCallback;
+	using ExecuteCallback = std::function<void(PassCommandContext&)>;
 
-	FrameGraph(DynamicRhi& rhi, const PipelineStateCache& pipelineStateCache);
+	FrameGraph(DynamicRhi& dynamicRhi, PipelineStateCache& pipelineStateCache, TransientResourcePool& transientResourcePool);
 	~FrameGraph();
 
 	FrameGraph(const FrameGraph&) = delete;
@@ -58,161 +41,66 @@ public:
 	FrameGraph(FrameGraph&&) = delete;
 	FrameGraph& operator=(FrameGraph&&) = delete;
 
-	void BeginFrame();
-	void Compile();
-	void Execute(RhiCommandListExecutor& submissionService, enki::TaskScheduler* frameScheduler);
-
-	void AddPass(
-		std::string_view name,
-		FrameGraphPassKind kind,
-		SetupCallback setup,
-		ExecuteCallback execute,
-		RhiQueueType queue = RhiQueueType::Graphics,
-		FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback,
-		std::function<void()> prepare = {});
-
-	void ClearColorAttachments(std::string_view name, RenderViewportExtent extent, std::span<const FrameGraphTextureHandle> targets);
-
-	template <typename TParameters, typename TDrawCollaborator> void DrawRaster(
-		std::string_view label,
-		const FrameGraphRenderTargetBindings& attachments,
-		TypedPassParameterInstance<TParameters>& parameters,
-		const RhiGraphicsPipelineDesc& pipelineState,
-		TDrawCollaborator drawCollaborator)
-	{
-		// Preparation and recording share one collaborator.
-		auto draw = std::make_shared<TDrawCollaborator>(std::move(drawCollaborator));
-		AddPass(
-			label,
-			FrameGraphPassKind::Raster,
-			[&attachments, &parameters](PassResourceBuilder& builder)
-			{
-				builder.DeclareRasterAttachments(attachments);
-				builder.DeclareParameterUsages(parameters.Commit());
-			},
-			[attachments, draw, &parameters](PassCommandContext& context)
-			{
-				RhiCommandList& commandList = context.Commands.GetRhiCommandList();
-				draw->PrepareRasterPass(commandList);
-				context.Resources.BeginRasterPass(commandList, attachments);
-				draw->Draw(context, *parameters);
-				commandList.EndRasterPass();
-			},
-			RhiQueueType::Graphics,
-			FrameGraphPassExecutionModel::TypedShader,
-			[this, attachments, pipelineState, draw] { draw->MaterializePipelines(m_pipelineStateCache, ResolveRasterPipelineState(attachments, pipelineState)); });
-	}
-
-	template <typename TShader>
-	void Dispatch(TypedPassParameterInstance<typename TShader::Parameters>& parameters, const ComputeDispatchDesc& groupCount, RhiQueueType queue = RhiQueueType::Graphics)
-	{
-		AddComputePass(GlobalShader<TShader>::GetRegistration(), parameters.Commit(), groupCount, queue);
-	}
-
-	template <typename TRayGenerationShader>
-	void TraceRays(const RayTracingPipelineInitializer& composition, TypedPassParameterInstance<typename TRayGenerationShader::Parameters>& parameters, const RayTracingDispatchDimensions& dimensions)
-	{
-		AddRayTracingPass(GlobalShader<TRayGenerationShader>::GetRegistration(), composition, parameters.Commit(), dimensions);
-	}
-
-	template <typename TShader> TypedPassParameterInstance<typename TShader::Parameters>& AllocParameters()
-	{
-		static const auto metadata = []
-		{
-			const ShaderRegistrationDesc& shader = GlobalShader<TShader>::GetRegistration();
-			ShaderParameterMetadata result(shader.ShaderName.data());
-			result.Include(TShader::Parameters::GetShaderParameterStructDescriptor(), GetDefaultShaderVisibility(shader.Stage), 0);
-			return result;
-		}();
-		return AllocParameters<typename TShader::Parameters>(metadata);
-	}
-
-	// The creating pass supplies immutable metadata with static lifetime.
-	template <typename TParameters> TypedPassParameterInstance<TParameters>& AllocParameters(const ShaderParameterMetadata& metadata)
-	{
-		auto allocation = std::make_unique<TypedPassParameterInstance<TParameters>>(metadata);
-		auto& instance = *allocation;
-		m_allocatedParameterInstances.push_back(std::move(allocation));
-		return instance;
-	}
-
 	FrameGraphTextureHandle CreateTexture(const FrameGraphTextureDesc& desc);
 	FrameGraphBufferHandle CreateBuffer(const FrameGraphBufferDesc& desc);
-	FrameGraphTextureHandle ImportBackBuffer(const FrameGraphTextureDesc& desc, RhiResourceState initialState);
-	FrameGraphTextureHandle ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state);
-	FrameGraphBufferHandle ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state);
-	FrameGraphBufferHandle ImportBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state);
-	FrameGraphAccelerationStructureHandle ImportAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource);
-	void ExportTexture(FrameGraphTextureHandle handle);
+	// A texture a previous frame extracted; it keeps its contents and its tracked state.
+	FrameGraphTextureHandle RegisterExternalTexture(const PooledResourceRef& texture, std::string_view name);
+	FrameGraphTextureHandle RegisterExternalTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state);
+	FrameGraphTextureHandle RegisterBackBuffer(const FrameGraphTextureDesc& desc);
+	FrameGraphBufferHandle RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state);
+	FrameGraphBufferHandle RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state);
+	FrameGraphAccelerationStructureHandle RegisterExternalAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource);
+	// Keeps the texture's producing passes alive and hands the texture to `target` once the frame has executed.
+	void QueueTextureExtraction(FrameGraphTextureHandle texture, PooledResourceRef* target);
 
-	FrameGraphTextureHistory CreateTextureHistory(const FrameGraphTextureDesc& desc);
-	void InvalidateTextureHistory(FrameGraphTextureHistory history) noexcept;
-	bool IsTextureHistoryValid(FrameGraphTextureHistory history) const noexcept;
+	// A compute pass may ask for the compute queue. Everything else runs on graphics, the only queue that may write the back buffer.
+	void AddPass(std::string_view name, FrameGraphPassKind kind, std::vector<PassResourceDeclaration> declarations, ExecuteCallback execute, RhiQueueType queue = RhiQueueType::Graphics);
 
-	PixelFormat GetTextureFormat(FrameGraphTextureHandle handle) const noexcept;
-	RhiResourceState GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept;
-	void UpdateTrackedResourceState(FrameGraphResourceHandle handle, RhiResourceState currentState) noexcept;
-	RhiResourceHandle ResolveResource(FrameGraphResourceHandle handle) const noexcept;
-	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
+	void ClearColorAttachments(std::string_view name, std::span<const FrameGraphTextureHandle> targets);
+
+	// `execute` begins the raster pass on `attachments`, draws with pipelines made from ResolveRasterPipelineState, and ends it.
+	void AddRasterPass(std::string_view name, const FrameGraphRenderTargetBindings& attachments, std::span<const ShaderParameterView> parameters, ExecuteCallback execute);
+	// Checks a raster pipeline state against the attachments it draws into and completes it with their formats.
+	RhiGraphicsPipelineDesc ResolveRasterPipelineState(const FrameGraphRenderTargetBindings& attachments, RhiGraphicsPipelineDesc pipeline) const;
+
+	PipelineStateCache& GetPipelineStateCache() const noexcept { return m_pipelineStateCache; }
+
+	// The graph keeps the parameters until it has executed; passes fill them before they are added.
+	template <typename TShader> typename TShader::Parameters* AllocParameters()
+	{
+		auto parameters = std::make_shared<typename TShader::Parameters>();
+		m_parameterAllocations.push_back(parameters);
+		return parameters.get();
+	}
+
+	template <typename TShader> void Dispatch(const typename TShader::Parameters* parameters, const ComputeDispatchDesc& groupCount, RhiQueueType queue = RhiQueueType::Graphics)
+	{
+		AddComputePass(GlobalShader<TShader>::GetRegistration(), parameters, groupCount, queue);
+	}
+
+	template <typename TShader> void TraceRays(const RayTracingPipelineInitializer& pipeline, const typename TShader::Parameters* parameters, RenderViewportExtent extent)
+	{
+		AddRayTracingPass(GlobalShader<TShader>::GetRegistration(), pipeline, parameters, extent);
+	}
+
+	// Compiles the declared passes, records them and submits them to the GPU queues.
+	void Execute(RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks);
 
 private:
-	struct DeclaredResourceUse
-	{
-		FrameGraphResourceViewRequirements Views;
-		bool bUsed = false;
-		bool bWritten = false;
-		bool bDepthWrite = false;
-	};
+	void AddComputePass(const ShaderRegistrationDesc& shader, const void* parameters, const ComputeDispatchDesc& groupCount, RhiQueueType queue);
+	void AddRayTracingPass(const ShaderRegistrationDesc& rayGeneration, const RayTracingPipelineInitializer& pipeline, const void* parameters, RenderViewportExtent extent);
 
-	struct TextureHistorySlot
-	{
-		RhiOwnedResourceHandle resource = {};
-		RhiResourceState state = RhiResourceState::Undefined;
-		std::uint64_t generation = 0;
-	};
+	FrameGraphResourceHandle RegisterResource(FrameGraphResource resource);
+	FrameGraphResourceHandle RegisterExternalResource(FrameGraphResource resource, RhiResourceHandle nativeResource, RhiResourceState state);
+	std::vector<FrameGraphResourceViewRequirements> CollectViewRequirements() const;
+	void AllocateTransientResources(std::span<const FrameGraphResourceViewRequirements> views);
+	void AcquirePooledResource(FrameGraphResource& resource, FrameGraphResourceViewRequirements views);
+	void EnsureExternalViews(FrameGraphResource& resource, FrameGraphResourceViewRequirements required);
 
-	struct TextureHistoryRecord
-	{
-		FrameGraphTextureHistory handles = {};
-		FrameGraphTextureDesc desc = {};
-		RhiTextureResourceDesc resourceDesc = {};
-		std::array<TextureHistorySlot, RhiFrameConstants::MaxFrameSlotCount> slots = {};
-		std::uint64_t generation = 1u;
-		bool bUsedThisFrame = false;
-		bool bWrittenThisFrame = false;
-
-		void ReleaseSlots(RhiResourceService& resourceService) noexcept;
-	};
-
-	void AddComputePass(const ShaderRegistrationDesc& shader, const PassParameterSet& bindings, const ComputeDispatchDesc& groupCount, RhiQueueType queue);
-	void AddRayTracingPass(
-		const ShaderRegistrationDesc& rayGeneration,
-		const RayTracingPipelineInitializer& composition,
-		const PassParameterSet& bindings,
-		const RayTracingDispatchDimensions& dimensions);
-	RhiGraphicsPipelineDesc ResolveRasterPipelineState(const FrameGraphRenderTargetBindings& pass, RhiGraphicsPipelineDesc pipeline) const;
-
-	void PrepareGraphResources();
-	std::vector<DeclaredResourceUse> CollectDeclaredResourceUse() const;
-	void BindImportedResource(const FrameGraphResourceRegistry::Entry& entry, RhiResourceHandle resource, RhiResourceState state) const;
-	void ReleaseResourceViews(FrameGraphResourceHandle handle) const noexcept;
-
-	RhiResourceHandle RequireBarrierResource(std::string_view passName, FrameGraphResourceHandle handle) const noexcept;
-	void EmitTransientAliasingBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphAliasingBarrier>& barriers) const;
-	void EmitCompiledBarriers(RhiCommandList& commandList, std::string_view passName, const std::vector<FrameGraphBarrier>& barriers) const;
-
-	std::uint32_t GetTextureHistorySlotCount() const noexcept;
-	void PrepareTextureHistories(std::span<const DeclaredResourceUse> resourceUses);
-	void CommitTextureHistories() noexcept;
-
-	DynamicRhi& m_rhi;
-	const PipelineStateCache& m_pipelineStateCache;
-	FrameGraphResourceRegistry m_resourceRegistry;
-	FrameGraphPlan m_compiledPlan;
-	std::unique_ptr<FrameGraphTransientAllocator> m_transientAllocator;
-	std::vector<std::unique_ptr<PassParameterInstance>> m_allocatedParameterInstances;
-	std::vector<TextureHistoryRecord> m_textureHistories;
-	std::uint64_t m_historyFrameIndex = 0;
-	std::uint32_t m_preparedHistoryPrevious = 0;
-	std::uint32_t m_preparedHistoryCurrent = 0;
+	DynamicRhi& m_dynamicRhi;
+	PipelineStateCache& m_pipelineStateCache;
+	TransientResourcePool& m_transientResourcePool;
+	std::vector<FrameGraphResource> m_resources;
+	FrameGraphPlan m_plan;
+	std::vector<std::shared_ptr<void>> m_parameterAllocations;
 };

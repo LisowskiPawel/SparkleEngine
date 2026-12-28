@@ -1,101 +1,60 @@
+// One frame of rendering as a graph: passes declare what they create, read and write, then the graph executes them once.
+
 #include "FrameGraph/FrameGraph.h"
 
 #include "FrameGraph/Compiler/FrameGraphCompiler.h"
 #include "FrameGraph/Execution/FrameGraphExecutor.h"
-#include "FrameGraph/Resources/FrameGraphTransientAllocator.h"
-#include "RHI/Public/Commands/RhiCommandListExecutor.h"
+#include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
+#include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 
-FrameGraph::FrameGraph(DynamicRhi& rhi, const PipelineStateCache& pipelineStateCache) :
-	m_rhi(rhi),
+#include <cassert>
+
+FrameGraph::FrameGraph(DynamicRhi& dynamicRhi, PipelineStateCache& pipelineStateCache, TransientResourcePool& transientResourcePool) :
+	m_dynamicRhi(dynamicRhi),
 	m_pipelineStateCache(pipelineStateCache),
-	m_transientAllocator(std::make_unique<FrameGraphTransientAllocator>(rhi))
+	m_transientResourcePool(transientResourcePool)
 {
 }
 
+// Views of pooled textures live as long as their texture; views made for registered resources last one frame.
 FrameGraph::~FrameGraph()
 {
-	m_transientAllocator->Reset();
-	for (const FrameGraphResourceRegistry::Entry& entry : m_resourceRegistry.GetResources())
+	for (FrameGraphResource& resource : m_resources)
 	{
-		if (entry.metadata.ownership == FrameGraphResourceOwnership::External)
+		if (resource.RestoresInitialState())
 		{
-			ReleaseResourceViews(entry.metadata.handle);
-		}
-	}
-	for (TextureHistoryRecord& history : m_textureHistories)
-	{
-		history.ReleaseSlots(m_rhi.GetResourceService());
-	}
-}
-
-void FrameGraph::BeginFrame()
-{
-	// Recording has joined before the next frame; GPU-owned resources remain in this graph generation.
-	m_compiledPlan = {};
-	m_allocatedParameterInstances.clear();
-}
-
-void FrameGraph::Compile()
-{
-	PrepareGraphResources();
-	FrameGraphCompiler compiler(m_compiledPlan, m_resourceRegistry, m_rhi.GetCapabilities().Queues);
-	compiler.CompileResourcePlan();
-	if (m_transientAllocator->Prepare(m_compiledPlan.transients))
-	{
-		// Barrier planning must use the initial states of replacement GPU resources.
-		for (const FrameGraphTransientResourcePlan& transient : m_compiledPlan.transients)
-		{
-			m_resourceRegistry.GetResource(transient.allocation.handle).runtimeState = transient.allocation.initialState;
-		}
-	}
-	compiler.CompileExecutionPlan();
-
-	for (const FrameGraphPassNode& pass : m_compiledPlan.passes)
-	{
-		if (pass.bAlive && pass.prepare)
-		{
-			pass.prepare();
+			resource.access.ReleaseViews(m_dynamicRhi.GetDescriptorService());
 		}
 	}
 }
 
-void FrameGraph::Execute(RhiCommandListExecutor& submissionService, enki::TaskScheduler* frameScheduler)
+void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const TaskLanes& tasks)
 {
-	for (std::size_t index = 0; index < m_compiledPlan.transients.size(); ++index)
+	const std::vector<FrameGraphResourceViewRequirements> views = CollectViewRequirements();
+	FrameGraphCompiler compiler(m_plan, m_resources, m_dynamicRhi.GetCapabilities().Queues);
+	compiler.CompilePasses();
+	AllocateTransientResources(views);
+	for (std::size_t index = 0; index < m_resources.size(); ++index)
 	{
-		const FrameGraphResourceRegistry::Entry& entry = m_resourceRegistry.GetResource(m_compiledPlan.transients[index].allocation.handle);
-		entry.access = m_transientAllocator->Materialize(index, entry.metadata);
+		if (m_resources[index].bExternal)
+		{
+			EnsureExternalViews(m_resources[index], views[index]);
+		}
 	}
+	compiler.CompileSubmission();
 
-	submissionService.PrepareCommandRecording();
-	RhiCommandList& initialGraphicsCommandList = submissionService.GetCurrentGraphicsCommandList();
-	EmitTransientAliasingBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialTransientAliasingBarriers);
-	EmitCompiledBarriers(initialGraphicsCommandList, "FrameBegin", m_compiledPlan.initialBarriers);
+	const FrameGraphPassResources passResources(m_resources, m_dynamicRhi);
+	FrameGraphExecutor executor(passResources, m_plan, commandListExecutor, tasks);
+	executor.Execute();
 
-	FrameGraphExecutor submissionExecutor(*this, m_compiledPlan, submissionService, frameScheduler);
-	RhiCommandList& finalCommandList = submissionExecutor.Execute(initialGraphicsCommandList);
-	EmitCompiledBarriers(finalCommandList, "FrameEnd", m_compiledPlan.finalBarriers);
-	CommitTextureHistories();
-}
-
-void FrameGraph::ExportTexture(FrameGraphTextureHandle handle)
-{
-	m_compiledPlan.exportedTextures.push_back(handle);
-}
-
-PixelFormat FrameGraph::GetTextureFormat(FrameGraphTextureHandle handle) const noexcept
-{
-	return m_resourceRegistry.GetMetadata(handle).textureDesc.format;
-}
-
-RhiResourceState FrameGraph::GetTrackedResourceState(FrameGraphResourceHandle handle) const noexcept
-{
-	return m_resourceRegistry.GetResource(handle).runtimeState;
-}
-
-void FrameGraph::UpdateTrackedResourceState(FrameGraphResourceHandle handle, RhiResourceState currentState) noexcept
-{
-	m_resourceRegistry.GetResource(handle).runtimeState = currentState;
+	for (const FrameGraphResource& resource : m_resources)
+	{
+		if (resource.extractionTarget != nullptr)
+		{
+			assert(resource.poolReference && "An extracted texture must be written by a pass of this frame.");
+			*resource.extractionTarget = resource.poolReference;
+		}
+	}
 }

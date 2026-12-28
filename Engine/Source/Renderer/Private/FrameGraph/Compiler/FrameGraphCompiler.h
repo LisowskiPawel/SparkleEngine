@@ -1,44 +1,48 @@
+// Turns the passes a frame declared into an execution plan: which run, on which queue, behind which barriers, and in which command list.
+
 #pragma once
 
 #include "FrameGraph/Compiler/FrameGraphPlan.h"
-#include "RHI/Public/Commands/RhiQueueCapabilities.h"
+#include "RHI/Public/Commands/RhiQueue.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
-#include <cstdint>
-#include <string_view>
+#include <optional>
+#include <span>
+#include <unordered_map>
 #include <vector>
 
-class FrameGraphResourceRegistry;
-enum class FrameGraphResourceKind : std::uint8_t;
+struct FrameGraphResource;
 
 class FrameGraphCompiler final
 {
 public:
-	FrameGraphCompiler(FrameGraphPlan& plan, FrameGraphResourceRegistry& resourceRegistry, const RhiQueueCapabilities& queueCapabilities) noexcept;
+	FrameGraphCompiler(FrameGraphPlan& plan, std::span<const FrameGraphResource> resources, const RhiQueueCapabilities& queueCapabilities) noexcept;
 
-	void CompileResourcePlan() noexcept;
-	void CompileExecutionPlan() noexcept;
+	// Removes the passes nobody needs and settles the queue of the others.
+	void CompilePasses();
+	// Needs the GPU object behind every resource, so it runs once transient resources are allocated.
+	void CompileSubmission();
 
 private:
-	void BuildResourceDependencies() noexcept;
-	void MarkLivePasses() noexcept;
-	void BuildTopologicalExecutionOrder() noexcept;
-	void AssignPassQueues() noexcept;
-	void BuildSubmissionBatches() noexcept;
-	void AddSynchronizationDependency(FrameGraphPassNode& passRecord, FrameGraphPassIndex dependency) noexcept;
-	void BuildTransientResourceLifetimes() noexcept;
-	void PlanTransientAliasing() noexcept;
-	void BuildResourceBarriers() noexcept;
-	void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState after, std::string_view label) noexcept;
-	void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, std::string_view label) noexcept;
-	void BuildQueueOwnershipBarriers(FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle) noexcept;
-	void BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration) noexcept;
-	void BuildFinalResourceBarriers() noexcept;
-	void BuildRecordingChunks(FrameGraphSubmissionBatch& batch);
-	static RhiResourceState InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept;
-	FrameGraphResourcePlanningState& GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept;
-	FrameGraphTransientResourcePlan* FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept;
+	// Barriers follow the GPU object, which several transient resources of a frame may share.
+	struct ResourceUse final
+	{
+		RhiResourceState State = RhiResourceState::Common;
+		std::optional<FrameGraphPassIndex> LastPass;
+		bool bBuiltByLastPass = false;
+	};
+
+	void CullPasses();
+	void AssignQueues() noexcept;
+	void BuildPassBarriers(FrameGraphPassIndex passIndex);
+	void AcquireOnQueue(FrameGraphPassIndex passIndex, FrameGraphResourceHandle handle, ResourceUse& use);
+	void BuildFinalBarriers();
+	void BuildSubmissionBatches();
+	void JoinOrOpenBatch(const FrameGraphPass& pass, std::span<const FrameGraphBatchIndex> passBatches);
+	ResourceUse& GetUse(FrameGraphResourceHandle handle);
 
 	FrameGraphPlan& m_plan;
-	FrameGraphResourceRegistry& m_resourceRegistry;
-	RhiQueueCapabilities m_queueCapabilities;
+	std::span<const FrameGraphResource> m_resources;
+	const RhiQueueCapabilities& m_queueCapabilities;
+	std::unordered_map<const void*, ResourceUse> m_uses;
 };

@@ -1,3 +1,5 @@
+// Detects graphics debuggers and profilers that are attached to the process.
+
 #include "Diagnostics/ExternalToolActivity.h"
 
 #include <Windows.h>
@@ -6,7 +8,7 @@ bool ExternalToolActivity::HasGraphicsCapture(ExternalCaptureProvider allowedPro
 {
 	const bool bPix = allowedProvider != ExternalCaptureProvider::Pix && GetModuleHandleW(L"WinPixGpuCapturer.dll") != nullptr;
 	const bool bRenderDoc = allowedProvider != ExternalCaptureProvider::RenderDoc && GetModuleHandleW(L"renderdoc.dll") != nullptr;
-	const bool bNsight = GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr || GetModuleHandleW(L"ngfx-capture-interception.dll") != nullptr;
+	const bool bNsight = allowedProvider != ExternalCaptureProvider::Nsight && GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr;
 	return bPix || bRenderDoc || bNsight;
 }
 

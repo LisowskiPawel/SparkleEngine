@@ -1,118 +1,97 @@
+// Turns the passes a frame declared into an execution plan: which run, on which queue, behind which barriers, and in which command list.
+
 #include "FrameGraph/Compiler/FrameGraphCompiler.h"
 
-#include "FrameGraph/FrameGraphResourceRegistry.h"
+#include "FrameGraph/Resources/FrameGraphResource.h"
 
-#include <algorithm>
-
-void FrameGraphCompiler::BuildResourceBarriers() noexcept
+FrameGraphCompiler::ResourceUse& FrameGraphCompiler::GetUse(FrameGraphResourceHandle handle)
 {
-	for (const FrameGraphResourceRegistry::Entry& resource : m_resourceRegistry.GetResources())
-	{
-		GetResourcePlanningState(resource.metadata.handle).currentState = resource.runtimeState;
-	}
-
-	for (const FrameGraphPassIndex passIndex : m_plan.executionOrder)
-	{
-		FrameGraphPassNode& passRecord = m_plan.passes[passIndex];
-		for (const PassResourceDeclaration& declaration : passRecord.declarations)
-		{
-			BuildQueueOwnershipBarriers(passRecord, declaration.handle);
-			BuildRequiredResourceBarriers(passRecord, declaration);
-			GetResourcePlanningState(declaration.handle).lastAccessPass = passIndex;
-		}
-	}
-
-	BuildFinalResourceBarriers();
+	const FrameGraphResource& resource = m_resources[handle.index];
+	return m_uses.try_emplace(resource.access.resource.Value, ResourceUse{.State = resource.initialState}).first->second;
 }
 
-void FrameGraphCompiler::AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState after, std::string_view label) noexcept
+static void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState& current, RhiResourceState after)
 {
-	RhiResourceState& current = GetResourcePlanningState(handle).currentState;
 	if (current != after)
 	{
-		barriers.push_back({.handle = handle, .type = FrameGraphBarrier::Type::Transition, .before = current, .after = after, .label = std::string(label)});
+		barriers.push_back({.Handle = handle, .Before = current, .After = after});
 		current = after;
-		m_resourceRegistry.GetResource(handle).runtimeState = after;
 	}
 }
 
 // Another queue can only acquire a resource from the common state. Acceleration structures never leave their own state.
-void FrameGraphCompiler::ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, std::string_view label) noexcept
+static void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState& current)
 {
-	if (GetResourcePlanningState(handle).currentState != RhiResourceState::RayTracingAccelerationStructure)
+	if (current != RhiResourceState::RayTracingAccelerationStructure)
 	{
-		AddTransition(barriers, handle, RhiResourceState::Common, label);
+		AddTransition(barriers, handle, current, RhiResourceState::Common);
 	}
 }
 
-void FrameGraphCompiler::BuildQueueOwnershipBarriers(FrameGraphPassNode& passRecord, FrameGraphResourceHandle handle) noexcept
+// Each use waits for the one before it when that ran on another queue, which orders every use of a resource across queues.
+void FrameGraphCompiler::AcquireOnQueue(FrameGraphPassIndex passIndex, FrameGraphResourceHandle handle, ResourceUse& use)
 {
-	const FrameGraphPassIndex lastPass = GetResourcePlanningState(handle).lastAccessPass;
-	if (lastPass == INVALID_FRAME_GRAPH_PASS_INDEX)
+	FrameGraphPass& pass = m_plan.Passes[passIndex];
+	if (!use.LastPass)
 	{
-		if (passRecord.queue != RhiQueueType::Graphics)
+		if (pass.Queue != RhiQueueType::Graphics)
 		{
-			ReleaseToCommonState(m_plan.initialBarriers, handle, "InitialQueueRelease");
+			ReleaseToCommonState(m_plan.InitialBarriers, handle, use.State);
 		}
 	}
-	else if (m_plan.passes[lastPass].queue != passRecord.queue)
+	else if (FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass]; lastPass.Queue != pass.Queue)
 	{
-		AddSynchronizationDependency(passRecord, lastPass);
-		ReleaseToCommonState(m_plan.passes[lastPass].compiledReleaseBarriers, handle, "QueueRelease");
+		pass.WaitForPasses.push_back(*use.LastPass);
+		ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
 	}
 }
 
-void FrameGraphCompiler::BuildRequiredResourceBarriers(FrameGraphPassNode& passRecord, const PassResourceDeclaration& declaration) noexcept
+void FrameGraphCompiler::BuildPassBarriers(FrameGraphPassIndex passIndex)
 {
-	FrameGraphResourcePlanningState& compiledResource = GetResourcePlanningState(declaration.handle);
-	const RhiResourceState requiredState = InferRequiredResourceState(declaration, m_resourceRegistry.GetMetadata(declaration.handle).kind);
-	const bool bTransition = compiledResource.currentState != requiredState;
-	AddTransition(passRecord.compiledBarriers, declaration.handle, requiredState, declaration.label);
+	FrameGraphPass& pass = m_plan.Passes[passIndex];
+	for (const PassResourceDeclaration& declaration : pass.Declarations)
+	{
+		ResourceUse& use = GetUse(declaration.handle);
+		AcquireOnQueue(passIndex, declaration.handle, use);
 
-	// One barrier per pass orders every declaration of the resource against earlier passes.
-	const auto addMemoryBarrier = [&](FrameGraphBarrier::Type type)
-	{
-		const auto isSameBarrier = [&](const FrameGraphBarrier& barrier)
+		const RhiResourceState required = GetRequiredState(declaration.usage);
+		const bool bFirstUseInPass = use.LastPass != passIndex;
+		const bool bOrdersWrites = required == RhiResourceState::UnorderedAccess || use.bBuiltByLastPass;
+		if (use.State == required && bOrdersWrites && bFirstUseInPass)
 		{
-			return barrier.handle == declaration.handle && barrier.type == type;
-		};
-		if (std::ranges::none_of(passRecord.compiledBarriers, isSameBarrier))
-		{
-			passRecord.compiledBarriers.push_back({.handle = declaration.handle, .type = type, .before = requiredState, .after = requiredState, .label = declaration.label});
+			pass.BarriersBefore.push_back({.Handle = declaration.handle, .Before = required, .After = required});
 		}
-	};
-
-	if (requiredState == RhiResourceState::RayTracingAccelerationStructure)
-	{
-		if (compiledResource.bPendingAccelerationStructureBarrier)
-		{
-			addMemoryBarrier(FrameGraphBarrier::Type::AccelerationStructure);
-		}
-		compiledResource.bPendingAccelerationStructureBarrier = declaration.usage == ResourceUsage::AccelerationStructureBuild;
-	}
-	else if (requiredState == RhiResourceState::UnorderedAccess && !bTransition)
-	{
-		addMemoryBarrier(FrameGraphBarrier::Type::UnorderedAccess);
+		AddTransition(pass.BarriersBefore, declaration.handle, use.State, required);
+		use.LastPass = passIndex;
+		use.bBuiltByLastPass = declaration.usage == ResourceUsage::AccelerationStructureBuild;
 	}
 }
 
-void FrameGraphCompiler::BuildFinalResourceBarriers() noexcept
+void FrameGraphCompiler::BuildFinalBarriers()
 {
-	for (const FrameGraphResourceRegistry::Entry& resource : m_resourceRegistry.GetResources())
+	for (std::uint32_t index = 0; index < m_resources.size(); ++index)
 	{
-		const FrameGraphResourceMetadata& metadata = resource.metadata;
-		const FrameGraphPassIndex lastPass = GetResourcePlanningState(metadata.handle).lastAccessPass;
-		if (lastPass != INVALID_FRAME_GRAPH_PASS_INDEX && m_plan.passes[lastPass].queue != RhiQueueType::Graphics)
+		const FrameGraphResource& resource = m_resources[index];
+		const FrameGraphResourceHandle handle{index};
+		const auto found = m_uses.find(resource.access.resource.Value);
+		if (found == m_uses.end())
 		{
-			ReleaseToCommonState(m_plan.passes[lastPass].compiledReleaseBarriers, metadata.handle, "FinalQueueRelease");
+			continue;
 		}
-
-		// Cached transient resources also cross the frame boundary. Release their
-		// last non-graphics use before a graphics frame-begin transition can run.
-		const bool bLiveAcrossFrames = metadata.ownership != FrameGraphResourceOwnership::Transient || metadata.kind == FrameGraphResourceKind::DepthStencil;
-		if (bLiveAcrossFrames && metadata.finalState != RhiResourceState::Undefined)
+		// Pooled resources cross the frame boundary too: the next frame's first barrier may run on the graphics queue.
+		ResourceUse& use = found->second;
+		FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass];
+		if (lastPass.Queue != RhiQueueType::Graphics)
 		{
-			AddTransition(m_plan.finalBarriers, metadata.handle, metadata.finalState, "FinalState");
+			ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
+		}
+		if (resource.RestoresInitialState())
+		{
+			AddTransition(m_plan.FinalBarriers, handle, use.State, resource.initialState);
+		}
+		if (resource.pooled != nullptr)
+		{
+			resource.pooled->SetState(use.State);
 		}
 	}
 }

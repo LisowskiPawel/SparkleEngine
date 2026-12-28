@@ -1,3 +1,5 @@
+// Selects the adapter of the requested capture tool and refuses to combine it with another injected tool.
+
 #include "PCH.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
 #include "Core/Public/Diagnostics/Verify.h"
@@ -6,7 +8,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_externalCaptureBootstrapLogger, "RHI.ExternalCapture.Bootstrap");
 
-std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, std::string& error)
+std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, const std::filesystem::path& artifactRoot, std::string& error)
 {
 	if (ExternalToolActivity::HasGraphicsCapture(provider) || ExternalToolActivity::HasTrace())
 	{
@@ -18,6 +20,10 @@ std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendA
 	if (provider == ExternalCaptureProvider::RenderDoc)
 	{
 		adapter = CreateRenderDocCaptureAdapter(error);
+	}
+	else if (provider == ExternalCaptureProvider::Nsight)
+	{
+		adapter = CreateNsightCaptureAdapter(api, artifactRoot, error);
 	}
 	else if (api == RhiBackendApi::D3D12 && provider == ExternalCaptureProvider::Pix)
 	{

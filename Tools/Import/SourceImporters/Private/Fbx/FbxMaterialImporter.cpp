@@ -1,10 +1,9 @@
-// Imports material properties and texture sources from an Assimp scene.
+// Imports material properties and texture sources from an FBX scene.
 
-#include "Assimp/AssimpMaterialImporter.h"
+#include "Fbx/FbxImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SourceTexturePathResolver.h"
-#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <assimp/material.h>
 #include <assimp/scene.h>
@@ -15,7 +14,7 @@
 #include <span>
 #include <string_view>
 
-struct AssimpTextureSlot final
+struct FbxTextureSlot final
 {
 	TextureGroup Group;
 	aiTextureType PreferredType;
@@ -23,14 +22,21 @@ struct AssimpTextureSlot final
 	TextureChannelMask ChannelMask = TextureChannelMask::Rgba;
 };
 
-static constexpr AssimpTextureSlot kTextureSlots[] = {
+// FBX has no slot for the metal-rough model. Bistro keeps roughness in the green and metalness in the blue channel of its
+// specular maps (its README, and how NVIDIA's Falcor reads them).
+static constexpr FbxTextureSlot kTextureSlots[] = {
 	{TextureGroup::Diffuse, aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE},
 	{TextureGroup::NormalMap, aiTextureType_NORMALS, aiTextureType_HEIGHT},
 	{TextureGroup::Roughness, aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_NONE, TextureChannelMask::Red},
+	{TextureGroup::Roughness, aiTextureType_SPECULAR, aiTextureType_NONE, TextureChannelMask::Green},
 	{TextureGroup::Metallic, aiTextureType_METALNESS, aiTextureType_NONE, TextureChannelMask::Red},
+	{TextureGroup::Metallic, aiTextureType_SPECULAR, aiTextureType_NONE, TextureChannelMask::Blue},
 	{TextureGroup::AmbientOcclusion, aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP, TextureChannelMask::Red},
-	{TextureGroup::Emissive, aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE}
-};
+	{TextureGroup::Emissive, aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE}};
+
+// FBX gives emission no unit. One stands for this many candela per square metre, the scale NVIDIA's Falcor applies to the
+// emission of the Bistro interior.
+static constexpr float kEmissionLuminance = 1000.0f;
 
 static std::optional<std::filesystem::path> ResolveTexturePath(const aiMaterial& material, const std::filesystem::path& sourceDirectory, aiTextureType type)
 {
@@ -63,6 +69,23 @@ static std::optional<std::filesystem::path> ResolveTexturePath(const aiMaterial&
 	return ResolveSourceTexturePath(sourceDirectory, authoredPath);
 }
 
+// FBX scales a picture from its lower left corner, the engine from the upper left one. Assimp has turned the sign of the
+// vertical offset already, but not the scale's share in it.
+static TextureCoordinateMapping ReadTextureMapping(const aiMaterial& material, aiTextureType type)
+{
+	aiUVTransform transform;
+	material.Get(AI_MATKEY_UVTRANSFORM(type, 0), transform);
+	if (transform.mRotation != 0.0f)
+	{
+		throw Diagnostics::Error(std::format("unsupported {} texture rotation", aiTextureTypeToString(type)));
+	}
+
+	TextureCoordinateMapping mapping;
+	mapping.Offset = {transform.mTranslation.x, 1.0f - transform.mScaling.y + transform.mTranslation.y};
+	mapping.Scale = {transform.mScaling.x, transform.mScaling.y};
+	return mapping;
+}
+
 static void ValidateShadingModel(const aiMaterial& material)
 {
 	int shadingModel = aiShadingMode_Flat;
@@ -74,7 +97,7 @@ static void ValidateShadingModel(const aiMaterial& material)
 	}
 }
 
-static void ApplyMaterialProperties(const aiMaterial& material, Assets::MaterialProperties& properties)
+static void ApplyMaterialProperties(const aiMaterial& material, MaterialProperties& properties)
 {
 	aiColor4D baseColor;
 	if (material.Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS || material.Get(AI_MATKEY_COLOR_DIFFUSE, baseColor) == AI_SUCCESS)
@@ -84,20 +107,20 @@ static void ApplyMaterialProperties(const aiMaterial& material, Assets::Material
 	aiColor4D emissiveColor;
 	if (material.Get(AI_MATKEY_COLOR_EMISSIVE, emissiveColor) == AI_SUCCESS)
 	{
-		properties.emissiveColor = {emissiveColor.r, emissiveColor.g, emissiveColor.b};
+		properties.emissiveColor = {emissiveColor.r * kEmissionLuminance, emissiveColor.g * kEmissionLuminance, emissiveColor.b * kEmissionLuminance};
 	}
-	const bool bOpacityRead = material.Get(AI_MATKEY_OPACITY, properties.baseColor.w) == AI_SUCCESS;
-	if (bOpacityRead && properties.baseColor.w < 1.0f)
-	{
-		properties.alphaMode = AlphaMode::Blend;
-	}
+	// FBX does not tell glass from partial coverage. Falcor reads what is missing to full opacity as glass
+	// (AssimpImporter.cpp), and Bistro's glasses and drinks are the materials that use it.
+	float opacity = 1.0f;
+	material.Get(AI_MATKEY_OPACITY, opacity);
+	properties.transmission = 1.0f - opacity;
 
 	// Assimp leaves the engine default in place when the source omits a factor.
 	material.Get(AI_MATKEY_METALLIC_FACTOR, properties.metallic);
 	material.Get(AI_MATKEY_ROUGHNESS_FACTOR, properties.roughness);
-	int twoSided = 0;
-	material.Get(AI_MATKEY_TWOSIDED, twoSided);
-	properties.bDoubleSided = twoSided != 0;
+	// FBX cannot mark a material as double sided. Bistro and Falcor do it with this suffix of the material's name.
+	const aiString name = material.GetName();
+	properties.bDoubleSided = std::string_view(name.C_Str()).ends_with(".DoubleSided");
 }
 
 static void ValidateTextureTypes(const aiMaterial& material)
@@ -105,10 +128,10 @@ static void ValidateTextureTypes(const aiMaterial& material)
 	for (int value = aiTextureType_DIFFUSE; value <= static_cast<int>(AI_TEXTURE_TYPE_MAX); ++value)
 	{
 		const auto type = static_cast<aiTextureType>(value);
-		// Sparkle keeps scalar F0, scalar opacity and diffuse alpha for legacy FBX materials.
-		const bool bLegacySlot = type == aiTextureType_SPECULAR || type == aiTextureType_OPACITY;
-		const bool bMappedSlot = std::ranges::any_of(kTextureSlots, [type](const AssimpTextureSlot& slot) { return type == slot.PreferredType || type == slot.AlternateType; });
-		const bool bSupported = bLegacySlot || bMappedSlot;
+		// Bistro links its base colour map here again, whose alpha the cooker reads anyway.
+		const bool bOpacitySlot = type == aiTextureType_OPACITY;
+		const bool bMappedSlot = std::ranges::any_of(kTextureSlots, [type](const FbxTextureSlot& slot) { return type == slot.PreferredType || type == slot.AlternateType; });
+		const bool bSupported = bOpacitySlot || bMappedSlot;
 		if (!bSupported && material.GetTextureCount(type) > 0)
 		{
 			throw Diagnostics::Error(std::format("unsupported texture type {}", aiTextureTypeToString(type)));
@@ -119,7 +142,7 @@ static void ValidateTextureTypes(const aiMaterial& material)
 static void ApplyTextures(const aiMaterial& material, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
 {
 	ValidateTextureTypes(material);
-	for (const AssimpTextureSlot& slot : kTextureSlots)
+	for (const FbxTextureSlot& slot : kTextureSlots)
 	{
 		const auto preferred = ResolveTexturePath(material, sourceDirectory, slot.PreferredType);
 		const auto alternate = ResolveTexturePath(material, sourceDirectory, slot.AlternateType);
@@ -133,7 +156,8 @@ static void ApplyTextures(const aiMaterial& material, const std::filesystem::pat
 			continue;
 		}
 
-		importedMaterial.textureSources.push_back({slot.Group, preferred ? *preferred : *alternate, slot.ChannelMask});
+		const TextureCoordinateMapping mapping = ReadTextureMapping(material, preferred ? slot.PreferredType : slot.AlternateType);
+		importedMaterial.textureSources.push_back({slot.Group, preferred ? *preferred : *alternate, slot.ChannelMask, mapping});
 		if (slot.Group == TextureGroup::Roughness)
 		{
 			importedMaterial.properties.roughness = 1.0f;
@@ -145,11 +169,13 @@ static void ApplyTextures(const aiMaterial& material, const std::filesystem::pat
 	}
 }
 
-void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
+void ImportFbxMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
 {
 	for (const aiMaterial* material : std::span(scene.mMaterials, scene.mNumMaterials))
 	{
 		auto& importedMaterial = importedScene.materials.emplace_back();
+		importedMaterial.name = material->GetName().C_Str();
+		importedMaterial.bOpacityInBaseColor = true;
 		try
 		{
 			ValidateShadingModel(*material);
@@ -159,6 +185,13 @@ void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& so
 		catch (const Diagnostics::Error& error)
 		{
 			throw Diagnostics::Error(std::format("FBX material {}: {}", importedScene.materials.size() - 1, error.what()));
+		}
+		for (const ImportedTextureSource& texture : importedMaterial.textureSources)
+		{
+			if (texture.textureGroup == TextureGroup::Diffuse)
+			{
+				importedScene.sourceFiles.push_back(texture.sourcePath);
+			}
 		}
 	}
 }

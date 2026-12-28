@@ -1,3 +1,5 @@
+// Names the graphics capture tools that the engine can work with.
+
 #pragma once
 
 #include <cstdint>
@@ -7,7 +9,8 @@ enum class ExternalCaptureProvider : std::uint8_t
 {
 	None,
 	Pix,
-	RenderDoc
+	RenderDoc,
+	Nsight
 };
 
 struct ExternalCaptureTool final
@@ -20,8 +23,8 @@ struct ExternalCaptureTool final
 inline constexpr ExternalCaptureTool ExternalCaptureTools[]{
 	{ExternalCaptureProvider::None, "none", "None"},
 	{ExternalCaptureProvider::Pix, "pix", "PIX"},
-	{ExternalCaptureProvider::RenderDoc, "renderdoc", "RenderDoc"}
-};
+	{ExternalCaptureProvider::RenderDoc, "renderdoc", "RenderDoc"},
+	{ExternalCaptureProvider::Nsight, "nsight", "Nsight Graphics"}};
 
 constexpr const ExternalCaptureTool& DescribeExternalCaptureTool(ExternalCaptureProvider provider) noexcept
 {

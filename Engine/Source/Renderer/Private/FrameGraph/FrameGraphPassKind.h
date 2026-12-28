@@ -1,13 +1,15 @@
+// The kinds of work a pass can do, which decide the thread that records it and how it is labelled.
+
 #pragma once
 
 #include <cstdint>
 
 enum class FrameGraphPassKind : std::uint8_t
 {
-	None,
 	Raster,
 	Compute,
 	RayTracing,
+	AccelerationStructureBuild,
 	Transfer,
 	ExternalProvider,
 };
@@ -22,11 +24,12 @@ constexpr const char* FrameGraphPassKindToString(FrameGraphPassKind kind) noexce
 			return "Compute";
 		case FrameGraphPassKind::RayTracing:
 			return "RayTracing";
+		case FrameGraphPassKind::AccelerationStructureBuild:
+			return "AccelerationStructureBuild";
 		case FrameGraphPassKind::Transfer:
 			return "Transfer";
 		case FrameGraphPassKind::ExternalProvider:
 			return "ExternalProvider";
-		default:
-			return "None";
 	}
+	return "Unknown";
 }

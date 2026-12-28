@@ -35,7 +35,7 @@ namespace Files
 		try
 		{
 			WriteFileBytes(temporaryPath, std::as_bytes(std::span(text)));
-			PublishTemporaryFile(temporaryPath, path);
+			MoveReplacing(temporaryPath, path);
 		}
 		catch (...)
 		{
@@ -51,12 +51,12 @@ namespace Files
 		return temporaryPath;
 	}
 
-	void PublishTemporaryFile(const std::filesystem::path& temporaryPath, const std::filesystem::path& finalPath)
+	void MoveReplacing(const std::filesystem::path& sourcePath, const std::filesystem::path& finalPath)
 	{
-		if (!MoveFileExW(temporaryPath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		if (!MoveFileExW(sourcePath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 		{
 			const DWORD error = GetLastError();
-			Windows::ThrowError(std::format("Could not publish '{}' as '{}'", Strings::ToNarrow(temporaryPath.native()), Strings::ToNarrow(finalPath.native())), error);
+			Windows::ThrowError(std::format("Could not move '{}' over '{}'", Strings::ToNarrow(sourcePath.native()), Strings::ToNarrow(finalPath.native())), error);
 		}
 	}
 

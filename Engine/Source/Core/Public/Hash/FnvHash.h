@@ -11,7 +11,6 @@
 namespace Hash
 {
 	inline constexpr uint64_t kFnv64OffsetBasis = 14695981039346656037ull;
-	inline constexpr uint64_t kFnv64Prime = 1099511628211ull;
 
 	SPARKLE_CORE_API uint64_t FinalizeFnv1a64(uint64_t hash) noexcept;
 	SPARKLE_CORE_API uint64_t ContinueFnv1a64(uint64_t hash, const void* data, size_t size) noexcept;

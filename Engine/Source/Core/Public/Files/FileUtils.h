@@ -18,6 +18,6 @@ namespace Files
 	SPARKLE_CORE_API void WriteFileBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, FileWriteMode mode = FileWriteMode::Replace);
 	SPARKLE_CORE_API void WriteFileTextAtomic(const std::filesystem::path& path, std::string_view text);
 	SPARKLE_CORE_API std::filesystem::path BuildTemporaryPath(const std::filesystem::path& path, std::string_view suffix = ".tmp");
-	SPARKLE_CORE_API void PublishTemporaryFile(const std::filesystem::path& temporaryPath, const std::filesystem::path& finalPath);
+	SPARKLE_CORE_API void MoveReplacing(const std::filesystem::path& sourcePath, const std::filesystem::path& finalPath);
 	SPARKLE_CORE_API void CleanupTemporaryFile(const std::filesystem::path& temporaryPath) noexcept;
 }

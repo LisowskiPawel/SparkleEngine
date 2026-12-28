@@ -1,3 +1,5 @@
+// The interface through which the engine drives a graphics capture tool.
+
 #pragma once
 
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
@@ -30,4 +32,6 @@ public:
 
 std::unique_ptr<ExternalCaptureAdapter> CreatePixCaptureAdapter(std::string& error);
 std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::string& error);
-std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, std::string& error);
+// Nsight Graphics takes the directory of its captures when it is loaded, not with each capture.
+std::unique_ptr<ExternalCaptureAdapter> CreateNsightCaptureAdapter(RhiBackendApi api, const std::filesystem::path& artifactRoot, std::string& error);
+std::unique_ptr<ExternalCaptureAdapter> CreateExternalCaptureAdapter(RhiBackendApi api, ExternalCaptureProvider provider, const std::filesystem::path& artifactRoot, std::string& error);

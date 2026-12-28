@@ -2,12 +2,12 @@
 
 #pragma once
 
-struct CVarControlRequest;
+struct ConsoleVariableControlRequest;
 struct ViewportExposureOverrides;
 
 namespace ExposureSettingsEditor
 {
-	void DrawSettings(CVarControlRequest& edits);
+	void DrawSettings(ConsoleVariableControlRequest& edits);
 	// An override that is switched on starts from the renderer-wide value.
 	void DrawOverrides(ViewportExposureOverrides& overrides);
 }

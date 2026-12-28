@@ -1,10 +1,11 @@
 // Imports the cameras and lights attached to FBX scene nodes.
 
-#include "Fbx/FbxSceneAttachments.h"
+#include "Fbx/FbxImporter.h"
 
-#include "Assimp/AssimpGeometryImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
+
+#include <assimp/scene.h>
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,18 @@ static DirectX::XMMATRIX BuildAttachedOrientation(DirectX::FXMVECTOR position, c
 	return DirectX::XMMatrixInverse(nullptr, DirectX::XMMatrixLookToLH(position, direction, up));
 }
 
-static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
+static std::uint32_t RequireSourceNodeIndex(std::span<const FbxSceneNode> nodes, const aiString& name)
+{
+	// The preorder matches Assimp's first-match lookup for duplicate node names.
+	const auto found = std::ranges::find_if(nodes, [&name](const FbxSceneNode& node) { return node.Node->mName == name; });
+	if (found == nodes.end())
+	{
+		throw Diagnostics::Error(std::format("FBX attachment '{}' has no source node.", name.C_Str()));
+	}
+	return static_cast<std::uint32_t>(found - nodes.begin());
+}
+
+static void ImportCameras(const aiScene& scene, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	for (const aiCamera* source : std::span(scene.mCameras, scene.mNumCameras))
 	{
@@ -40,17 +52,17 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 
 		const float fovYRadians = 2.0f * std::atan(std::tan(source->mHorizontalFOV) / source->mAspect);
 		CameraDesc camera{
-		    .name = source->mName.C_Str(),
-		    .fovYDegrees = DirectX::XMConvertToDegrees(fovYRadians),
-		    .nearZ = source->mClipPlaneNear * sourceMetersPerUnit,
-		    .farZ = source->mClipPlaneFar * sourceMetersPerUnit};
+			.name = source->mName.C_Str(),
+			.fovYDegrees = DirectX::XMConvertToDegrees(fovYRadians),
+			.nearZ = source->mClipPlaneNear * sourceMetersPerUnit,
+			.farZ = source->mClipPlaneFar * sourceMetersPerUnit};
 
 		// Undo Assimp's 2 * Position - LookAt rewrite before converting the attachment.
 		const aiVector3D authoredDirection = source->mPosition * 2.0f - source->mLookAt;
 		const auto reflectedPosition = ReflectAttachmentVector(source->mPosition);
 		const auto position = DirectX::XMVectorScale(reflectedPosition, sourceMetersPerUnit);
 		const auto localPose = BuildAttachedOrientation(position, authoredDirection, source->mUp);
-		const auto nodeIndex = AssimpGeometryImporter::RequireSourceNodeIndex(nodes, source->mName);
+		const auto nodeIndex = RequireSourceNodeIndex(nodes, source->mName);
 		const auto worldTransform = localPose * DirectX::XMLoadFloat4x4(&nodes[nodeIndex].WorldTransform);
 		importedScene.AppendCamera(std::move(camera), worldTransform);
 	}
@@ -80,26 +92,26 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 	switch (source.mType)
 	{
 		case aiLightSource_DIRECTIONAL:
-			return SceneDirectionalLightDesc{.direction = direction, .illuminance = peak};
+			return DirectionalLightDesc{.direction = direction, .illuminance = peak};
 		case aiLightSource_POINT:
-			return PointLightDesc{.luminousIntensity = peak};
+			return PointLightDesc{.intensity = peak};
 		case aiLightSource_SPOT:
 			// FBX stores full cone angles; the scene stores the angle from the axis.
-			return SpotLightDesc{.direction = direction, .luminousIntensity = peak, .innerAngleRadians = source.mAngleInnerCone * 0.5f, .outerAngleRadians = source.mAngleOuterCone * 0.5f};
+			return SpotLightDesc{.direction = direction, .intensity = peak, .innerAngleRadians = source.mAngleInnerCone * 0.5f, .outerAngleRadians = source.mAngleOuterCone * 0.5f};
 		case aiLightSource_AREA:
-			return RectLightDesc{.direction = direction, .luminance = peak, .width = source.mSize.x * metersPerUnit, .tangent = tangent, .height = source.mSize.y * metersPerUnit};
+			return RectLightDesc{.direction = direction, .intensity = peak, .width = source.mSize.x * metersPerUnit, .tangent = tangent, .height = source.mSize.y * metersPerUnit};
 		default:
 			throw Diagnostics::Error(std::format("FBX light '{}' has an unsupported kind.", source.mName.C_Str()));
 	}
 }
 
-static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
+static void ImportLights(const aiScene& scene, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	for (const aiLight* source : std::span(scene.mLights, scene.mNumLights))
 	{
 		const auto& sourceColor = source->mColorDiffuse;
 		const float peak = std::max({sourceColor.r, sourceColor.g, sourceColor.b});
-		const auto nodeIndex = AssimpGeometryImporter::RequireSourceNodeIndex(nodes, source->mName);
+		const auto nodeIndex = RequireSourceNodeIndex(nodes, source->mName);
 		const auto worldTransform = BuildLightWorldTransform(*source, nodes[nodeIndex].WorldTransform, sourceMetersPerUnit);
 
 		auto& light = importedScene.lights.emplace_back();
@@ -110,7 +122,7 @@ static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> 
 	}
 }
 
-void ImportFbxSceneAttachments(const aiScene& source, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& scene)
+void ImportFbxSceneAttachments(const aiScene& source, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& scene)
 {
 	ImportCameras(source, nodes, sourceMetersPerUnit, scene);
 	ImportLights(source, nodes, sourceMetersPerUnit, scene);

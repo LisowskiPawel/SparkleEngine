@@ -1,81 +1,180 @@
+// Turns the passes a frame declared into an execution plan: which run, on which queue, behind which barriers, and in which command list.
+
 #include "FrameGraph/Compiler/FrameGraphCompiler.h"
 
-#include "FrameGraph/FrameGraphResourceRegistry.h"
+#include "FrameGraph/Resources/FrameGraphResource.h"
+#include "RHI/Public/Commands/RhiCommandRecordingLease.h"
 
 #include <algorithm>
 #include <cassert>
+#include <ranges>
 
-FrameGraphCompiler::FrameGraphCompiler(FrameGraphPlan& plan, FrameGraphResourceRegistry& resourceRegistry, const RhiQueueCapabilities& queueCapabilities) noexcept :
+// Enough work to repay a command list of its own.
+static constexpr std::size_t MinimumChunkCost = 16;
+// The graph shares the graphics queue's leases with others: what precedes the graph, what follows it, and a readback.
+static constexpr std::size_t ReservedGraphicsCommandLists = 3;
+
+FrameGraphCompiler::FrameGraphCompiler(FrameGraphPlan& plan, std::span<const FrameGraphResource> resources, const RhiQueueCapabilities& queueCapabilities) noexcept :
 	m_plan(plan),
-	m_resourceRegistry(resourceRegistry),
+	m_resources(resources),
 	m_queueCapabilities(queueCapabilities)
 {
 }
 
-void FrameGraphCompiler::CompileResourcePlan() noexcept
+void FrameGraphCompiler::CompilePasses()
 {
-	m_plan.resourcePlanningStates.resize(m_resourceRegistry.GetResources().size());
-	BuildResourceDependencies();
-	MarkLivePasses();
-	BuildTopologicalExecutionOrder();
-	AssignPassQueues();
-	BuildTransientResourceLifetimes();
-	PlanTransientAliasing();
+	CullPasses();
+	AssignQueues();
 }
 
-void FrameGraphCompiler::CompileExecutionPlan() noexcept
+void FrameGraphCompiler::CompileSubmission()
 {
-	BuildResourceBarriers();
-	BuildSubmissionBatches();
-	for (FrameGraphSubmissionBatch& batch : m_plan.submissionBatches)
+	for (FrameGraphPassIndex passIndex = 0; passIndex < m_plan.Passes.size(); ++passIndex)
 	{
-		BuildRecordingChunks(batch);
+		BuildPassBarriers(passIndex);
+	}
+	BuildFinalBarriers();
+	BuildSubmissionBatches();
+}
+
+// The frame needs its back buffer and what is extracted from it; a pass is needed when it writes something a later pass needs.
+void FrameGraphCompiler::CullPasses()
+{
+	std::vector<bool> neededResources;
+	neededResources.reserve(m_resources.size());
+	for (const FrameGraphResource& resource : m_resources)
+	{
+		neededResources.push_back(resource.kind == FrameGraphResourceKind::BackBuffer || resource.extractionTarget != nullptr);
+	}
+
+	const auto writesNeededResource = [&neededResources](const PassResourceDeclaration& declaration)
+	{
+		return WritesResource(declaration.usage) && neededResources[declaration.handle.index];
+	};
+	std::vector<FrameGraphPass> neededPasses;
+	neededPasses.reserve(m_plan.Passes.size());
+	for (FrameGraphPass& pass : m_plan.Passes | std::views::reverse)
+	{
+		if (std::ranges::any_of(pass.Declarations, writesNeededResource))
+		{
+			for (const PassResourceDeclaration& declaration : pass.Declarations)
+			{
+				neededResources[declaration.handle.index] = true;
+			}
+			neededPasses.push_back(std::move(pass));
+		}
+	}
+	std::ranges::reverse(neededPasses);
+	m_plan.Passes = std::move(neededPasses);
+}
+
+void FrameGraphCompiler::AssignQueues() noexcept
+{
+	for (FrameGraphPass& pass : m_plan.Passes)
+	{
+		if (!m_queueCapabilities.SupportsIndependent(pass.Queue))
+		{
+			pass.Queue = RhiQueueType::Graphics;
+		}
 	}
 }
 
-RhiResourceState FrameGraphCompiler::InferRequiredResourceState(const PassResourceDeclaration& declaration, FrameGraphResourceKind kind) noexcept
+// Passes that record through services owned by the render thread stay on it.
+static bool RecordsOnWorker(FrameGraphPassKind kind) noexcept
 {
-	switch (declaration.usage)
+	switch (kind)
 	{
-		case ResourceUsage::RenderTarget:
-			assert(kind == FrameGraphResourceKind::BackBuffer || kind == FrameGraphResourceKind::ColorRenderTarget);
-			return RhiResourceState::RenderTarget;
-		case ResourceUsage::DepthRead:
-			assert(kind == FrameGraphResourceKind::DepthStencil);
-			return RhiResourceState::DepthRead;
-		case ResourceUsage::DepthWrite:
-			assert(kind == FrameGraphResourceKind::DepthStencil);
-			return RhiResourceState::DepthWrite;
-		case ResourceUsage::ShaderRead:
-			assert(kind != FrameGraphResourceKind::BackBuffer);
-			return RhiResourceState::ShaderResource;
-		case ResourceUsage::UnorderedAccess:
-			assert(kind != FrameGraphResourceKind::BackBuffer && kind != FrameGraphResourceKind::DepthStencil);
-			return RhiResourceState::UnorderedAccess;
-		case ResourceUsage::AccelerationStructureRead:
-		case ResourceUsage::AccelerationStructureBuild:
-			assert(kind == FrameGraphResourceKind::AccelerationStructure);
-			return RhiResourceState::RayTracingAccelerationStructure;
-		case ResourceUsage::RayTracingShaderTableRead:
-			assert(kind == FrameGraphResourceKind::Buffer);
-			return RhiResourceState::RhiRayTracingShaderTable;
-		case ResourceUsage::CopySource:
-			return RhiResourceState::CopySource;
-		case ResourceUsage::CopyDest:
-			return RhiResourceState::CopyDest;
+		case FrameGraphPassKind::Raster:
+		case FrameGraphPassKind::Compute:
+		case FrameGraphPassKind::RayTracing:
+			return true;
+		case FrameGraphPassKind::AccelerationStructureBuild:
+		case FrameGraphPassKind::Transfer:
+		case FrameGraphPassKind::ExternalProvider:
+			return false;
 	}
 	assert(false);
-	return RhiResourceState::Common;
+	return false;
 }
 
-FrameGraphResourcePlanningState& FrameGraphCompiler::GetResourcePlanningState(FrameGraphResourceHandle handle) noexcept
+static std::size_t EstimateRecordingCost(const FrameGraphPass& pass) noexcept
 {
-	assert(m_resourceRegistry.IsRegistered(handle));
-	return m_plan.resourcePlanningStates[handle.index];
+	return 1 + pass.Declarations.size() + pass.BarriersBefore.size() + pass.BarriersAfter.size();
 }
 
-FrameGraphTransientResourcePlan* FrameGraphCompiler::FindTransientResourcePlan(FrameGraphResourceHandle handle) noexcept
+// Splits a batch between the workers and the render thread; an expensive batch gets larger chunks rather than more of them.
+static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const FrameGraphPass> passes, FrameGraphPassIndex firstPass, std::size_t maximumChunks)
 {
-	const auto it = std::ranges::find(m_plan.transients, handle, [](const FrameGraphTransientResourcePlan& transient) { return transient.allocation.handle; });
-	return it != m_plan.transients.end() ? &*it : nullptr;
+	std::size_t batchCost = 0;
+	for (const FrameGraphPass& pass : passes)
+	{
+		batchCost += EstimateRecordingCost(pass);
+	}
+	const std::size_t targetCost = (std::max) (MinimumChunkCost, batchCost / maximumChunks + 1);
+
+	std::vector<FrameGraphRecordingChunk> chunks;
+	std::size_t chunkCost = 0;
+	for (std::uint32_t index = 0; index < passes.size(); ++index)
+	{
+		const bool bOnWorker = RecordsOnWorker(passes[index].Kind);
+		const bool bChunkFull = bOnWorker && chunkCost >= targetCost;
+		if (chunks.empty() || chunks.back().bOnWorker != bOnWorker || bChunkFull)
+		{
+			chunks.push_back({.FirstPass = firstPass + index, .bOnWorker = bOnWorker});
+			chunkCost = 0;
+		}
+		++chunks.back().PassCount;
+		chunkCost += EstimateRecordingCost(passes[index]);
+	}
+
+	// A single worker chunk records nothing in parallel: the render thread takes the whole batch.
+	const bool bParallel = std::ranges::count(chunks, true, &FrameGraphRecordingChunk::bOnWorker) >= 2;
+	if (!bParallel || chunks.size() > maximumChunks)
+	{
+		return {{.FirstPass = firstPass, .PassCount = static_cast<std::uint32_t>(passes.size())}};
+	}
+	return chunks;
+}
+
+void FrameGraphCompiler::BuildSubmissionBatches()
+{
+	std::vector<FrameGraphBatchIndex> passBatches;
+	passBatches.reserve(m_plan.Passes.size());
+	for (const FrameGraphPass& pass : m_plan.Passes)
+	{
+		JoinOrOpenBatch(pass, passBatches);
+		passBatches.push_back(static_cast<FrameGraphBatchIndex>(m_plan.Batches.size() - 1));
+	}
+
+	// Every batch needs one list; what is left over lets the graphics batches record in parallel.
+	const std::size_t graphicsBatches = std::ranges::count(m_plan.Batches, RhiQueueType::Graphics, &FrameGraphSubmissionBatch::Queue);
+	const std::size_t neededLists = graphicsBatches + ReservedGraphicsCommandLists;
+	std::size_t spareLists = RhiRecordingLeasesPerFrameQueue - (std::min) (neededLists, RhiRecordingLeasesPerFrameQueue);
+	const std::span<const FrameGraphPass> passes(m_plan.Passes);
+	for (FrameGraphBatchIndex batchIndex = 0; batchIndex < m_plan.Batches.size(); ++batchIndex)
+	{
+		const auto [first, last] = std::ranges::equal_range(passBatches, batchIndex);
+		const auto firstPass = static_cast<FrameGraphPassIndex>(first - passBatches.begin());
+		FrameGraphSubmissionBatch& batch = m_plan.Batches[batchIndex];
+		const bool bSplits = batch.Queue == RhiQueueType::Graphics;
+		batch.Chunks = SplitIntoChunks(passes.subspan(firstPass, last - first), firstPass, bSplits ? 1 + spareLists : 1);
+		spareLists -= bSplits ? batch.Chunks.size() - 1 : 0;
+	}
+}
+
+// A pass joins the last batch when that runs on its queue and already waits for everything the pass depends on.
+void FrameGraphCompiler::JoinOrOpenBatch(const FrameGraphPass& pass, std::span<const FrameGraphBatchIndex> passBatches)
+{
+	FrameGraphSubmissionBatch candidate{.Queue = pass.Queue};
+	for (const FrameGraphPassIndex dependency : pass.WaitForPasses)
+	{
+		std::optional<FrameGraphBatchIndex>& latest = candidate.WaitForBatches[RhiQueueTypeToIndex(m_plan.Passes[dependency].Queue)];
+		latest = (std::max) (latest, std::optional{passBatches[dependency]});
+	}
+
+	const bool bSameQueue = !m_plan.Batches.empty() && m_plan.Batches.back().Queue == pass.Queue;
+	if (!bSameQueue || !std::ranges::equal(candidate.WaitForBatches, m_plan.Batches.back().WaitForBatches, std::ranges::less_equal{}))
+	{
+		m_plan.Batches.push_back(std::move(candidate));
+	}
 }

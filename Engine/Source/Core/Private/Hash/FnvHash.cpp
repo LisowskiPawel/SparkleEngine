@@ -5,6 +5,8 @@
 
 namespace Hash
 {
+	static constexpr uint64_t Fnv64Prime = 1099511628211ull;
+
 	uint64_t FinalizeFnv1a64(uint64_t hash) noexcept
 	{
 		return hash != 0 ? hash : kFnv64OffsetBasis;
@@ -16,7 +18,7 @@ namespace Hash
 		for (size_t index = 0; index < size; ++index)
 		{
 			hash ^= static_cast<uint64_t>(bytes[index]);
-			hash *= kFnv64Prime;
+			hash *= Fnv64Prime;
 		}
 		return hash;
 	}
