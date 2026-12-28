@@ -4,6 +4,7 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
+#include "Passes/Lighting/LitSceneColor.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 
 class ExposureHistogramClearCS final : public GlobalShader<ExposureHistogramClearCS>
@@ -36,7 +37,7 @@ IMPLEMENT_GLOBAL_SHADER(ExposureHistogramClearCS, "/Engine/Passes/PostProcessing
 IMPLEMENT_GLOBAL_SHADER(ExposureHistogramBuildCS, "/Engine/Passes/PostProcessing/Exposure/ExposureHistogramBuild.hlsl", "main", Compute);
 IMPLEMENT_GLOBAL_SHADER(ExposureHistogramResolveCS, "/Engine/Passes/PostProcessing/Exposure/ExposureHistogramResolve.hlsl", "main", Compute);
 
-FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent)
+FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, const LitSceneColor& sceneColor)
 {
 	// Matches the fixed bin layout in ExposureHistogram.hlsli.
 	constexpr std::uint32_t histogramBinCount = 512u;
@@ -49,9 +50,9 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraph
 	graph.Dispatch<ExposureHistogramClearCS>(clear, {1u, 1u, 1u}, RhiQueueType::Compute);
 
 	auto* build = graph.AllocParameters<ExposureHistogramBuildCS>();
-	build->SceneColor = sceneColor;
+	build->SceneColor = sceneColor.Texture;
 	build->HistogramCounts = histogram;
-	const auto buildGroupCount = ComputeDispatchDesc::Cover2D(extent, 16u, 16u);
+	const auto buildGroupCount = ComputeDispatchDesc::Cover2D(sceneColor.Extent, 16u, 16u);
 	graph.Dispatch<ExposureHistogramBuildCS>(build, buildGroupCount, RhiQueueType::Compute);
 
 	auto* resolve = graph.AllocParameters<ExposureHistogramResolveCS>();

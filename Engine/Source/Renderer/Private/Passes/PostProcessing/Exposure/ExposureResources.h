@@ -1,4 +1,4 @@
-// The exposure a frame is displayed with, and the adapted exposure the next frame continues from.
+// Current exposure and the previous exposure, when available.
 
 #pragma once
 
@@ -9,8 +9,7 @@ class FrameGraph;
 
 struct ExposureTextures final
 {
-	FrameGraphTextureHandle Exposure = {};
-	FrameGraphTextureHandle Adapted = {};
+	FrameGraphTextureHandle Current = {};
 	FrameGraphTextureHandle Previous = {};
 	// False when no previous frame adapted and Previous is a stand-in of undefined contents.
 	bool bPreviousValid = false;

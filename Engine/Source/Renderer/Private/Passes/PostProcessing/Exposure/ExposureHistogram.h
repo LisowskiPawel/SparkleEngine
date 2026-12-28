@@ -3,9 +3,9 @@
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 class FrameGraph;
+struct LitSceneColor;
 
 // Returns one pixel with the average luminance, zero where no pixel of the scene could be measured.
-FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, FrameGraphTextureHandle sceneColor, RenderViewportExtent extent);
+FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, const LitSceneColor& sceneColor);

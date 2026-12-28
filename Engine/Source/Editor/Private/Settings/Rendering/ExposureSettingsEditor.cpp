@@ -24,8 +24,6 @@ namespace ExposureSettingsEditor
 		bool ViewportExposureOverrides::* Enabled;
 		float EngineExposureSettings::* Value;
 		float Speed;
-		float Minimum;
-		float Maximum;
 		const char* Format;
 		std::optional<EngineExposureMode> RequiredMode;
 	};
@@ -33,19 +31,17 @@ namespace ExposureSettingsEditor
 	using enum EngineExposureMode;
 
 	static constexpr ExposureFloatOverride FloatOverrides[] = {
-		{"Manual (EV100)", "r.Exposure.ManualEV100", &ViewportExposureOverrides::bOverrideManualEv100, &EngineExposureSettings::ManualEv100, 0.05f, -16.0f, 24.0f, "%.2f", Manual},
-		{"Compensation (EV)", "r.Exposure.Compensation", &ViewportExposureOverrides::bOverrideCompensation, &EngineExposureSettings::Compensation, 0.1f, -16.0f, 16.0f, "%.2f", std::nullopt},
-		{"Target luminance", "r.Exposure.TargetLuminance", &ViewportExposureOverrides::bOverrideTargetLuminance, &EngineExposureSettings::TargetLuminance, 0.01f, 0.0001f, 16.0f, "%.4f", Automatic},
-		{"Minimum (EV100)", "r.Exposure.MinEV100", &ViewportExposureOverrides::bOverrideMinimumEv100, &EngineExposureSettings::MinimumEv100, 0.05f, -16.0f, 24.0f, "%.2f", Automatic},
-		{"Maximum (EV100)", "r.Exposure.MaxEV100", &ViewportExposureOverrides::bOverrideMaximumEv100, &EngineExposureSettings::MaximumEv100, 0.05f, -16.0f, 24.0f, "%.2f", Automatic},
-		{"Adapt up (1/s)", "r.Exposure.AdaptationSpeedUp", &ViewportExposureOverrides::bOverrideAdaptationSpeedUp, &EngineExposureSettings::AdaptationSpeedUp, 0.1f, 0.0f, 100.0f, "%.3f", Automatic},
+		{"Manual (EV100)", "r.Exposure.ManualEV100", &ViewportExposureOverrides::bOverrideManualEv100, &EngineExposureSettings::ManualEv100, 0.05f, "%.2f", Manual},
+		{"Compensation (EV)", "r.Exposure.Compensation", &ViewportExposureOverrides::bOverrideCompensation, &EngineExposureSettings::Compensation, 0.1f, "%.2f", std::nullopt},
+		{"Target luminance", "r.Exposure.TargetLuminance", &ViewportExposureOverrides::bOverrideTargetLuminance, &EngineExposureSettings::TargetLuminance, 0.01f, "%.4f", Automatic},
+		{"Minimum (EV100)", "r.Exposure.MinEV100", &ViewportExposureOverrides::bOverrideMinimumEv100, &EngineExposureSettings::MinimumEv100, 0.05f, "%.2f", Automatic},
+		{"Maximum (EV100)", "r.Exposure.MaxEV100", &ViewportExposureOverrides::bOverrideMaximumEv100, &EngineExposureSettings::MaximumEv100, 0.05f, "%.2f", Automatic},
+		{"Adapt up (1/s)", "r.Exposure.AdaptationSpeedUp", &ViewportExposureOverrides::bOverrideAdaptationSpeedUp, &EngineExposureSettings::AdaptationSpeedUp, 0.1f, "%.3f", Automatic},
 		{"Adapt down (1/s)",
 			"r.Exposure.AdaptationSpeedDown",
 			&ViewportExposureOverrides::bOverrideAdaptationSpeedDown,
 			&EngineExposureSettings::AdaptationSpeedDown,
 			0.1f,
-			0.0f,
-			100.0f,
 			"%.3f",
 			Automatic},
 	};
@@ -94,7 +90,7 @@ namespace ExposureSettingsEditor
 		const bool bModeApplies = !property.RequiredMode || mode == *property.RequiredMode;
 		ImGui::BeginDisabled(!bOverride || !bModeApplies);
 		float valueInEffect = bOverride ? value : rendererValue;
-		if (ImGui::DragFloat(property.Label, &valueInEffect, property.Speed, property.Minimum, property.Maximum, property.Format, ImGuiSliderFlags_AlwaysClamp))
+		if (ImGui::DragFloat(property.Label, &valueInEffect, property.Speed, 0.0f, 0.0f, property.Format))
 		{
 			value = valueInEffect;
 		}

@@ -1,4 +1,4 @@
-// The exposure a frame is displayed with, and the adapted exposure the next frame continues from.
+// Current exposure and the previous exposure, when available.
 
 #include "Passes/PostProcessing/Exposure/ExposureResources.h"
 
@@ -8,9 +8,7 @@ ExposureTextures CreateExposureTextures(FrameGraph& graph, const PooledResourceR
 {
 	ExposureTextures textures;
 	FrameGraphTextureDesc desc{.name = "Exposure", .extent = {1u, 1u}, .format = PixelFormat::R32G32B32A32_Float};
-	textures.Exposure = graph.CreateTexture(desc);
-	desc.name = "ExposureHistory";
-	textures.Adapted = graph.CreateTexture(desc);
+	textures.Current = graph.CreateTexture(desc);
 	desc.name = "PreviousExposure";
 	textures.bPreviousValid = IsHistoryValid(history, desc);
 	textures.Previous = textures.bPreviousValid ? graph.RegisterExternalTexture(history, desc.name) : graph.CreateTexture(desc);
