@@ -1,13 +1,13 @@
-#include "PCH.h"
+// Reads the DRED breadcrumbs and page-fault allocations of a removed D3D12 device into log lines.
+
 #include "D3D12/Diagnostics/D3D12DebugLayer.h"
 
 #if ENGINE_GPU_VALIDATION || SPARKLE_WITH_GPU_CRASH_DEBUGGING
 
-#include "Core/Public/Strings/StringUtils.h"
+  #include "Core/Public/Strings/StringUtils.h"
 
-#include <algorithm>
-#include <cstring>
-#include <format>
+  #include <algorithm>
+  #include <format>
 
 static std::string ReadDredName(const char* narrow, const wchar_t* wide)
 {
@@ -25,14 +25,9 @@ static std::string ReadDredName(const char* narrow, const wchar_t* wide)
 	return "(unnamed)";
 }
 
-static void AppendDredMessage(std::deque<RhiDiagnosticMessage>& messages, RhiDiagnosticMessageSeverity severity, std::string text)
-{
-	messages.push_back({.Severity = severity, .Category = RhiDiagnosticMessageCategory::Driver, .Text = std::move(text)});
-}
-
 static std::string ReadBreadcrumbContext(const D3D12_AUTO_BREADCRUMB_NODE1& node, UINT completed)
 {
-	const UINT count = (std::min)(node.BreadcrumbContextsCount, 128u);
+	const UINT count = (std::min) (node.BreadcrumbContextsCount, 128u);
 	if (node.pBreadcrumbContexts != nullptr)
 	{
 		for (UINT index = count; index > 0; --index)
@@ -47,12 +42,12 @@ static std::string ReadBreadcrumbContext(const D3D12_AUTO_BREADCRUMB_NODE1& node
 	return count < node.BreadcrumbContextsCount ? "(unavailable; contexts truncated)" : "(unavailable)";
 }
 
-static void AppendBreadcrumbs(std::deque<RhiDiagnosticMessage>& messages, const D3D12_AUTO_BREADCRUMB_NODE1* node)
+static void AppendBreadcrumbs(std::vector<std::string>& lines, const D3D12_AUTO_BREADCRUMB_NODE1* node)
 {
 	for (unsigned count = 0; node != nullptr && count < 16; ++count, node = node->pNext)
 	{
 		const UINT completed = node->pLastBreadcrumbValue ? *node->pLastBreadcrumbValue : 0u;
-		const UINT historyIndex = (std::min)(completed, node->BreadcrumbCount);
+		const UINT historyIndex = (std::min) (completed, node->BreadcrumbCount);
 		const bool bHasLastOperation = node->pCommandHistory != nullptr && historyIndex != 0;
 		const auto operation = bHasLastOperation ? std::to_string(static_cast<unsigned>(node->pCommandHistory[historyIndex - 1])) : "unavailable";
 		const auto list = ReadDredName(node->pCommandListDebugNameA, node->pCommandListDebugNameW);
@@ -67,64 +62,61 @@ static void AppendBreadcrumbs(std::deque<RhiDiagnosticMessage>& messages, const 
 			node->BreadcrumbCount,
 			operation,
 			context);
-		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Error, std::move(message));
+		lines.push_back(std::move(message));
 	}
 	if (node != nullptr)
 	{
-		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb list truncated after 16 nodes.");
+		lines.push_back("DRED breadcrumb list truncated after 16 nodes.");
 	}
 }
 
-static void AppendAllocations(std::deque<RhiDiagnosticMessage>& messages, const D3D12_DRED_ALLOCATION_NODE1* node, std::string_view disposition)
+static void AppendAllocations(std::vector<std::string>& lines, const D3D12_DRED_ALLOCATION_NODE1* node, std::string_view disposition)
 {
 	for (unsigned count = 0; node != nullptr && count < 8; ++count, node = node->pNext)
 	{
 		const auto name = ReadDredName(node->ObjectNameA, node->ObjectNameW);
 		auto message = std::format("DRED {} allocation type={} (D3D12_DRED_ALLOCATION_TYPE) name='{}'", disposition, static_cast<unsigned>(node->AllocationType), name);
-		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Error, std::move(message));
+		lines.push_back(std::move(message));
 	}
 	if (node != nullptr)
 	{
-		AppendDredMessage(messages, RhiDiagnosticMessageSeverity::Warning, std::format("DRED {} allocations truncated after 8 nodes.", disposition));
+		lines.push_back(std::format("DRED {} allocations truncated after 8 nodes.", disposition));
 	}
 }
 
-void D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device* device)
+std::vector<std::string> D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device& device) const
 {
-	if (device == nullptr || !m_bSupportsCrashDiagnostics)
+	const HRESULT reason = device.GetDeviceRemovedReason();
+	if (!m_bSupportsCrashDiagnostics || SUCCEEDED(reason))
 	{
-		return;
-	}
-	const HRESULT reason = device->GetDeviceRemovedReason();
-	if (SUCCEEDED(reason))
-	{
-		return;
+		return {};
 	}
 
-	DrainStoredMessages();
-	AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Fatal, std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
+	std::vector<std::string> lines;
+	lines.push_back(std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
 
 	ComPtr<ID3D12DeviceRemovedExtendedData1> dred;
-	if (FAILED(device->QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()))))
+	if (FAILED(device.QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()))))
 	{
-		AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Warning, "DRED breadcrumb and allocation data unavailable.");
-		return;
+		lines.push_back("DRED breadcrumb and allocation data unavailable.");
+		return lines;
 	}
 
 	D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 breadcrumbs{};
 	if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput1(&breadcrumbs)))
 	{
-		AppendBreadcrumbs(m_messages, breadcrumbs.pHeadAutoBreadcrumbNode);
+		AppendBreadcrumbs(lines, breadcrumbs.pHeadAutoBreadcrumbNode);
 	}
 
 	D3D12_DRED_PAGE_FAULT_OUTPUT1 fault{};
 	const bool bFaultAvailable = SUCCEEDED(dred->GetPageFaultAllocationOutput1(&fault));
 	if (bFaultAvailable && fault.PageFaultVA != 0)
 	{
-		AppendDredMessage(m_messages, RhiDiagnosticMessageSeverity::Fatal, std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
-		AppendAllocations(m_messages, fault.pHeadExistingAllocationNode, "existing");
-		AppendAllocations(m_messages, fault.pHeadRecentFreedAllocationNode, "recent-freed");
+		lines.push_back(std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
+		AppendAllocations(lines, fault.pHeadExistingAllocationNode, "existing");
+		AppendAllocations(lines, fault.pHeadRecentFreedAllocationNode, "recent-freed");
 	}
+	return lines;
 }
 
 #endif

@@ -1,24 +1,20 @@
+// Creates D3D12 graphics and compute pipelines from their neutral descriptions.
+
 #include "PCH.h"
-#include "Diagnostics/RhiDiagnosticMessage.h"
 #include "D3D12/Pipeline/D3D12Pipeline.h"
 #include "RHI/Public/Shaders/ResolvedShader.h"
 #include "D3D12/Device/D3D12Device.h"
 #include "D3D12/D3D12TypeConversions.h"
+#include "D3D12/D3DX12Includes.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Validation/RhiValidation.h"
 
-#include <cassert>
-#include <cstdio>
+#include <span>
 #include <string>
 #include <vector>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_pipelineLogger, "RHI.D3D12.Pipeline");
-
-void D3D12Pipeline::SetStreamOutput(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc) noexcept
-{
-	psoDesc.StreamOutput = {};
-}
 
 static D3D12_CULL_MODE ToD3D12CullMode(RhiCullMode cullMode) noexcept
 {
@@ -68,32 +64,6 @@ static D3D12_PRIMITIVE_TOPOLOGY_TYPE ToD3D12PrimitiveTopologyType(RhiPrimitiveTo
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported primitive topology.");
 }
 
-static D3D12_BLEND ToD3D12Blend(RhiBlendFactor factor) noexcept
-{
-	switch (factor)
-	{
-		case RhiBlendFactor::Zero:
-			return D3D12_BLEND_ZERO;
-		case RhiBlendFactor::SourceAlpha:
-			return D3D12_BLEND_SRC_ALPHA;
-		case RhiBlendFactor::InverseSourceAlpha:
-			return D3D12_BLEND_INV_SRC_ALPHA;
-		case RhiBlendFactor::One:
-			return D3D12_BLEND_ONE;
-	}
-	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported blend factor.");
-}
-
-static D3D12_BLEND_OP ToD3D12BlendOperation(RhiBlendOperation operation) noexcept
-{
-	switch (operation)
-	{
-		case RhiBlendOperation::Add:
-			return D3D12_BLEND_OP_ADD;
-	}
-	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported blend operation.");
-}
-
 static DXGI_FORMAT ToD3D12VertexFormat(RhiVertexElementFormat format) noexcept
 {
 	switch (format)
@@ -118,54 +88,20 @@ static const char* ToD3D12Semantic(RhiVertexSemantic semantic) noexcept
 			return "NORMAL";
 		case RhiVertexSemantic::Tangent:
 			return "TANGENT";
+		case RhiVertexSemantic::Color:
+			return "COLOR";
 		case RhiVertexSemantic::Position:
 			return "POSITION";
 	}
 	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported vertex semantic.");
 }
 
-static D3D12_STENCIL_OP ToD3D12StencilOp(RhiStencilOp op) noexcept
-{
-	switch (op)
-	{
-		case RhiStencilOp::Zero:
-			return D3D12_STENCIL_OP_ZERO;
-		case RhiStencilOp::Replace:
-			return D3D12_STENCIL_OP_REPLACE;
-		case RhiStencilOp::IncrementClamp:
-			return D3D12_STENCIL_OP_INCR_SAT;
-		case RhiStencilOp::DecrementClamp:
-			return D3D12_STENCIL_OP_DECR_SAT;
-		case RhiStencilOp::Invert:
-			return D3D12_STENCIL_OP_INVERT;
-		case RhiStencilOp::IncrementWrap:
-			return D3D12_STENCIL_OP_INCR;
-		case RhiStencilOp::DecrementWrap:
-			return D3D12_STENCIL_OP_DECR;
-		case RhiStencilOp::Keep:
-			return D3D12_STENCIL_OP_KEEP;
-	}
-	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, "D3D12 received an unsupported stencil operation.");
-}
-
 static std::vector<D3D12_INPUT_ELEMENT_DESC> BuildVertexInput(const RhiVertexInputDeclaration& declaration)
 {
 	std::vector<D3D12_INPUT_ELEMENT_DESC> result;
 	result.reserve(declaration.ElementCount);
-	for (std::uint32_t index = 0; index < declaration.ElementCount; ++index)
+	for (const RhiVertexInputElement& element : std::span(declaration.Elements).first(declaration.ElementCount))
 	{
-		const RhiVertexInputElement& element = declaration.Elements[index];
-		const RhiVertexInputBinding* binding = nullptr;
-		for (std::uint32_t bindingIndex = 0; bindingIndex < declaration.BindingCount; ++bindingIndex)
-		{
-			if (declaration.Bindings[bindingIndex].Binding == element.Binding)
-			{
-				binding = &declaration.Bindings[bindingIndex];
-				break;
-			}
-		}
-		assert(binding != nullptr && "Neutral graphics pipeline validation must reject missing vertex bindings.");
-
 		result.push_back(
 			D3D12_INPUT_ELEMENT_DESC{
 				ToD3D12Semantic(element.Semantic),
@@ -173,9 +109,8 @@ static std::vector<D3D12_INPUT_ELEMENT_DESC> BuildVertexInput(const RhiVertexInp
 				ToD3D12VertexFormat(element.Format),
 				element.Binding,
 				element.OffsetInBytes,
-				binding->bPerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
-				binding->bPerInstance ? 1u : 0u
-			});
+				D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
+				0u});
 	}
 	return result;
 }
@@ -205,84 +140,40 @@ static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resol
 	return nativeCode;
 }
 
-void D3D12Pipeline::SetRasterizerState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiRasterizerState& rasterizer) noexcept
+static D3D12_RASTERIZER_DESC BuildRasterizationState(const RhiRasterizerState& rasterizer) noexcept
 {
-	auto& rs = psoDesc.RasterizerState;
-	rs = {};
-	rs.FillMode = ToD3D12FillMode(rasterizer.FillMode);
-	rs.CullMode = ToD3D12CullMode(rasterizer.CullMode);
-	rs.FrontCounterClockwise = ToD3D12FrontCounterClockwise(rasterizer.FrontFaceWinding);
-	rs.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
-	rs.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
-	rs.SlopeScaledDepthBias = D3D12_DEFAULT_SLOPE_SCALED_DEPTH_BIAS;
-	rs.DepthClipEnable = rasterizer.bDepthClipEnable ? TRUE : FALSE;
-	rs.MultisampleEnable = FALSE;
-	rs.AntialiasedLineEnable = FALSE;
-	rs.ForcedSampleCount = 0;
-	rs.ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF;
+	return {
+		.FillMode = ToD3D12FillMode(rasterizer.FillMode),
+		.CullMode = ToD3D12CullMode(rasterizer.CullMode),
+		.FrontCounterClockwise = ToD3D12FrontCounterClockwise(rasterizer.FrontFaceWinding),
+		.DepthClipEnable = rasterizer.bDepthClipEnable ? TRUE : FALSE};
 }
 
-void D3D12Pipeline::SetRenderTargetBlendState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiBlendState& blend, std::uint32_t colorAttachmentCount) noexcept
+static D3D12_DEPTH_STENCIL_DESC BuildDepthStencilState(const RhiDepthState& depth) noexcept
 {
-	psoDesc.BlendState = {};
-	psoDesc.BlendState.AlphaToCoverageEnable = blend.bAlphaToCoverageEnable ? TRUE : FALSE;
-	psoDesc.BlendState.IndependentBlendEnable = blend.bIndependentBlendEnable ? TRUE : FALSE;
-	for (std::uint32_t index = 0; index < colorAttachmentCount; ++index)
+	CD3DX12_DEPTH_STENCIL_DESC state(D3D12_DEFAULT);
+	state.DepthEnable = depth.bDepthEnable ? TRUE : FALSE;
+	state.DepthWriteMask = depth.bDepthWriteEnable ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+	state.DepthFunc = D3D12TypeConversions::ToComparisonFunc(depth.DepthFunc);
+	return state;
+}
+
+static D3D12_BLEND_DESC BuildBlendState(RhiBlendMode blend) noexcept
+{
+	CD3DX12_BLEND_DESC state(D3D12_DEFAULT);
+	if (blend == RhiBlendMode::AddOverTransmitted)
 	{
-		const RhiBlendTargetState& source = blend.Targets[blend.bIndependentBlendEnable ? index : 0];
-		D3D12_RENDER_TARGET_BLEND_DESC& target = psoDesc.BlendState.RenderTarget[index];
-		target.BlendEnable = source.bBlendEnable ? TRUE : FALSE;
-		target.SrcBlend = ToD3D12Blend(source.SourceColor);
-		target.DestBlend = ToD3D12Blend(source.DestinationColor);
-		target.BlendOp = ToD3D12BlendOperation(source.ColorOperation);
-		target.SrcBlendAlpha = ToD3D12Blend(source.SourceAlpha);
-		target.DestBlendAlpha = ToD3D12Blend(source.DestinationAlpha);
-		target.BlendOpAlpha = ToD3D12BlendOperation(source.AlphaOperation);
-		target.RenderTargetWriteMask = source.ColorWriteMask;
+		D3D12_RENDER_TARGET_BLEND_DESC& target = state.RenderTarget[0];
+		target.BlendEnable = TRUE;
+		target.SrcBlend = D3D12_BLEND_ONE;
+		target.DestBlend = D3D12_BLEND_SRC1_COLOR;
+		target.SrcBlendAlpha = D3D12_BLEND_ZERO;
+		target.DestBlendAlpha = D3D12_BLEND_ONE;
 	}
+	return state;
 }
 
-void D3D12Pipeline::SetDepthTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiDepthState& depthDesc) noexcept
-{
-	auto& ds = psoDesc.DepthStencilState;
-	ds = {};
-	ds.DepthEnable = depthDesc.bDepthEnable ? TRUE : FALSE;
-	ds.DepthWriteMask = depthDesc.bDepthWriteEnable ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
-	ds.DepthFunc = D3D12TypeConversions::ToComparisonFunc(depthDesc.DepthFunc);
-}
-
-void D3D12Pipeline::SetStencilTestState(D3D12_GRAPHICS_PIPELINE_STATE_DESC& psoDesc, const RhiStencilState& stencilDesc) noexcept
-{
-	auto& ds = psoDesc.DepthStencilState;
-	ds.StencilEnable = stencilDesc.bStencilEnable ? TRUE : FALSE;
-	ds.StencilReadMask = stencilDesc.StencilReadMask;
-	ds.StencilWriteMask = stencilDesc.StencilWriteMask;
-
-	ds.FrontFace.StencilFunc = D3D12TypeConversions::ToComparisonFunc(stencilDesc.FrontFaceStencilFunc);
-	ds.FrontFace.StencilFailOp = ToD3D12StencilOp(stencilDesc.FrontFaceStencilFailOp);
-	ds.FrontFace.StencilDepthFailOp = ToD3D12StencilOp(stencilDesc.FrontFaceStencilDepthFailOp);
-	ds.FrontFace.StencilPassOp = ToD3D12StencilOp(stencilDesc.FrontFaceStencilPassOp);
-
-	ds.BackFace.StencilFunc = D3D12TypeConversions::ToComparisonFunc(stencilDesc.BackFaceStencilFunc);
-	ds.BackFace.StencilFailOp = ToD3D12StencilOp(stencilDesc.BackFaceStencilFailOp);
-	ds.BackFace.StencilDepthFailOp = ToD3D12StencilOp(stencilDesc.BackFaceStencilDepthFailOp);
-	ds.BackFace.StencilPassOp = ToD3D12StencilOp(stencilDesc.BackFaceStencilPassOp);
-}
-
-D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiGraphicsPipelineDesc& desc) :
-	m_device(device),
-	m_primitiveTopology(D3D12TypeConversions::ToPrimitiveTopology(desc.PrimitiveTopology))
-{
-	Create(desc);
-}
-
-D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiComputePipelineDesc& desc) :
-	m_device(device)
-{
-	Create(desc);
-}
-
-D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
+static D3D12_GRAPHICS_PIPELINE_STATE_DESC BuildGraphicsState(
 	const RhiGraphicsPipelineDesc& desc,
 	std::span<const D3D12_INPUT_ELEMENT_DESC> vertexLayout,
 	D3D12_SHADER_BYTECODE vertexShader,
@@ -291,7 +182,6 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
 	psoDesc.InputLayout.NumElements = static_cast<UINT>(vertexLayout.size());
 	psoDesc.InputLayout.pInputElementDescs = vertexLayout.data();
-	psoDesc.IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED;
 
 	const auto* bindingLayout = static_cast<const D3D12BindingLayout*>(desc.BindingLayout);
 	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature() : nullptr;
@@ -300,14 +190,9 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
 	psoDesc.PS = pixelShader;
 
 	psoDesc.PrimitiveTopologyType = ToD3D12PrimitiveTopologyType(desc.PrimitiveTopology);
-	SetRasterizerState(psoDesc, desc.Rasterizer);
-
-	SetStreamOutput(psoDesc);
-
-	SetRenderTargetBlendState(psoDesc, desc.Blend, desc.ColorAttachmentCount);
-
-	SetDepthTestState(psoDesc, desc.Depth);
-	SetStencilTestState(psoDesc, desc.Stencil);
+	psoDesc.RasterizerState = BuildRasterizationState(desc.Rasterizer);
+	psoDesc.BlendState = BuildBlendState(desc.Blend);
+	psoDesc.DepthStencilState = BuildDepthStencilState(desc.Depth);
 
 	psoDesc.NumRenderTargets = desc.ColorAttachmentCount;
 	for (std::uint32_t renderTargetIndex = 0; renderTargetIndex < desc.ColorAttachmentCount; ++renderTargetIndex)
@@ -316,17 +201,15 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC D3D12Pipeline::BuildGraphicsState(
 	}
 	psoDesc.DSVFormat = D3D12TypeConversions::ToDxgiFormat(desc.DepthStencilAttachmentFormat);
 
-	psoDesc.NodeMask = 0;
-	psoDesc.CachedPSO = {};
-	psoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 	psoDesc.SampleMask = UINT_MAX;
 	psoDesc.SampleDesc.Count = desc.SampleCount;
-	psoDesc.SampleDesc.Quality = 0;
 
 	return psoDesc;
 }
 
-void D3D12Pipeline::Create(const RhiGraphicsPipelineDesc& desc)
+D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiGraphicsPipelineDesc& desc) :
+	m_device(device),
+	m_primitiveTopology(D3D12TypeConversions::ToPrimitiveTopology(desc.PrimitiveTopology))
 {
 	RhiValidation::ValidateGraphicsPipelineDesc(desc);
 	const std::string pipelineName = desc.DebugName != nullptr ? Strings::ToNarrow(desc.DebugName) : "RHI_GraphicsPipeline";
@@ -345,7 +228,8 @@ void D3D12Pipeline::Create(const RhiGraphicsPipelineDesc& desc)
 	m_pso->SetName(desc.DebugName);
 }
 
-void D3D12Pipeline::Create(const RhiComputePipelineDesc& desc)
+D3D12Pipeline::D3D12Pipeline(D3D12Device& device, const RhiComputePipelineDesc& desc) :
+	m_device(device)
 {
 	RhiValidation::ValidateComputePipelineDesc(desc);
 	D3D12_COMPUTE_PIPELINE_STATE_DESC psoDesc = {};
@@ -354,9 +238,6 @@ void D3D12Pipeline::Create(const RhiComputePipelineDesc& desc)
 	const auto* bindingLayout = static_cast<const D3D12BindingLayout*>(desc.BindingLayout);
 	psoDesc.pRootSignature = bindingLayout != nullptr ? bindingLayout->GetRootSignature() : nullptr;
 	psoDesc.CS = computeShader;
-	psoDesc.NodeMask = 0;
-	psoDesc.CachedPSO = {};
-	psoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 
 	HRESULT hr = m_device.GetNativeDevice()->CreateComputePipelineState(&psoDesc, IID_PPV_ARGS(m_pso.ReleaseAndGetAddressOf()));
 	if (FAILED(hr))
@@ -369,20 +250,7 @@ void D3D12Pipeline::Create(const RhiComputePipelineDesc& desc)
 
 void D3D12Pipeline::HandlePsoCreateFailure(HRESULT hr) const noexcept
 {
-	m_device.CollectCrashDiagnostics();
-
-	RhiDiagnosticMessage diagnosticMessage{};
-	while (m_device.TryPopDebugMessage(diagnosticMessage))
-	{
-		SPDLOG_LOGGER_ERROR(g_pipelineLogger, "D3D12 pipeline validation: {}", diagnosticMessage.Text);
-	}
-
-	char buf[256];
-	std::snprintf(buf, sizeof(buf), "Failed To Create PSO. HRESULT: 0x%08X", static_cast<unsigned int>(hr));
-	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, buf);
-}
-
-D3D12Pipeline::~D3D12Pipeline() noexcept
-{
-	m_pso.Reset();
+	m_device.LogCrashDiagnostics();
+	const std::string failureMessage = std::format("D3D12 pipeline creation failed with HRESULT 0x{:08X}.", static_cast<std::uint32_t>(hr));
+	Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, failureMessage);
 }

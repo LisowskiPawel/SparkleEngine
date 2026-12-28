@@ -1,10 +1,12 @@
+// Lets PIX capture D3D12 work on request.
+
 #include "PCH.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
 
 #include <Windows.h>
 
 #if SPARKLE_RHI_WITH_PIX_CAPTURE
-#include <pix3.h>
+  #include <pix3.h>
 
 class PixCaptureAdapter final : public ExternalCaptureAdapter
 {
@@ -46,14 +48,14 @@ private:
 
 std::unique_ptr<ExternalCaptureAdapter> CreatePixCaptureAdapter(std::string& error)
 {
-	#if SPARKLE_RHI_WITH_PIX_CAPTURE
+#if SPARKLE_RHI_WITH_PIX_CAPTURE
 	if (PIXLoadLatestWinPixGpuCapturerLibrary())
 	{
 		return std::make_unique<PixCaptureAdapter>();
 	}
 	error = "PIX GPU Capturer is not installed or could not be loaded.";
-	#else
+#else
 	error = "Official PIX capture headers were unavailable when this build was configured.";
-	#endif
+#endif
 	return {};
 }

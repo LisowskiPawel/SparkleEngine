@@ -1,3 +1,5 @@
+// Connects D3D12 devices, command lists and resources to GPU crash reporting.
+
 #pragma once
 
 #include <d3d12.h>
@@ -14,8 +16,7 @@ namespace D3D12GpuCrash
 {
 	void Initialize(ID3D12Device* device);
 	void Resource(ID3D12Resource* resource) noexcept;
-	void ObserveLoss(ID3D12Device* device, HRESULT result, D3D12DebugLayer* diagnostics) noexcept;
-	void ObserveLoss(ID3D12DeviceChild* source, HRESULT result, D3D12DebugLayer* diagnostics) noexcept;
+	void ObserveLoss(ID3D12Device* device, HRESULT result, const D3D12DebugLayer* diagnostics) noexcept;
 }
 
 class D3D12GpuCrashContext final
