@@ -48,13 +48,15 @@ void FrameGraphExecutor::SubmitBatch(const FrameGraphSubmissionBatch& batch)
 	std::vector<RhiCommandRecordingLease> recordings = RecordsInParallel(batch) ? RecordInParallel(batch) : RecordSerially(batch);
 
 	RhiSubmissionState waits;
-	if (batch.Queue != RhiQueueType::Graphics)
+	const bool bNotGraphics = batch.Queue != RhiQueueType::Graphics;
+	if (bNotGraphics)
 	{
 		waits.MarkUsed(m_initializationToken);
 	}
 	for (const std::optional<FrameGraphBatchIndex> dependency : batch.WaitForBatches)
 	{
-		if (dependency)
+		const bool bHasDependency = static_cast<bool>(dependency);
+		if (bHasDependency)
 		{
 			waits.MarkUsed(m_batchTokens[*dependency]);
 		}
@@ -68,7 +70,8 @@ bool FrameGraphExecutor::RecordsInParallel(const FrameGraphSubmissionBatch& batc
 	const enki::TaskScheduler* const scheduler = m_tasks.GetFrameCritical();
 	const bool bHasWorkers = scheduler != nullptr && scheduler->GetConfig().numTaskThreadsToCreate >= 2;
 	const bool bCanDistributeChunks = bHasWorkers && batch.Chunks.size() > 1;
-	return bCanDistributeChunks && CVarRendererParallelFrameGraphRecording.Get();
+	const bool bRecordsInParallel = bCanDistributeChunks && CVarRendererParallelFrameGraphRecording.Get();
+	return bRecordsInParallel;
 }
 
 std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordSerially(const FrameGraphSubmissionBatch& batch) const
@@ -144,7 +147,8 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 	WaitForWorkers(tasks);
 	for (const ChunkTask& task : tasks)
 	{
-		if (task.Failure)
+		const bool bHasFailure = static_cast<bool>(task.Failure);
+		if (bHasFailure)
 		{
 			std::rethrow_exception(task.Failure);
 		}
@@ -163,7 +167,8 @@ void FrameGraphExecutor::WaitForWorkers(std::span<const ChunkTask> tasks) const
 void FrameGraphExecutor::RecordChunk(const FrameGraphRecordingChunk& chunk, RhiCommandList& commandList) const
 {
 	std::string label;
-	if (CVarRendererDiagnosticMarkerVerbosity.Get() != RendererDiagnosticMarkerVerbosity::Off)
+	const bool bNotOff = CVarRendererDiagnosticMarkerVerbosity.Get() != RendererDiagnosticMarkerVerbosity::Off;
+	if (bNotOff)
 	{
 		const auto queueType = commandList.GetQueueType();
 		const auto queueName = RhiQueueTypeToString(queueType);
@@ -188,7 +193,8 @@ void FrameGraphExecutor::RecordPass(const FrameGraphPass& pass, RhiCommandList& 
 	PassExecutionDiagnostics diagnostics(commandList, pass);
 	PassCommandContext context{commandList, diagnostics, m_resources};
 	pass.Execute(context);
-	if (pass.Kind == FrameGraphPassKind::ExternalProvider)
+	const bool bIsExternalProvider = pass.Kind == FrameGraphPassKind::ExternalProvider;
+	if (bIsExternalProvider)
 	{
 		commandList.ResetBoundState();
 	}
@@ -197,7 +203,8 @@ void FrameGraphExecutor::RecordPass(const FrameGraphPass& pass, RhiCommandList& 
 
 void FrameGraphExecutor::RecordBarriers(RhiCommandList& commandList, std::string_view passName, std::span<const FrameGraphBarrier> barriers) const
 {
-	if (!barriers.empty() && PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
+	const bool bLogBarriers = !barriers.empty() && PassExecutionDiagnostics::EmitsDetailedMarkers(commandList);
+	if (bLogBarriers)
 	{
 		const std::string markerName = std::format("Renderer.FrameGraph.{}.ResourceBarriers", passName);
 		commandList.InsertDiagnosticMarker(markerName, {.Red = 120, .Green = 160, .Blue = 220});
@@ -205,12 +212,14 @@ void FrameGraphExecutor::RecordBarriers(RhiCommandList& commandList, std::string
 	for (const FrameGraphBarrier& barrier : barriers)
 	{
 		const FrameGraphResource& resource = m_resources.GetResource(barrier.Handle);
-		if (!resource.Access.Resource)
+		const bool bHasResource = static_cast<bool>(resource.Access.Resource);
+		if (!bHasResource)
 		{
 			const auto message = std::format("Frame graph barrier in pass '{}' has no native resource for '{}'.", passName, resource.DebugName);
 			Diagnostics::Fatal(g_frameGraphExecutorLogger, __FILE__, __LINE__, message);
 		}
-		if (barrier.Before == barrier.After)
+		const bool bBeforeMatches = barrier.Before == barrier.After;
+		if (bBeforeMatches)
 		{
 			commandList.UnorderedAccessBarrier(resource.Access.Resource);
 		}

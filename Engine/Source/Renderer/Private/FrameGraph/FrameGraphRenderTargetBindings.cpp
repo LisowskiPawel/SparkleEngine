@@ -6,7 +6,8 @@
 
 static PixelFormat GetAttachmentFormat(const FrameGraphTextureDesc& desc, bool bDepthStencil)
 {
-	if (desc.Format == PixelFormat::Unknown || desc.bDepthStencil != bDepthStencil)
+	const bool bInvalidFormat = desc.Format == PixelFormat::Unknown || desc.bDepthStencil != bDepthStencil;
+	if (bInvalidFormat)
 	{
 		throw Diagnostics::Error("Raster attachment '" + desc.Name + "' has an incompatible graph texture description.");
 	}

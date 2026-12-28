@@ -4,7 +4,7 @@
 
 #include "Assets/Public/Scene/Animation/SkeletonJoint.h"
 #include "SourceImporters/Public/ImportedScene.h"
-#include "ToolSupport/Public/StagedFileSet.h"
+#include "CookExecution/Public/StagedFileSet.h"
 
 #include <ozz/animation/runtime/animation.h>
 #include <ozz/animation/runtime/skeleton.h>
@@ -16,28 +16,28 @@
 
 struct CookedSkeletonAssetBuild final
 {
-	Assets::AssetId assetId = Assets::InvalidAssetId;
-	std::vector<Assets::SkeletonJoint> joints;
-	ozz::animation::Skeleton evaluation;
+	Assets::AssetId AssetId = Assets::InvalidAssetId;
+	std::vector<Assets::SkeletonJoint> Joints;
+	ozz::animation::Skeleton Evaluation;
 };
 
 struct CookedAnimationAssetBuild final
 {
-	Assets::AssetId assetId = Assets::InvalidAssetId;
-	Assets::AssetId targetSkeletonAssetId = Assets::InvalidAssetId;
-	float durationSeconds = 0.0f;
-	ozz::animation::Animation animation;
+	Assets::AssetId AssetId = Assets::InvalidAssetId;
+	Assets::AssetId TargetSkeletonAssetId = Assets::InvalidAssetId;
+	float DurationSeconds = 0.0f;
+	ozz::animation::Animation Animation;
 };
 
 // Mesh primitives and materials are in the order of the scene's mesh and material references.
 struct CookedSceneBuild final
 {
-	std::uint64_t sourceInstanceId = 0;
-	SceneDesc scene;
-	std::vector<ImportedMeshPrimitive> meshPrimitives;
-	std::vector<MaterialDesc> materials;
-	std::vector<CookedSkeletonAssetBuild> skeletonAssets;
-	std::vector<CookedAnimationAssetBuild> animationAssets;
+	std::uint64_t SourceInstanceId = 0;
+	SceneDesc Scene;
+	std::vector<ImportedMeshPrimitive> MeshPrimitives;
+	std::vector<MaterialDesc> Materials;
+	std::vector<CookedSkeletonAssetBuild> SkeletonAssets;
+	std::vector<CookedAnimationAssetBuild> AnimationAssets;
 };
 
 CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId);

@@ -24,7 +24,10 @@ RhiRayTracingPipeline::RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& de
 	const bool bPayloadSupported = desc.MaxPayloadSizeInBytes <= capabilities.MaxRayPayloadSizeInBytes;
 	const bool bAttributesSupported = desc.MaxAttributeSizeInBytes <= capabilities.MaxRayAttributeSizeInBytes;
 	const bool bRecursionSupported = desc.MaxRecursionDepth <= capabilities.MaxTraceRecursionDepth;
-	if (!capabilities.bSupportsRayTracingPipeline || !bPayloadSupported || !bAttributesSupported || !bRecursionSupported)
+	const bool bUnsupportedPayload = !capabilities.bSupportsRayTracingPipeline || !bPayloadSupported;
+	const bool bUnsupportedTrace = !bAttributesSupported || !bRecursionSupported;
+	const bool bUnsupportedShader = bUnsupportedPayload || bUnsupportedTrace;
+	if (bUnsupportedShader)
 	{
 		throw Diagnostics::Error("The device does not support this ray-tracing pipeline.");
 	}
@@ -48,7 +51,8 @@ const RhiRayTracingPipeline::RecordContract* RhiRayTracingPipeline::FindRecordCo
 {
 	for (const RecordContract& contract : m_recordContracts)
 	{
-		if (contract.ExportName == exportName)
+		const bool bExportNameMatches = contract.ExportName == exportName;
+		if (bExportNameMatches)
 		{
 			return &contract;
 		}
@@ -62,32 +66,40 @@ static RhiRayTracingShaderTableRegion AppendRegion(
 	const RhiRayTracingCapabilities& capabilities,
 	std::vector<std::byte>& bytes)
 {
-	if (exports.empty())
+	const bool bExportsEmpty = exports.empty();
+	if (bExportsEmpty)
 	{
 		return {};
 	}
 
 	const std::uint64_t stride = MathUtils::AlignUp(capabilities.ShaderGroupHandleSizeInBytes, capabilities.ShaderTableRecordAlignmentInBytes);
-	if (stride > capabilities.MaxShaderTableRecordStrideInBytes)
+	const bool bStrideAboveLimit = stride > capabilities.MaxShaderTableRecordStrideInBytes;
+	if (bStrideAboveLimit)
 	{
 		throw Diagnostics::Error("Ray-tracing shader-table record exceeds the device's stride limit.");
 	}
 
-	const std::uint64_t offset = MathUtils::AlignUp(bytes.size(), capabilities.ShaderTableAlignmentInBytes);
+	const auto byteCount = bytes.size();
+	const std::uint64_t offset = MathUtils::AlignUp(byteCount, capabilities.ShaderTableAlignmentInBytes);
 	const std::uint64_t size = stride * exports.size();
 	bytes.resize(offset + size);
 	std::byte* record = bytes.data() + offset;
 	for (const std::string_view exportName : exports)
 	{
 		const std::span<const std::byte> identifier = pipeline.FindShaderIdentifier(exportName);
-		if (identifier.empty())
+		const bool bIdentifierEmpty = identifier.empty();
+		if (bIdentifierEmpty)
 		{
-			throw Diagnostics::Error(std::format("Shader-table export '{}' has no identifier in this pipeline generation.", exportName));
+			const std::string message = std::format("Shader-table export '{}' has no identifier in this pipeline generation.", exportName);
+			throw Diagnostics::Error(message);
 		}
-		std::memcpy(record, identifier.data(), identifier.size());
+		auto* const identifierData = identifier.data();
+		const auto identifierSize = identifier.size();
+		std::memcpy(record, identifierData, identifierSize);
 		record += stride;
 	}
-	return {.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
+	RhiRayTracingShaderTableRegion appendRegion = {.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
+	return appendRegion;
 }
 
 RhiRayTracingShaderTable::RhiRayTracingShaderTable(const RhiRayTracingShaderTableDesc& desc, const RhiRayTracingCapabilities& capabilities, GpuMemoryAllocator& memoryAllocator) :
@@ -102,8 +114,10 @@ RhiRayTracingShaderTable::RhiRayTracingShaderTable(const RhiRayTracingShaderTabl
 	m_sizeInBytes = bytes.size();
 
 	const std::wstring_view debugName = desc.DebugName != nullptr ? desc.DebugName : L"RHI_RayTracingShaderTable";
-	m_buffer = memoryAllocator.CreateHostBuffer(GpuHostBufferKind::ShaderTable, bytes.size(), debugName);
-	if (m_buffer == nullptr || !memoryAllocator.WriteBuffer(*m_buffer, 0, bytes))
+	const auto byteCount = bytes.size();
+	m_buffer = memoryAllocator.CreateHostBuffer(GpuHostBufferKind::ShaderTable, byteCount, debugName);
+	const bool bWriteFailed = m_buffer == nullptr || !memoryAllocator.WriteBuffer(*m_buffer, 0, bytes);
+	if (bWriteFailed)
 	{
 		throw Diagnostics::Error("Ray-tracing shader-table memory could not be allocated or written.");
 	}
@@ -121,20 +135,25 @@ RhiResourceHandle RhiRayTracingShaderTable::GetResource() const noexcept
 
 RhiGpuVirtualAddress RhiRayTracingShaderTable::GetGpuAddress() const noexcept
 {
-	return m_memoryAllocator.GetBufferAddress(*m_buffer);
+	auto gpuAddress = m_memoryAllocator.GetBufferAddress(*m_buffer);
+	return gpuAddress;
 }
 
 void RhiValidation::ValidateTraceRaysDesc(const RhiTraceRaysDesc& desc, RhiQueueType queueType, const RhiRayTracingPipeline* boundPipeline) noexcept
 {
-	if (queueType != RhiQueueType::Graphics || desc.ShaderTable == nullptr)
+	const bool bInvalidQueue = queueType != RhiQueueType::Graphics || desc.ShaderTable == nullptr;
+	if (bInvalidQueue)
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays requires a graphics queue and shader table.");
 	}
-	if (desc.Width == 0 || desc.Height == 0 || desc.Depth == 0)
+	const bool bEmptyPlane = desc.Width == 0 || desc.Height == 0;
+	const bool bEmptyTexture = bEmptyPlane || desc.Depth == 0;
+	if (bEmptyTexture)
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays dimensions must be nonzero.");
 	}
-	if (boundPipeline != &desc.ShaderTable->GetPipeline())
+	const bool bBoundPipelineDiffers = boundPipeline != &desc.ShaderTable->GetPipeline();
+	if (bBoundPipelineDiffers)
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays requires the shader table's exact pipeline to be bound first.");
 	}

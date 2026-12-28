@@ -16,7 +16,14 @@
 void FrameGraph::AddPass(std::string_view name, FrameGraphPassKind kind, std::vector<PassResourceDeclaration> declarations, ExecuteCallback execute, RhiQueueType queue)
 {
 	assert(queue == RhiQueueType::Graphics || kind == FrameGraphPassKind::Compute);
-	assert(std::ranges::all_of(declarations, [](const PassResourceDeclaration& declaration) { return declaration.Handle.IsValid(); }));
+	assert(
+		std::ranges::all_of(
+			declarations,
+			[](const PassResourceDeclaration& declaration)
+			{
+				const bool bHandleValid = declaration.Handle.IsValid();
+				return bHandleValid;
+			}));
 
 	const auto passName = FrameGraphPassKindToString(kind);
 	const auto passCount = m_plan.Passes.size();
@@ -44,7 +51,8 @@ static void AppendAttachmentUsages(std::vector<PassResourceDeclaration>& declara
 void FrameGraph::ClearColorAttachments(std::string_view name, std::span<const FrameGraphTextureHandle> targets)
 {
 	FrameGraphRenderTargetBindings attachments;
-	if (targets.empty() || targets.size() > attachments.Colors.size())
+	const bool bInvalidTargetCount = targets.empty() || targets.size() > attachments.Colors.size();
+	if (bInvalidTargetCount)
 	{
 		throw Diagnostics::Error("Raster clear requires a supported number of color attachments.");
 	}

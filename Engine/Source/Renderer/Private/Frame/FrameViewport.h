@@ -23,7 +23,11 @@ public:
 	const ViewportRenderRequest& GetRequest() const noexcept { return m_request; }
 
 	// Viewport zero is the window; the UI shows every other viewport from the frame's final colour.
-	bool PresentsToBackBuffer() const noexcept { return m_request.ViewportId == 0; }
+	bool PresentsToBackBuffer() const noexcept
+	{
+		const bool bPresentsToBackBuffer = m_request.ViewportId == 0;
+		return bPresentsToBackBuffer;
+	}
 
 	void InvalidateHistory() noexcept { m_viewState.Invalidate(); }
 

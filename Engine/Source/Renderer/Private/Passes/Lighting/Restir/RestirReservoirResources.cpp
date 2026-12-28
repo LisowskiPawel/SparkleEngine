@@ -4,8 +4,10 @@
 
 #include "Core/Public/Hash/FnvHash.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/Lighting/Restir/Direct/DirectLightingSettings.h"
-#include "Passes/Lighting/Restir/Indirect/IndirectLightingSettings.h"
+#include "Passes/Lighting/DirectLightingSettings.h"
+#include "Passes/Lighting/PathTracing/PathLightingSettings.h"
+#include "Passes/Lighting/Restir/Direct/RestirDirectSettings.h"
+#include "Passes/Lighting/Restir/Indirect/RestirIndirectSettings.h"
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
 #include "Scene/Frame/RenderSceneFrame.h"
 #include "Scene/Materials/MaterialEmissionSettings.h"
@@ -20,21 +22,29 @@ static std::uint64_t HashRestirSampleDomain(const RenderSceneFrame& scene) noexc
 	}
 	for (const RenderObjectId object : scene.LightObjects)
 	{
-		hash = Hash::ContinueFnv1a64Value(hash, object.GetValue());
+		const auto objectValue = object.GetValue();
+		hash = Hash::ContinueFnv1a64Value(hash, objectValue);
 	}
 	hash = Hash::ContinueFnv1a64Value(hash, scene.Sky.bEnabled);
-	hash = Hash::ContinueFnv1a64Value(hash, CVarEmissiveEnabled.Get());
-	hash = Hash::ContinueFnv1a64Value(hash, CVarRayTracedShadowMaxDistance.Get());
+	const bool bEmissiveEnabled = CVarEmissiveEnabled.Get();
+	hash = Hash::ContinueFnv1a64Value(hash, bEmissiveEnabled);
+	const float maxShadowDistance = CVarRayTracedShadowMaxDistance.Get();
+	hash = Hash::ContinueFnv1a64Value(hash, maxShadowDistance);
 	hash = AppendDirectLightingHistoryInvalidationHash(hash);
-	hash = AppendIndirectLightingHistoryInvalidationHash(hash);
-	hash = Hash::ContinueFnv1a64Value(hash, CVarDirectShadows.Get());
-	return Hash::FinalizeFnv1a64(hash);
+	hash = AppendRestirDirectHistoryInvalidationHash(hash);
+	hash = AppendPathLightingHistoryInvalidationHash(hash);
+	hash = AppendRestirIndirectHistoryInvalidationHash(hash);
+	const bool bDirectShadows = CVarDirectShadows.Get();
+	hash = Hash::ContinueFnv1a64Value(hash, bDirectShadows);
+	const std::uint64_t hashRestirSampleDomain = Hash::FinalizeFnv1a64(hash);
+	return hashRestirSampleDomain;
 }
 
 void DiscardRestirHistoryOfChangedLighting(RestirLightingHistory& history, const RenderSceneFrame& scene) noexcept
 {
 	const std::uint64_t sampleDomain = HashRestirSampleDomain(scene);
-	if (history.SampleDomain != sampleDomain)
+	const bool bSampleDomainDiffers = history.SampleDomain != sampleDomain;
+	if (bSampleDomainDiffers)
 	{
 		history = {.SampleDomain = sampleDomain};
 	}
@@ -48,27 +58,33 @@ struct ReservoirTextureDescs final
 
 static ReservoirTextureDescs DescribeReservoirTextures(RenderViewportExtent extent, const std::string& name)
 {
-	return {
-		.Sample = {.name = name + "Sample", .extent = extent, .format = PixelFormat::R32G32B32A32_Float},
-		.Weight = {.name = name + "Weight", .extent = extent, .format = PixelFormat::R32G32B32A32_Float}};
+	ReservoirTextureDescs describeReservoirTextures = {
+		.Sample = {.Name = name + "Sample", .Extent = extent, .Format = PixelFormat::R32G32B32A32_Float},
+		.Weight = {.Name = name + "Weight", .Extent = extent, .Format = PixelFormat::R32G32B32A32_Float}};
+	return describeReservoirTextures;
 }
 
 RestirReservoirTextures CreateRestirReservoirTextures(FrameGraph& graph, RenderViewportExtent extent, const std::string& name)
 {
 	const ReservoirTextureDescs descs = DescribeReservoirTextures(extent, name);
-	return {.Sample = graph.CreateTexture(descs.Sample), .Weight = graph.CreateTexture(descs.Weight)};
+	RestirReservoirTextures restirReservoirTextures = {.Sample = graph.CreateTexture(descs.Sample), .Weight = graph.CreateTexture(descs.Weight)};
+	return restirReservoirTextures;
 }
 
 RestirReservoirTextures RegisterRestirReservoirHistory(FrameGraph& graph, const RestirReservoirHistory& history, RenderViewportExtent extent, const std::string& name)
 {
 	const ReservoirTextureDescs descs = DescribeReservoirTextures(extent, name);
-	if (!IsHistoryValid(history.Sample, descs.Sample) || !IsHistoryValid(history.Weight, descs.Weight))
+	const bool bInvalidHistory = !IsHistoryValid(history.Sample, descs.Sample) || !IsHistoryValid(history.Weight, descs.Weight);
+	if (bInvalidHistory)
 	{
 		RestirReservoirTextures standIn = CreateRestirReservoirTextures(graph, extent, name);
 		standIn.bValid = false;
 		return standIn;
 	}
-	return {.Sample = graph.RegisterExternalTexture(history.Sample, descs.Sample.name), .Weight = graph.RegisterExternalTexture(history.Weight, descs.Weight.name)};
+	RestirReservoirTextures registerRestirReservoirHistory = {
+		.Sample = graph.RegisterExternalTexture(history.Sample, descs.Sample.Name),
+		.Weight = graph.RegisterExternalTexture(history.Weight, descs.Weight.Name)};
+	return registerRestirReservoirHistory;
 }
 
 void QueueRestirReservoirExtraction(FrameGraph& graph, const RestirReservoirTextures& reservoir, RestirReservoirHistory& history)

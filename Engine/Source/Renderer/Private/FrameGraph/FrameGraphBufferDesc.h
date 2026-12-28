@@ -14,6 +14,7 @@ struct FrameGraphBufferDesc
 
 	static FrameGraphBufferDesc Create(std::string_view name, std::uint64_t sizeInBytes, std::uint32_t strideInBytes = 0) noexcept
 	{
-		return FrameGraphBufferDesc{std::string(name), sizeInBytes, strideInBytes};
+		auto frameGraphBufferDesc = FrameGraphBufferDesc{std::string(name), sizeInBytes, strideInBytes};
+		return frameGraphBufferDesc;
 	}
 };

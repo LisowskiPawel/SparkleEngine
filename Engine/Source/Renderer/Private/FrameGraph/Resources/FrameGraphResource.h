@@ -36,5 +36,9 @@ struct FrameGraphResource final
 	// Where the pooled texture goes when the frame has executed, for whoever needs it next frame.
 	PooledResourceRef* ExtractionTarget = nullptr;
 
-	bool RestoresInitialState() const noexcept { return bExternal && Pooled == nullptr; }
+	bool RestoresInitialState() const noexcept
+	{
+		const bool bRestoresInitialState = bExternal && Pooled == nullptr;
+		return bRestoresInitialState;
+	}
 };

@@ -1,7 +1,10 @@
+// Creates resource views and the descriptor tables that bind them to shaders.
+
 #pragma once
 
 #include "RHI/Public/Bindings/RhiBindingSet.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
+#include "RHI/Public/Descriptors/RhiDescriptorSlots.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 #include "RHI/Public/RHIAPI.h"
 
@@ -26,22 +29,39 @@ public:
 	RhiDescriptorService& operator=(RhiDescriptorService&&) = delete;
 
 	std::unique_ptr<RhiBindingSet> CreateBindingSet(std::span<const RhiResourceViewHandle> views);
-	virtual void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept = 0;
-	virtual RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc) = 0;
-	virtual void ReleaseResourceView(RhiResourceViewHandle view) noexcept = 0;
+	// Sets what descriptors need on a command list before its first binding; nothing on a backend without descriptor heaps.
+	virtual void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept;
+	// A description that no backend can express, or a full service, gives a null handle.
+	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc);
+	// The view outlives the frames in flight that may use it.
+	void ReleaseResourceView(RhiResourceViewHandle view) noexcept;
 	virtual RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept = 0;
 	virtual RhiGpuDescriptorHandle GetResourceViewGpuHandle(RhiResourceViewHandle view) const noexcept = 0;
 
 protected:
 	explicit RhiDescriptorService(const RhiCapabilities& capabilities) noexcept;
 
+	// Destroys the views and tables whose last frame has completed.
+	virtual void BeginFrame(std::uint32_t frameIndex) noexcept;
+
+	RhiDescriptorSlots m_resourceViewSlots;
+	RhiDescriptorSlots m_descriptorTableSlots;
+
 private:
-	friend class RhiDeviceResources;
-	friend class RhiBindingSet;
-	virtual RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views) = 0;
-	virtual void ReleaseDescriptorTable(RhiDescriptorTableHandle table) noexcept = 0;
 	friend class DynamicRhi;
-	virtual void BeginFrame(std::uint32_t frameIndex) noexcept = 0;
+	friend class RhiBindingSet;
+	friend class RhiDeviceResources;
+
+	RhiDescriptorTableHandle CreateDescriptorTable(std::span<const RhiResourceViewHandle> views);
+	void ReleaseDescriptorTable(RhiDescriptorTableHandle table) noexcept;
+
+	// Native objects live in the slot that the service assigned; a failed creation leaves the slot free.
+	virtual bool CreateNativeView(std::uint32_t slot, const RhiResourceViewDesc& desc) = 0;
+	virtual void DestroyNativeView(std::uint32_t slot) noexcept = 0;
+	virtual bool CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots) = 0;
+	virtual void DestroyNativeTable(std::uint32_t slot) noexcept = 0;
+	// For a backend whose recording threads resolve descriptors: gives them the ones that exist now.
+	virtual void RefreshRecordingSnapshot() noexcept;
 	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept = 0;
 
 	const RhiCapabilities& m_capabilities;

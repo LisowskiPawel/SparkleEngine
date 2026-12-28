@@ -1,3 +1,5 @@
 {
-  "sourcePath": "MEASURE_SEVEN/MEASURE_SEVEN.fbx"
+  "sourcePath": "MEASURE_SEVEN/MEASURE_SEVEN.fbx",
+  "specularTextureIsOrm": true,
+  "normalMapYDown": true
 }

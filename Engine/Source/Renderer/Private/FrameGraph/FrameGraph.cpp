@@ -23,7 +23,8 @@ FrameGraph::~FrameGraph()
 {
 	for (FrameGraphResource& resource : m_resources)
 	{
-		if (resource.RestoresInitialState())
+		const bool bRestoresInitialState = resource.RestoresInitialState();
+		if (bRestoresInitialState)
 		{
 			auto& descriptorService = m_dynamicRhi.GetDescriptorService();
 			resource.Access.ReleaseViews(descriptorService);
@@ -39,7 +40,8 @@ void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const Task
 	AllocateTransientResources(views);
 	for (std::size_t index = 0; index < m_resources.size(); ++index)
 	{
-		if (m_resources[index].bExternal)
+		const bool bHasExternal = static_cast<bool>(m_resources[index].bExternal);
+		if (bHasExternal)
 		{
 			EnsureExternalViews(m_resources[index], views[index]);
 		}
@@ -52,7 +54,8 @@ void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const Task
 
 	for (const FrameGraphResource& resource : m_resources)
 	{
-		if (resource.ExtractionTarget != nullptr)
+		const bool bHasExtractionTarget = resource.ExtractionTarget != nullptr;
+		if (bHasExtractionTarget)
 		{
 			assert(resource.PoolReference && "An extracted texture must be written by a pass of this frame.");
 			*resource.ExtractionTarget = resource.PoolReference;

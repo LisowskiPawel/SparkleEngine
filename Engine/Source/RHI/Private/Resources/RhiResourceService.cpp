@@ -8,7 +8,8 @@
 // Clients may leave a resource unnamed; captures and validation messages still need something to show.
 static std::wstring_view NameOr(std::wstring_view debugName, std::wstring_view fallback) noexcept
 {
-	return debugName.empty() ? fallback : debugName;
+	const auto nameOr = debugName.empty() ? fallback : debugName;
+	return nameOr;
 }
 
 RhiResourceService::RhiResourceService(GpuMemoryAllocator& memoryAllocator, const RhiCapabilities& capabilities) noexcept :
@@ -21,43 +22,51 @@ RhiResourceService::~RhiResourceService() noexcept = default;
 
 RhiOwnedResourceHandle RhiResourceService::CreateTextureResource(const RhiTextureResourceDesc& desc, RhiResourceState initialState, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
-	if (!RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc))
+	const bool bIsTextureResourceDescUsable = RhiValidation::IsTextureResourceDescUsable(m_capabilities, desc);
+	if (!bIsTextureResourceDescUsable)
 	{
 		return {};
 	}
 
 	const std::wstring_view textureName = NameOr(debugName, L"TextureResource");
 	std::unique_ptr<GpuAllocationRecord> texture = CreateNativeTexture(desc, initialState, residencyClass, textureName);
-	return ToOwnedResourceHandle(std::move(texture));
+	auto textureResource = ToOwnedResourceHandle(std::move(texture));
+	return textureResource;
 }
 
 RhiOwnedResourceHandle RhiResourceService::CreateBufferResource(const RhiBufferResourceDesc& desc, RhiMemoryResidencyClass residencyClass, std::wstring_view debugName)
 {
-	if (desc.SizeInBytes == 0)
+	const bool bMissingSizeInBytes = desc.SizeInBytes == 0;
+	if (bMissingSizeInBytes)
 	{
 		return {};
 	}
 
 	const std::wstring_view bufferName = NameOr(debugName, L"BufferResource");
 	std::unique_ptr<GpuAllocationRecord> buffer = CreateNativeBuffer(desc, residencyClass, bufferName);
-	return ToOwnedResourceHandle(std::move(buffer));
+	auto bufferResource = ToOwnedResourceHandle(std::move(buffer));
+	return bufferResource;
 }
 
 RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBufferResourceDesc& desc, const void* data, std::wstring_view debugName)
 {
 	const bool bRequiresStride = desc.Kind == RhiBufferKind::Vertex || desc.Kind == RhiBufferKind::Structured;
 	const bool bInvalidStride = bRequiresStride && desc.StrideInBytes == 0;
-	if (data == nullptr || desc.SizeInBytes == 0 || bInvalidStride)
+	const bool bMissingData = data == nullptr || desc.SizeInBytes == 0;
+	const bool bInvalidData = bMissingData || bInvalidStride;
+	if (bInvalidData)
 	{
 		return {};
 	}
 
 	const RhiOwnedResourceHandle resource = CreateBufferResource(desc, RhiMemoryResidencyClass::HostUpload, debugName);
-	if (!resource)
+	const bool bHasResource = static_cast<bool>(resource);
+	if (!bHasResource)
 	{
 		return {};
 	}
-	if (!WriteBufferResource(resource, 0, data, static_cast<std::size_t>(desc.SizeInBytes)))
+	const bool bWriteBufferResource = WriteBufferResource(resource, 0, data, static_cast<std::size_t>(desc.SizeInBytes));
+	if (!bWriteBufferResource)
 	{
 		ReleaseOwnedResource(resource);
 		return {};
@@ -68,7 +77,8 @@ RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBuffe
 
 RhiOwnedResourceHandle RhiResourceService::CreateTlasInstanceBuffer(std::span<const RhiRayTracingInstanceDesc> instances, std::wstring_view debugName)
 {
-	if (!RhiValidation::IsRayTracingInstanceListUsable(instances))
+	const bool bIsRayTracingInstanceListUsable = RhiValidation::IsRayTracingInstanceListUsable(instances);
+	if (!bIsRayTracingInstanceListUsable)
 	{
 		return {};
 	}
@@ -77,14 +87,19 @@ RhiOwnedResourceHandle RhiResourceService::CreateTlasInstanceBuffer(std::span<co
 	const RhiRayTracingInstanceDesc emptyInstance{.InstanceMask = 0};
 	const auto uploaded = instances.empty() ? std::span(&emptyInstance, 1) : instances;
 	const RhiBufferResourceDesc desc{.SizeInBytes = uploaded.size_bytes(), .bAllowRayTracingBuildInput = true};
-	return CreateHostUploadBuffer(desc, uploaded.data(), debugName);
+	auto* const uploadedData = uploaded.data();
+	auto tlasInstanceBuffer = CreateHostUploadBuffer(desc, uploadedData, debugName);
+	return tlasInstanceBuffer;
 }
 
 bool RhiResourceService::WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept
 {
 	GpuAllocationRecord* const buffer = GetGpuAllocationRecord(resource);
 	const std::span<const std::byte> bytes(static_cast<const std::byte*>(data), sizeInBytes);
-	return buffer != nullptr && data != nullptr && sizeInBytes != 0 && m_memoryAllocator.WriteBuffer(*buffer, destinationOffsetInBytes, bytes);
+	const bool bHasData = data != nullptr && sizeInBytes != 0;
+	const bool bCanWrite = buffer != nullptr && bHasData;
+	const bool bWriteBufferResource = bCanWrite && m_memoryAllocator.WriteBuffer(*buffer, destinationOffsetInBytes, bytes);
+	return bWriteBufferResource;
 }
 
 void RhiResourceService::ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept
@@ -102,5 +117,6 @@ void RhiResourceService::DrainCompletedResourceReleases() noexcept
 RhiResourceHandle RhiResourceService::GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept
 {
 	const GpuAllocationRecord* const record = GetGpuAllocationRecord(resource);
-	return record != nullptr ? record->Handle : RhiResourceHandle{};
+	const auto resourceHandle = record != nullptr ? record->Handle : RhiResourceHandle{};
+	return resourceHandle;
 }

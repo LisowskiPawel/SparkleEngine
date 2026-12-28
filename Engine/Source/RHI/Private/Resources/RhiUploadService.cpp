@@ -18,20 +18,28 @@ RhiUploadService::~RhiUploadService() noexcept = default;
 
 static RhiResourceState GetSubmittedState(const RhiCommandList& commandList, RhiResourceState finalState) noexcept
 {
-	return commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
+	const auto submittedState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : finalState;
+	return submittedState;
 }
 
 bool RhiUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourceHandle destination, std::span<const std::byte> data, RhiResourceState finalState, std::wstring_view debugName)
 {
 	const GpuAllocationRecord* const buffer = GetGpuAllocationRecord(destination);
-	if (buffer == nullptr || !commandList.IsCoordinatorRecording() || data.empty() || data.size() > GetBufferCapacity(*buffer))
+	const bool bCannotRecord = buffer == nullptr || !commandList.IsCoordinatorRecording();
+	if (bCannotRecord)
+	{
+		return false;
+	}
+	const bool bInvalidSize = data.empty() || data.size() > GetBufferCapacity(*buffer);
+	if (bInvalidSize)
 	{
 		return false;
 	}
 
 	const std::wstring_view stagingName = debugName.empty() ? L"BufferUpload" : debugName;
 	std::unique_ptr<GpuAllocationRecord> staging = m_memoryAllocator.CreateHostBuffer(GpuHostBufferKind::Staging, data.size(), stagingName);
-	if (staging == nullptr || !m_memoryAllocator.WriteBuffer(*staging, 0, data))
+	const bool bStagingFailed = staging == nullptr || !m_memoryAllocator.WriteBuffer(*staging, 0, data);
+	if (bStagingFailed)
 	{
 		return false;
 	}
@@ -50,7 +58,9 @@ bool RhiUploadService::UploadTexture(
 	std::wstring_view debugName)
 {
 	const GpuAllocationRecord* const texture = GetGpuAllocationRecord(destination);
-	if (texture == nullptr || !commandList.IsCoordinatorRecording() || !textureUpload.IsValid())
+	const bool bCannotUpload = texture == nullptr || !commandList.IsCoordinatorRecording();
+	const bool bInvalidUpload = bCannotUpload || !textureUpload.IsValid();
+	if (bInvalidUpload)
 	{
 		return false;
 	}
@@ -59,7 +69,8 @@ bool RhiUploadService::UploadTexture(
 	const std::wstring_view stagingName = debugName.empty() ? L"TextureUpload" : debugName;
 	std::unique_ptr<GpuAllocationRecord> staging = stagingSize != 0 ? m_memoryAllocator.CreateHostBuffer(GpuHostBufferKind::Staging, stagingSize, stagingName) : nullptr;
 	const RhiResourceState submittedState = GetSubmittedState(commandList, finalState);
-	if (staging == nullptr || !RecordTextureUpload(commandList, *texture, *staging, textureUpload, submittedState))
+	const bool bRecordFailed = staging == nullptr || !RecordTextureUpload(commandList, *texture, *staging, textureUpload, submittedState);
+	if (bRecordFailed)
 	{
 		return false;
 	}
@@ -77,11 +88,19 @@ void RhiUploadService::RetireStaging(RhiCommandList& commandList, const GpuAlloc
 
 bool RhiTextureUploadDesc::IsValid() const noexcept
 {
-	const bool bExtentValid = Width != 0 && Height != 0 && ArraySize != 0;
-	const bool bDimensionValid = Dimension == RhiTextureDimension::Texture2D || (IsCube() && ArraySize == 6 && Width == Height);
+	const bool bHasArea = Width != 0 && Height != 0;
+	const bool bExtentValid = bHasArea && ArraySize != 0;
+	const bool bCubeLayout = ArraySize == 6 && Width == Height;
+	const bool bValidCube = IsCube() && bCubeLayout;
+	const bool bDimensionValid = Dimension == RhiTextureDimension::Texture2D || bValidCube;
 	const bool bMipCountValid = MipCount != 0 && MipCount <= std::bit_width(std::max(Width, Height));
 	const bool bSubresourceCountValid = Subresources.size() == static_cast<std::size_t>(MipCount) * ArraySize;
-	if (!bExtentValid || !bDimensionValid || !bMipCountValid || !bSubresourceCountValid || !PixelFormatHasColorAspect(Format) || PayloadOffset > Bytes.size())
+	const bool bShapeValid = bExtentValid && bDimensionValid;
+	const bool bCountsValid = bMipCountValid && bSubresourceCountValid;
+	const bool bTextureLayoutValid = bShapeValid && bCountsValid;
+	const bool bPayloadValid = PixelFormatHasColorAspect(Format) && PayloadOffset <= Bytes.size();
+	const bool bInvalidTexture = !bTextureLayoutValid || !bPayloadValid;
+	if (bInvalidTexture)
 	{
 		return false;
 	}
@@ -97,12 +116,16 @@ bool RhiTextureUploadDesc::IsValid() const noexcept
 		const std::uint64_t rowBytes = PixelFormatRowBytes(Format, width);
 		const std::uint64_t rows = bCompressed ? (static_cast<std::uint64_t>(height) + 3) / 4 : height;
 		const bool bRowValid = rowBytes != 0 && mip.RowPitch == rowBytes;
-		const bool bLayoutValid = bRowValid && mip.Width == width && mip.Height == height && mip.SlicePitch == rowBytes * rows;
-		if (!bLayoutValid || mip.SlicePitch > remaining)
+		const bool bMipExtentValid = mip.Width == width && mip.Height == height;
+		const bool bPitchValid = bRowValid && mip.SlicePitch == rowBytes * rows;
+		const bool bLayoutValid = bMipExtentValid && bPitchValid;
+		const bool bInvalidMip = !bLayoutValid || mip.SlicePitch > remaining;
+		if (bInvalidMip)
 		{
 			return false;
 		}
 		remaining -= mip.SlicePitch;
 	}
-	return remaining == 0;
+	const bool bValid = remaining == 0;
+	return bValid;
 }

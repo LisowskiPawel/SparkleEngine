@@ -11,7 +11,11 @@ struct FrameGraphResourceHandle
 
 	std::uint32_t Index = INVALID_INDEX;
 
-	constexpr bool IsValid() const noexcept { return Index != INVALID_INDEX; }
+	constexpr bool IsValid() const noexcept
+	{
+		const bool bValid = Index != INVALID_INDEX;
+		return bValid;
+	}
 };
 
 // Typed handles keep pass declarations from binding one resource kind as another.

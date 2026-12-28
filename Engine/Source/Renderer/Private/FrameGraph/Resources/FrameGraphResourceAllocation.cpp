@@ -57,12 +57,15 @@ static PooledResourceDesc DescribePooledTexture(const FrameGraphTextureDesc& des
 
 static PooledResourceDesc DescribePooledResource(const FrameGraphResource& resource, FrameGraphResourceViewRequirements views) noexcept
 {
-	if (resource.Kind == FrameGraphResourceKind::Buffer)
+	const bool bIsBuffer = resource.Kind == FrameGraphResourceKind::Buffer;
+	if (bIsBuffer)
 	{
 		const FrameGraphBufferDesc& desc = resource.BufferDesc;
-		return {.Buffer = {.SizeInBytes = desc.SizeInBytes, .StrideInBytes = desc.StrideInBytes, .bAllowUnorderedAccess = views.bUnorderedAccess}};
+		PooledResourceDesc describePooledResource = {.Buffer = {.SizeInBytes = desc.SizeInBytes, .StrideInBytes = desc.StrideInBytes, .bAllowUnorderedAccess = views.bUnorderedAccess}};
+		return describePooledResource;
 	}
-	return DescribePooledTexture(resource.TextureDesc, views);
+	auto resolvedDescribePooledResource = DescribePooledTexture(resource.TextureDesc, views);
+	return resolvedDescribePooledResource;
 }
 
 // Walks the passes in execution order: a resource is taken from the pool before its first pass and given back after its last,
@@ -83,7 +86,8 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 		for (const PassResourceDeclaration& declaration : m_plan.Passes[passIndex].Declarations)
 		{
 			FrameGraphResource& resource = m_resources[declaration.Handle.Index];
-			if (!resource.bExternal && resource.Pooled == nullptr)
+			const bool bMissingAllocation = !resource.bExternal && resource.Pooled == nullptr;
+			if (bMissingAllocation)
 			{
 				AcquirePooledResource(resource, views[declaration.Handle.Index]);
 			}
@@ -92,7 +96,8 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 		{
 			FrameGraphResource& resource = m_resources[declaration.Handle.Index];
 			const bool bKeptAfterFrame = resource.bExternal || resource.ExtractionTarget != nullptr;
-			if (!bKeptAfterFrame && lastPasses[declaration.Handle.Index] == passIndex)
+			const bool bReleaseResource = !bKeptAfterFrame && lastPasses[declaration.Handle.Index] == passIndex;
+			if (bReleaseResource)
 			{
 				resource.PoolReference.reset();
 			}
@@ -120,7 +125,8 @@ static void RequireUsageSupport(bool bSupported, const FrameGraphResource& resou
 
 void FrameGraph::EnsureExternalViews(FrameGraphResource& resource, FrameGraphResourceViewRequirements required)
 {
-	if (resource.Pooled != nullptr)
+	const bool bHasPooled = resource.Pooled != nullptr;
+	if (bHasPooled)
 	{
 		const RhiTextureResourceDesc& stored = resource.Pooled->GetDesc().Texture;
 		RequireUsageSupport(!required.bUnorderedAccess || stored.bAllowUnorderedAccess, resource, "an unordered-access target");
@@ -132,7 +138,8 @@ void FrameGraph::EnsureExternalViews(FrameGraphResource& resource, FrameGraphRes
 	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceService().SupportsUnorderedAccess(resource.Access.Resource);
 	RequireUsageSupport(bWritable, resource, "an unordered-access target");
 	RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
-	if (resource.Kind == FrameGraphResourceKind::Buffer)
+	const bool bIsBuffer = resource.Kind == FrameGraphResourceKind::Buffer;
+	if (bIsBuffer)
 	{
 		resource.Access.EnsureBufferViews(resource.BufferDesc.SizeInBytes, resource.BufferDesc.StrideInBytes, required, descriptors);
 	}

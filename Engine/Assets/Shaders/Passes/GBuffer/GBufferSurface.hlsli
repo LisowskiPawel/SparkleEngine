@@ -27,18 +27,21 @@ struct GBufferSurface
 
 float LoadSceneDepth(uint2 pixelCoord)
 {
-	return SceneDepth.Load(int3(pixelCoord, 0)).r;
+	const float sceneDepth = SceneDepth.Load(int3(pixelCoord, 0)).r;
+	return sceneDepth;
 }
 
 float3 LoadGBufferNormal(uint2 pixelCoord)
 {
-	return SafeNormalize(GBufferWorldNormal.Load(int3(pixelCoord, 0)).xyz);
+	const float3 gBufferNormal = SafeNormalize(GBufferWorldNormal.Load(int3(pixelCoord, 0)).xyz);
+	return gBufferNormal;
 }
 
 float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth)
 {
 	const float3 positionView = PixelToViewPosition(pixelCoord, sceneDepth, CurrentJitterNdc);
-	return mul(float4(positionView, 1.0f), InvViewMTX).xyz;
+	const float3 reconstructGBufferWorldPosition = mul(float4(positionView, 1.0f), InvViewMTX).xyz;
+	return reconstructGBufferWorldPosition;
 }
 
 SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, float4 materialSample, float4 subsurface)
@@ -81,15 +84,18 @@ float GBufferPositionError(float3 positionWorld, float3 normalWorld)
 	const float3 positionMagnitude = abs(positionWorld);
 	const float projectedMagnitude = dot(normalMagnitude, positionMagnitude);
 	const float depthError = 0x1.0p-16f * max(1.0f, projectedMagnitude);
-	return depthError + ComputePixelSizeWorld(positionWorld) / 256.0f;
+	const float gBufferPositionError = depthError + ComputePixelSizeWorld(positionWorld) / 256.0f;
+	return gBufferPositionError;
 }
 
 GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 {
 	const float sceneDepth = LoadSceneDepth(pixelCoord);
-	if (SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ))
+	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ);
+	if (bIsSkyDepth)
 	{
-		return (GBufferSurface) 0;
+		const GBufferSurface gBufferSurface = (GBufferSurface) 0;
+		return gBufferSurface;
 	}
 
 	const int3 pixel = int3(pixelCoord, 0);
@@ -100,5 +106,6 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
 	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
-	return BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	const GBufferSurface resolvedGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	return resolvedGBufferSurface;
 }

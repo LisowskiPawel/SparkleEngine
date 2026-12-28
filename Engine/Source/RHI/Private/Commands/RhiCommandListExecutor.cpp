@@ -9,7 +9,8 @@ RhiSubmissionState RhiCommandListExecutor::CaptureLastSubmittedState() const noe
 	RhiSubmissionState state;
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		state.MarkUsed(GetLastSubmittedToken(static_cast<RhiQueueType>(queueIndex)));
+		const auto lastSubmittedToken = GetLastSubmittedToken(static_cast<RhiQueueType>(queueIndex));
+		state.MarkUsed(lastSubmittedToken);
 	}
 	return state;
 }
@@ -19,7 +20,8 @@ bool RhiCommandListExecutor::IsSubmissionStateComplete(const RhiSubmissionState&
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
 		const auto token = state.GetToken(static_cast<RhiQueueType>(queueIndex));
-		if (token.IsValid() && !IsSubmissionComplete(token))
+		const bool bSubmissionPending = token.IsValid() && !IsSubmissionComplete(token);
+		if (bSubmissionPending)
 		{
 			return false;
 		}

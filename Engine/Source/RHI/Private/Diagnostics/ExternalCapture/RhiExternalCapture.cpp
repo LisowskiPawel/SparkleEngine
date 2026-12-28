@@ -34,7 +34,8 @@ public:
 
 	void ExpireRequest()
 	{
-		if (Snapshot.State == ExternalCaptureState::Queued && std::chrono::steady_clock::now() >= Deadline)
+		const bool bCapturePending = Snapshot.State == ExternalCaptureState::Queued && std::chrono::steady_clock::now() >= Deadline;
+		if (bCapturePending)
 		{
 			Snapshot.State = ExternalCaptureState::Failed;
 			Snapshot.Message = "No eligible frame arrived within the five-second arm deadline.";
@@ -45,7 +46,8 @@ public:
 	{
 		std::lock_guard lock(Mutex);
 		ExpireRequest();
-		if (Snapshot.State != ExternalCaptureState::Queued || !bArmed)
+		const bool bSkipCapture = Snapshot.State != ExternalCaptureState::Queued || !bArmed;
+		if (bSkipCapture)
 		{
 			return 0;
 		}
@@ -61,7 +63,8 @@ public:
 	void MoveRequest(std::uint64_t requestId, ExternalCaptureState expected, ExternalCaptureState next, std::string message, std::string artifact = {})
 	{
 		std::lock_guard lock(Mutex);
-		if (RequestId == requestId && Snapshot.State == expected)
+		const bool bMatchesRequest = RequestId == requestId && Snapshot.State == expected;
+		if (bMatchesRequest)
 		{
 			Snapshot.State = next;
 			Snapshot.Message = std::move(message);
@@ -75,7 +78,9 @@ static std::filesystem::path CreateCaptureArtifactPath(const std::filesystem::pa
 	std::filesystem::create_directories(root);
 
 	const auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
-	return root / std::format("capture-{}-{}-{}", GetCurrentProcessId(), timestamp, requestId);
+	const auto currentProcessId = GetCurrentProcessId();
+	const auto captureArtifactPath = root / std::format("capture-{}-{}-{}", currentProcessId, timestamp, requestId);
+	return captureArtifactPath;
 }
 
 RhiExternalCapture::RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider, const std::filesystem::path& userStateRoot) :
@@ -94,7 +99,8 @@ void RhiExternalCapture::Bind(void* root, void* window) noexcept
 	std::lock_guard lock(m_state->Mutex);
 	m_state->Target = {root, window};
 	const bool bBound = root != nullptr && window != nullptr;
-	if (m_state->Adapter && bBound)
+	const bool bAdapterBound = m_state->Adapter && bBound;
+	if (bAdapterBound)
 	{
 		m_state->Snapshot.State = ExternalCaptureState::Ready;
 		m_state->Snapshot.Message = "Capture the next host frame containing this viewport.";
@@ -113,13 +119,15 @@ std::uint64_t RhiExternalCapture::Reserve(std::uint64_t contextToken)
 	auto& state = *m_state;
 	std::lock_guard lock(state.Mutex);
 	state.ExpireRequest();
-	if (state.bClosed || !CanRequestExternalCapture(state.Snapshot.State))
+	const bool bCannotRequest = state.bClosed || !CanRequestExternalCapture(state.Snapshot.State);
+	if (bCannotRequest)
 	{
 		return 0;
 	}
 
 	const auto id = state.RequestId + 1;
-	if (id == 0)
+	const bool bMissingId = id == 0;
+	if (bMissingId)
 	{
 		Diagnostics::Fatal(g_externalCaptureLogger, __FILE__, __LINE__, "External capture request identity exhausted.");
 	}
@@ -142,11 +150,13 @@ void RhiExternalCapture::Arm(std::uint64_t requestId, std::uint64_t availableCon
 	auto& state = *m_state;
 	std::lock_guard lock(state.Mutex);
 	state.ExpireRequest();
-	if (state.RequestId != requestId || state.Snapshot.State != ExternalCaptureState::Queued)
+	const bool bStaleRequest = state.RequestId != requestId || state.Snapshot.State != ExternalCaptureState::Queued;
+	if (bStaleRequest)
 	{
 		return;
 	}
-	if (availableContextToken == 0 || availableContextToken != state.ContextToken)
+	const bool bInvalidContext = availableContextToken == 0 || availableContextToken != state.ContextToken;
+	if (bInvalidContext)
 	{
 		state.Snapshot.State = ExternalCaptureState::Failed;
 		state.Snapshot.Message = "The requested viewport generation is stale. Wait for its current output and retry.";
@@ -159,7 +169,8 @@ void RhiExternalCapture::BeginFrame() noexcept
 {
 	auto& state = *m_state;
 	const auto requestId = state.ClaimArmedFrame();
-	if (requestId == 0)
+	const bool bMissingRequestId = requestId == 0;
+	if (bMissingRequestId)
 	{
 		return;
 	}
@@ -168,7 +179,8 @@ void RhiExternalCapture::BeginFrame() noexcept
 	{
 		std::string failure;
 		const auto artifact = CreateCaptureArtifactPath(state.ArtifactRoot, requestId);
-		if (!state.Adapter->Begin(state.Target, artifact, failure))
+		const bool bBegin = static_cast<bool>(state.Adapter->Begin(state.Target, artifact, failure));
+		if (!bBegin)
 		{
 			state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Failed, std::move(failure));
 			return;
@@ -178,7 +190,8 @@ void RhiExternalCapture::BeginFrame() noexcept
 	}
 	catch (const std::exception& error)
 	{
-		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
+		const char* reason = error.what();
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, reason);
 	}
 }
 
@@ -186,7 +199,8 @@ void RhiExternalCapture::EndFrame() noexcept
 {
 	auto& state = *m_state;
 	const auto requestId = std::exchange(state.ActiveRequestId, 0);
-	if (requestId == 0)
+	const bool bMissingRequestId = requestId == 0;
+	if (bMissingRequestId)
 	{
 		return;
 	}
@@ -194,11 +208,14 @@ void RhiExternalCapture::EndFrame() noexcept
 	try
 	{
 		auto result = state.Adapter->End(state.Target);
-		state.MoveRequest(requestId, ExternalCaptureState::Capturing, result.State, std::move(result.Message), Strings::ToNarrow(result.Artifact.native()));
+		const auto& nativeArtifact = result.Artifact.native();
+		const std::string resultText = Strings::ToNarrow(nativeArtifact);
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, result.State, std::move(result.Message), resultText);
 	}
 	catch (const std::exception& error)
 	{
-		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
+		const char* reason = error.what();
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, reason);
 	}
 }
 
@@ -207,19 +224,25 @@ void RhiExternalCapture::InvalidateTarget(std::uint64_t currentContextToken) noe
 	auto& state = *m_state;
 	std::lock_guard lock(state.Mutex);
 	state.ExpireRequest();
-	if (currentContextToken != 0 && currentContextToken == state.ContextToken)
+	const bool bContextActive = currentContextToken != 0 && currentContextToken == state.ContextToken;
+	if (bContextActive)
 	{
 		return;
 	}
-	if (state.Snapshot.State == ExternalCaptureState::Queued)
+	const bool bIsQueued = state.Snapshot.State == ExternalCaptureState::Queued;
+	if (bIsQueued)
 	{
 		state.Snapshot.State = ExternalCaptureState::Failed;
 		state.Snapshot.Message = "The host presentation target changed before capture started.";
 	}
-	else if (state.Snapshot.State == ExternalCaptureState::Capturing)
+	else
 	{
-		state.Snapshot.State = ExternalCaptureState::Quarantined;
-		state.Snapshot.Message = "Presentation changed during native capture. Restart before another capture.";
+		const bool bIsCapturing = state.Snapshot.State == ExternalCaptureState::Capturing;
+		if (bIsCapturing)
+		{
+			state.Snapshot.State = ExternalCaptureState::Quarantined;
+			state.Snapshot.Message = "Presentation changed during native capture. Restart before another capture.";
+		}
 	}
 }
 
@@ -227,7 +250,8 @@ void RhiExternalCapture::Shutdown() noexcept
 {
 	std::lock_guard lock(m_state->Mutex);
 	m_state->bClosed = true;
-	if (m_state->Snapshot.State == ExternalCaptureState::Queued)
+	const bool bIsQueued = m_state->Snapshot.State == ExternalCaptureState::Queued;
+	if (bIsQueued)
 	{
 		m_state->Snapshot.State = ExternalCaptureState::Failed;
 		m_state->Snapshot.Message = "Editor closed before capture started.";

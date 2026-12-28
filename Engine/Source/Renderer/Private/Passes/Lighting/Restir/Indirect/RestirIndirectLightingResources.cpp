@@ -8,7 +8,8 @@
 
 static FrameGraphTextureHandle CreateIndirectLightingTexture(FrameGraph& graph, const char* name, RenderViewportExtent sceneExtent)
 {
-	return graph.CreateTexture({.name = name, .extent = sceneExtent, .format = PixelFormat::R32G32B32A32_Float, .clearColor = {0.0f, 0.0f, 0.0f, 0.0f}});
+	auto indirectLightingTexture = graph.CreateTexture({.Name = name, .Extent = sceneExtent, .Format = PixelFormat::R32G32B32A32_Float, .ClearColor = {0.0f, 0.0f, 0.0f, 0.0f}});
+	return indirectLightingTexture;
 }
 
 IndirectLightingTextures CreateIndirectLightingTextures(FrameGraph& graph, RenderViewportExtent sceneExtent)

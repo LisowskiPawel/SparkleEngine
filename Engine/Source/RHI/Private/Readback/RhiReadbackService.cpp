@@ -23,7 +23,8 @@ static bool IsReadbackFormat(PixelFormat format) noexcept
 		PixelFormat::R8G8B8A8_UNorm_Srgb,
 		PixelFormat::B8G8R8A8_UNorm,
 		PixelFormat::B8G8R8A8_UNorm_Srgb};
-	return std::ranges::find(readable, format) != std::end(readable);
+	const bool bReadbackFormat = std::ranges::find(readable, format) != std::end(readable);
+	return bReadbackFormat;
 }
 
 RhiTextureReadback::RhiTextureReadback(
@@ -47,13 +48,15 @@ RhiTextureReadback::~RhiTextureReadback() noexcept
 
 bool RhiTextureReadback::TryTake(RhiTextureReadbackResult& readback) noexcept
 {
-	if (!m_commandListExecutor.IsSubmissionComplete(m_submission))
+	const bool bIsSubmissionComplete = m_commandListExecutor.IsSubmissionComplete(m_submission);
+	if (!bIsSubmissionComplete)
 	{
 		return false;
 	}
 
 	const std::span<const std::byte> source = m_memoryAllocator.ReadBuffer(*m_buffer);
-	if (source.empty())
+	const bool bSourceEmpty = source.empty();
+	if (bSourceEmpty)
 	{
 		readback = {.FrameId = m_output.FrameId, .FailureReason = "Texture readback memory could not be read."};
 		return true;
@@ -83,14 +86,17 @@ std::unique_ptr<RhiTextureReadback> RhiReadbackService::BeginTextureReadback(con
 	const bool bHasExtent = request.Width != 0 && request.Height != 0;
 	const std::uint64_t rowSize = std::uint64_t{request.Width} * PixelFormatBytesPerTexel(request.SourceFormat);
 	const std::uint64_t bufferRowPitch = MathUtils::AlignUp(rowSize, std::uint64_t{m_capabilities.TextureRowPitchAlignment});
-	const bool bReadable = request.Resource && IsReadbackFormat(request.SourceFormat) && std::in_range<std::uint32_t>(bufferRowPitch);
-	if (!bHasExtent || !bReadable)
+	const bool bReadableTexture = request.Resource && IsReadbackFormat(request.SourceFormat);
+	const bool bReadable = bReadableTexture && std::in_range<std::uint32_t>(bufferRowPitch);
+	const bool bInvalidSource = !bHasExtent || !bReadable;
+	if (bInvalidSource)
 	{
 		return {};
 	}
 
 	std::unique_ptr<GpuAllocationRecord> buffer = m_memoryAllocator.CreateHostBuffer(GpuHostBufferKind::Readback, bufferRowPitch * request.Height, L"TextureReadback");
-	if (buffer == nullptr)
+	const bool bMissingBuffer = buffer == nullptr;
+	if (bMissingBuffer)
 	{
 		return {};
 	}
@@ -98,7 +104,12 @@ std::unique_ptr<RhiTextureReadback> RhiReadbackService::BeginTextureReadback(con
 	RhiTextureReadbackResult layout{.FrameId = request.FrameId, .Width = request.Width, .Height = request.Height, .RowPitch = static_cast<std::uint32_t>(rowSize), .Format = request.SourceFormat};
 	std::unique_ptr<RhiTextureReadback> readback(new RhiTextureReadback(m_commandListExecutor, m_memoryAllocator, std::move(buffer), static_cast<std::uint32_t>(bufferRowPitch), std::move(layout)));
 	readback->m_submission = SubmitTextureCopy(request, *readback);
-	return readback->m_submission.IsValid() ? std::move(readback) : nullptr;
+	const bool bSubmitted = readback->m_submission.IsValid();
+	if (!bSubmitted)
+	{
+		return {};
+	}
+	return readback;
 }
 
 RhiSubmissionToken RhiReadbackService::SubmitTextureCopy(const RhiTextureReadbackRequest& request, const RhiTextureReadback& readback) noexcept
@@ -109,5 +120,6 @@ RhiSubmissionToken RhiReadbackService::SubmitTextureCopy(const RhiTextureReadbac
 	commandList.TransitionResource(request.Resource, request.SourceState, RhiResourceState::CopySource);
 	commandList.CopyTextureToBuffer(readback.m_buffer->Handle, request.Resource, layout);
 	commandList.TransitionResource(request.Resource, RhiResourceState::CopySource, request.SourceState);
-	return m_commandListExecutor.SubmitCommandRecordingBatch(std::span(&lease, 1));
+	auto submitTextureCopy = m_commandListExecutor.SubmitCommandRecordingBatch(std::span(&lease, 1));
+	return submitTextureCopy;
 }

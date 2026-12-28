@@ -28,14 +28,16 @@ RhiGpuDescriptorHandle FrameGraphPassResources::ResolveShaderResourceView(FrameG
 {
 	const RhiResourceViewHandle view = GetResource(handle).Access.ShaderResourceView;
 	assert(view && "The pass did not declare that it reads this resource.");
-	return m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	auto shaderResourceView = m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	return shaderResourceView;
 }
 
 RhiGpuDescriptorHandle FrameGraphPassResources::ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept
 {
 	const RhiResourceViewHandle view = GetResource(handle).Access.UnorderedAccessView;
 	assert(view && "The pass did not declare unordered access to this resource.");
-	return m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	auto unorderedAccessView = m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	return unorderedAccessView;
 }
 
 NativeTextureViewInfo FrameGraphPassResources::ResolveNativeTextureView(FrameGraphTextureHandle handle, RhiResourceState state) const noexcept
@@ -43,7 +45,8 @@ NativeTextureViewInfo FrameGraphPassResources::ResolveNativeTextureView(FrameGra
 	assert(state == RhiResourceState::UnorderedAccess || state == RhiResourceState::ShaderResource);
 	const FrameGraphPhysicalResource& access = GetResource(handle).Access;
 	const RhiResourceViewHandle view = state == RhiResourceState::UnorderedAccess ? access.UnorderedAccessView : access.ShaderResourceView;
-	return m_dynamicRhi.GetNativeTextureViewInfo(view, access.Resource, state);
+	auto nativeTextureView = m_dynamicRhi.GetNativeTextureViewInfo(view, access.Resource, state);
+	return nativeTextureView;
 }
 
 void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& attachments) const noexcept
@@ -56,7 +59,8 @@ void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const
 		const FrameGraphResource& resource = GetResource(attachment.Handle);
 		assert(resource.Access.RenderTargetView);
 		colors[index] = {.View = descriptors.GetResourceViewCpuHandle(resource.Access.RenderTargetView), .Format = resource.TextureDesc.Format};
-		if (attachment.Load == FrameGraphAttachmentLoadAction::Clear)
+		const bool bIsClear = attachment.Load == FrameGraphAttachmentLoadAction::Clear;
+		if (bIsClear)
 		{
 			colors[index].Clear = RhiClearColorView(resource.TextureDesc.ClearColor);
 		}
@@ -68,7 +72,8 @@ void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const
 		const FrameGraphResource& resource = GetResource(attachments.DepthStencil.Handle);
 		assert(resource.Access.DepthStencilView);
 		depthStencil = {.View = descriptors.GetResourceViewCpuHandle(resource.Access.DepthStencilView), .Format = resource.TextureDesc.Format};
-		if (attachments.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear)
+		const bool bClearNow = attachments.DepthStencil.Load == FrameGraphAttachmentLoadAction::Clear;
+		if (bClearNow)
 		{
 			depthStencil.ClearDepth = DepthConvention::ClearDepth;
 		}

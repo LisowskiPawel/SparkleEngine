@@ -20,34 +20,34 @@ inline constexpr std::uint32_t kInvalidSceneSourceNodeIndex = (std::numeric_limi
 
 struct SceneMeshReference
 {
-	Assets::AssetId meshAssetId = Assets::InvalidAssetId;
-	SceneMeshKind meshAssetKind = SceneMeshKind::Static;
+	Assets::AssetId MeshAssetId = Assets::InvalidAssetId;
+	SceneMeshKind MeshAssetKind = SceneMeshKind::Static;
 };
 
 // The indices select entries of the owning scene's mesh, material and skeleton references.
 struct SceneInstanceDesc
 {
-	std::uint64_t sourceInstanceId = 0;
-	std::uint32_t meshAssetIndex = 0;
-	std::uint32_t materialAssetIndex = 0;
-	std::uint32_t skeletonRefIndex = kInvalidSceneSkeletonIndex;
-	std::uint32_t sourceNodeIndex = kInvalidSceneSourceNodeIndex;
-	DirectX::XMFLOAT4X4 worldTransform = MathUtils::IdentityFloat4x4();
+	std::uint64_t SourceInstanceId = 0;
+	std::uint32_t MeshAssetIndex = 0;
+	std::uint32_t MaterialAssetIndex = 0;
+	std::uint32_t SkeletonRefIndex = kInvalidSceneSkeletonIndex;
+	std::uint32_t SourceNodeIndex = kInvalidSceneSourceNodeIndex;
+	DirectX::XMFLOAT4X4 WorldTransform = MathUtils::IdentityFloat4x4();
 };
 
 struct SceneAnimationReference
 {
-	Assets::AssetId animationAssetId = Assets::InvalidAssetId;
-	std::uint64_t sourceInstanceId = 0;
+	Assets::AssetId AnimationAssetId = Assets::InvalidAssetId;
+	std::uint64_t SourceInstanceId = 0;
 };
 
 struct SceneDesc final
 {
-	std::vector<SceneMeshReference> meshAssetReferences;
-	std::vector<Assets::AssetId> materialAssetReferences;
-	std::vector<SceneInstanceDesc> instances;
-	std::vector<CameraDesc> cameras;
-	std::vector<SceneLightDesc> lights;
-	std::vector<Assets::AssetId> skeletonRefs;
-	std::vector<SceneAnimationReference> animationReferences;
+	std::vector<SceneMeshReference> MeshAssetReferences;
+	std::vector<Assets::AssetId> MaterialAssetReferences;
+	std::vector<SceneInstanceDesc> Instances;
+	std::vector<CameraDesc> Cameras;
+	std::vector<SceneLightDesc> Lights;
+	std::vector<Assets::AssetId> SkeletonRefs;
+	std::vector<SceneAnimationReference> AnimationReferences;
 };

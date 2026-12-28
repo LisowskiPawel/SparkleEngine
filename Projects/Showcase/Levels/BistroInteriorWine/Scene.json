@@ -1,3 +1,5 @@
 {
-  "sourcePath": "Bistro_v5_2/BistroInterior_Wine.fbx"
+  "sourcePath": "Bistro_v5_2/BistroInterior_Wine.fbx",
+  "specularTextureIsOrm": true,
+  "normalMapYDown": true
 }

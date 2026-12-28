@@ -43,19 +43,24 @@ static bool EditVectorRow(const char* label, DirectX::XMFLOAT3& value, float spe
 
 static DirectX::XMFLOAT3 Scale(const DirectX::XMFLOAT3& value, float factor) noexcept
 {
-	return {value.x * factor, value.y * factor, value.z * factor};
+	DirectX::XMFLOAT3 scale = {value.x * factor, value.y * factor, value.z * factor};
+	return scale;
 }
 
 // Where an object sits in the world: its location, rotation and scale.
 static void DrawTransformProperties(EntityId entity, const Transform& current, EditorTransactionHistory& history)
 {
-	if (!ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen) || !ImGui::BeginTable("##Transform", 4, ImGuiTableFlags_SizingStretchSame))
+	const bool bExpanded = ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen);
+	const bool bSkipTransform = !bExpanded || !ImGui::BeginTable("##Transform", 4, ImGuiTableFlags_SizingStretchSame);
+	if (bSkipTransform)
 	{
 		return;
 	}
 
 	DirectX::XMFLOAT3 location = current.GetTranslation();
-	DirectX::XMFLOAT3 rotationDegrees = Scale(current.GetRotationEuler(), DirectX::XMConvertToDegrees(1.0f));
+	const auto rotationEuler = current.GetRotationEuler();
+	constexpr float degreesPerRadian = DirectX::XMConvertToDegrees(1.0f);
+	DirectX::XMFLOAT3 rotationDegrees = Scale(rotationEuler, degreesPerRadian);
 	DirectX::XMFLOAT3 scale = current.GetScale();
 	const bool bMoved = EditVectorRow("Location", location, 0.05f, "%.3f");
 	const bool bRotated = EditVectorRow("Rotation", rotationDegrees, 0.1f, "%.2f");
@@ -63,22 +68,26 @@ static void DrawTransformProperties(EntityId entity, const Transform& current, E
 	ImGui::EndTable();
 
 	const bool bPlacementChanged = bMoved || bRotated;
-	if (bPlacementChanged || bScaled)
+	const bool bTransformChanged = bPlacementChanged || bScaled;
+	if (bTransformChanged)
 	{
-		const DirectX::XMFLOAT3 rotation = bRotated ? Scale(rotationDegrees, DirectX::XMConvertToRadians(1.0f)) : current.GetRotationEuler();
+		constexpr float radiansPerDegree = DirectX::XMConvertToRadians(1.0f);
+		const DirectX::XMFLOAT3 rotation = bRotated ? Scale(rotationDegrees, radiansPerDegree) : rotationEuler;
 		history.Execute(SetLocalTransformCommand{entity, Transform(location, rotation, scale)}, SetLocalTransformCommand{entity, current}, SceneEditInteraction::Continuous);
 	}
 }
 
 static bool EditDirection(const char* label, DirectX::XMFLOAT3& direction)
 {
-	return ImGui::DragFloat3(label, &direction.x, 0.01f);
+	const bool bEditDirection = ImGui::DragFloat3(label, &direction.x, 0.01f);
+	return bEditDirection;
 }
 
 static bool EditAngle(const char* label, float& radians, const char* format)
 {
 	float degrees = DirectX::XMConvertToDegrees(radians);
-	if (!ImGui::DragFloat(label, &degrees, 0.1f, 0.0f, 0.0f, format))
+	const bool bValueChanged = ImGui::DragFloat(label, &degrees, 0.1f, 0.0f, 0.0f, format);
+	if (!bValueChanged)
 	{
 		return false;
 	}
@@ -89,10 +98,12 @@ static bool EditAngle(const char* label, float& radians, const char* format)
 static bool EditRotation(DirectX::XMFLOAT3& direction)
 {
 	// A direction edited by its components need not have unit length.
-	const float currentPitch = std::atan2(direction.y, std::hypot(direction.x, direction.z));
+	const auto horizontalLength = std::hypot(direction.x, direction.z);
+	const float currentPitch = std::atan2(direction.y, horizontalLength);
 	const float currentYaw = std::atan2(direction.x, direction.z);
 	float degrees[] = {DirectX::XMConvertToDegrees(currentPitch), DirectX::XMConvertToDegrees(currentYaw)};
-	if (!ImGui::DragFloat2("Pitch / Yaw (deg)", degrees, 0.1f, 0.0f, 0.0f, "%.2f"))
+	const bool bAnglesChanged = ImGui::DragFloat2("Pitch / Yaw (deg)", degrees, 0.1f, 0.0f, 0.0f, "%.2f");
+	if (!bAnglesChanged)
 	{
 		return false;
 	}
@@ -115,7 +126,8 @@ static bool EditIntensity(float& intensity, LocalLightUnit& unit)
 static float RescaleIntensity(float intensity, float previousCandelaPerUnit, float candelaPerUnit) noexcept
 {
 	const bool bConvertible = previousCandelaPerUnit > 0.0f && candelaPerUnit > 0.0f;
-	return bConvertible ? intensity * previousCandelaPerUnit / candelaPerUnit : intensity;
+	const auto rescaleIntensity = bConvertible ? intensity * previousCandelaPerUnit / candelaPerUnit : intensity;
+	return rescaleIntensity;
 }
 
 static bool EditExtent(float& attenuationRange, float& sourceRadius)
@@ -127,62 +139,81 @@ static bool EditExtent(float& attenuationRange, float& sourceRadius)
 
 static bool EditDirectional(DirectionalLightDesc& light, bool& bCastShadow)
 {
-	bool bChanged = ImGui::DragFloat("Illuminance (lux)", &light.illuminance, 100.0f);
-	bChanged |= EditDirection("Direction", light.direction);
+	bool bChanged = ImGui::DragFloat("Illuminance (lux)", &light.Illuminance, 100.0f);
+	bChanged |= EditDirection("Direction", light.Direction);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
-	bChanged |= EditAngle("Angular Size (deg)", light.angularSizeRadians, "%.3f");
+	bChanged |= EditAngle("Angular Size (deg)", light.AngularSizeRadians, "%.3f");
 	return bChanged;
 }
 
 static bool EditPoint(PointLightDesc& light)
 {
 	const float previousCandelaPerUnit = GetCandelaPerUnit(light);
-	bool bChanged = EditIntensity(light.intensity, light.unit);
-	light.intensity = RescaleIntensity(light.intensity, previousCandelaPerUnit, GetCandelaPerUnit(light));
-	bChanged |= EditExtent(light.attenuationRange, light.sourceRadius);
+	bool bChanged = EditIntensity(light.Intensity, light.Unit);
+	const auto candelaPerUnit = GetCandelaPerUnit(light);
+	light.Intensity = RescaleIntensity(light.Intensity, previousCandelaPerUnit, candelaPerUnit);
+	bChanged |= EditExtent(light.AttenuationRange, light.SourceRadius);
 	return bChanged;
 }
 
 static bool EditSpot(SpotLightDesc& light)
 {
 	const float previousCandelaPerUnit = GetCandelaPerUnit(light);
-	bool bChanged = EditIntensity(light.intensity, light.unit);
-	light.intensity = RescaleIntensity(light.intensity, previousCandelaPerUnit, GetCandelaPerUnit(light));
-	bChanged |= EditExtent(light.attenuationRange, light.sourceRadius);
-	bChanged |= EditDirection("Direction", light.direction);
-	bChanged |= EditAngle("Inner Angle (deg)", light.innerAngleRadians, "%.2f");
-	bChanged |= EditAngle("Outer Angle (deg)", light.outerAngleRadians, "%.2f");
+	bool bChanged = EditIntensity(light.Intensity, light.Unit);
+	const auto candelaPerUnit = GetCandelaPerUnit(light);
+	light.Intensity = RescaleIntensity(light.Intensity, previousCandelaPerUnit, candelaPerUnit);
+	bChanged |= EditExtent(light.AttenuationRange, light.SourceRadius);
+	bChanged |= EditDirection("Direction", light.Direction);
+	bChanged |= EditAngle("Inner Angle (deg)", light.InnerAngleRadians, "%.2f");
+	bChanged |= EditAngle("Outer Angle (deg)", light.OuterAngleRadians, "%.2f");
 	return bChanged;
 }
 
 static bool EditRect(RectLightDesc& light, bool& bCastShadow)
 {
 	const float previousCandelaPerUnit = GetCandelaPerUnit(light);
-	bool bChanged = EditIntensity(light.intensity, light.unit);
-	light.intensity = RescaleIntensity(light.intensity, previousCandelaPerUnit, GetCandelaPerUnit(light));
-	bChanged |= EditDirection("Direction", light.direction);
-	bChanged |= EditDirection("Tangent", light.tangent);
-	bChanged |= ImGui::DragFloat("Width (m)", &light.width, 0.05f);
-	bChanged |= ImGui::DragFloat("Height (m)", &light.height, 0.05f);
+	bool bChanged = EditIntensity(light.Intensity, light.Unit);
+	const auto candelaPerUnit = GetCandelaPerUnit(light);
+	light.Intensity = RescaleIntensity(light.Intensity, previousCandelaPerUnit, candelaPerUnit);
+	bChanged |= EditDirection("Direction", light.Direction);
+	bChanged |= EditDirection("Tangent", light.Tangent);
+	bChanged |= ImGui::DragFloat("Width (m)", &light.Width, 0.05f);
+	bChanged |= ImGui::DragFloat("Height (m)", &light.Height, 0.05f);
 	bChanged |= ImGui::Checkbox("Cast Shadow", &bCastShadow);
 	return bChanged;
 }
 
 static bool EditPayload(SceneLightDesc& light)
 {
-	if (DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&light.payload))
 	{
-		return EditDirectional(*directional, light.common.bCastShadow);
+		DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&light.Payload);
+		const bool bHasDirectional = static_cast<bool>(directional);
+		if (bHasDirectional)
+		{
+			const bool bEditPayload = EditDirectional(*directional, light.Common.bCastShadow);
+			return bEditPayload;
+		}
 	}
-	if (PointLightDesc* point = std::get_if<PointLightDesc>(&light.payload))
 	{
-		return EditPoint(*point);
+		PointLightDesc* point = std::get_if<PointLightDesc>(&light.Payload);
+		const bool bHasPoint = static_cast<bool>(point);
+		if (bHasPoint)
+		{
+			const bool bEditPayload = EditPoint(*point);
+			return bEditPayload;
+		}
 	}
-	if (SpotLightDesc* spot = std::get_if<SpotLightDesc>(&light.payload))
 	{
-		return EditSpot(*spot);
+		SpotLightDesc* spot = std::get_if<SpotLightDesc>(&light.Payload);
+		const bool bHasSpot = static_cast<bool>(spot);
+		if (bHasSpot)
+		{
+			const bool bEditPayload = EditSpot(*spot);
+			return bEditPayload;
+		}
 	}
-	return EditRect(std::get<RectLightDesc>(light.payload), light.common.bCastShadow);
+	const bool bEditPayload = EditRect(std::get<RectLightDesc>(light.Payload), light.Common.bCastShadow);
+	return bEditPayload;
 }
 
 // A light is edited in the photometric units its kind is authored in.
@@ -190,18 +221,21 @@ static void DrawLightProperties(const SceneLightDesc& current, EntityId entity, 
 {
 	SceneLightDesc draft = current;
 	bool bChanged = false;
-	if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen))
+	const bool bExpanded = ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen);
+	if (bExpanded)
 	{
-		bChanged = ImGui::ColorEdit3("Color", &draft.common.color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-		bChanged |= ImGui::DragFloat("Temperature (K)", &draft.common.temperatureKelvin, 10.0f, 0.0f, 0.0f, "%.0f");
+		bChanged = ImGui::ColorEdit3("Color", &draft.Common.Color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+		bChanged |= ImGui::DragFloat("Temperature (K)", &draft.Common.TemperatureKelvin, 10.0f, 0.0f, 0.0f, "%.0f");
 		ImGui::SetItemTooltip("Tints the color as a black body. Zero uses the color alone.");
 	}
-	DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&draft.payload);
-	if (directional && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
+	DirectionalLightDesc* directional = std::get_if<DirectionalLightDesc>(&draft.Payload);
+	const bool bShowTransform = directional && ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen);
+	if (bShowTransform)
 	{
-		bChanged |= EditRotation(directional->direction);
+		bChanged |= EditRotation(directional->Direction);
 	}
-	if (current.GetKind() != SceneLightKind::Unknown && ImGui::CollapsingHeader(kindLabel, ImGuiTreeNodeFlags_DefaultOpen))
+	const bool bShowLight = current.GetKind() != SceneLightKind::Unknown && ImGui::CollapsingHeader(kindLabel, ImGuiTreeNodeFlags_DefaultOpen);
+	if (bShowLight)
 	{
 		bChanged |= EditPayload(draft);
 	}
@@ -213,22 +247,25 @@ static void DrawLightProperties(const SceneLightDesc& current, EntityId entity, 
 
 static void DrawSelectionHeader(const SceneObjectPresentation::Entry& entry)
 {
-	ImGui::SeparatorText(EditorGlyphs::Label(entry.Glyph, entry.Label).c_str());
+	const std::string heading = EditorGlyphs::Label(entry.Glyph, entry.Label);
+	ImGui::SeparatorText(heading.c_str());
 	ImGui::TextDisabled("%s", entry.TypeLabel);
 }
 
 static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransactionHistory& history)
 {
-	DrawTransformProperties(camera.Entity, camera.GetLocalTransform(), history);
-	if (!ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
+	const auto& localTransform = camera.GetLocalTransform();
+	DrawTransformProperties(camera.Entity, localTransform, history);
+	const bool bExpanded = ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen);
+	if (!bExpanded)
 	{
 		return;
 	}
 
 	CameraDesc draft = camera.Description;
-	bool bChanged = ImGui::DragFloat("Field of View (deg)", &draft.fovYDegrees, 0.1f, 0.0f, 0.0f, "%.1f");
-	bChanged |= ImGui::DragFloat("Near Clip (m)", &draft.nearZ, 0.01f);
-	bChanged |= ImGui::DragFloat("Far Clip (m)", &draft.farZ, 1.0f);
+	bool bChanged = ImGui::DragFloat("Field of View (deg)", &draft.FovYDegrees, 0.1f, 0.0f, 0.0f, "%.1f");
+	bChanged |= ImGui::DragFloat("Near Clip (m)", &draft.NearZ, 0.01f);
+	bChanged |= ImGui::DragFloat("Far Clip (m)", &draft.FarZ, 1.0f);
 	if (bChanged)
 	{
 		history.Execute(SetCameraDescriptionCommand{camera.Entity, draft}, SetCameraDescriptionCommand{camera.Entity, camera.Description}, SceneEditInteraction::Continuous);
@@ -238,54 +275,61 @@ static void DrawCameraProperties(const WorldCameraReadData& camera, EditorTransa
 static void DrawMeshProperties(const WorldMeshReadData& mesh, EditorTransactionHistory& history)
 {
 	DrawTransformProperties(mesh.Entity, mesh.LocalTransform, history);
-	if (ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen))
+	const bool bExpanded = ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen);
+	if (bExpanded)
 	{
 		ImGui::Text("Asset ID: %llu", static_cast<unsigned long long>(mesh.MeshAssetId));
-		if (mesh.Material.IsValid())
+		const bool bMaterialValid = mesh.Material.IsValid();
+		if (bMaterialValid)
 		{
-			ImGui::Text("Material: %u", mesh.Material.GetIndex());
+			const auto index = mesh.Material.GetIndex();
+			ImGui::Text("Material: %u", index);
 		}
 	}
 }
 
 static bool EditSkyRendering(SceneSkyDesc& sky)
 {
-	bool bChanged = ImGui::ColorEdit3("Color", &sky.color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-	bChanged |= ImGui::DragFloat("Luminance (cd/m^2)", &sky.image.luminance, 10.0f);
-	bChanged |= EditAngle("Rotation", sky.rotationRadians, "%.0f deg");
-	bChanged |= ImGui::InputText("Texture", &sky.image.texturePath);
+	bool bChanged = ImGui::ColorEdit3("Color", &sky.Color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+	bChanged |= ImGui::DragFloat("Luminance (cd/m^2)", &sky.Image.Luminance, 10.0f);
+	bChanged |= EditAngle("Rotation", sky.RotationRadians, "%.0f deg");
+	bChanged |= ImGui::InputText("Texture", &sky.Image.TexturePath);
 	return bChanged;
 }
 
 static void DrawSkyProperties(const std::optional<SceneSkyDesc>& current, EditorTransactionHistory& history)
 {
-	if (!ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen))
+	const bool bExpanded = ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen);
+	if (!bExpanded)
 	{
 		return;
 	}
 
 	bool bOverride = current.has_value();
-	if (ImGui::Checkbox("Override Default", &bOverride))
+	const bool bOverrideDefaultChanged = ImGui::Checkbox("Override Default", &bOverride);
+	if (bOverrideDefaultChanged)
 	{
 		const std::optional<SceneSkyDesc> edited = bOverride ? std::optional(SceneSkyDesc{}) : std::nullopt;
 		history.Execute(SetSkyEnvironmentCommand{edited}, SetSkyEnvironmentCommand{current});
 		return;
 	}
-	if (!current)
+	const bool bHasCurrent = static_cast<bool>(current);
+	if (!bHasCurrent)
 	{
 		return;
 	}
 
 	SceneSkyDesc after = *current;
-	if (EditSkyRendering(after))
+	const bool bEditSkyRendering = EditSkyRendering(after);
+	if (bEditSkyRendering)
 	{
-		const bool bTextureChanged = after.image.texturePath != current->image.texturePath;
+		const bool bTextureChanged = after.Image.TexturePath != current->Image.TexturePath;
 		if (bTextureChanged)
 		{
 			// The turn and the pictures that follow belonged to the old one.
-			after.image.rotationRadians = 0.0f;
-			after.secondImage = {.luminance = 0.0f};
-			after.nextTexturePath.clear();
+			after.Image.RotationRadians = 0.0f;
+			after.SecondImage = {.Luminance = 0.0f};
+			after.NextTexturePath.clear();
 		}
 		history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{current}, SceneEditInteraction::Continuous);
 	}
@@ -299,36 +343,58 @@ static void DrawSelection(EditorSceneSession& scene)
 	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
-			if (const WorldCameraReadData* camera = FindSceneObject(world.GetCameras(), selection.Entity))
+		{
+			const auto& cameras = world.GetCameras();
 			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*camera, camera - world.GetCameras().data());
-				DrawSelectionHeader(entry);
-				DrawCameraProperties(*camera, history);
+				const WorldCameraReadData* camera = FindSceneObject(cameras, selection.Entity);
+				const bool bHasCamera = static_cast<bool>(camera);
+				if (bHasCamera)
+				{
+					const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*camera, camera - cameras.data());
+					DrawSelectionHeader(entry);
+					DrawCameraProperties(*camera, history);
+				}
 			}
 			break;
+		}
 		case SceneObjectType::Light:
-			if (const WorldLightReadData* light = FindSceneObject(world.GetLights(), selection.Entity))
+		{
+			const auto& lights = world.GetLights();
 			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*light, light - world.GetLights().data());
-				DrawSelectionHeader(entry);
-				DrawLightProperties(light->Description, light->Entity, entry.TypeLabel, history);
+				const WorldLightReadData* light = FindSceneObject(lights, selection.Entity);
+				const bool bHasLight = static_cast<bool>(light);
+				if (bHasLight)
+				{
+					const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*light, light - lights.data());
+					DrawSelectionHeader(entry);
+					DrawLightProperties(light->Description, light->Entity, entry.TypeLabel, history);
+				}
 			}
 			break;
+		}
 		case SceneObjectType::Sky:
 		{
-			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(world.GetSkyEnvironment());
+			const auto& skyEnvironment = world.GetSkyEnvironment();
+			const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(skyEnvironment);
 			DrawSelectionHeader(entry);
-			DrawSkyProperties(world.GetSkyEnvironment(), history);
+			DrawSkyProperties(skyEnvironment, history);
 			break;
 		}
 		case SceneObjectType::Mesh:
-			if (const WorldMeshReadData* mesh = FindSceneObject(world.GetMeshes(), selection.Entity))
+		{
+			const auto& meshes = world.GetMeshes();
 			{
-				const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*mesh, mesh - world.GetMeshes().data());
-				DrawSelectionHeader(entry);
-				DrawMeshProperties(*mesh, history);
+				const WorldMeshReadData* mesh = FindSceneObject(meshes, selection.Entity);
+				const bool bHasMesh = static_cast<bool>(mesh);
+				if (bHasMesh)
+				{
+					const SceneObjectPresentation::Entry entry = SceneObjectPresentation::BuildEntry(*mesh, mesh - meshes.data());
+					DrawSelectionHeader(entry);
+					DrawMeshProperties(*mesh, history);
+				}
 			}
 			break;
+		}
 		case SceneObjectType::None:
 		default:
 			ImGui::TextDisabled("Select an object from the scene outliner to inspect its properties.");
@@ -339,13 +405,15 @@ static void DrawSelection(EditorSceneSession& scene)
 static void DrawEditFailure(EditorTransactionHistory& history)
 {
 	const std::optional<std::string>& failure = history.GetEditFailure();
-	if (!failure)
+	const bool bHasFailure = static_cast<bool>(failure);
+	if (!bHasFailure)
 	{
 		return;
 	}
 
 	ImGui::TextWrapped("Edit not applied: %s", failure->c_str());
-	if (ImGui::SmallButton("Dismiss edit failure"))
+	const bool bButtonPressed = ImGui::SmallButton("Dismiss edit failure");
+	if (bButtonPressed)
 	{
 		history.DismissEditFailure();
 	}
@@ -353,13 +421,15 @@ static void DrawEditFailure(EditorTransactionHistory& history)
 
 void DrawSceneInspector(EditorSceneSession& scene)
 {
-	if (!scene.GetWorld().IsValid())
+	const bool bGetWorld = static_cast<bool>(scene.GetWorld().IsValid());
+	if (!bGetWorld)
 	{
 		ImGui::TextDisabled("Scene inspector unavailable");
 		return;
 	}
 
-	DrawEditFailure(scene.GetHistory());
+	auto& history = scene.GetHistory();
+	DrawEditFailure(history);
 	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
 	DrawSelection(scene);
 	ImGui::PopItemWidth();

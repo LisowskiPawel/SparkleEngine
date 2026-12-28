@@ -17,7 +17,8 @@ static void RunGame(const RendererGraphicsLaunch& graphics)
 	constexpr float hoursPerSecond = 1.0f;
 	while (engine.BeginFrame())
 	{
-		if (timeOfDayInput.IsDayPassing())
+		const bool bIsDayPassing = timeOfDayInput.IsDayPassing();
+		if (bIsDayPassing)
 		{
 			engine.GetTimeOfDay().Advance(hoursPerSecond * engine.GetDeltaSeconds());
 		}
@@ -28,5 +29,6 @@ static void RunGame(const RendererGraphicsLaunch& graphics)
 
 int RunGameApplication()
 {
-	return LaunchApplication(L"Sparkle.GameThread", "Sparkle Game could not complete the operation", RunGame);
+	const int runGameApplication = LaunchApplication(L"Sparkle.GameThread", "Sparkle Game could not complete the operation", RunGame);
+	return runGameApplication;
 }

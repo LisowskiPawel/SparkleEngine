@@ -24,7 +24,9 @@ enum class ExternalCaptureState : std::uint8_t
 
 constexpr bool CanRequestExternalCapture(ExternalCaptureState state) noexcept
 {
-	return state == ExternalCaptureState::Ready || state == ExternalCaptureState::Completed || state == ExternalCaptureState::Failed;
+	const bool bReadyOrCompleted = state == ExternalCaptureState::Ready || state == ExternalCaptureState::Completed;
+	const bool bRequestExternalCapture = bReadyOrCompleted || state == ExternalCaptureState::Failed;
+	return bRequestExternalCapture;
 }
 
 struct ExternalCaptureSnapshot final

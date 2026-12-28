@@ -8,28 +8,44 @@ struct NativeGraphicsDeviceHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };
 
 struct NativeGraphicsCommandListHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };
 
 struct NativeResourceHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };
 
 struct NativeTextureViewHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };
 
 struct NativeTextureViewInfo
@@ -50,5 +66,11 @@ struct NativeTextureViewInfo
 	std::uint32_t NativeFlags = 0;
 	std::uint32_t NativeUsage = 0;
 
-	constexpr explicit operator bool() const noexcept { return Resource && View && Width != 0 && Height != 0; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bHasView = Resource && View;
+		const bool bHasExtent = Width != 0 && Height != 0;
+		const bool bMatches = bHasView && bHasExtent;
+		return bMatches;
+	}
 };

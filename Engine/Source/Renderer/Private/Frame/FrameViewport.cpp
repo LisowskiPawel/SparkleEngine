@@ -12,12 +12,14 @@ FrameViewport::FrameViewport(const TaskLanes& tasks) noexcept :
 
 RenderViewportExtent FrameViewport::ResolveOutputExtent(const RhiPresentationService& presentation) const noexcept
 {
-	if (!PresentsToBackBuffer() && m_request.Extent.IsValid())
+	const bool bHasOffscreenTarget = !PresentsToBackBuffer() && m_request.Extent.IsValid();
+	if (bHasOffscreenTarget)
 	{
 		return m_request.Extent;
 	}
 	const RhiViewport backBuffer = presentation.GetBackBufferViewport();
-	return {static_cast<std::uint32_t>(backBuffer.Width), static_cast<std::uint32_t>(backBuffer.Height)};
+	RenderViewportExtent outputExtent = {static_cast<std::uint32_t>(backBuffer.Width), static_cast<std::uint32_t>(backBuffer.Height)};
+	return outputExtent;
 }
 
 void FrameViewport::BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiPresentationService& presentation)

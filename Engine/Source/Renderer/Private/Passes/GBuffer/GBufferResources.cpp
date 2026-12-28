@@ -9,7 +9,8 @@
 
 static FrameGraphTextureDesc DescribeGBufferColor(const char* name, RenderViewportExtent sceneExtent, PixelFormat format, std::array<float, 4> clearColor)
 {
-	return {.Name = name, .Extent = sceneExtent, .Format = format, .ClearColor = clearColor};
+	FrameGraphTextureDesc describeGBufferColor = {.Name = name, .Extent = sceneExtent, .Format = format, .ClearColor = clearColor};
+	return describeGBufferColor;
 }
 
 // Rasterization depth-tests against device Z; ray tracing writes it as an ordinary color value.
@@ -17,18 +18,22 @@ static FrameGraphTextureHandle CreateGBufferDeviceZ(FrameGraph& graph, RenderVie
 {
 	const bool bDepthTested = GetGBufferAlgorithm() == GBufferAlgorithm::Rasterized;
 	const PixelFormat format = bDepthTested ? PixelFormat::D32_Float : PixelFormat::R32_Float;
-	return graph.CreateTexture({.Name = "GBufferDeviceZ", .Extent = sceneExtent, .Format = format, .bDepthStencil = bDepthTested});
+	auto gBufferDeviceZ = graph.CreateTexture({.Name = "GBufferDeviceZ", .Extent = sceneExtent, .Format = format, .bDepthStencil = bDepthTested});
+	return gBufferDeviceZ;
 }
 
 static FrameGraphTextureHandle RegisterPreviousTexture(FrameGraph& graph, const PooledResourceRef& history, FrameGraphTextureDesc desc, bool& bValid)
 {
 	desc.Name = "Previous" + desc.Name;
-	if (IsHistoryValid(history, desc))
+	const bool bIsHistoryValid = IsHistoryValid(history, desc);
+	if (bIsHistoryValid)
 	{
-		return graph.RegisterExternalTexture(history, desc.Name);
+		auto registerPreviousTexture = graph.RegisterExternalTexture(history, desc.Name);
+		return registerPreviousTexture;
 	}
 	bValid = false;
-	return graph.CreateTexture(desc);
+	auto registerPreviousTexture = graph.CreateTexture(desc);
+	return registerPreviousTexture;
 }
 
 GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sceneExtent, const GBufferHistory& history)

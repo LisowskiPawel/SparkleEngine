@@ -15,9 +15,10 @@ static void AppendMeshReferences(std::span<const ImportedMeshPrimitive> primitiv
 {
 	for (std::size_t index = 0; index < primitives.size(); ++index)
 	{
-		const std::uint64_t id = Hash::Fnv1a64(std::format("{}#mesh#{}", sourceId, index));
-		const bool bSkinned = !primitives[index].skinInfluences.empty();
-		scene.meshAssetReferences.push_back({id, bSkinned ? SceneMeshKind::Skeletal : SceneMeshKind::Static});
+		const auto meshIdentity = std::format("{}#mesh#{}", sourceId, index);
+		const std::uint64_t id = Hash::Fnv1a64(meshIdentity);
+		const bool bSkinned = !primitives[index].SkinInfluences.empty();
+		scene.MeshAssetReferences.push_back({id, bSkinned ? SceneMeshKind::Skeletal : SceneMeshKind::Static});
 	}
 }
 
@@ -25,8 +26,9 @@ static void AppendMaterialReferences(std::size_t materialCount, std::string_view
 {
 	for (std::size_t index = 0; index < materialCount; ++index)
 	{
-		const auto id = Hash::Fnv1a64(std::format("{}#material#{}", sourceId, index));
-		scene.materialAssetReferences.push_back(id);
+		const auto materialIdentity = std::format("{}#material#{}", sourceId, index);
+		const auto id = Hash::Fnv1a64(materialIdentity);
+		scene.MaterialAssetReferences.push_back(id);
 	}
 }
 
@@ -38,10 +40,12 @@ static void RequirePlaceable(std::span<const SceneInstanceDesc> instances)
 		DirectX::XMVECTOR scale;
 		DirectX::XMVECTOR rotation;
 		DirectX::XMVECTOR translation;
-		const DirectX::XMMATRIX transform = DirectX::XMLoadFloat4x4(&instance.worldTransform);
-		if (!DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform))
+		const DirectX::XMMATRIX transform = DirectX::XMLoadFloat4x4(&instance.WorldTransform);
+		const bool bXMMatrixDecompose = DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform);
+		if (!bXMMatrixDecompose)
 		{
-			throw Diagnostics::Error(std::format("Scene node {} is sheared; bake its transform before export.", instance.sourceNodeIndex));
+			const std::string message = std::format("Scene node {} is sheared; bake its transform before export.", instance.SourceNodeIndex);
+			throw Diagnostics::Error(message);
 		}
 	}
 }
@@ -49,26 +53,28 @@ static void RequirePlaceable(std::span<const SceneInstanceDesc> instances)
 CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_view sourceId)
 {
 	CookedSceneBuild build;
-	build.sourceInstanceId = Hash::Fnv1a64(sourceId);
-	if (build.sourceInstanceId == 0)
+	build.SourceInstanceId = Hash::Fnv1a64(sourceId);
+	const bool bMissingSourceInstanceId = build.SourceInstanceId == 0;
+	if (bMissingSourceInstanceId)
 	{
 		throw Diagnostics::Error("Scene source hashes to the reserved null instance identity.");
 	}
 
-	RequirePlaceable(importedScene.meshInstances);
-	AppendMeshReferences(importedScene.meshPrimitives, sourceId, build.scene);
-	build.materials = MaterialCooker::BuildMaterials(importedScene.materials);
-	AppendMaterialReferences(build.materials.size(), sourceId, build.scene);
+	RequirePlaceable(importedScene.MeshInstances);
+	AppendMeshReferences(importedScene.MeshPrimitives, sourceId, build.Scene);
+	build.Materials = MaterialCooker::BuildMaterials(importedScene.Materials);
+	const auto materialCount = build.Materials.size();
+	AppendMaterialReferences(materialCount, sourceId, build.Scene);
 
 	BuildCookedSkeletons(importedScene, sourceId, build);
 	BuildCookedAnimations(importedScene, sourceId, build);
-	for (auto& instance : importedScene.meshInstances)
+	for (auto& instance : importedScene.MeshInstances)
 	{
-		instance.sourceInstanceId = build.sourceInstanceId;
+		instance.SourceInstanceId = build.SourceInstanceId;
 	}
-	build.scene.instances = std::move(importedScene.meshInstances);
-	build.scene.cameras = std::move(importedScene.cameras);
-	build.scene.lights = std::move(importedScene.lights);
-	build.meshPrimitives = std::move(importedScene.meshPrimitives);
+	build.Scene.Instances = std::move(importedScene.MeshInstances);
+	build.Scene.Cameras = std::move(importedScene.Cameras);
+	build.Scene.Lights = std::move(importedScene.Lights);
+	build.MeshPrimitives = std::move(importedScene.MeshPrimitives);
 	return build;
 }

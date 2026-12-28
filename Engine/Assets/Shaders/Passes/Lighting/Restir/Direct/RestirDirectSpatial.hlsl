@@ -1,16 +1,17 @@
+// Merges each pixel's direct reservoir with those of nearby pixels.
+
 #include "/Engine/Passes/Lighting/Restir/Direct/RestirDirectReservoir.hlsli"
 
 Texture2D<float4> TemporalReservoirSample;
 Texture2D<float4> TemporalReservoirWeight;
 RWTexture2D<float4> CurrentReservoirSample;
 RWTexture2D<float4> CurrentReservoirWeight;
-RWTexture2D<float4> CurrentReservoirSurface;
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!IsPixelInViewport(pixelCoord))
+	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
+	if (!bIsPixelInViewport)
 	{
 		return;
 	}
@@ -19,10 +20,9 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	RestirReservoir reservoir = RestirReservoirs::Load(TemporalReservoirSample, TemporalReservoirWeight, pixelCoord);
 	if (surface.bValid)
 	{
-		RestirReservoirs::ReuseSpatialNeighbors(reservoir, surface, pixelCoord, TemporalReservoirSample, TemporalReservoirWeight);
+		reservoir = RestirReservoirs::ReuseSpatialNeighbors(reservoir, surface, pixelCoord, 0x5A71A1u, DirectReservoir::SpatialNeighborCount, TemporalReservoirSample, TemporalReservoirWeight);
 	}
 
 	CurrentReservoirSample[pixelCoord] = reservoir.PackedSample;
 	CurrentReservoirWeight[pixelCoord] = RestirReservoirs::PackWeights(reservoir);
-	CurrentReservoirSurface[pixelCoord] = RestirReservoirs::PackSurface(surface);
 }

@@ -50,14 +50,16 @@ void FrameGraphCompiler::CullPasses()
 
 	const auto writesNeededResource = [&neededResources](const PassResourceDeclaration& declaration)
 	{
-		return WritesResource(declaration.Usage) && neededResources[declaration.Handle.Index];
+		const bool bMatches = WritesResource(declaration.Usage) && neededResources[declaration.Handle.Index];
+		return bMatches;
 	};
 	std::vector<FrameGraphPass> neededPasses;
 	const auto passCount = m_plan.Passes.size();
 	neededPasses.reserve(passCount);
 	for (FrameGraphPass& pass : m_plan.Passes | std::views::reverse)
 	{
-		if (std::ranges::any_of(pass.Declarations, writesNeededResource))
+		const bool bHasMatch = std::ranges::any_of(pass.Declarations, writesNeededResource);
+		if (bHasMatch)
 		{
 			for (const PassResourceDeclaration& declaration : pass.Declarations)
 			{
@@ -74,7 +76,8 @@ void FrameGraphCompiler::AssignQueues() noexcept
 {
 	for (FrameGraphPass& pass : m_plan.Passes)
 	{
-		if (!m_queueCapabilities.SupportsIndependent(pass.Queue))
+		const bool bSupportsIndependent = m_queueCapabilities.SupportsIndependent(pass.Queue);
+		if (!bSupportsIndependent)
 		{
 			pass.Queue = RhiQueueType::Graphics;
 		}
@@ -101,7 +104,8 @@ static bool RecordsOnWorker(FrameGraphPassKind kind) noexcept
 
 static std::size_t EstimateRecordingCost(const FrameGraphPass& pass) noexcept
 {
-	return 1 + pass.Declarations.size() + pass.BarriersBefore.size() + pass.BarriersAfter.size();
+	const auto estimateRecordingCost = 1 + pass.Declarations.size() + pass.BarriersBefore.size() + pass.BarriersAfter.size();
+	return estimateRecordingCost;
 }
 
 // Splits a batch between the workers and the render thread; an expensive batch gets larger chunks rather than more of them.
@@ -121,7 +125,8 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 		const bool bOnWorker = RecordsOnWorker(passes[index].Kind);
 		const bool bChunkFull = bOnWorker && chunkCost >= targetCost;
 		const bool bNeedsNewChunk = chunks.empty() || chunks.back().bOnWorker != bOnWorker;
-		if (bNeedsNewChunk || bChunkFull)
+		const bool bStartChunk = bNeedsNewChunk || bChunkFull;
+		if (bStartChunk)
 		{
 			chunks.push_back({.FirstPass = firstPass + index, .bOnWorker = bOnWorker});
 			chunkCost = 0;
@@ -132,9 +137,11 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 
 	// A single worker chunk records nothing in parallel: the render thread takes the whole batch.
 	const bool bParallel = std::ranges::count(chunks, true, &FrameGraphRecordingChunk::bOnWorker) >= 2;
-	if (!bParallel || chunks.size() > maximumChunks)
+	const bool bUseSerialExecution = !bParallel || chunks.size() > maximumChunks;
+	if (bUseSerialExecution)
 	{
-		return {{.FirstPass = firstPass, .PassCount = static_cast<std::uint32_t>(passes.size())}};
+		std::vector<FrameGraphRecordingChunk> splitIntoChunks = {{.FirstPass = firstPass, .PassCount = static_cast<std::uint32_t>(passes.size())}};
+		return splitIntoChunks;
 	}
 	return chunks;
 }

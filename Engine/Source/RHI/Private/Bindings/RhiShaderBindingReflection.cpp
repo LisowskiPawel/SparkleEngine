@@ -25,19 +25,42 @@ static bool ResourceKindMatches(CookedShaderResourceKind kind, ShaderParameterSe
 	switch (semanticKind)
 	{
 		case ShaderParameterSemanticKind::UniformData:
-			return kind == CookedShaderResourceKind::ConstantBuffer || kind == CookedShaderResourceKind::PushConstantBlock;
+		{
+			const bool bIsPushConstantBlock = kind == CookedShaderResourceKind::ConstantBuffer || kind == CookedShaderResourceKind::PushConstantBlock;
+			return bIsPushConstantBlock;
+		}
 		case ShaderParameterSemanticKind::ReadTexture:
-			return kind == CookedShaderResourceKind::Texture;
+		{
+			const bool bIsTexture = kind == CookedShaderResourceKind::Texture;
+			return bIsTexture;
+		}
 		case ShaderParameterSemanticKind::ReadBuffer:
-			return kind == CookedShaderResourceKind::StructuredBuffer || kind == CookedShaderResourceKind::ByteAddressBuffer || kind == CookedShaderResourceKind::TypedBuffer;
+		{
+			const bool bStructuredOrByteAddress = kind == CookedShaderResourceKind::StructuredBuffer || kind == CookedShaderResourceKind::ByteAddressBuffer;
+			const bool bResourceKindMatches = bStructuredOrByteAddress || kind == CookedShaderResourceKind::TypedBuffer;
+			return bResourceKindMatches;
+		}
 		case ShaderParameterSemanticKind::AccelerationStructure:
-			return kind == CookedShaderResourceKind::AccelerationStructure;
+		{
+			const bool bIsAccelerationStructure = kind == CookedShaderResourceKind::AccelerationStructure;
+			return bIsAccelerationStructure;
+		}
 		case ShaderParameterSemanticKind::RWTexture:
-			return kind == CookedShaderResourceKind::RWTexture;
+		{
+			const bool bIsRWTexture = kind == CookedShaderResourceKind::RWTexture;
+			return bIsRWTexture;
+		}
 		case ShaderParameterSemanticKind::RWBuffer:
-			return kind == CookedShaderResourceKind::RWStructuredBuffer || kind == CookedShaderResourceKind::RWByteAddressBuffer || kind == CookedShaderResourceKind::RWTypedBuffer;
+		{
+			const bool bStructuredOrByteAddress = kind == CookedShaderResourceKind::RWStructuredBuffer || kind == CookedShaderResourceKind::RWByteAddressBuffer;
+			const bool bIsResourceKindMatches = bStructuredOrByteAddress || kind == CookedShaderResourceKind::RWTypedBuffer;
+			return bIsResourceKindMatches;
+		}
 		case ShaderParameterSemanticKind::SamplerSet:
-			return kind == CookedShaderResourceKind::Sampler;
+		{
+			const bool bIsSampler = kind == CookedShaderResourceKind::Sampler;
+			return bIsSampler;
+		}
 		default:
 			return false;
 	}
@@ -64,9 +87,14 @@ static void CollectBindingLocations(const ResolvedShader& shader, std::string_vi
 
 		const auto existing = std::ranges::find_if(
 			locations,
-			[point](const RhiReflectedBindingLocation& value) { return value.BindingPoint.Set == point.Set && value.BindingPoint.Binding == point.Binding; });
+			[point](const RhiReflectedBindingLocation& value)
+			{
+				const bool bMatches = value.BindingPoint.Set == point.Set && value.BindingPoint.Binding == point.Binding;
+				return bMatches;
+			});
 
-		if (existing == locations.end())
+		const bool bMissingExisting = existing == locations.end();
+		if (bMissingExisting)
 		{
 			locations.push_back(RhiReflectedBindingLocation{.BindingPoint = point, .VisibilityMask = ToShaderStageMask(shader.Entry->Stage)});
 		}
@@ -103,35 +131,44 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 {
 	assert(!desc.Shaders.empty());
 	std::vector<RhiBindingLayoutItem> bindings;
-	bindings.reserve(desc.Parameters.size());
+	const auto parameterCount = desc.Parameters.size();
+	bindings.reserve(parameterCount);
 	std::vector<RhiReflectedBindingLocation> locations;
-	locations.reserve(desc.Shaders.size());
+	const auto shaderCount = desc.Shaders.size();
+	locations.reserve(shaderCount);
 	for (const ShaderParameterDesc& parameter : desc.Parameters)
 	{
 		const auto type = ResolveCompiledBindingType(parameter.Kind);
-		if (!type)
+		const bool bHasType = static_cast<bool>(type);
+		if (!bHasType)
 		{
 			continue;
 		}
 		locations.clear();
 		for (const ResolvedShader& shader : desc.Shaders)
 		{
-			if (!shader.IsValid())
+			const bool bShaderValid = shader.IsValid();
+			if (!bShaderValid)
 			{
 				Fail("Binding reflection received an unresolved shader reference.");
 			}
 			CollectBindingLocations(shader, parameter.Name, parameter.Kind, locations);
 		}
-		if (locations.empty() || locations.size() > maximumLocationsPerParameter)
+		const bool bInvalidLocationCount = locations.empty() || locations.size() > maximumLocationsPerParameter;
+		if (bInvalidLocationCount)
 		{
-			Fail(std::format("Shader parameter '{}' resolves to {} descriptor locations, expected one to {}.", parameter.Name, locations.size(), maximumLocationsPerParameter));
+			const auto locationCount = locations.size();
+			const std::string message = std::format("Shader parameter '{}' resolves to {} descriptor locations, expected one to {}.", parameter.Name, locationCount, maximumLocationsPerParameter);
+			Fail(message);
 		}
 		const bool bUniform = parameter.Kind == ShaderParameterSemanticKind::UniformData;
 		assert(!bUniform || parameter.ValueSizeInBytes > 0);
 		const auto descriptorCount = bUniform || *type == RhiBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
-		if (*type == RhiBindingType::ImmutableSampler && descriptorCount != 1)
+		const bool bInvalidSampler = *type == RhiBindingType::ImmutableSampler && descriptorCount != 1;
+		if (bInvalidSampler)
 		{
-			Fail(std::format("Shader parameter '{}' must declare a single immutable sampler.", parameter.Name));
+			const std::string message = std::format("Shader parameter '{}' must declare a single immutable sampler.", parameter.Name);
+			Fail(message);
 		}
 		for (const RhiReflectedBindingLocation& location : locations)
 		{

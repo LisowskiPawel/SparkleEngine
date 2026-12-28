@@ -25,8 +25,8 @@ void AddSceneDepthPass(FrameGraph& graph, const RenderFrame& frame, const GBuffe
 	auto* parameters = graph.AllocParameters<SceneDepthCS>();
 	parameters->GBufferDeviceZ = gbuffer.DeviceZ;
 	parameters->SceneDepth = gbuffer.SceneDepth;
-	parameters->ViewCamera = frame.View.cameraUniform;
+	parameters->ViewCamera = frame.View.CameraUniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<SceneDepthCS>(parameters, groupCount, RhiQueueType::Compute);
 }

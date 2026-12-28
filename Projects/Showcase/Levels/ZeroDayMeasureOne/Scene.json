@@ -1,3 +1,5 @@
 {
-  "sourcePath": "MEASURE_ONE/MEASURE_ONE.fbx"
+  "sourcePath": "MEASURE_ONE/MEASURE_ONE.fbx",
+  "specularTextureIsOrm": true,
+  "normalMapYDown": true
 }

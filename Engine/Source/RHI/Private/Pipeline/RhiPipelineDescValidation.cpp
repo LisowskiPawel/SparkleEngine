@@ -15,7 +15,8 @@ static bool HasVertexBinding(const RhiVertexInputDeclaration& declaration, std::
 {
 	for (std::uint32_t index = 0; index < declaration.BindingCount; ++index)
 	{
-		if (declaration.Bindings[index].Binding == binding)
+		const bool bBindingMatches = declaration.Bindings[index].Binding == binding;
+		if (bBindingMatches)
 		{
 			return true;
 		}
@@ -41,7 +42,8 @@ void RhiValidation::ValidateGraphicsPipelineDesc(const RhiGraphicsPipelineDesc& 
 {
 	Require(desc.BindingLayout != nullptr, "Graphics pipeline requires a binding layout.");
 	RequireShaderStage(desc.VertexShader, ShaderStage::Vertex, "Graphics pipeline requires a valid vertex shader stage.");
-	if (desc.PixelShader != nullptr)
+	const bool bHasPixelShader = desc.PixelShader != nullptr;
+	if (bHasPixelShader)
 	{
 		RequireShaderStage(desc.PixelShader, ShaderStage::Pixel, "Graphics pipeline pixel shader descriptor is invalid or has the wrong stage.");
 	}
@@ -69,11 +71,13 @@ void RhiValidation::ValidateGraphicsPipelineDesc(const RhiGraphicsPipelineDesc& 
 
 	const bool bHasDepthStencilFormat = desc.DepthStencilAttachmentFormat != PixelFormat::Unknown;
 
-	Require((!desc.Depth.bDepthEnable && !desc.Depth.bDepthWriteEnable) || bHasDepthStencilFormat, "Graphics pipeline depth state requires an attachment format.");
+	const bool bDepthDisabled = !desc.Depth.bDepthEnable && !desc.Depth.bDepthWriteEnable;
+	Require(bDepthDisabled || bHasDepthStencilFormat, "Graphics pipeline depth state requires an attachment format.");
 
 	for (std::uint32_t index = 0; index < desc.ColorAttachmentCount; ++index)
 	{
-		Require(IsColorAttachmentPixelFormat(desc.ColorAttachmentFormats[index]), "Graphics pipeline color attachment format is not color-attachment capable.");
+		const bool bSupportsColorAttachment = IsColorAttachmentPixelFormat(desc.ColorAttachmentFormats[index]);
+		Require(bSupportsColorAttachment, "Graphics pipeline color attachment format is not color-attachment capable.");
 	}
 
 	Require(!bHasDepthStencilFormat || IsDepthStencilPixelFormat(desc.DepthStencilAttachmentFormat), "Graphics pipeline depth-stencil attachment format is not depth-stencil capable.");
@@ -108,13 +112,15 @@ void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDe
 		Require(bExportInserted, "Ray-tracing pipeline contains a duplicate shader export.");
 
 		// Only the ray-generation shader states what the whole pipeline needs.
-		if (stage == ShaderStage::RayGeneration)
+		const bool bIsRayGeneration = stage == ShaderStage::RayGeneration;
+		if (bIsRayGeneration)
 		{
 			const GlobalShaderMapEntry& entry = *shaderExport.Shader->Entry;
 			const bool bPayloadMatches = entry.RayPayloadSizeInBytes == desc.MaxPayloadSizeInBytes;
 			const bool bAttributesMatch = entry.RayAttributeSizeInBytes == desc.MaxAttributeSizeInBytes;
 			const bool bDepthSufficient = entry.MinimumRayRecursionDepth <= desc.MaxRecursionDepth;
-			Require(bPayloadMatches && bAttributesMatch && bDepthSufficient, "Ray-tracing pipeline export metadata does not match its map contract.");
+			const bool bMatchingLayout = bPayloadMatches && bAttributesMatch;
+			Require(bMatchingLayout && bDepthSufficient, "Ray-tracing pipeline export metadata does not match its map contract.");
 			++rayGenerationCount;
 		}
 	}
@@ -130,7 +136,8 @@ void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDe
 		const auto hasStage = [&exportStages](std::string_view name, ShaderStage stage)
 		{
 			const auto found = exportStages.find(name);
-			return found != exportStages.end() && found->second == stage;
+			const bool bMatches = found != exportStages.end() && found->second == stage;
+			return bMatches;
 		};
 
 		const bool bValidClosestHitExport = hasStage(group.ClosestHitExport, ShaderStage::ClosestHit);

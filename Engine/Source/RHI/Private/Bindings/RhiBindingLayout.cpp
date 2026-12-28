@@ -15,13 +15,16 @@ static bool IsSamplerUsable(const RhiBindingLayoutItem& binding) noexcept
 {
 	const RhiSamplerDesc& sampler = binding.Sampler;
 	const bool bLinear = sampler.MinMagFilter == RhiSamplerMinMagFilter::Linear && sampler.MipFilter == RhiSamplerMipFilter::Linear;
-	return binding.Type != RhiBindingType::ImmutableSampler || sampler.MaxAnisotropy == RhiSamplerAnisotropy::X1 || bLinear;
+	const bool bAllowsPointFiltering = binding.Type != RhiBindingType::ImmutableSampler || sampler.MaxAnisotropy == RhiSamplerAnisotropy::X1;
+	const bool bSamplerUsable = bAllowsPointFiltering || bLinear;
+	return bSamplerUsable;
 }
 
 RhiBindingLayout::RhiBindingLayout(std::vector<RhiBindingLayoutItem> bindings) noexcept :
 	m_bindings(std::move(bindings))
 {
-	if (!std::ranges::all_of(m_bindings, IsSamplerUsable))
+	const bool bAllMatch = std::ranges::all_of(m_bindings, IsSamplerUsable);
+	if (!bAllMatch)
 	{
 		Diagnostics::Fatal(g_bindingLayoutLogger, __FILE__, __LINE__, "An anisotropic sampler must use linear minification, magnification and mip filtering.");
 	}

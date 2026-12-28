@@ -23,7 +23,7 @@ const char* RhiBackendApiToString(RhiBackendApi api) noexcept
 bool TryParseRhiBackendApi(std::string_view value, RhiBackendApi& outApi) noexcept
 {
 	const bool bShortD3D12Alias = Strings::EqualsIgnoreCase(value, "d3d12") || Strings::EqualsIgnoreCase(value, "dx12");
-	const bool bIsD3D12Alias = bShortD3D12Alias || (Strings::EqualsIgnoreCase(value, "direct3d12"));
+	const bool bIsD3D12Alias = bShortD3D12Alias || Strings::EqualsIgnoreCase(value, "direct3d12");
 
 	if (bIsD3D12Alias)
 	{
@@ -31,7 +31,8 @@ bool TryParseRhiBackendApi(std::string_view value, RhiBackendApi& outApi) noexce
 		return true;
 	}
 
-	if (Strings::EqualsIgnoreCase(value, "vulkan") || Strings::EqualsIgnoreCase(value, "vk"))
+	const bool bVulkanRequested = Strings::EqualsIgnoreCase(value, "vulkan") || Strings::EqualsIgnoreCase(value, "vk");
+	if (bVulkanRequested)
 	{
 		outApi = RhiBackendApi::Vulkan;
 		return true;

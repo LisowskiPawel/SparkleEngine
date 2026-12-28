@@ -8,12 +8,14 @@
 
 static bool EnsureView(RhiResourceViewHandle& view, bool bRequired, const RhiResourceViewDesc& desc, RhiDescriptorService& descriptors)
 {
-	if (!bRequired || view)
+	const bool bSkipBinding = !bRequired || view;
+	if (bSkipBinding)
 	{
 		return false;
 	}
 	view = descriptors.CreateResourceView(desc);
-	return static_cast<bool>(view);
+	const bool bHasResource = static_cast<bool>(view);
+	return bHasResource;
 }
 
 void FrameGraphPhysicalResource::EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)

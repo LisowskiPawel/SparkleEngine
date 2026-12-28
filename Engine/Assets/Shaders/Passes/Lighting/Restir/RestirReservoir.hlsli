@@ -42,19 +42,22 @@ namespace RestirReservoirs
 
 	float4 PackWeights(RestirReservoir reservoir)
 	{
-		return float4(reservoir.WeightSum, reservoir.TargetPdf, reservoir.SampleCount, 0.0f);
+		const float4 weights = float4(reservoir.WeightSum, reservoir.TargetPdf, reservoir.SampleCount, 0.0f);
+		return weights;
 	}
 
 	bool HasSample(RestirReservoir reservoir)
 	{
-		return reservoir.WeightSum > 0.0f;
+		const bool bSample = reservoir.WeightSum > 0.0f;
+		return bSample;
 	}
 
 	// The unbiased contribution weight W of the chosen sample (Bitterli et al. 2020, equation 6). The streamed weights
 	// already hold their multiple importance weights, so no sample count divides it.
 	float ContributionWeight(RestirReservoir reservoir)
 	{
-		return HasSample(reservoir) ? reservoir.WeightSum / reservoir.TargetPdf : 0.0f;
+		const float contributionWeight = HasSample(reservoir) ? reservoir.WeightSum / reservoir.TargetPdf : 0.0f;
+		return contributionWeight;
 	}
 
 	// Bitterli et al. 2020, algorithm 2. The estimate is unbiased when the misWeights of all techniques sum to one
@@ -62,13 +65,15 @@ namespace RestirReservoirs
 	void StreamSample(inout RestirReservoir reservoir, float4 packedSample, float targetPdf, float misWeight, float contributionWeight, float random)
 	{
 		const float sampleWeight = targetPdf * misWeight * contributionWeight;
-		if (sampleWeight <= 0.0f)
+		const bool bSampleWeightAtOrBelowLimit = sampleWeight <= 0.0f;
+		if (bSampleWeightAtOrBelowLimit)
 		{
 			return;
 		}
 
 		reservoir.WeightSum += sampleWeight;
-		if (random * reservoir.WeightSum <= sampleWeight)
+		const bool bWeightSumAtOrBelowLimit = random * reservoir.WeightSum <= sampleWeight;
+		if (bWeightSumAtOrBelowLimit)
 		{
 			reservoir.PackedSample = packedSample;
 			reservoir.TargetPdf = targetPdf;
@@ -81,7 +86,8 @@ namespace RestirReservoirs
 		uint seed = CommonRandom::Hash(pixelCoord.x);
 		seed = CommonRandom::Hash(seed ^ pixelCoord.y);
 		seed = CommonRandom::Hash(seed ^ FrameIndex);
-		return CommonRandom::Hash(seed ^ tag);
+		const uint resolvedSeed = CommonRandom::Hash(seed ^ tag);
+		return resolvedSeed;
 	}
 
 	bool AreSurfacesCompatible(GBufferSurface surface, GBufferSurface other)
@@ -91,7 +97,10 @@ namespace RestirReservoirs
 		// What a solid shows depends on the exact surface, so no other one can stand in for it, for direct light or paths.
 		// The passes that load neighbours rely on it: a G-buffer surface does not know the material slot a solid needs.
 		const bool bWithoutSolid = !surface.Material.bRefractive && !other.Material.bRefractive;
-		return other.bValid && bSimilarDistance && bSimilarNormal && bWithoutSolid;
+		const bool bValidNeighbour = other.bValid && bSimilarDistance;
+		const bool bCompatibleSurface = bSimilarNormal && bWithoutSolid;
+		const bool bSurfacesCompatible = bValidNeighbour && bCompatibleSurface;
+		return bSurfacesCompatible;
 	}
 
 	// The balance heuristic between the technique that drew a sample and one other technique.
@@ -99,7 +108,8 @@ namespace RestirReservoirs
 	{
 		const float weight = targetPdf * sampleCount;
 		const float weightSum = weight + otherTargetPdf * otherSampleCount;
-		return weightSum > 0.0f ? weight / weightSum : 0.0f;
+		const float balanceHeuristic = weightSum > 0.0f ? weight / weightSum : 0.0f;
+		return balanceHeuristic;
 	}
 
 	// Even a reprojected pixel sees a slightly different surface, on which a path can carry light it did not carry
@@ -127,17 +137,20 @@ namespace RestirReservoirs
 		Texture2D<float4> historyWeights)
 	{
 		int2 historyCoord;
-		if (HistoryValid == 0u || !MotionVectors::TryReprojectHistoryPixel(pixelCoord, motionVectors, historyCoord))
+		const bool bReprojectionFailed = HistoryValid == 0u || !MotionVectors::TryReprojectHistoryPixel(pixelCoord, motionVectors, historyCoord);
+		if (bReprojectionFailed)
 		{
 			return;
 		}
 
 		const GBufferSurface historySurface = LoadPreviousGBufferSurface(uint2(historyCoord));
-		if (AreSurfacesCompatible(surface, historySurface))
+		const bool bAreSurfacesCompatible = AreSurfacesCompatible(surface, historySurface);
+		if (bAreSurfacesCompatible)
 		{
 			uint rng = BuildSeed(pixelCoord, seedTag);
 			const RestirReservoir history = Load(historySamples, historyWeights, historyCoord);
-			MergeHistory(reservoir, history, surface, historySurface, CommonRandom::Random01(rng));
+			const float replacementSample = CommonRandom::Random01(rng);
+			MergeHistory(reservoir, history, surface, historySurface, replacementSample);
 		}
 	}
 
@@ -145,20 +158,26 @@ namespace RestirReservoirs
 	{
 		const float2 random = CommonRandom::Random02(rng);
 		const float angle = TWO_PI * random.x;
-		const float2 offset = float2(cos(angle), sin(angle)) * (SpatialRadiusPixels * sqrt(random.y));
-		return int2(pixelCoord) + int2(round(offset));
+		const float cosAngle = cos(angle);
+		const float sinAngle = sin(angle);
+		const float2 offset = float2(cosAngle, sinAngle) * (SpatialRadiusPixels * sqrt(random.y));
+		const float2 pixelOffset = round(offset);
+		const int2 spatialNeighbor = int2(pixelCoord) + int2(pixelOffset);
+		return spatialNeighbor;
 	}
 
 	bool TryLoadCompatibleNeighbor(GBufferSurface surface, int2 neighborCoord, out GBufferSurface neighborSurface)
 	{
 		neighborSurface = (GBufferSurface) 0;
-		if (!IsPixelInViewport(neighborCoord))
+		const bool bIsPixelInViewport = IsPixelInViewport(neighborCoord);
+		if (!bIsPixelInViewport)
 		{
 			return false;
 		}
 
 		neighborSurface = LoadGBufferSurface(uint2(neighborCoord));
-		return AreSurfacesCompatible(surface, neighborSurface);
+		const bool bLoadCompatibleNeighbor = AreSurfacesCompatible(surface, neighborSurface);
+		return bLoadCompatibleNeighbor;
 	}
 
 	// Defensive pairwise multiple importance sampling: each neighbour is balanced against the pixel's own reservoir,
@@ -172,12 +191,12 @@ namespace RestirReservoirs
 		reservoir.SampleCount = canonical.SampleCount;
 		float canonicalMisWeight = techniqueShare;
 
-		[loop]
-		for (uint neighborIndex = 0u; neighborIndex < neighborCount; ++neighborIndex)
+		[loop] for (uint neighborIndex = 0u; neighborIndex < neighborCount; ++neighborIndex)
 		{
 			const int2 neighborCoord = SelectSpatialNeighbor(pixelCoord, rng);
 			GBufferSurface neighborSurface;
-			if (!TryLoadCompatibleNeighbor(surface, neighborCoord, neighborSurface))
+			const bool bTryLoadCompatibleNeighbor = TryLoadCompatibleNeighbor(surface, neighborCoord, neighborSurface);
+			if (!bTryLoadCompatibleNeighbor)
 			{
 				canonicalMisWeight += techniqueShare;
 				continue;
@@ -191,12 +210,14 @@ namespace RestirReservoirs
 			const float neighborPdfAtSurface = HasSample(neighbor) ? EvaluateRestirTargetPdf(surface, neighbor.PackedSample, false) : 0.0f;
 			const float neighborMisWeight = techniqueShare * BalanceHeuristic(neighbor.TargetPdf, pairedCount, neighborPdfAtSurface, canonical.SampleCount);
 			const float neighborWeight = ContributionWeight(neighbor);
-			StreamSample(reservoir, neighbor.PackedSample, neighborPdfAtSurface, neighborMisWeight, neighborWeight, CommonRandom::Random01(rng));
+			const float neighborSample = CommonRandom::Random01(rng);
+			StreamSample(reservoir, neighbor.PackedSample, neighborPdfAtSurface, neighborMisWeight, neighborWeight, neighborSample);
 			reservoir.SampleCount += neighbor.SampleCount;
 		}
 
 		const float canonicalWeight = ContributionWeight(canonical);
-		StreamSample(reservoir, canonical.PackedSample, canonical.TargetPdf, canonicalMisWeight, canonicalWeight, CommonRandom::Random01(rng));
+		const float canonicalSample = CommonRandom::Random01(rng);
+		StreamSample(reservoir, canonical.PackedSample, canonical.TargetPdf, canonicalMisWeight, canonicalWeight, canonicalSample);
 		return reservoir;
 	}
 }

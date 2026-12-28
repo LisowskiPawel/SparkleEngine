@@ -60,7 +60,8 @@ ConsoleVariableControlResult FramePipeline::ApplyConsoleVariables(const ConsoleV
 		ReleaseLightingDenoiser(previousDenoiser);
 		LogImageFeatures();
 	}
-	if (bImplementationChanged || previousQuality != GetUpscalerQualityMode())
+	const bool bResetHistory = bImplementationChanged || previousQuality != GetUpscalerQualityMode();
+	if (bResetHistory)
 	{
 		m_viewport.InvalidateHistory();
 	}
@@ -81,12 +82,14 @@ void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::durati
 {
 	SettleCompletedGpuWork();
 	m_uiFrameRenderer.ReceiveTextures(ui);
-	if (!ApplySceneUpdate(submission))
+	const bool bApplySceneUpdate = ApplySceneUpdate(submission);
+	if (!bApplySceneUpdate)
 	{
 		return;
 	}
 	ResizeSwapChainIfRequested();
-	if (!AcquireFrameSlot())
+	const bool bAcquireFrameSlot = static_cast<bool>(AcquireFrameSlot());
+	if (!bAcquireFrameSlot)
 	{
 		return;
 	}
@@ -108,13 +111,15 @@ void FramePipeline::SettleCompletedGpuWork() noexcept
 
 bool FramePipeline::ApplySceneUpdate(RenderFrameSubmission& submission) noexcept
 {
-	if (submission.FrameId <= m_frameId)
+	const bool bFrameIdAtOrBelowLimit = submission.FrameId <= m_frameId;
+	if (bFrameIdAtOrBelowLimit)
 	{
 		return false;
 	}
 
 	const bool bSceneReset = submission.Scene.Structural.bResetScene;
-	if (!m_scene.Apply(std::move(submission.Scene)))
+	const bool bApply = m_scene.Apply(std::move(submission.Scene));
+	if (!bApply)
 	{
 		return false;
 	}
@@ -139,7 +144,8 @@ void FramePipeline::ResizeSwapChainIfRequested() noexcept
 
 bool FramePipeline::AcquireFrameSlot() noexcept
 {
-	if (!m_deviceResources.BeginFrame(m_frameId))
+	const bool bBeginFrame = m_deviceResources.BeginFrame(m_frameId);
+	if (!bBeginFrame)
 	{
 		m_viewportProducts = ViewportFrameProducts{.Generation = m_viewportProducts.Generation};
 		return false;

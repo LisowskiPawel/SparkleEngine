@@ -30,14 +30,16 @@ void GameWorld::BindCameraInput(InputSystem& inputSystem)
 void GameWorld::Update(float deltaSeconds)
 {
 	const CameraInputIntent cameraIntent = m_cameraInput ? m_cameraInput->Collect() : CameraInputIntent{};
-	if (!m_state)
+	const bool bHasState = static_cast<bool>(m_state);
+	if (!bHasState)
 	{
 		return;
 	}
 
 	CameraNavigation::ApplySpeedSteps(m_cameraNavigationSettings, cameraIntent.SpeedStepCount);
 	enki::TaskScheduler* frameLane = m_tasks.GetFrameCritical();
-	if (!m_state->Update(frameLane, cameraIntent, m_cameraNavigationSettings, deltaSeconds))
+	const bool bUpdate = m_state->Update(frameLane, cameraIntent, m_cameraNavigationSettings, deltaSeconds);
+	if (!bUpdate)
 	{
 		Diagnostics::Fatal(g_gameWorldLogger, __FILE__, __LINE__, "World update failed.");
 	}
@@ -49,7 +51,8 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 	RenderSceneDelta& delta = submission.Scene.Structural;
 	delta.SceneGeneration = m_generation;
 	delta.bResetScene = m_renderedGeneration != m_generation;
-	if (m_state)
+	const bool bHasState = static_cast<bool>(m_state);
+	if (bHasState)
 	{
 		m_state->ExtractRenderFrame(submission);
 	}
@@ -65,29 +68,38 @@ RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t fram
 
 WorldReadView GameWorld::AcquireReadView() const
 {
-	return m_state ? m_state->AcquireReadView(m_generation) : WorldReadView({}, m_generation);
+	const auto acquireReadView = m_state ? m_state->AcquireReadView(m_generation) : WorldReadView({}, m_generation);
+	return acquireReadView;
 }
 
 WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration)
 {
-	if (expectedGeneration != m_generation)
+	const bool bExpectedGenerationDiffers = expectedGeneration != m_generation;
+	if (bExpectedGenerationDiffers)
 	{
-		return {.Message = "The editor selection belongs to an older level."};
+		WorldEditResult submitEdit = {.Message = "The editor selection belongs to an older level."};
+		return submitEdit;
 	}
-	if (!m_state)
+	const bool bHasState = static_cast<bool>(m_state);
+	if (!bHasState)
 	{
-		return {.Message = "No level is available for editing."};
+		WorldEditResult resolvedSubmitEdit = {.Message = "No level is available for editing."};
+		return resolvedSubmitEdit;
 	}
-	if (!m_state->ApplyEdit(std::move(payload)))
+	const bool bApplyEdit = m_state->ApplyEdit(std::move(payload));
+	if (!bApplyEdit)
 	{
-		return {.Message = "The semantic edit target or value is unavailable."};
+		WorldEditResult resolvedSubmitEdit2 = {.Message = "The semantic edit target or value is unavailable."};
+		return resolvedSubmitEdit2;
 	}
-	return {.bAccepted = true};
+	WorldEditResult resolvedSubmitEdit3 = {.bAccepted = true};
+	return resolvedSubmitEdit3;
 }
 
 void GameWorld::RetireLevel() noexcept
 {
-	if (m_state)
+	const bool bHasState = static_cast<bool>(m_state);
+	if (bHasState)
 	{
 		++m_generation;
 		m_state.reset();
@@ -97,18 +109,21 @@ void GameWorld::RetireLevel() noexcept
 // A level's identity is the generation the world takes when that level is installed.
 std::uint32_t GameWorld::GetNextLevelIdentity() const
 {
-	if (m_generation >= (std::numeric_limits<std::uint32_t>::max)())
+	const bool bGenerationAtOrAboveLimit = m_generation >= (std::numeric_limits<std::uint32_t>::max)();
+	if (bGenerationAtOrAboveLimit)
 	{
 		throw Diagnostics::Error("Level identity exceeds the render handle range.");
 	}
-	return static_cast<std::uint32_t>(m_generation + 1);
+	const std::uint32_t nextLevelIdentity = static_cast<std::uint32_t>(m_generation + 1);
+	return nextLevelIdentity;
 }
 
 void GameWorld::InstallLevel(std::unique_ptr<GameWorldState> state)
 {
 	const std::uint32_t identity = GetNextLevelIdentity();
 	enki::TaskScheduler* frameLane = m_tasks.GetFrameCritical();
-	if (!state->Update(frameLane, {}, m_cameraNavigationSettings, 0.0f))
+	const bool bUpdate = state->Update(frameLane, {}, m_cameraNavigationSettings, 0.0f);
+	if (!bUpdate)
 	{
 		throw Diagnostics::Error("The world could not prepare the level for simulation.");
 	}
@@ -118,5 +133,6 @@ void GameWorld::InstallLevel(std::unique_ptr<GameWorldState> state)
 
 LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document) const
 {
-	return m_state->CaptureLevelSave(document);
+	auto captureLevelSave = m_state->CaptureLevelSave(document);
+	return captureLevelSave;
 }

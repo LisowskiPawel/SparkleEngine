@@ -23,18 +23,21 @@ RhiCommandList::~RhiCommandList() noexcept = default;
 
 void RhiCommandList::TrackResource(RhiResourceHandle resource)
 {
-	if (!resource || TracksResource(resource))
+	const bool bSkipTracking = !resource || TracksResource(resource);
+	if (bSkipTracking)
 	{
 		return;
 	}
 
 	auto& use = m_trackedResources.emplace_back(resource);
-	use.Lifetime = m_memoryAllocator.RetainRecordingResource(resource, IsCoordinatorRecording());
+	const bool bRecordingOnCoordinator = IsCoordinatorRecording();
+	use.Lifetime = m_memoryAllocator.RetainRecordingResource(resource, bRecordingOnCoordinator);
 }
 
 void RhiCommandList::TrackRequiredResource(RhiResourceHandle resource) noexcept
 {
-	if (!resource)
+	const bool bHasResource = static_cast<bool>(resource);
+	if (!bHasResource)
 	{
 		Diagnostics::Fatal(g_commandListLogger, __FILE__, __LINE__, "A recorded command was given no resource.");
 	}
@@ -43,14 +46,22 @@ void RhiCommandList::TrackRequiredResource(RhiResourceHandle resource) noexcept
 
 bool RhiCommandList::TracksResource(RhiResourceHandle resource) const noexcept
 {
-	return std::ranges::any_of(m_trackedResources, [resource](const ResourceUse& use) { return use.Resource.Value == resource.Value; });
+	const bool bTracksResource = std::ranges::any_of(
+		m_trackedResources,
+		[resource](const ResourceUse& use)
+		{
+			const bool bMatches = use.Resource.Value == resource.Value;
+			return bMatches;
+		});
+	return bTracksResource;
 }
 
 void RhiCommandList::ResolveTrackedResources(RhiSubmissionToken submissionToken) noexcept
 {
 	for (const auto& use : m_trackedResources)
 	{
-		if (use.Lifetime != nullptr)
+		const bool bHasLifetime = use.Lifetime != nullptr;
+		if (bHasLifetime)
 		{
 			use.Lifetime->Release(submissionToken);
 		}
@@ -76,14 +87,16 @@ void RhiCommandList::SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline
 
 bool RhiCommandList::BindConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const void* data, std::uint32_t sizeInBytes) noexcept
 {
-	if (data == nullptr || sizeInBytes == 0)
+	const bool bEmptyData = data == nullptr || sizeInBytes == 0;
+	if (bEmptyData)
 	{
 		return false;
 	}
 
 	const std::span<const std::byte> bytes(static_cast<const std::byte*>(data), sizeInBytes);
 	const RecordingUploadAllocator::Upload upload = m_uploads.AllocateAndCopy(bytes);
-	return RecordConstantBuffer(bindPoint, bindingIndex, upload.Page, upload.OffsetInBytes, sizeInBytes);
+	const bool bBindConstantBuffer = RecordConstantBuffer(bindPoint, bindingIndex, upload.Page, upload.OffsetInBytes, sizeInBytes);
+	return bBindConstantBuffer;
 }
 
 void RhiCommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
@@ -108,7 +121,8 @@ void RhiCommandList::TraceRays(const RhiTraceRaysDesc& desc) noexcept
 
 void RhiCommandList::BuildBlas(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept
 {
-	if (!RhiValidation::IsRayTracingGeometryDescUsable(geometry))
+	const bool bIsRayTracingGeometryDescUsable = RhiValidation::IsRayTracingGeometryDescUsable(geometry);
+	if (!bIsRayTracingGeometryDescUsable)
 	{
 		Diagnostics::Fatal(g_commandListLogger, __FILE__, __LINE__, "A bottom-level build was given unusable geometry.");
 	}
@@ -144,7 +158,8 @@ void RhiCommandList::CopyTextureToBuffer(RhiResourceHandle destinationBuffer, Rh
 
 void RhiCommandList::TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept
 {
-	if (before != after)
+	const bool bBeforeDiffers = before != after;
+	if (bBeforeDiffers)
 	{
 		TrackRequiredResource(resource);
 		RecordTransition(resource, before, after);

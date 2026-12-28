@@ -15,7 +15,8 @@ Texture2D GBufferSubsurface;
 
 float3 VisualizeWorldDirection(float3 directionWorld)
 {
-	return SafeNormalize(directionWorld) * 0.5f + 0.5f;
+	const float3 visualizeWorldDirection = SafeNormalize(directionWorld) * 0.5f + 0.5f;
+	return visualizeWorldDirection;
 }
 
 // Emission spans 1 to 1000 cd/m2 and more, so its strength shows on a log2 scale from 0 to 1 with the hue kept (Khronos
@@ -25,7 +26,8 @@ float3 VisualizeEmission(float3 radiance)
 	const float greenBlueMax = max(radiance.g, radiance.b);
 	const float strongest = max(radiance.r, greenBlueMax);
 	const float strength = saturate(log2(1.0f + strongest * LUMINOUS_EFFICACY) / 10.0f);
-	return strongest > 0.0f ? radiance / strongest * strength : 0.0f.xxx;
+	const float3 visualizeEmission = strongest > 0.0f ? radiance / strongest * strength : 0.0f.xxx;
+	return visualizeEmission;
 }
 
 [numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)

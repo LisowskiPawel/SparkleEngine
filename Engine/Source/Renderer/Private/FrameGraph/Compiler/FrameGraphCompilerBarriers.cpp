@@ -7,12 +7,14 @@
 FrameGraphCompiler::ResourceUse& FrameGraphCompiler::GetUse(FrameGraphResourceHandle handle)
 {
 	const FrameGraphResource& resource = m_resources[handle.Index];
-	return m_uses.try_emplace(resource.Access.Resource.Value, ResourceUse{.State = resource.InitialState}).first->second;
+	auto& use = m_uses.try_emplace(resource.Access.Resource.Value, ResourceUse{.State = resource.InitialState}).first->second;
+	return use;
 }
 
 static void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState& current, RhiResourceState after)
 {
-	if (current != after)
+	const bool bCurrentDiffers = current != after;
+	if (bCurrentDiffers)
 	{
 		barriers.push_back({.Handle = handle, .Before = current, .After = after});
 		current = after;
@@ -22,7 +24,8 @@ static void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphRe
 // Another queue can only acquire a resource from the common state. Acceleration structures never leave their own state.
 static void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState& current)
 {
-	if (current != RhiResourceState::RayTracingAccelerationStructure)
+	const bool bNotRayTracingAccelerationStructure = current != RhiResourceState::RayTracingAccelerationStructure;
+	if (bNotRayTracingAccelerationStructure)
 	{
 		AddTransition(barriers, handle, current, RhiResourceState::Common);
 	}
@@ -32,17 +35,24 @@ static void ReleaseToCommonState(std::vector<FrameGraphBarrier>& barriers, Frame
 void FrameGraphCompiler::AcquireOnQueue(FrameGraphPassIndex passIndex, FrameGraphResourceHandle handle, ResourceUse& use)
 {
 	FrameGraphPass& pass = m_plan.Passes[passIndex];
-	if (!use.LastPass)
+	const bool bHasLastPass = static_cast<bool>(use.LastPass);
+	if (!bHasLastPass)
 	{
-		if (pass.Queue != RhiQueueType::Graphics)
+		const bool bNotGraphics = pass.Queue != RhiQueueType::Graphics;
+		if (bNotGraphics)
 		{
 			ReleaseToCommonState(m_plan.InitialBarriers, handle, use.State);
 		}
 	}
-	else if (FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass]; lastPass.Queue != pass.Queue)
+	else
 	{
-		pass.WaitForPasses.push_back(*use.LastPass);
-		ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
+		FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass];
+		const bool bQueueDiffers = lastPass.Queue != pass.Queue;
+		if (bQueueDiffers)
+		{
+			pass.WaitForPasses.push_back(*use.LastPass);
+			ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
+		}
 	}
 }
 
@@ -58,7 +68,8 @@ void FrameGraphCompiler::BuildPassBarriers(FrameGraphPassIndex passIndex)
 		const bool bFirstUseInPass = use.LastPass != passIndex;
 		const bool bOrdersWrites = required == RhiResourceState::UnorderedAccess || use.bBuiltByLastPass;
 		const bool bSameStateWrite = use.State == required && bOrdersWrites;
-		if (bSameStateWrite && bFirstUseInPass)
+		const bool bNeedsBarrier = bSameStateWrite && bFirstUseInPass;
+		if (bNeedsBarrier)
 		{
 			pass.BarriersBefore.push_back({.Handle = declaration.Handle, .Before = required, .After = required});
 		}
@@ -75,22 +86,26 @@ void FrameGraphCompiler::BuildFinalBarriers()
 		const FrameGraphResource& resource = m_resources[index];
 		const FrameGraphResourceHandle handle{index};
 		const auto found = m_uses.find(resource.Access.Resource.Value);
-		if (found == m_uses.end())
+		const bool bMissingFound = found == m_uses.end();
+		if (bMissingFound)
 		{
 			continue;
 		}
 		// Pooled resources cross the frame boundary too: the next frame's first barrier may run on the graphics queue.
 		ResourceUse& use = found->second;
 		FrameGraphPass& lastPass = m_plan.Passes[*use.LastPass];
-		if (lastPass.Queue != RhiQueueType::Graphics)
+		const bool bNotGraphics = lastPass.Queue != RhiQueueType::Graphics;
+		if (bNotGraphics)
 		{
 			ReleaseToCommonState(lastPass.BarriersAfter, handle, use.State);
 		}
-		if (resource.RestoresInitialState())
+		const bool bRestoresInitialState = resource.RestoresInitialState();
+		if (bRestoresInitialState)
 		{
 			AddTransition(m_plan.FinalBarriers, handle, use.State, resource.InitialState);
 		}
-		if (resource.Pooled != nullptr)
+		const bool bHasPooled = resource.Pooled != nullptr;
+		if (bHasPooled)
 		{
 			resource.Pooled->SetState(use.State);
 		}

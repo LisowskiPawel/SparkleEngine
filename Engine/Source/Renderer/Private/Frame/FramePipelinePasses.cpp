@@ -51,7 +51,8 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 	const FrameGraphTextureHandle displayLinearColor = bToneMapped ? AddToneMappingPass(graph, outputExtent, upscaledColor, exposure) : upscaledColor;
 	const FrameGraphTextureHandle finalColor = AddOutputEncodingPass(graph, outputExtent, displayLinearColor);
 	graph.QueueTextureExtraction(finalColor, &m_viewportProducts.FinalColorLdr);
-	if (m_viewport.PresentsToBackBuffer())
+	const bool bPresentsToBackBuffer = m_viewport.PresentsToBackBuffer();
+	if (bPresentsToBackBuffer)
 	{
 		AddBackBufferCopyPass(graph, finalColor, outputExtent);
 	}
