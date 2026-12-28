@@ -4,7 +4,6 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "Passes/FrameHistory.h"
 #include "Passes/PostProcessing/Exposure/ExposureHistogram.h"
 #include "Passes/PostProcessing/Exposure/ExposureResources.h"
 #include "Passes/PostProcessing/Exposure/ExposureSettings.h"
@@ -47,10 +46,9 @@ static void BindExposureSettings(ExposureAdaptationCS::Parameters& parameters, c
 	parameters.ExposureAdaptationSpeedDown = settings.AdaptationSpeedDown;
 }
 
-FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor)
+FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor, PooledResourceRef& history)
 {
 	const FrameGraphTextureHandle averageLuminance = AddExposureHistogramPasses(graph, sceneColor);
-	PooledResourceRef& history = frame.History->Exposure;
 	const ExposureTextures textures = CreateExposureTextures(graph, history);
 
 	auto* parameters = graph.AllocParameters<ExposureAdaptationCS>();

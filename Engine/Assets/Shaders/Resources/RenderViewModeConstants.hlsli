@@ -12,7 +12,8 @@ enum class RenderViewMode : uint
 	Wireframe = 1,
 
 	GBufferDiffuse = 2,
-	GBufferWorldNormal = 3,
+	GBufferWorldPixelNormal = 3,
+	GBufferWorldVertexNormal = 17,
 	GBufferWorldTangent = 4,
 	GBufferRoughness = 5,
 	GBufferMetallic = 6,
@@ -29,5 +30,5 @@ enum class RenderViewMode : uint
 	IndirectSpecular = 15,
 
 	GpuSceneInstances = 16,
-	Count = 17
+	Count = 18
 };

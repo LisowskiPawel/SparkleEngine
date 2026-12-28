@@ -10,7 +10,6 @@
 #include "Passes/Lighting/Restir/RestirReservoirResources.h"
 #include "Passes/Lighting/SceneLightParameters.h"
 #include "Passes/Lighting/Shadows/DirectShadowSignal.h"
-#include "Passes/Lighting/Shadows/ShadowSettings.h"
 #include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "ShaderData/FrameUniformData.h"
@@ -20,12 +19,9 @@ BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(DirectLightingSurfaceParameters, , SceneLi
 	SHADER_PARAMETER_CBUFFER(ViewUniformData, View)
 	SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
 	SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
-	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateDiffuse)
-	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateSpecular)
-	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateSubsurface)
-	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateShadows)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldNormal)
+	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldPixelNormal)
+	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldVertexNormal)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferSubsurface)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
@@ -40,7 +36,8 @@ public:
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSample)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirWeight)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferBaseColor)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldNormal)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldPixelNormal)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldVertexNormal)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferMaterial)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferSubsurface)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousSceneDepth)
@@ -81,7 +78,8 @@ IMPLEMENT_GLOBAL_SHADER(DirectLightingCS, "/Engine/Passes/Lighting/Restir/Direct
 static void BindDirectLightingSurface(FrameGraph& graph, DirectLightingSurfaceParameters& parameters, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
 	parameters.GBufferBaseColor = gbuffer.BaseColor;
-	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters.GBufferWorldPixelNormal = gbuffer.WorldPixelNormal;
+	parameters.GBufferWorldVertexNormal = gbuffer.WorldVertexNormal;
 	parameters.GBufferMaterial = gbuffer.Material;
 	parameters.GBufferSubsurface = gbuffer.Subsurface;
 	parameters.SceneDepth = gbuffer.SceneDepth;
@@ -91,11 +89,6 @@ static void BindDirectLightingSurface(FrameGraph& graph, DirectLightingSurfacePa
 	parameters.ViewTemporal = frame.View.TemporalUniform;
 
 	BindSceneLights(graph, parameters, frame.Scene.GpuBuffers.Lighting);
-
-	parameters.DirectLightingEvaluateDiffuse = CVarDirectDiffuse.Get() ? 1u : 0u;
-	parameters.DirectLightingEvaluateSpecular = CVarDirectSpecular.Get() ? 1u : 0u;
-	parameters.DirectLightingEvaluateSubsurface = CVarDirectSubsurface.Get() ? 1u : 0u;
-	parameters.DirectLightingEvaluateShadows = IsDirectShadowsActive() ? 1u : 0u;
 }
 
 static void AddRestirDirectTemporalPass(
@@ -111,7 +104,8 @@ static void AddRestirDirectTemporalPass(
 	parameters->PreviousReservoirSample = previousReservoir.Sample;
 	parameters->PreviousReservoirWeight = previousReservoir.Weight;
 	parameters->PreviousGBufferBaseColor = gbuffer.Previous.BaseColor;
-	parameters->PreviousGBufferWorldNormal = gbuffer.Previous.WorldNormal;
+	parameters->PreviousGBufferWorldPixelNormal = gbuffer.Previous.WorldPixelNormal;
+	parameters->PreviousGBufferWorldVertexNormal = gbuffer.Previous.WorldVertexNormal;
 	parameters->PreviousGBufferMaterial = gbuffer.Previous.Material;
 	parameters->PreviousGBufferSubsurface = gbuffer.Previous.Subsurface;
 	parameters->PreviousSceneDepth = gbuffer.Previous.SceneDepth;
@@ -179,32 +173,27 @@ DirectLightingTextures AddRestirDirectLightingPasses(
 	RestirReservoirHistory& history)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
-	const bool bIsDirectLightingEnabled = IsDirectLightingEnabled();
-	if (!bIsDirectLightingEnabled)
+	if (!IsDirectLightingEnabled())
 	{
-		auto addRestirDirectLightingPasses = CreateDirectLightingTextures(graph, sceneExtent);
-		return addRestirDirectLightingPasses;
+		return CreateDirectLightingTextures(graph, sceneExtent);
 	}
 
 	const RestirReservoirTextures previousReservoir = RegisterRestirReservoirHistory(graph, history, sceneExtent, "PreviousDirectLightReservoir");
 	RestirReservoirTextures reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "DirectLightTemporalReservoir");
 	AddRestirDirectTemporalPass(graph, frame, reservoir, previousReservoir, gbuffer);
 
-	const bool bCVarRestirDirectSpatialReuse = static_cast<bool>(CVarRestirDirectSpatialReuse.Get());
-	if (bCVarRestirDirectSpatialReuse)
+	if (CVarRestirDirectSpatialReuse.Get())
 	{
 		const RestirReservoirTextures temporalReservoir = reservoir;
 		reservoir = CreateRestirReservoirTextures(graph, sceneExtent, "DirectLightReservoir");
 		AddRestirDirectSpatialPass(graph, frame, temporalReservoir, reservoir, gbuffer);
 	}
 
-	const bool bCVarRestirDirectTemporalReuse = static_cast<bool>(CVarRestirDirectTemporalReuse.Get());
-	if (bCVarRestirDirectTemporalReuse)
+	if (CVarRestirDirectTemporalReuse.Get())
 	{
 		QueueRestirReservoirExtraction(graph, reservoir, history);
 	}
 
 	const FrameGraphTextureHandle shadowSignal = AddDirectShadowSignalPass(graph, frame, rayTracingScene, reservoir, gbuffer);
-	auto addRestirDirectLightingPasses = AddDirectLightingPass(graph, frame, reservoir, shadowSignal, gbuffer);
-	return addRestirDirectLightingPasses;
+	return AddDirectLightingPass(graph, frame, reservoir, shadowSignal, gbuffer);
 }

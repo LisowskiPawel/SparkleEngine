@@ -45,13 +45,13 @@ private:
 	// False when the surface has no area.
 	bool TryCreate();
 	void ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& createInfo);
-	void LoadBackBuffers();
+	void LoadBackBuffers(const VkSwapchainCreateInfoKHR& swapChain);
 	void ReleaseBackBuffers() noexcept;
 
 	// Out of date means that the swap chain has to be replaced before it yields another image.
 	VkResult AcquireNextImage(std::uint32_t frameIndex) noexcept;
 	VkSemaphore CreatePresentationSemaphore() const;
-	VkImageView CreateImageView(VkImage image) const;
+	VkImageView CreateImageView(VkImage image, VkFormat format) const;
 
 	VkPresentModeKHR SelectPresentMode(bool bVSyncEnabled) const;
 	VkExtent2D SelectExtent(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;

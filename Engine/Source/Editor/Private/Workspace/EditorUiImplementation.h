@@ -13,7 +13,7 @@
 class EditorUiImplementation final
 {
 public:
-	explicit EditorUiImplementation(EditorHostServices hostServices);
+	EditorUiImplementation(Window& window, InputSystem& input, GameWorld& world, LevelSession& levels, Renderer& renderer, EditorHostActions actions);
 
 	EditorFrame BuildFrame(const ViewportPresentationSnapshot& presentation);
 

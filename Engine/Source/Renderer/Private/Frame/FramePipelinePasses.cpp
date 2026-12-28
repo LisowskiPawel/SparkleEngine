@@ -28,19 +28,19 @@ void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 
 	// The real-time path tracer: surfaces, then the light reaching them, composed into the lit scene color, covered by
 	// what is transparent and denoised.
-	const GBufferTextures gbuffer = AddGBufferPasses(graph, frame, m_gpuMeshCache, rayTracingScene);
-	const DirectLightingTextures directLighting = AddRestirDirectLightingPasses(graph, frame, rayTracingScene, gbuffer);
-	const IndirectLightingTextures indirectLighting = AddRestirIndirectLightingPasses(graph, frame, gbuffer);
+	const GBufferTextures gbuffer = AddGBufferPasses(graph, frame, m_gpuMeshCache, rayTracingScene, m_gbufferHistory);
+	const DirectLightingTextures directLighting = AddRestirDirectLightingPasses(graph, frame, rayTracingScene, gbuffer, m_restirHistory.Direct);
+	const IndirectLightingTextures indirectLighting = AddRestirIndirectLightingPasses(graph, frame, gbuffer, m_restirHistory.Indirect);
 	const FrameGraphTextureHandle sceneColor = AddLightingCompositePass(graph, sceneExtent, gbuffer, directLighting, indirectLighting);
-	AddSkyPass(graph, frame, gbuffer.SceneDepth, sceneColor);
+	AddSkyPass(graph, frame.View, frame.Scene.Sky, gbuffer.SceneDepth, sceneColor);
 	const FrameGraphTextureHandle opaqueSceneColor = AddTransparencyPass(graph, frame, m_gpuMeshCache, gbuffer, sceneColor);
 
 	const LitSceneColor noisyColor{.Texture = sceneColor, .Extent = sceneExtent, .JitterNdc = frame.View.TemporalUniform.CurrentJitterNdc};
 	const LitSceneColor litColor = AddLightingDenoisingPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirectLighting);
 
 	// Post-processing: the exposure the image is shown with, then the output resolution.
-	const FrameGraphTextureHandle exposure = AddExposureAdaptationPass(graph, frame, litColor);
-	AddSceneVisualizationPasses(graph, frame, gbuffer, directLighting, indirectLighting, litColor.Texture);
+	const FrameGraphTextureHandle exposure = AddExposureAdaptationPass(graph, frame, litColor, m_exposureHistory);
+	AddSceneVisualizationPasses(graph, frame.View, gbuffer, directLighting, indirectLighting, litColor.Texture);
 	const FrameGraphTextureHandle upscaledColor = AddUpscalingPasses(graph, frame, litColor, gbuffer, exposure);
 
 	// Presentation: a debug view mode's values are display-referred already.

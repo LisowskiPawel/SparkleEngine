@@ -3,9 +3,10 @@
 #pragma once
 
 #include "FrameGraph/FrameGraphResourceHandle.h"
+#include "FrameGraph/Resources/PooledResource.h"
 
 class FrameGraph;
 struct LitSceneColor;
 struct RenderFrame;
 
-FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor);
+FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor, PooledResourceRef& history);

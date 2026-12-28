@@ -19,8 +19,8 @@ class RayTracingGBufferRGS final : public GlobalShader<RayTracingGBufferRGS>
 public:
 	BEGIN_SHADER_PARAMETER_STRUCT(Parameters, )
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferBaseColor)
-		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldNormal)
-		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldTangent)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldPixelNormal)
+		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferWorldVertexNormal)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferMaterial)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferEmissive)
 		SHADER_PARAMETER_TEXTURE_UAV(RWTexture2D, GBufferSubsurface)
@@ -61,8 +61,8 @@ IMPLEMENT_GLOBAL_SHADER(RayTracingGBufferRGS, "/Engine/Passes/GBuffer/RayTracing
 static void BindRayTracingGBufferParameters(FrameGraph& graph, RayTracingGBufferRGS::Parameters& parameters, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
 	parameters.GBufferBaseColor = gbuffer.BaseColor;
-	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
-	parameters.GBufferWorldTangent = gbuffer.WorldTangent;
+	parameters.GBufferWorldPixelNormal = gbuffer.WorldPixelNormal;
+	parameters.GBufferWorldVertexNormal = gbuffer.WorldVertexNormal;
 	parameters.GBufferMaterial = gbuffer.Material;
 	parameters.GBufferEmissive = gbuffer.Emissive;
 	parameters.GBufferSubsurface = gbuffer.Subsurface;

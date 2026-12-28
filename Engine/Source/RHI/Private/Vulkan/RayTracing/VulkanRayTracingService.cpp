@@ -94,7 +94,7 @@ std::unique_ptr<GpuAllocationRecord> VulkanRayTracingService::CreateAcceleration
 	}
 
 	const VkAccelerationStructureDeviceAddressInfoKHR addressInfo{.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR, .accelerationStructure = native.AccelerationStructure};
-	native.AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(nativeDevice, &addressInfo);
+	record->AccelerationStructureAddress = functions.GetAccelerationStructureDeviceAddress(nativeDevice, &addressInfo);
 
 	const std::string debugNameText = Strings::ToNarrow(debugName);
 	m_device.SetObjectName(VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR, native.AccelerationStructure, debugNameText);

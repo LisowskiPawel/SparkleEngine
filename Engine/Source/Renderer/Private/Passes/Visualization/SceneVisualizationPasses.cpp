@@ -19,7 +19,8 @@ void AddSceneVisualizationPasses(
 	switch (view.ViewMode)
 	{
 		case RenderViewMode::GBufferDiffuse:
-		case RenderViewMode::GBufferWorldNormal:
+		case RenderViewMode::GBufferWorldPixelNormal:
+		case RenderViewMode::GBufferWorldVertexNormal:
 		case RenderViewMode::GBufferWorldTangent:
 		case RenderViewMode::GBufferRoughness:
 		case RenderViewMode::GBufferMetallic:

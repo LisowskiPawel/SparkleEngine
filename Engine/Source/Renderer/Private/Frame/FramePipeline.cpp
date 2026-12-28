@@ -14,6 +14,7 @@
 #include "Passes/PostProcessing/Upscaling/UpscalingSettings.h"
 #include "Passes/RenderFrame.h"
 #include "Platform/Public/Threading/TaskLanes.h"
+#include "Renderer/Public/UI/UiRenderPacket.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceResources.h"
 
@@ -83,7 +84,7 @@ void FramePipeline::CompleteViewportCapture()
 void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept
 {
 	SettleCompletedGpuWork();
-	m_uiFrameRenderer.ReceiveTextures(ui);
+	m_uiFrameRenderer.ReceiveTextures(ui.Textures);
 
 	const bool bApplySceneUpdate = ApplySceneUpdate(submission);
 	if (!bApplySceneUpdate)
@@ -102,7 +103,7 @@ void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::durati
 	UploadSceneAssets();
 	const RenderFrame& frame = BuildSceneAndView(submission.Camera, unscaledDelta);
 	RunFrameGraph(frame);
-	PresentFrame(ui);
+	PresentFrame(ui.Draw);
 	RetireFrame();
 }
 
@@ -179,6 +180,17 @@ RenderFrame& FramePipeline::BuildSceneAndView(const RenderViewCameraData& camera
 	m_sceneFrameBuilder.Build(m_scene, frame.Scene);
 	auto& presentationService = dynamicRhi.GetPresentationService();
 	m_viewport.BuildView(frame, camera, presentationService);
+
+	const bool bResetHistory = frame.View.TemporalUniform.HistoryValid == 0u;
+	if (bResetHistory)
+	{
+		m_gbufferHistory = {};
+		m_restirHistory = {};
+		m_exposureHistory.reset();
+	}
+
+	DiscardRestirHistoryOfChangedLighting(m_restirHistory, frame.Scene);
+
 	frame.Scene.GpuBuffers = m_scene.GetGpuScene().Update(frame.Scene, frame.View.MeshBatches.RasterInstanceSlots, frameIndex);
 	frame.SceneTlas = m_scene.GetRayTracingScene().Prepare(frame.Scene);
 	return frame;
@@ -200,10 +212,10 @@ void FramePipeline::RunFrameGraph(const RenderFrame& frame) noexcept
 	}
 }
 
-void FramePipeline::PresentFrame(const UiRenderPacket& ui) noexcept
+void FramePipeline::PresentFrame(const UiDrawData& draw) noexcept
 {
 	const auto finalColorLdrPointer = m_viewportProducts.FinalColorLdr.get();
-	m_uiFrameRenderer.Render(ui, finalColorLdrPointer);
+	m_uiFrameRenderer.Render(draw, finalColorLdrPointer);
 	m_deviceResources.SubmitFrame(m_frameId);
 }
 

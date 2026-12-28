@@ -38,27 +38,23 @@ float3 InterpolateRayTracingPosition(RayTracingEvaluatedTriangle hitTriangle, fl
 	return position;
 }
 
-float3 EvaluateRayTracingShadingNormal(
+SurfaceFrame EvaluateRayTracingFrame(
 	RayTracingHitTriangle hitTriangle,
 	RayTracingEvaluatedTriangle evaluatedTriangle,
 	MeshInstanceData mesh,
 	float3 outwardGeometricNormal,
 	float3 normalTangent,
-	out float3 tangentWorld)
+	float faceSign)
 {
 	const float3 weights = hitTriangle.BarycentricWeights;
 	const float3 localNormal = mul(weights, float3x3(evaluatedTriangle.V0.Normal, evaluatedTriangle.V1.Normal, evaluatedTriangle.V2.Normal));
 	const float3 localTangent = mul(weights, float3x3(evaluatedTriangle.V0.Tangent, evaluatedTriangle.V1.Tangent, evaluatedTriangle.V2.Tangent));
 	const float tangentSign = dot(weights, float3(hitTriangle.Vertices[0].Tangent.w, hitTriangle.Vertices[1].Tangent.w, hitTriangle.Vertices[2].Tangent.w));
 
-	const float3 worldNormal = mul((float3x3) mesh.WorldInverseMatrix, localNormal);
-	const float3 transformedNormal = normalize(worldNormal);
-	const float3 vertexNormal = AlignToGeometricNormal(transformedNormal, outwardGeometricNormal);
-
-	const float3 transformedTangent = mul(localTangent, (float3x3) mesh.WorldMatrix);
-	const float3 unitTangent = normalize(transformedTangent);
-	tangentWorld = OrthonormalizeTangent(unitTangent, vertexNormal);
+	const float3 interpolatedNormal = mul((float3x3) mesh.WorldInverseMatrix, localNormal);
+	const float3 worldTangent = mul(localTangent, (float3x3) mesh.WorldMatrix);
 	const float worldSign = TransformTangentSign(tangentSign, mesh);
-	const float3 rayTracingShadingNormal = TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, worldSign);
-	return rayTracingShadingNormal;
+	const float4 tangent = float4(worldTangent, worldSign);
+	const SurfaceFrame frame = BuildSurfaceFrame(outwardGeometricNormal, interpolatedNormal, tangent, normalTangent, faceSign);
+	return frame;
 }

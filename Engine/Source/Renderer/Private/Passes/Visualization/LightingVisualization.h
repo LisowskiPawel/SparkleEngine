@@ -7,6 +7,6 @@
 class FrameGraph;
 struct DirectLightingTextures;
 struct IndirectLightingTextures;
-struct RenderFrame;
+struct RenderView;
 
-void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor);
+void AddLightingVisualizationPass(FrameGraph& graph, const RenderView& view, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor);

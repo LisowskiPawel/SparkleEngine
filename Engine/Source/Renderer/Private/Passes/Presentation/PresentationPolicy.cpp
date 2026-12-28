@@ -17,7 +17,8 @@ bool IsSceneColorHdr(RenderViewMode viewMode)
 		case RenderViewMode::IndirectSpecular:
 			return true;
 		case RenderViewMode::GBufferDiffuse:
-		case RenderViewMode::GBufferWorldNormal:
+		case RenderViewMode::GBufferWorldPixelNormal:
+		case RenderViewMode::GBufferWorldVertexNormal:
 		case RenderViewMode::GBufferWorldTangent:
 		case RenderViewMode::GBufferRoughness:
 		case RenderViewMode::GBufferMetallic:

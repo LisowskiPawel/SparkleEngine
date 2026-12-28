@@ -17,7 +17,8 @@
 // The surfaces of the G-buffer are where the paths start.
 BEGIN_DERIVED_SHADER_PARAMETER_STRUCT(RestirIndirectParameters, , PathLightingParameters)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor)
-	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldNormal)
+	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldPixelNormal)
+	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldVertexNormal)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferSubsurface)
 	SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
@@ -35,7 +36,8 @@ public:
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirSampleTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousReservoirWeightTexture)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferBaseColor)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldNormal)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldPixelNormal)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferWorldVertexNormal)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferMaterial)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousGBufferSubsurface)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, PreviousSceneDepth)
@@ -80,7 +82,8 @@ static void BindRestirIndirect(FrameGraph& graph, RestirIndirectParameters& para
 {
 	BindPathLighting(graph, parameters, frame);
 	parameters.GBufferBaseColor = gbuffer.BaseColor;
-	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters.GBufferWorldPixelNormal = gbuffer.WorldPixelNormal;
+	parameters.GBufferWorldVertexNormal = gbuffer.WorldVertexNormal;
 	parameters.GBufferMaterial = gbuffer.Material;
 	parameters.GBufferSubsurface = gbuffer.Subsurface;
 	parameters.SceneDepth = gbuffer.SceneDepth;
@@ -99,7 +102,8 @@ static void AddRestirIndirectTemporalPass(
 	parameters->PreviousReservoirSampleTexture = previousReservoir.Sample;
 	parameters->PreviousReservoirWeightTexture = previousReservoir.Weight;
 	parameters->PreviousGBufferBaseColor = gbuffer.Previous.BaseColor;
-	parameters->PreviousGBufferWorldNormal = gbuffer.Previous.WorldNormal;
+	parameters->PreviousGBufferWorldPixelNormal = gbuffer.Previous.WorldPixelNormal;
+	parameters->PreviousGBufferWorldVertexNormal = gbuffer.Previous.WorldVertexNormal;
 	parameters->PreviousGBufferMaterial = gbuffer.Previous.Material;
 	parameters->PreviousGBufferSubsurface = gbuffer.Previous.Subsurface;
 	parameters->PreviousSceneDepth = gbuffer.Previous.SceneDepth;

@@ -237,7 +237,7 @@ bool VulkanSwapChain::TryCreate()
 		.clipped = VK_TRUE,
 		.oldSwapchain = m_swapChain};
 	ReplaceNativeSwapChain(createInfo);
-	LoadBackBuffers();
+	LoadBackBuffers(createInfo);
 
 	return true;
 }
@@ -260,7 +260,7 @@ void VulkanSwapChain::ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& cre
 	m_swapChain = newSwapChain;
 }
 
-void VulkanSwapChain::LoadBackBuffers()
+void VulkanSwapChain::LoadBackBuffers(const VkSwapchainCreateInfoKHR& swapChain)
 {
 	std::uint32_t imageCount = 0;
 	const auto nativeDevice = m_device.GetNativeDevice();
@@ -274,15 +274,11 @@ void VulkanSwapChain::LoadBackBuffers()
 
 	for (const VkImage image : images)
 	{
-		const VulkanRecordingResource native{
-			.Image = image,
-			.Format = VulkanTypeConversions::ToVkFormat(kRhiSdrColorFormat),
-			.Extent = {.width = m_extent.width, .height = m_extent.height, .depth = 1},
-			.AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-			.Usage = BackBufferUsage,
-			.ResourceKind = VulkanGpuAllocationResourceKind::Image};
 		m_backBuffers.push_back(
-			{.Image = image, .ImageView = CreateImageView(image), .RenderFinished = CreatePresentationSemaphore(), .Record = m_memoryAllocator.RegisterExternalImage(native, L"RHI_BackBuffer")});
+			{.Image = image,
+				.ImageView = CreateImageView(image, swapChain.imageFormat),
+				.RenderFinished = CreatePresentationSemaphore(),
+				.Record = m_memoryAllocator.RegisterSwapChainImage(image, swapChain)});
 	}
 
 	m_currentBackBufferIndex = 0;
@@ -401,13 +397,13 @@ void VulkanSwapChain::RequireImageCount(const VkSurfaceCapabilitiesKHR& capabili
 	}
 }
 
-VkImageView VulkanSwapChain::CreateImageView(VkImage image) const
+VkImageView VulkanSwapChain::CreateImageView(VkImage image, VkFormat format) const
 {
 	const VkImageViewCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
 		.image = image,
 		.viewType = VK_IMAGE_VIEW_TYPE_2D,
-		.format = VulkanTypeConversions::ToVkFormat(kRhiSdrColorFormat),
+		.format = format,
 		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1}};
 
 	VkImageView imageView = VK_NULL_HANDLE;

@@ -16,6 +16,7 @@ namespace PathLighting
 		chosenReflection = 0.0f.xxx;
 		float weightSum = 0.0f;
 		const uint candidateCount = DirectLightSampling::GetCandidateCount();
+		const bool bPrimarySurface = bounceIndex == StartingSurface;
 
 		[loop]
 		for (uint candidateIndex = 0u; candidateIndex < candidateCount; ++candidateIndex)
@@ -24,7 +25,7 @@ namespace PathLighting
 			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, random.Candidate);
 			const LightSampling::DirectLightSample sample = DirectLightSampling::SampleLight(candidate.Light, surface.PositionWorld, random.Shape);
 
-			const SurfaceBsdf::Lobes lobes = SurfaceLighting::EvaluateDirectLightSample(surface, sample, 1.0f.xxx);
+			const SurfaceBsdf::Lobes lobes = SurfaceLighting::EvaluateDirectLightSample(surface, sample, 1.0f.xxx, bPrimarySurface);
 			const float3 reflection = (lobes.Diffuse + lobes.Specular + lobes.Subsurface) * candidate.InverseProbability;
 
 			const float weight = CommonColor::LuminanceRec709(reflection);
@@ -45,7 +46,7 @@ namespace PathLighting
 	float3 SampleDirectLighting(RaytracingAccelerationStructure sceneTlas, PathSurface surface, Seed seed, uint bounceIndex)
 	{
 		// A straight connection from inside a refractive solid misses the bend at the boundary.
-		const bool bInsideGlass = surface.Material.bRefractive && !surface.IncidentMedium.IsAir();
+		const bool bInsideGlass = surface.Material.bRefractive && surface.Material.RelativeIor > 1.0f;
 		if (bInsideGlass)
 		{
 			return 0.0f.xxx;
@@ -54,14 +55,14 @@ namespace PathLighting
 		LightSampling::DirectLightSample light;
 		float3 reflection;
 		const bool bSelected = SelectDirectLight(surface, seed, bounceIndex, light, reflection);
-		const bool bSkipShadowRay = !bSelected || PathTraceShadows == 0u;
-		if (bSkipShadowRay)
+		const uint traceShadows = bounceIndex == StartingSurface ? DirectLightingEvaluateShadows : PathTraceShadows;
+		if (!bSelected || traceShadows == 0u)
 		{
 			return reflection;
 		}
 
-		const float3 offset = surface.GeometricNormalWorld * surface.PositionError;
-		const float3 directLighting = reflection * TraceDirectLightVisibility(sceneTlas, surface.PositionWorld, offset, light, surface.IncidentMedium);
-		return directLighting;
+		const float3 offset = surface.WorldGeometricNormal * surface.PositionError;
+		const float3 visibility = TraceDirectLightVisibility(sceneTlas, surface.PositionWorld, offset, light);
+		return reflection * visibility;
 	}
 }

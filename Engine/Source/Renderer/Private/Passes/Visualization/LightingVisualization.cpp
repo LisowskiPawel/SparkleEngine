@@ -6,8 +6,8 @@
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "Passes/Lighting/Restir/Direct/RestirDirectLightingResources.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingResources.h"
-#include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
+#include "View/RenderView.h"
 
 class LightingVisualizationCS final : public GlobalShader<LightingVisualizationCS>
 {
@@ -25,7 +25,7 @@ public:
 
 IMPLEMENT_GLOBAL_SHADER(LightingVisualizationCS, "/Engine/Passes/Visualization/LightingVisualization.hlsl", "main", Compute);
 
-void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor)
+void AddLightingVisualizationPass(FrameGraph& graph, const RenderView& view, const DirectLightingTextures& direct, const IndirectLightingTextures& indirect, FrameGraphTextureHandle sceneColor)
 {
 	auto* parameters = graph.AllocParameters<LightingVisualizationCS>();
 	parameters->SceneColor = sceneColor;
@@ -34,8 +34,8 @@ void AddLightingVisualizationPass(FrameGraph& graph, const RenderFrame& frame, c
 	parameters->DirectSubsurface = direct.Subsurface;
 	parameters->IndirectDiffuse = indirect.Diffuse;
 	parameters->IndirectSpecular = indirect.Specular;
-	parameters->View = frame.View.Uniform;
+	parameters->View = view.Uniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(view.RenderExtent, 8u, 8u);
 	graph.Dispatch<LightingVisualizationCS>(parameters, groupCount);
 }

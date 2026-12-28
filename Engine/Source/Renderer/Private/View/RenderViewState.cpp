@@ -71,7 +71,8 @@ void RenderViewState::UpdateTemporal(RenderView& view, std::uint64_t viewportId,
 {
 	const bool bSameView = viewportId == m_previousViewportId && view.ViewMode == m_previousMode;
 	const bool bCameraCut = HasDepthEncodingChange(m_previousCamera, camera) || IsLargeCameraMovement(m_previousCamera, camera);
-	const bool bContinuesPreviousFrame = !m_bResetHistory && bSameView && !bCameraCut;
+	const bool bCanReuseView = !m_bResetHistory && bSameView;
+	const bool bContinuesPreviousFrame = bCanReuseView && !bCameraCut;
 
 	ViewTemporalUniformData temporal{.PreviousJitterNdc = m_previousJitterNdc};
 	const bool bUseJitter = UpscalerIntegratesJitter(view.ViewMode) || LightingDenoiserIntegratesJitter(view.ViewMode);

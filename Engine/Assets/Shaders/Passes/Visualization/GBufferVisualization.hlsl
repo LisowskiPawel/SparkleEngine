@@ -2,13 +2,14 @@
 
 #include "/Engine/Common/Constants.hlsli"
 #include "/Engine/Common/Math.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferDirections.hlsli"
 #include "/Engine/Resources/RenderViewModeConstants.hlsli"
 #include "/Engine/Resources/ViewUniformData.hlsli"
 
 RWTexture2D<float4> SceneColor;
 Texture2D GBufferBaseColor;
-Texture2D GBufferWorldNormal;
-Texture2D GBufferWorldTangent;
+Texture2D GBufferWorldPixelNormal;
+Texture2D GBufferWorldVertexNormal;
 Texture2D GBufferMaterial;
 Texture2D GBufferEmissive;
 Texture2D GBufferSubsurface;
@@ -34,9 +35,10 @@ float3 VisualizeEmission(float3 radiance)
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	const float4 tangent = GBufferWorldTangent[pixelCoord];
-	const float4 material = saturate(GBufferMaterial[pixelCoord]);
-	const float4 subsurface = saturate(GBufferSubsurface[pixelCoord]);
+	if (any(pixelCoord >= uint2(ViewportSize)))
+	{
+		return;
+	}
 
 	float3 outputColor;
 	switch (RenderViewModeIndex)
@@ -44,18 +46,30 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 		case (uint) RenderViewMode::GBufferDiffuse:
 			outputColor = saturate(GBufferBaseColor[pixelCoord].rgb);
 			break;
-		case (uint) RenderViewMode::GBufferWorldNormal:
-			outputColor = VisualizeWorldDirection(GBufferWorldNormal[pixelCoord].xyz);
-			break;
+		case (uint) RenderViewMode::GBufferWorldPixelNormal:
+		case (uint) RenderViewMode::GBufferWorldVertexNormal:
 		case (uint) RenderViewMode::GBufferWorldTangent:
-			// Sky pixels store no tangent and mark it with a zero w.
-			outputColor = tangent.w > 0.0f ? VisualizeWorldDirection(tangent.xyz) : 0.0f.xxx;
-			break;
+		{
+			// A zero octahedral coordinate is a valid direction. Only the pixel normal clears to a zero vector.
+			const float3 pixelNormal = GBufferWorldPixelNormal[pixelCoord].xyz;
+			float3 direction = pixelNormal;
+			if (RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldVertexNormal)
+			{
+				direction = GBufferDirections::Decode(GBufferWorldVertexNormal[pixelCoord].xy);
+			}
+			else if (RenderViewModeIndex == (uint) RenderViewMode::GBufferWorldTangent)
+			{
+				direction = GBufferDirections::UnpackTangent(uint(GBufferEmissive[pixelCoord].a));
+			}
+
+			outputColor = any(pixelNormal != 0.0f) ? VisualizeWorldDirection(direction) : 0.0f.xxx;
+		}
+		break;
 		case (uint) RenderViewMode::GBufferRoughness:
-			outputColor = saturate(GBufferWorldNormal[pixelCoord].www);
+			outputColor = saturate(GBufferWorldPixelNormal[pixelCoord].www);
 			break;
 		case (uint) RenderViewMode::GBufferMetallic:
-			outputColor = material.rrr;
+			outputColor = saturate(GBufferMaterial[pixelCoord].rrr);
 			break;
 		case (uint) RenderViewMode::GBufferEmissive:
 		{
@@ -64,13 +78,13 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 		}
 		break;
 		case (uint) RenderViewMode::GBufferAmbientOcclusion:
-			outputColor = material.ggg;
+			outputColor = saturate(GBufferMaterial[pixelCoord].ggg);
 			break;
 		case (uint) RenderViewMode::GBufferSubsurfaceColor:
-			outputColor = subsurface.rgb;
+			outputColor = saturate(GBufferSubsurface[pixelCoord].rgb);
 			break;
 		case (uint) RenderViewMode::GBufferSubsurfaceStrength:
-			outputColor = subsurface.aaa;
+			outputColor = saturate(GBufferSubsurface[pixelCoord].aaa);
 			break;
 		default:
 			return;

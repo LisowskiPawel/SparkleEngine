@@ -5,10 +5,12 @@
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 #include "/Engine/Geometry/TangentFrame.hlsli"
 #include "/Engine/Material/SurfaceMaterial.hlsli"
+#include "/Engine/Passes/GBuffer/GBufferDirections.hlsli"
 #include "/Engine/Passes/GBuffer/SceneDepthEncoding.hlsli"
 
 Texture2D GBufferBaseColor;
-Texture2D GBufferWorldNormal;
+Texture2D GBufferWorldPixelNormal;
+Texture2D GBufferWorldVertexNormal;
 Texture2D GBufferMaterial;
 Texture2D GBufferSubsurface;
 Texture2D SceneDepth;
@@ -16,12 +18,12 @@ Texture2D SceneDepth;
 struct GBufferSurface
 {
 	SurfaceMaterial Material;
-	float3 NormalWorld;
+	float3 WorldPixelNormal;
+	float3 WorldVertexNormal;
+	float3 WorldGeometricNormal;
 	float3 PositionWorld;
 	float3 ViewDirectionWorld;
 	float ViewDistance;
-	// Set only by passes that trace paths, which need more of a solid's material than the G-buffer stores.
-	uint MaterialSlot;
 	bool bValid;
 };
 
@@ -29,12 +31,6 @@ float LoadSceneDepth(uint2 pixelCoord)
 {
 	const float sceneDepth = SceneDepth.Load(int3(pixelCoord, 0)).r;
 	return sceneDepth;
-}
-
-float3 LoadGBufferNormal(uint2 pixelCoord)
-{
-	const float3 gBufferNormal = SafeNormalize(GBufferWorldNormal.Load(int3(pixelCoord, 0)).xyz);
-	return gBufferNormal;
 }
 
 float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth)
@@ -61,7 +57,7 @@ SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, 
 	return material;
 }
 
-GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld, float3 positionWorld, float3 rayOriginWorld)
+GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 worldPixelNormal, float4 encodedNormals, float3 positionWorld, float3 rayOriginWorld)
 {
 	const float3 surfaceToViewer = rayOriginWorld - positionWorld;
 	GBufferSurface surface = (GBufferSurface) 0;
@@ -70,8 +66,10 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld,
 	surface.ViewDistance = length(surfaceToViewer);
 	surface.ViewDirectionWorld = surfaceToViewer / surface.ViewDistance;
 
-	const float3 unitNormal = SafeNormalize(normalWorld);
-	surface.NormalWorld = FaceShadingNormalToViewer(unitNormal, surface.ViewDirectionWorld);
+	const float3 unitNormal = SafeNormalize(worldPixelNormal);
+	surface.WorldPixelNormal = FaceShadingNormalToViewer(unitNormal, surface.ViewDirectionWorld);
+	surface.WorldVertexNormal = GBufferDirections::Decode(encodedNormals.xy);
+	surface.WorldGeometricNormal = GBufferDirections::Decode(encodedNormals.zw);
 	surface.bValid = true;
 	return surface;
 }
@@ -80,9 +78,9 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld,
 // traced hit point, so it takes the magnitudes of Waechter and Binder 2019, "A Fast and Robust Method for Avoiding
 // Self-Intersection" (Ray Tracing Gems, chapter 6): 2^-16 near the origin, growing with the coordinate along the normal. The
 // rasterizer also moves vertices to a grid of 1/256 pixel (Direct3D 11.3 functional specification, section 3.4.1).
-float GBufferPositionError(float3 positionWorld, float3 normalWorld)
+float GBufferPositionError(float3 positionWorld, float3 worldGeometricNormal)
 {
-	const float3 normalMagnitude = abs(normalWorld);
+	const float3 normalMagnitude = abs(worldGeometricNormal);
 	const float3 positionMagnitude = abs(positionWorld);
 	const float projectedMagnitude = dot(normalMagnitude, positionMagnitude);
 	const float depthError = 0x1.0p-16f * max(1.0f, projectedMagnitude);
@@ -101,7 +99,8 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 	}
 
 	const int3 pixel = int3(pixelCoord, 0);
-	const float4 normalRoughness = GBufferWorldNormal.Load(pixel);
+	const float4 normalRoughness = GBufferWorldPixelNormal.Load(pixel);
+	const float4 encodedNormals = GBufferWorldVertexNormal.Load(pixel);
 	const float4 materialSample = GBufferMaterial.Load(pixel);
 	const float4 baseColor = GBufferBaseColor.Load(pixel);
 	const float4 subsurface = GBufferSubsurface.Load(pixel);
@@ -109,6 +108,6 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
 	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
-	const GBufferSurface resolvedGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	const GBufferSurface resolvedGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, encodedNormals, positionWorld, rayOriginWorld);
 	return resolvedGBufferSurface;
 }

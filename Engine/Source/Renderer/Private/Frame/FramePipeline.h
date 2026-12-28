@@ -5,6 +5,8 @@
 #include "Frame/FrameViewport.h"
 #include "FrameGraph/Resources/TransientResourcePool.h"
 #include "Meshes/GpuMeshCache.h"
+#include "Passes/GBuffer/GBufferResources.h"
+#include "Passes/Lighting/Restir/RestirReservoirResources.h"
 #include "RHI/Public/Readback/RhiReadbackService.h"
 #include "Scene/Frame/RenderSceneFrameBuilder.h"
 #include "Scene/RenderScene.h"
@@ -28,6 +30,7 @@ struct ConsoleVariableControlResult;
 struct RenderFrame;
 struct RenderFrameSubmission;
 struct RenderViewCameraData;
+struct UiDrawData;
 struct UiRenderPacket;
 
 class FramePipeline final
@@ -72,7 +75,7 @@ private:
 	void RunFrameGraph(const RenderFrame& frame) noexcept;
 	void AddFramePasses(FrameGraph& graph, const RenderFrame& frame);
 
-	void PresentFrame(const UiRenderPacket& ui) noexcept;
+	void PresentFrame(const UiDrawData& draw) noexcept;
 	void RetireFrame() noexcept;
 
 	RhiDeviceResources& m_deviceResources;
@@ -86,6 +89,11 @@ private:
 
 	// Textures and buffers the frames' graphs create; they return here when their frame or their history lets go.
 	TransientResourcePool m_transientResourcePool;
+	// These survive frame-slot reuse. Only the owning pass receives its extraction target.
+	GBufferHistory m_gbufferHistory;
+	RestirLightingHistory m_restirHistory;
+	PooledResourceRef m_exposureHistory;
+
 	// One per frame in flight: what a frame references stays alive until the GPU has finished the frame that used the slot before.
 	std::vector<RenderFrame> m_frames;
 	bool m_bSwapChainResizeRequested = false;

@@ -13,14 +13,6 @@ float3 OrthonormalizeTangent(float3 tangent, float3 normal)
 	return orthonormalizeTangent;
 }
 
-// Some meshes carry vertex normals that point behind their triangle. Turned over they shade the side that is seen
-// (vk_gltf_renderer, get_hit.h.slang, does the same).
-float3 AlignToGeometricNormal(float3 vertexNormal, float3 geometricNormal)
-{
-	const float3 alignToGeometricNormal = dot(vertexNormal, geometricNormal) < 0.0f ? -vertexNormal : vertexNormal;
-	return alignToGeometricNormal;
-}
-
 // A mirroring world matrix turns the cross product of normal and tangent around, and the handedness turns with it.
 float TransformTangentSign(float tangentSign, MeshInstanceData mesh)
 {
@@ -28,20 +20,38 @@ float TransformTangentSign(float tangentSign, MeshInstanceData mesh)
 	return transformTangentSign;
 }
 
-// The bitangent is cross(normal, tangent) scaled by the tangent's handedness (glTF 2.0 section 3.7.2.1).
-float3 TransformTangentNormalToWorld(float3 normalTangent, float3 normalWorld, float3 tangentWorld, float tangentSign)
+struct SurfaceFrame
 {
-	const float3 bitangentWorld = cross(normalWorld, tangentWorld) * (tangentSign >= 0.0f ? 1.0f : -1.0f);
-	const float3 transformedNormal = mul(normalTangent, float3x3(tangentWorld, bitangentWorld, normalWorld));
-	const float3 transformTangentNormalToWorld = normalize(transformedNormal);
-	return transformTangentNormalToWorld;
+	float3 WorldGeometricNormal;
+	float3 WorldVertexNormal;
+	float3 WorldPixelNormal;
+	float3 WorldTangent;
+};
+
+// Align the interpolated normal to the triangle before applying the normal map (vk_gltf_renderer, get_hit.h.slang).
+// A glTF double-sided back face reverses the complete frame after mapping.
+SurfaceFrame BuildSurfaceFrame(float3 geometricNormal, float3 interpolatedNormal, float4 tangent, float3 normalTangent, float faceSign)
+{
+	const float lengthSquared = dot(interpolatedNormal, interpolatedNormal);
+	const float3 unitNormal = lengthSquared > 0.0f ? interpolatedNormal * rsqrt(lengthSquared) : geometricNormal;
+	const float3 vertexNormal = dot(unitNormal, geometricNormal) < 0.0f ? -unitNormal : unitNormal;
+
+	const float3 worldTangent = OrthonormalizeTangent(tangent.xyz, vertexNormal);
+	const float3 bitangent = cross(vertexNormal, worldTangent) * (tangent.w >= 0.0f ? 1.0f : -1.0f);
+	const float3 mappedNormal = mul(normalTangent, float3x3(worldTangent, bitangent, vertexNormal));
+
+	SurfaceFrame frame;
+	frame.WorldGeometricNormal = faceSign * geometricNormal;
+	frame.WorldVertexNormal = faceSign * vertexNormal;
+	frame.WorldPixelNormal = faceSign * normalize(mappedNormal);
+	frame.WorldTangent = faceSign * worldTangent;
+	return frame;
 }
 
 // A visible surface can carry a shading normal that faces away from the viewer: the rim facet of coarsely tessellated
 // smooth geometry, or a steep normal map seen at a grazing angle. The BSDF has no support there and the pixel turns
 // black, so the normal is shifted toward the viewer by the part that faces away (Unity's Standard BRDF,
-// UNITY_HANDLE_CORRECTLY_NEGATIVE_NDOTV). Falcor's adjustShadingNormal needs the geometric normal, which not every
-// caller has.
+// UNITY_HANDLE_CORRECTLY_NEGATIVE_NDOTV).
 float3 FaceShadingNormalToViewer(float3 normalWorld, float3 viewDirectionWorld)
 {
 	const float minimumViewCosine = 1.0e-4f;

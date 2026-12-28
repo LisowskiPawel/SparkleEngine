@@ -31,7 +31,7 @@ public:
 
 	void InvalidateHistory() noexcept { m_viewState.Invalidate(); }
 
-	// Builds the frame's view of its scene and hands the frame the history the view's previous frame left.
+	// Resolves the view, its temporal continuity and the meshes it sees.
 	void BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiPresentationService& presentation);
 
 private:

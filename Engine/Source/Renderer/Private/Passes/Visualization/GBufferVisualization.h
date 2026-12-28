@@ -6,6 +6,6 @@
 
 class FrameGraph;
 struct GBufferTextures;
-struct RenderFrame;
+struct RenderView;
 
-void AddGBufferVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor);
+void AddGBufferVisualizationPass(FrameGraph& graph, const RenderView& view, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor);

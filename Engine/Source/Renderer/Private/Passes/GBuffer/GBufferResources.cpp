@@ -7,7 +7,7 @@
 
 #include <array>
 
-static FrameGraphTextureDesc DescribeGBufferColor(const char* name, RenderViewportExtent sceneExtent, PixelFormat format, std::array<float, 4> clearColor)
+static FrameGraphTextureDesc DescribeGBufferColor(const char* name, RenderViewportExtent sceneExtent, PixelFormat format, std::array<float, 4> clearColor = {})
 {
 	FrameGraphTextureDesc describeGBufferColor = {.Name = name, .Extent = sceneExtent, .Format = format, .ClearColor = clearColor};
 	return describeGBufferColor;
@@ -40,31 +40,32 @@ static FrameGraphTextureHandle RegisterPreviousTexture(FrameGraph& graph, const 
 
 GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sceneExtent, const GBufferHistory& history)
 {
-	const FrameGraphTextureDesc baseColor = DescribeGBufferColor("GBufferBaseColor", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 0.0f, 0.0f, 0.0f});
-	const FrameGraphTextureDesc worldNormal = DescribeGBufferColor("GBufferWorldNormal", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	const FrameGraphTextureDesc baseColor = DescribeGBufferColor("GBufferBaseColor", sceneExtent, PixelFormat::R8G8B8A8_UNorm);
+	const FrameGraphTextureDesc worldPixelNormal = DescribeGBufferColor("GBufferWorldPixelNormal", sceneExtent, PixelFormat::R16G16B16A16_Float);
+	const FrameGraphTextureDesc worldVertexNormal = DescribeGBufferColor("GBufferWorldVertexNormal", sceneExtent, PixelFormat::R16G16B16A16_Float);
 	const FrameGraphTextureDesc material = DescribeGBufferColor("GBufferMaterial", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 1.0f, 0.04f, 0.0f});
-	const FrameGraphTextureDesc subsurface = DescribeGBufferColor("GBufferSubsurface", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 0.0f, 0.0f, 0.0f});
+	const FrameGraphTextureDesc subsurface = DescribeGBufferColor("GBufferSubsurface", sceneExtent, PixelFormat::R8G8B8A8_UNorm);
 	const FrameGraphTextureDesc sceneDepth = DescribeGBufferColor("SceneDepth", sceneExtent, PixelFormat::R32_Float, {0.0f, 0.0f, 0.0f, 1.0f});
 
 	GBufferTextures gbuffer;
 	gbuffer.BaseColor = graph.CreateTexture(baseColor);
-	gbuffer.WorldNormal = graph.CreateTexture(worldNormal);
-	const auto worldTangentDesc = DescribeGBufferColor("GBufferWorldTangent", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
-	gbuffer.WorldTangent = graph.CreateTexture(worldTangentDesc);
+	gbuffer.WorldPixelNormal = graph.CreateTexture(worldPixelNormal);
+	gbuffer.WorldVertexNormal = graph.CreateTexture(worldVertexNormal);
 	gbuffer.Material = graph.CreateTexture(material);
-	const auto emissiveDesc = DescribeGBufferColor("GBufferEmissive", sceneExtent, PixelFormat::R32G32B32A32_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	const auto emissiveDesc = DescribeGBufferColor("GBufferEmissive", sceneExtent, PixelFormat::R32G32B32A32_Float);
 	gbuffer.Emissive = graph.CreateTexture(emissiveDesc);
 	gbuffer.Subsurface = graph.CreateTexture(subsurface);
-	const auto motionVectorDesc = DescribeGBufferColor("GBufferMotionVector", sceneExtent, PixelFormat::R16G16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	const auto motionVectorDesc = DescribeGBufferColor("GBufferMotionVector", sceneExtent, PixelFormat::R16G16_Float);
 	gbuffer.MotionVector = graph.CreateTexture(motionVectorDesc);
-	const auto instanceIdentityDesc = DescribeGBufferColor("GBufferInstanceIdentity", sceneExtent, PixelFormat::R32_UInt, {0.0f, 0.0f, 0.0f, 0.0f});
+	const auto instanceIdentityDesc = DescribeGBufferColor("GBufferInstanceIdentity", sceneExtent, PixelFormat::R32_UInt);
 	gbuffer.InstanceIdentity = graph.CreateTexture(instanceIdentityDesc);
 	gbuffer.DeviceZ = CreateGBufferDeviceZ(graph, sceneExtent);
 	gbuffer.SceneDepth = graph.CreateTexture(sceneDepth);
 
 	PreviousGBufferTextures& previous = gbuffer.Previous;
 	previous.BaseColor = RegisterPreviousTexture(graph, history.BaseColor, baseColor, previous.bValid);
-	previous.WorldNormal = RegisterPreviousTexture(graph, history.WorldNormal, worldNormal, previous.bValid);
+	previous.WorldPixelNormal = RegisterPreviousTexture(graph, history.WorldPixelNormal, worldPixelNormal, previous.bValid);
+	previous.WorldVertexNormal = RegisterPreviousTexture(graph, history.WorldVertexNormal, worldVertexNormal, previous.bValid);
 	previous.Material = RegisterPreviousTexture(graph, history.Material, material, previous.bValid);
 	previous.Subsurface = RegisterPreviousTexture(graph, history.Subsurface, subsurface, previous.bValid);
 	previous.SceneDepth = RegisterPreviousTexture(graph, history.SceneDepth, sceneDepth, previous.bValid);
@@ -74,7 +75,8 @@ GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sc
 void QueueGBufferExtraction(FrameGraph& graph, const GBufferTextures& gbuffer, GBufferHistory& history)
 {
 	graph.QueueTextureExtraction(gbuffer.BaseColor, &history.BaseColor);
-	graph.QueueTextureExtraction(gbuffer.WorldNormal, &history.WorldNormal);
+	graph.QueueTextureExtraction(gbuffer.WorldPixelNormal, &history.WorldPixelNormal);
+	graph.QueueTextureExtraction(gbuffer.WorldVertexNormal, &history.WorldVertexNormal);
 	graph.QueueTextureExtraction(gbuffer.Material, &history.Material);
 	graph.QueueTextureExtraction(gbuffer.Subsurface, &history.Subsurface);
 	graph.QueueTextureExtraction(gbuffer.SceneDepth, &history.SceneDepth);

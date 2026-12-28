@@ -3,7 +3,6 @@
 #include "Passes/GBuffer/GBufferPasses.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Passes/FrameHistory.h"
 #include "Passes/GBuffer/GBufferSettings.h"
 #include "Passes/GBuffer/Raster/RasterizedGBufferMesh.h"
 #include "Passes/GBuffer/RayTracing/RayTracingGBufferMesh.h"
@@ -11,9 +10,9 @@
 #include "Passes/GBuffer/SkyMotionVector.h"
 #include "Passes/RenderFrame.h"
 
-GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene)
+GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene, GBufferHistory& history)
 {
-	const GBufferTextures gbuffer = CreateGBufferTextures(graph, frame.View.RenderExtent, frame.History->GBuffer);
+	const GBufferTextures gbuffer = CreateGBufferTextures(graph, frame.View.RenderExtent, history);
 
 	switch (GetGBufferAlgorithm())
 	{
@@ -27,8 +26,8 @@ GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, co
 			throw Diagnostics::Error("GBuffer graph construction received an invalid algorithm.");
 	}
 
-	AddSkyMotionVectorPass(graph, frame, gbuffer);
-	AddSceneDepthPass(graph, frame, gbuffer);
-	QueueGBufferExtraction(graph, gbuffer, frame.History->GBuffer);
+	AddSkyMotionVectorPass(graph, frame.View, frame.Scene.Sky, gbuffer);
+	AddSceneDepthPass(graph, frame.View, gbuffer);
+	QueueGBufferExtraction(graph, gbuffer, history);
 	return gbuffer;
 }

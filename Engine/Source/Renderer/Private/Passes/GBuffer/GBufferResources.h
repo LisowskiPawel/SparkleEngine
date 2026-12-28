@@ -12,7 +12,8 @@ class FrameGraph;
 struct GBufferHistory final
 {
 	PooledResourceRef BaseColor;
-	PooledResourceRef WorldNormal;
+	PooledResourceRef WorldPixelNormal;
+	PooledResourceRef WorldVertexNormal;
 	PooledResourceRef Material;
 	PooledResourceRef Subsurface;
 	PooledResourceRef SceneDepth;
@@ -21,7 +22,8 @@ struct GBufferHistory final
 struct PreviousGBufferTextures final
 {
 	FrameGraphTextureHandle BaseColor = {};
-	FrameGraphTextureHandle WorldNormal = {};
+	FrameGraphTextureHandle WorldPixelNormal = {};
+	FrameGraphTextureHandle WorldVertexNormal = {};
 	FrameGraphTextureHandle Material = {};
 	FrameGraphTextureHandle Subsurface = {};
 	FrameGraphTextureHandle SceneDepth = {};
@@ -35,8 +37,8 @@ struct GBufferTextures final
 	// Instance identity: slot + 1; zero denotes background or disabled writes.
 	FrameGraphTextureHandle InstanceIdentity = {};
 	FrameGraphTextureHandle BaseColor = {};
-	FrameGraphTextureHandle WorldNormal = {};
-	FrameGraphTextureHandle WorldTangent = {};
+	FrameGraphTextureHandle WorldPixelNormal = {};
+	FrameGraphTextureHandle WorldVertexNormal = {};
 	FrameGraphTextureHandle Material = {};
 	FrameGraphTextureHandle Emissive = {};
 	FrameGraphTextureHandle Subsurface = {};

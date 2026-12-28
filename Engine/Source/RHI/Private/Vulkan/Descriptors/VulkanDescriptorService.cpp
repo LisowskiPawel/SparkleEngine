@@ -235,7 +235,7 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 		.Resource = NativeResourceHandle{record.Image},
 		.View = NativeTextureViewHandle{record.ImageView},
 		.NativeState = static_cast<std::uint32_t>(stateMapping.ImageLayout),
-		.NativeFormat = static_cast<std::uint32_t>(native.Format),
+		.NativeFormat = static_cast<std::uint32_t>(allocation->ImageFormat),
 		.Width = native.Extent.width,
 		.Height = native.Extent.height,
 		.MipLevels = record.Texture.MipCount,
@@ -246,6 +246,6 @@ NativeTextureViewInfo VulkanDescriptorService::ResolveNativeTextureViewInfo(RhiR
 		.SubresourceBaseArrayLayer = record.Texture.FirstArraySlice,
 		.SubresourceLayerCount = record.Texture.ArraySize,
 		.NativeFlags = static_cast<std::uint32_t>(allocation->ImageFlags),
-		.NativeUsage = static_cast<std::uint32_t>(native.Usage)};
+		.NativeUsage = static_cast<std::uint32_t>(allocation->Usage)};
 	return nativeTextureViewInfo;
 }

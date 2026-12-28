@@ -106,7 +106,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
 
-	VulkanRecordingResource native{.ResourceSizeInBytes = createInfo.size, .Usage = createInfo.usage, .ResourceKind = VulkanGpuAllocationResourceKind::Buffer};
+	VulkanRecordingResource native{.ResourceSizeInBytes = createInfo.size, .ResourceKind = VulkanGpuAllocationResourceKind::Buffer};
 	VmaAllocation allocation = nullptr;
 	const auto allocationInfo = ResolveAllocationCreateInfo(request.ResidencyClass);
 	const VkResult result = vmaCreateBufferWithAlignment(m_allocator, &createInfo, &allocationInfo, request.MinimumAlignment, &native.Buffer, &allocation, nullptr);
@@ -126,8 +126,9 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 		native.BufferDeviceAddress = getBufferAddress(nativeDevice, &addressInfo);
 	}
 
-	auto resolvedBuffer = RegisterResource(native, allocation, request.bRecordingSlotOwned, debugName);
-	return resolvedBuffer;
+	auto record = RegisterResource(native, allocation, request.bRecordingSlotOwned, debugName);
+	record->Usage = createInfo.usage;
+	return record;
 }
 
 std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage(VkImageCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept
@@ -137,12 +138,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
 
-	VulkanRecordingResource native{
-		.Format = createInfo.format,
-		.Extent = createInfo.extent,
-		.AspectMask = ResolveImageAspectMask(createInfo.format),
-		.Usage = createInfo.usage,
-		.ResourceKind = VulkanGpuAllocationResourceKind::Image};
+	VulkanRecordingResource native{.Extent = createInfo.extent, .AspectMask = ResolveImageAspectMask(createInfo.format), .ResourceKind = VulkanGpuAllocationResourceKind::Image};
 
 	VmaAllocation allocation = nullptr;
 	const auto allocationInfo = ResolveAllocationCreateInfo(request.ResidencyClass);
@@ -154,19 +150,25 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage
 	}
 
 	auto record = RegisterResource(native, allocation, request.bRecordingSlotOwned, debugName);
+	record->Usage = createInfo.usage;
+	record->ImageFormat = createInfo.format;
 	record->ImageFlags = createInfo.flags;
 	return record;
 }
 
-std::unique_ptr<GpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterExternalImage(const VulkanRecordingResource& native, std::wstring_view debugName) noexcept
+std::unique_ptr<GpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterSwapChainImage(VkImage image, const VkSwapchainCreateInfoKHR& swapChain) noexcept
 {
 	auto record = std::make_unique<VulkanGpuAllocationRecord>();
-	record->Native = native;
+	record->Native = {
+		.Image = image,
+		.Extent = {.width = swapChain.imageExtent.width, .height = swapChain.imageExtent.height, .depth = 1},
+		.AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+		.ResourceKind = VulkanGpuAllocationResourceKind::Image};
+	record->Usage = swapChain.imageUsage;
+	record->ImageFormat = swapChain.imageFormat;
 	record->bExternalImage = true;
-
-	const std::string name = Strings::ToNarrow(debugName);
-	m_device.SetObjectName(VK_OBJECT_TYPE_IMAGE, native.Image, name);
-	RegisterRecord(*record, RhiResourceHandle{native.Image});
+	m_device.SetObjectName(VK_OBJECT_TYPE_IMAGE, image, "RHI_BackBuffer");
+	RegisterRecord(*record, RhiResourceHandle{image});
 	return record;
 }
 

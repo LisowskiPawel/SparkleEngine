@@ -8,8 +8,8 @@
 #include "/Engine/RayTracing/RayTracingMaterialHit.hlsli"
 
 RWTexture2D<float4> GBufferBaseColor;
-RWTexture2D<float4> GBufferWorldNormal;
-RWTexture2D<float4> GBufferWorldTangent;
+RWTexture2D<float4> GBufferWorldPixelNormal;
+RWTexture2D<float4> GBufferWorldVertexNormal;
 RWTexture2D<float4> GBufferMaterial;
 RWTexture2D<float4> GBufferEmissive;
 RWTexture2D<float4> GBufferSubsurface;
@@ -35,13 +35,13 @@ void TraceAndStoreGBuffer(uint2 pixelCoord)
 		const float4 previousClipPosition = mul(float4(hit.PreviousPositionWorld, 1.0f), PreviousWorldToClipMatrix);
 		const float2 motionVector = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
 
-		pixel = GBufferPacking::EncodeSurface(hit.Surface, hit.NormalWorld, hit.TangentWorld, motionVector, hit.GpuSceneSlot);
+		pixel = GBufferPacking::EncodeSurface(hit.Surface, hit.Frame, motionVector, hit.GpuSceneSlot);
 		deviceZ = positionClip.z / max(positionClip.w, 1.0e-6f);
 	}
 
 	GBufferBaseColor[pixelCoord] = pixel.BaseColor;
-	GBufferWorldNormal[pixelCoord] = pixel.WorldNormal;
-	GBufferWorldTangent[pixelCoord] = pixel.WorldTangent;
+	GBufferWorldPixelNormal[pixelCoord] = pixel.WorldPixelNormal;
+	GBufferWorldVertexNormal[pixelCoord] = pixel.WorldVertexNormal;
 	GBufferMaterial[pixelCoord] = pixel.Material;
 	GBufferEmissive[pixelCoord] = pixel.Emissive;
 	GBufferSubsurface[pixelCoord] = pixel.Subsurface;

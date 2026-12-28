@@ -33,7 +33,7 @@ public:
 	std::unique_ptr<VulkanGpuAllocationRecord> CreateImage(VkImageCreateInfo createInfo, const VulkanMemoryRequest& request, std::wstring_view debugName) noexcept;
 
 	// The record of an image that a swap chain owns.
-	std::unique_ptr<GpuAllocationRecord> RegisterExternalImage(const VulkanRecordingResource& native, std::wstring_view debugName) noexcept;
+	std::unique_ptr<GpuAllocationRecord> RegisterSwapChainImage(VkImage image, const VkSwapchainCreateInfoKHR& swapChain) noexcept;
 
 	std::unique_ptr<GpuAllocationRecord> CreateHostBuffer(GpuHostBufferKind kind, std::uint64_t sizeInBytes, std::wstring_view debugName) noexcept override;
 	RhiGpuVirtualAddress GetBufferAddress(const GpuAllocationRecord& buffer) const noexcept override;

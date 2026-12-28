@@ -12,8 +12,8 @@
 #include <string_view>
 #include <utility>
 
-EditorUi::EditorUi(EditorHostServices hostServices) :
-	m_implementation(std::make_unique<EditorUiImplementation>(std::move(hostServices)))
+EditorUi::EditorUi(Window& window, InputSystem& input, GameWorld& world, LevelSession& levels, Renderer& renderer, EditorHostActions actions) :
+	m_implementation(std::make_unique<EditorUiImplementation>(window, input, world, levels, renderer, std::move(actions)))
 {
 }
 
@@ -42,13 +42,13 @@ EditorFrame EditorUi::BuildFrame(const ViewportPresentationSnapshot& presentatio
 	return frame;
 }
 
-EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) :
-	m_imguiContext(hostServices.HostWindow),
-	m_consoleVariables(std::move(hostServices.ConsoleVariables)),
+EditorUiImplementation::EditorUiImplementation(Window& window, InputSystem& input, GameWorld& world, LevelSession& levels, Renderer& renderer, EditorHostActions actions) :
+	m_imguiContext(window),
+	m_consoleVariables(std::move(actions.ConsoleVariables)),
 	m_consolePanel(
 		ConsoleCommandActions{
 			.Variables = m_consoleVariables,
-			.CompileShaders = std::move(hostServices.CompileShaders),
+			.CompileShaders = std::move(actions.CompileShaders),
 			.ReloadShaders =
 				[this]
 			{
@@ -56,13 +56,13 @@ EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) 
 				auto result = ConsoleOutputRecord::Success();
 				return result;
 			}}),
-	m_scene(hostServices.World),
-	m_settingsPanel(m_consoleVariables, std::move(hostServices.RequestRestart)),
+	m_scene(world),
+	m_settingsPanel(m_consoleVariables, std::move(actions.RequestRestart)),
 	m_sceneOutlinerPanel(m_scene),
-	m_viewportPanel(hostServices.Input, m_consoleVariables, hostServices.ViewportRenderer),
-	m_levelSession(hostServices.Levels),
-	m_window(hostServices.HostWindow),
-	m_inputSystem(hostServices.Input)
+	m_viewportPanel(input, m_consoleVariables, renderer),
+	m_levelSession(levels),
+	m_window(window),
+	m_inputSystem(input)
 {
 }
 

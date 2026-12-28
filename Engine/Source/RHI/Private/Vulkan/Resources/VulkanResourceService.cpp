@@ -34,7 +34,7 @@ RhiGpuVirtualAddress VulkanResourceService::GetAccelerationStructureAddress(RhiO
 {
 	const auto gpuAllocationRecord = GetGpuAllocationRecord(resource);
 	const auto* const record = static_cast<const VulkanGpuAllocationRecord*>(gpuAllocationRecord);
-	const auto accelerationStructureAddress = record != nullptr ? record->Native.AccelerationStructureAddress : 0;
+	const auto accelerationStructureAddress = record != nullptr ? record->AccelerationStructureAddress : 0;
 	return accelerationStructureAddress;
 }
 
@@ -49,6 +49,6 @@ bool VulkanResourceService::SupportsUnorderedAccess(RhiResourceHandle resource) 
 
 	const bool bImage = record->Native.ResourceKind == VulkanGpuAllocationResourceKind::Image;
 	const VkFlags storageUsage = bImage ? VkFlags{VK_IMAGE_USAGE_STORAGE_BIT} : VkFlags{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
-	const bool bUnorderedAccess = (record->Native.Usage & storageUsage) != 0;
+	const bool bUnorderedAccess = (record->Usage & storageUsage) != 0;
 	return bUnorderedAccess;
 }

@@ -5,8 +5,8 @@
 #include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
-struct RenderView;
 struct RenderSky;
+struct RenderView;
 
 void AddSkyPass(FrameGraph& graph, const RenderView& view, const RenderSky& sky, FrameGraphTextureHandle sceneDepth, FrameGraphTextureHandle sceneColor);
 

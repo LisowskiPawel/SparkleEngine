@@ -72,8 +72,8 @@ void AddRasterizedGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, c
 	FrameGraphRenderTargetBindings attachments{
 		.Colors =
 			{{{.Handle = gbuffer.BaseColor, .Load = clear},
-				{.Handle = gbuffer.WorldNormal, .Load = clear},
-				{.Handle = gbuffer.WorldTangent, .Load = clear},
+				{.Handle = gbuffer.WorldPixelNormal, .Load = clear},
+				{.Handle = gbuffer.WorldVertexNormal, .Load = clear},
 				{.Handle = gbuffer.Material, .Load = clear},
 				{.Handle = gbuffer.Emissive, .Load = clear},
 				{.Handle = gbuffer.Subsurface, .Load = clear},

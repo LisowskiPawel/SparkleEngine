@@ -16,21 +16,21 @@
 #include <span>
 #include <stdexcept>
 
-static void AppendTextureUpload(UiRenderPacket& packet, const ImTextureData& texture, UiTextureHandle handle)
+static void AppendTextureUpload(UiTextureUpdates& updates, const ImTextureData& texture, UiTextureHandle handle)
 {
 	IM_ASSERT(texture.Format == ImTextureFormat_RGBA32);
 	const auto sizeInBytes = texture.GetSizeInBytes();
 	const std::span<const std::byte> pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(sizeInBytes)));
-	packet.TextureUploads.push_back(
+	updates.Uploads.push_back(
 		{.Texture = handle,
 			.Width = static_cast<std::uint32_t>(texture.Width),
 			.Height = static_cast<std::uint32_t>(texture.Height),
-			.PixelOffset = static_cast<std::uint32_t>(packet.TexturePixels.size()),
+			.PixelOffset = static_cast<std::uint32_t>(updates.Pixels.size()),
 			.PixelCount = static_cast<std::uint32_t>(pixels.size())});
-	packet.TexturePixels.insert(packet.TexturePixels.end(), pixels.begin(), pixels.end());
+	updates.Pixels.insert(updates.Pixels.end(), pixels.begin(), pixels.end());
 }
 
-static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextureData*>& textures)
+static void AppendTextureUpdates(UiTextureUpdates& updates, const ImVector<ImTextureData*>& textures)
 {
 	for (ImTextureData* texture : textures)
 	{
@@ -38,7 +38,7 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextur
 		const bool bDestroyRequested = texture->Status == ImTextureStatus_WantDestroy;
 		if (bDestroyRequested)
 		{
-			packet.TextureReleases.push_back(handle);
+			updates.Releases.push_back(handle);
 			texture->SetTexID(ImTextureID_Invalid);
 			texture->SetStatus(ImTextureStatus_Destroyed);
 		}
@@ -47,7 +47,7 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextur
 			const bool bNeedsUpload = texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates;
 			if (bNeedsUpload)
 			{
-				AppendTextureUpload(packet, *texture, handle);
+				AppendTextureUpload(updates, *texture, handle);
 				texture->SetTexID(static_cast<ImTextureID>(handle.Value));
 				texture->SetStatus(ImTextureStatus_OK);
 			}
@@ -55,21 +55,21 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextur
 	}
 }
 
-static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
+static void AppendDrawList(UiDrawData& draw, const ImDrawList& drawList)
 {
-	const auto vertexBase = static_cast<std::int32_t>(packet.Vertices.size());
-	const auto indexBase = static_cast<std::uint32_t>(packet.Indices.size());
+	const auto vertexBase = static_cast<std::int32_t>(draw.Vertices.size());
+	const auto indexBase = static_cast<std::uint32_t>(draw.Indices.size());
 
 	for (const ImDrawVert& vertex : drawList.VtxBuffer)
 	{
-		packet.Vertices.push_back(UiDrawVertex{.Position = {vertex.pos.x, vertex.pos.y}, .Uv = {vertex.uv.x, vertex.uv.y}, .Color = vertex.col});
+		draw.Vertices.push_back(UiDrawVertex{.Position = {vertex.pos.x, vertex.pos.y}, .Uv = {vertex.uv.x, vertex.uv.y}, .Color = vertex.col});
 	}
 
-	packet.Indices.insert(packet.Indices.end(), drawList.IdxBuffer.begin(), drawList.IdxBuffer.end());
+	draw.Indices.insert(draw.Indices.end(), drawList.IdxBuffer.begin(), drawList.IdxBuffer.end());
 	for (const ImDrawCmd& command : drawList.CmdBuffer)
 	{
 		const auto textureId = command.GetTexID();
-		packet.Commands.push_back(
+		draw.Commands.push_back(
 			UiDrawCommand{
 				.ClipRect = {command.ClipRect.x, command.ClipRect.y, command.ClipRect.z, command.ClipRect.w},
 				.TextureHandle = {static_cast<std::uint64_t>(textureId)},
@@ -238,16 +238,18 @@ UiRenderPacket EditorImGuiContext::EndFrame()
 {
 	ImGui::Render();
 	const ImDrawData& drawData = *ImGui::GetDrawData();
-	UiRenderPacket packet{
-		.DisplayPosition = {drawData.DisplayPos.x, drawData.DisplayPos.y},
-		.DisplaySize = {drawData.DisplaySize.x, drawData.DisplaySize.y},
-		.FramebufferScale = {drawData.FramebufferScale.x, drawData.FramebufferScale.y}};
-	AppendTextureUpdates(packet, *drawData.Textures);
-	packet.Vertices.reserve(drawData.TotalVtxCount);
-	packet.Indices.reserve(drawData.TotalIdxCount);
+	UiRenderPacket packet;
+	AppendTextureUpdates(packet.Textures, *drawData.Textures);
+
+	UiDrawData& draw = packet.Draw;
+	draw.DisplayPosition = {drawData.DisplayPos.x, drawData.DisplayPos.y};
+	draw.DisplaySize = {drawData.DisplaySize.x, drawData.DisplaySize.y};
+	draw.FramebufferScale = {drawData.FramebufferScale.x, drawData.FramebufferScale.y};
+	draw.Vertices.reserve(drawData.TotalVtxCount);
+	draw.Indices.reserve(drawData.TotalIdxCount);
 	for (const ImDrawList* drawList : drawData.CmdLists)
 	{
-		AppendDrawList(packet, *drawList);
+		AppendDrawList(draw, *drawList);
 	}
 
 	return packet;

@@ -20,16 +20,12 @@ class LevelSession;
 class Renderer;
 class Window;
 
-struct EditorHostServices final
+// Commands handled by the host. Compilation is optional for hosts without the shader tool.
+struct EditorHostActions final
 {
-	LevelSession& Levels;
-	GameWorld& World;
 	ConsoleVariableControlExecutor ConsoleVariables;
 	std::function<ConsoleOutputRecord(bool)> CompileShaders;
 	std::function<void()> RequestRestart;
-	Renderer& ViewportRenderer;
-	Window& HostWindow;
-	InputSystem& Input;
 };
 
 struct EditorFrame final
@@ -43,7 +39,8 @@ struct EditorFrame final
 class SPARKLE_EDITOR_API EditorUi final
 {
 public:
-	explicit EditorUi(EditorHostServices hostServices);
+	// The window, input, world, level session and renderer outlive the UI.
+	EditorUi(Window& window, InputSystem& input, GameWorld& world, LevelSession& levels, Renderer& renderer, EditorHostActions actions);
 
 	~EditorUi() noexcept;
 
