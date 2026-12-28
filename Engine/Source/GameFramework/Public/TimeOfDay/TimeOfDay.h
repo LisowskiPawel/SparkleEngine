@@ -8,7 +8,7 @@
 
 class GameWorld;
 
-// The console variable world.TimeOfDay holds the hour. A level whose sky shows a texture of its own keeps its light.
+// The console variable r.World.TimeOfDay.SolarHour holds the hour. A level whose sky shows a texture of its own keeps its light.
 class SPARKLE_GAMEFRAMEWORK_API TimeOfDay final
 {
 public:

@@ -22,25 +22,22 @@ static FrameGraphTextureHandle AddOpaqueSceneColorCopyPass(FrameGraph& graph, Re
 	return opaqueSceneColor;
 }
 
-FrameGraphTextureHandle AddTransparencyPass(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const GpuMeshCache& gpuMeshCache,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer,
-	FrameGraphTextureHandle sceneColor)
+FrameGraphTextureHandle AddTransparencyPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor)
 {
-	if (frame.View.MeshBatches.BlendedBatches.empty())
+	const bool bBlendedBatchesEmpty = frame.View.MeshBatches.BlendedBatches.empty();
+	if (bBlendedBatchesEmpty)
 	{
 		return {};
 	}
 
 	const FrameGraphTextureHandle opaqueSceneColor = AddOpaqueSceneColorCopyPass(graph, frame.View.RenderExtent, sceneColor);
-	if (GetGBufferAlgorithm() == GBufferAlgorithm::RayTracing)
+	const bool bIsRayTracing = GetGBufferAlgorithm() == GBufferAlgorithm::RayTracing;
+	if (bIsRayTracing)
 	{
-		AddRayTracedTransparencyPass(graph, frame, scene, gbuffer, sceneColor);
+		AddRayTracedTransparencyPass(graph, frame, gbuffer, sceneColor);
 		return opaqueSceneColor;
 	}
-	AddRasterizedTransparencyPass(graph, frame, gpuMeshCache, scene, gbuffer, sceneColor);
+
+	AddRasterizedTransparencyPass(graph, frame, gpuMeshCache, gbuffer, sceneColor);
 	return opaqueSceneColor;
 }

@@ -8,14 +8,7 @@ class FrameGraph;
 class GpuMeshCache;
 struct GBufferTextures;
 struct RenderFrame;
-struct SceneGraphResources;
 
 // Finds the surfaces the way the G-buffer found the opaque ones: by rasterizing them or by tracing camera rays.
 // Returns the image without them, or an invalid handle when the view has none.
-FrameGraphTextureHandle AddTransparencyPass(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const GpuMeshCache& gpuMeshCache,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer,
-	FrameGraphTextureHandle sceneColor);
+FrameGraphTextureHandle AddTransparencyPass(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor);

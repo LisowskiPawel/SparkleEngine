@@ -8,12 +8,16 @@ static DirectX::XMFLOAT3 ExtractEulerRadians(const DirectX::XMFLOAT4X4& rotation
 {
 	const float cosinePitch = std::hypot(rotation._31, rotation._33);
 	const float pitch = std::atan2(-rotation._32, cosinePitch);
-	if (cosinePitch > 0.0001f)
+	const bool bCosinePitchAboveLimit = cosinePitch > 0.0001f;
+	if (bCosinePitchAboveLimit)
 	{
-		return {pitch, std::atan2(rotation._31, rotation._33), std::atan2(rotation._12, rotation._22)};
+		DirectX::XMFLOAT3 extractEulerRadians = {pitch, std::atan2(rotation._31, rotation._33), std::atan2(rotation._12, rotation._22)};
+		return extractEulerRadians;
 	}
+
 	// Yaw and roll share one axis at the poles, so yaw carries both.
-	return {pitch, std::atan2(-rotation._13, rotation._11), 0.0f};
+	DirectX::XMFLOAT3 resolvedExtractEulerRadians = {pitch, std::atan2(-rotation._13, rotation._11), 0.0f};
+	return resolvedExtractEulerRadians;
 }
 
 Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
@@ -22,7 +26,8 @@ Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
 	DirectX::XMVECTOR rotationQuaternion;
 	DirectX::XMVECTOR translationVector;
 
-	if (!DirectX::XMMatrixDecompose(&scaleVector, &rotationQuaternion, &translationVector, worldTransform))
+	const bool bXMMatrixDecompose = DirectX::XMMatrixDecompose(&scaleVector, &rotationQuaternion, &translationVector, worldTransform);
+	if (!bXMMatrixDecompose)
 	{
 		return;
 	}
@@ -31,7 +36,8 @@ Transform::Transform(const DirectX::XMMATRIX& worldTransform) noexcept
 	DirectX::XMStoreFloat3(&m_scale, scaleVector);
 
 	DirectX::XMFLOAT4X4 rotationMatrix;
-	DirectX::XMStoreFloat4x4(&rotationMatrix, DirectX::XMMatrixRotationQuaternion(rotationQuaternion));
+	const auto rotation = DirectX::XMMatrixRotationQuaternion(rotationQuaternion);
+	DirectX::XMStoreFloat4x4(&rotationMatrix, rotation);
 	m_rotationEuler = ExtractEulerRadians(rotationMatrix);
 }
 
@@ -47,5 +53,6 @@ DirectX::XMMATRIX Transform::GetWorldMatrix() const noexcept
 	const DirectX::XMMATRIX scale = DirectX::XMMatrixScaling(m_scale.x, m_scale.y, m_scale.z);
 	const DirectX::XMMATRIX rotation = DirectX::XMMatrixRotationRollPitchYaw(m_rotationEuler.x, m_rotationEuler.y, m_rotationEuler.z);
 	const DirectX::XMMATRIX translation = DirectX::XMMatrixTranslation(m_translation.x, m_translation.y, m_translation.z);
-	return scale * rotation * translation;
+	const auto worldMatrix = scale * rotation * translation;
+	return worldMatrix;
 }

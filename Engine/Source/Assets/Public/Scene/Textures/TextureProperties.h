@@ -24,7 +24,8 @@ enum class TextureGroup : std::uint8_t
 
 constexpr std::uint32_t GetTextureGroupFlag(TextureGroup textureGroup) noexcept
 {
-	return textureGroup == TextureGroup::Default ? 0u : (1u << static_cast<std::uint8_t>(textureGroup));
+	const auto textureGroupFlag = textureGroup == TextureGroup::Default ? 0u : (1u << static_cast<std::uint8_t>(textureGroup));
+	return textureGroupFlag;
 }
 
 enum class TextureColorSpace : std::uint8_t
@@ -37,15 +38,6 @@ enum class TextureDimension : std::uint8_t
 {
 	Texture2D = 0,
 	TextureCube = 1,
-};
-
-enum class TextureChannelMask : std::uint8_t
-{
-	Rgba = 0,
-	Red = 1,
-	Green = 2,
-	Blue = 3,
-	Alpha = 4,
 };
 
 enum class TextureAddressMode : std::uint32_t

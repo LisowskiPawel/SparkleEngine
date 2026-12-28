@@ -11,6 +11,7 @@
 #include <format>
 
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureColorSpace, {{TextureColorSpace::Linear, "linear"}, {TextureColorSpace::Srgb, "srgb"}})
+
 NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureGroup,
 	{
@@ -26,7 +27,9 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
 		{TextureGroup::Transmission, "transmission"},
 		{TextureGroup::HdrColor, "hdr-color"},
 	})
+
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureDimension, {{TextureDimension::Texture2D, "2d"}, {TextureDimension::TextureCube, "cube"}})
+
 NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureChannelMask,
 	{
@@ -36,6 +39,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
 		{TextureChannelMask::Blue, "blue"},
 		{TextureChannelMask::Alpha, "alpha"},
 	})
+
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookPolicy, colorSpace, textureGroup, dimension, channelMask)
 
 // A group shares one policy. File order survives a cache round trip.
@@ -61,6 +65,7 @@ std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy)
 	{
 		description += value.get<std::string>() + ':';
 	}
+
 	return description;
 }
 
@@ -69,12 +74,15 @@ void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std
 	std::vector<TextureGroupRequests> groups;
 	for (const TextureCookRequest& request : requests)
 	{
-		if (groups.empty() || groups.back().policy != request.Policy)
+		const bool bStartGroup = groups.empty() || groups.back().policy != request.Policy;
+		if (bStartGroup)
 		{
 			groups.push_back({.policy = request.Policy});
 		}
+
 		groups.back().files.emplace_back(request.SourcePath, request.OutputPath);
 	}
+
 	Files::WriteFileTextAtomic(outputPath, nlohmann::ordered_json(groups).dump(1, '\t') + '\n');
 }
 
@@ -85,12 +93,15 @@ std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::p
 		const auto text = Files::ReadFileText(inputPath);
 		const auto document = nlohmann::json::parse(text);
 		const auto groups = document.get<std::vector<TextureGroupRequests>>();
+
 		// Unknown fields and policy names read as defaults, so an exact document must survive the round trip.
 		const auto difference = nlohmann::json::diff(document, groups);
-		if (!difference.empty())
+		const bool bDifferenceEmpty = difference.empty();
+		if (!bDifferenceEmpty)
 		{
 			throw Diagnostics::Error("unsupported value at " + difference.front().at("path").get<std::string>());
 		}
+
 		std::vector<TextureCookRequest> requests;
 		for (const TextureGroupRequests& group : groups)
 		{
@@ -99,6 +110,7 @@ std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::p
 				requests.emplace_back(file.sourcePath, file.outputPath, group.policy);
 			}
 		}
+
 		return requests;
 	}
 	catch (const std::exception& error)

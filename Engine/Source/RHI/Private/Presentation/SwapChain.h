@@ -36,6 +36,7 @@ public:
 	virtual void PreparePresent() noexcept {}
 
 	virtual void Present() noexcept = 0;
+
 	// Matches the back buffers to the window; does nothing while the window has no area.
 	void Resize() noexcept;
 

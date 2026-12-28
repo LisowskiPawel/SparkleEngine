@@ -20,21 +20,25 @@ static ConsoleVariable<UpscalerQualityMode> CVarUpscalerQualityMode(
 
 UpscalerQualityMode GetUpscalerQualityMode() noexcept
 {
-	return CVarUpscalerQualityMode.Get();
+	auto upscalerQualityMode = CVarUpscalerQualityMode.Get();
+	return upscalerQualityMode;
 }
 
 UpscalerKind GetUpscaler(RenderViewMode viewMode)
 {
 	// Display-referred debug views have no HDR scene colour for a temporal upscaler.
 	const bool bRequestsDlss = CVarUpscaler.Get() == UpscalerKind::NvidiaDlss && IsSceneColorHdr(viewMode);
-	if (bRequestsDlss && IsDlssSupported())
+	const bool bUseDlss = bRequestsDlss && IsDlssSupported();
+	if (bUseDlss)
 	{
 		return UpscalerKind::NvidiaDlss;
 	}
+
 	return UpscalerKind::Linear;
 }
 
 const char* GetUpscalerName()
 {
-	return GetUpscaler() == UpscalerKind::NvidiaDlss ? "NVIDIA DLSS" : "Linear";
+	const auto upscalerName = GetUpscaler() == UpscalerKind::NvidiaDlss ? "NVIDIA DLSS" : "Linear";
+	return upscalerName;
 }

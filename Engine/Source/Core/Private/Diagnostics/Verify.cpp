@@ -17,7 +17,8 @@ namespace Diagnostics
 		bool bReported = false;
 		try
 		{
-			if (category && category->should_log(spdlog::level::critical))
+			const bool bLogCritical = category && category->should_log(spdlog::level::critical);
+			if (bLogCritical)
 			{
 				category->log(spdlog::source_loc{file, static_cast<int>(line), ""}, spdlog::level::critical, message);
 				category->flush();
@@ -31,13 +32,16 @@ namespace Diagnostics
 		if (!bReported)
 		{
 			std::fprintf(stderr, "%s:%u: ", file != nullptr ? file : "", static_cast<unsigned>(line));
-			std::fwrite(message.data(), 1, message.size(), stderr);
+			auto* const messageData = message.data();
+			const auto messageLength = message.size();
+			std::fwrite(messageData, 1, messageLength, stderr);
 			std::fputc('\n', stderr);
 			std::fflush(stderr);
 		}
 
 #if !defined(NDEBUG)
-		if (::IsDebuggerPresent())
+		const bool bIsDebuggerPresent = ::IsDebuggerPresent();
+		if (bIsDebuggerPresent)
 		{
 			::DebugBreak();
 		}

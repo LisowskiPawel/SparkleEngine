@@ -13,7 +13,8 @@ using namespace DirectX;
 
 void CheckTextureOperation(HRESULT result, std::string_view operation)
 {
-	if (FAILED(result))
+	const bool bResultFailed = FAILED(result);
+	if (bResultFailed)
 	{
 		const auto message = std::format("Texture {} failed (HRESULT {:#010x}).", operation, static_cast<std::uint32_t>(result));
 		throw Diagnostics::Error(message);
@@ -25,12 +26,15 @@ static ScratchImage ReadFloatPixels(ScratchImage source, bool bSrgb)
 {
 	const TexMetadata& metadata = source.GetMetadata();
 	constexpr auto format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-	if (metadata.format == format)
+	const bool bFormatMatches = metadata.format == format;
+	if (bFormatMatches)
 	{
 		return source;
 	}
+
 	ScratchImage pixels;
-	if (IsCompressed(metadata.format))
+	const bool bIsCompressed = IsCompressed(metadata.format);
+	if (bIsCompressed)
 	{
 		const auto images = source.GetImages();
 		const auto imageCount = source.GetImageCount();
@@ -45,6 +49,7 @@ static ScratchImage ReadFloatPixels(ScratchImage source, bool bSrgb)
 		const auto result = Convert(images, imageCount, metadata, format, flags, TEX_THRESHOLD_DEFAULT, pixels);
 		CheckTextureOperation(result, "read source components");
 	}
+
 	return pixels;
 }
 
@@ -54,11 +59,13 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	const bool bScalar = format == DXGI_FORMAT_R8_UNORM || format == DXGI_FORMAT_R16_UNORM;
 	const bool bFloat = format == DXGI_FORMAT_R32G32B32A32_FLOAT || format == DXGI_FORMAT_R16G16B16A16_FLOAT;
 	const bool bExtract = policy.channelMask != TextureChannelMask::Rgba;
+
 	const bool bBc4 = format == DXGI_FORMAT_BC4_UNORM || format == DXGI_FORMAT_BC4_SNORM;
 	const bool bSingleComponent = bScalar || bBc4;
 	const bool bUnsupportedCompression = format == DXGI_FORMAT_BC5_SNORM || format == DXGI_FORMAT_BC6H_UF16;
 	const bool bUnsupportedNormal = bSingleComponent || bUnsupportedCompression;
-	if (policy.textureGroup == TextureGroup::NormalMap && bUnsupportedNormal)
+	const bool bNormalMap = policy.textureGroup == TextureGroup::NormalMap && bUnsupportedNormal;
+	if (bNormalMap)
 	{
 		throw Diagnostics::Error("Normal maps require RGB data or unsigned BC5.");
 	}
@@ -66,18 +73,22 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 	const DXGI_FORMAT output = policy.IsSrgb() ? MakeSRGB(format) : format;
 	const bool bNeedsConversion = bScalar || format == DXGI_FORMAT_R16G16B16A16_UNORM;
 	const bool bExpand = bNeedsConversion || bExtract;
-	if (!bExpand && !bFloat)
+	const bool bSkipConversion = !bExpand && !bFloat;
+	if (bSkipConversion)
 	{
 		const bool bMissingSrgb = policy.IsSrgb() && !IsSRGB(output);
-		if (bMissingSrgb || !source.OverrideFormat(output))
+		const bool bConversionFailed = bMissingSrgb || !source.OverrideFormat(output);
+		if (bConversionFailed)
 		{
 			throw Diagnostics::Error("Cannot represent the requested color space in the source format.");
 		}
+
 		return source;
 	}
 
 	source.OverrideFormat(format);
 	auto pixels = ReadFloatPixels(std::move(source), policy.IsSrgb() && !bFloat);
+
 	const auto* images = pixels.GetImages();
 	const auto imageCount = pixels.GetImageCount();
 	for (const Image& image : std::span(images, imageCount))
@@ -87,16 +98,20 @@ ScratchImage ProcessTexture(const TextureCookPolicy& policy, ScratchImage source
 			const auto* rgba = reinterpret_cast<const float*>(image.pixels + row * image.rowPitch);
 			for (float value : std::span(rgba, image.width * 4))
 			{
-				if (!std::isfinite(value))
+				const bool bFiniteValue = std::isfinite(value);
+				if (!bFiniteValue)
 				{
 					throw Diagnostics::Error("Texture contains non-finite pixel data.");
 				}
 			}
 		}
 	}
+
 	if (bExtract)
 	{
-		return UnpackTextureChannel(pixels, policy.channelMask);
+		auto processTexture = UnpackTextureChannel(pixels, policy.channelMask);
+		return processTexture;
 	}
+
 	return pixels;
 }

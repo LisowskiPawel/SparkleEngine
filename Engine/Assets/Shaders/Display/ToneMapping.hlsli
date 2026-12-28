@@ -13,7 +13,8 @@ namespace ToneMapping
 	// Reinhard et al. 2002, "Photographic Tone Reproduction for Digital Images", equation 3.
 	float3 Reinhard(float3 color)
 	{
-		return color / (color + 1.0f.xxx);
+		const float3 reinhard = color / (color + 1.0f.xxx);
+		return reinhard;
 	}
 
 	// Narkowicz 2015, "ACES Filmic Tone Mapping Curve". Scaling the input by 0.6 gives the original ACES curve, as the
@@ -23,7 +24,8 @@ namespace ToneMapping
 		color *= 0.6f;
 		const float3 numerator = color * (2.51f * color + 0.03f);
 		const float3 denominator = color * (2.43f * color + 0.59f) + 0.14f;
-		return saturate(numerator / denominator);
+		const float3 acesApprox = saturate(numerator / denominator);
+		return acesApprox;
 	}
 
 	// Stephen Hill's fit of the ACES reference and output transforms (BakingLab, ACES.hlsl: ACESInputMat,
@@ -36,20 +38,34 @@ namespace ToneMapping
 		const float3 acesColor = mul(acesInputMatrix, color);
 		const float3 numerator = acesColor * (acesColor + 0.0245786f) - 0.000090537f;
 		const float3 denominator = acesColor * (0.983729f * acesColor + 0.4329510f) + 0.238081f;
-		return saturate(mul(acesOutputMatrix, numerator / denominator));
+		const float3 displayColor = mul(acesOutputMatrix, numerator / denominator);
+		const float3 acesFilmic = saturate(displayColor);
+		return acesFilmic;
 	}
 
 	float3 ApplyToneMapper(float3 color, uint toneMapper)
 	{
 		const float3 positiveColor = CommonColor::ClampPositive(color);
+
 		switch (toneMapper)
 		{
 			case ToneMapperReinhard:
-				return Reinhard(positiveColor);
+			{
+				const float3 applyToneMapper = Reinhard(positiveColor);
+				return applyToneMapper;
+			}
+
 			case ToneMapperAcesFilmic:
-				return AcesFilmic(positiveColor);
+			{
+				const float3 applyToneMapper = AcesFilmic(positiveColor);
+				return applyToneMapper;
+			}
+
 			default:
-				return AcesApprox(positiveColor);
+			{
+				const float3 applyToneMapper = AcesApprox(positiveColor);
+				return applyToneMapper;
+			}
 		}
 	}
 }

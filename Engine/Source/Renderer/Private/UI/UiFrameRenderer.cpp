@@ -23,7 +23,8 @@ UiFrameRenderer::UiFrameRenderer(RhiDeviceResources& deviceResources, bool bUiEn
 
 UiFrameRenderer::~UiFrameRenderer() noexcept
 {
-	if (m_packetPlayer)
+	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
+	if (bHasPacketPlayer)
 	{
 		m_packetPlayer->ReleaseTextures(m_backend);
 		m_backend.Shutdown();
@@ -32,7 +33,8 @@ UiFrameRenderer::~UiFrameRenderer() noexcept
 
 void UiFrameRenderer::ReceiveTextures(const UiRenderPacket& packet)
 {
-	if (m_packetPlayer)
+	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
+	if (bHasPacketPlayer)
 	{
 		m_packetPlayer->ReceiveTextures(packet);
 	}
@@ -40,7 +42,8 @@ void UiFrameRenderer::ReceiveTextures(const UiRenderPacket& packet)
 
 void UiFrameRenderer::BeginFrame() noexcept
 {
-	if (m_packetPlayer)
+	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
+	if (bHasPacketPlayer)
 	{
 		m_backend.BeginFrame();
 	}
@@ -48,21 +51,27 @@ void UiFrameRenderer::BeginFrame() noexcept
 
 void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept
 {
-	if (!m_packetPlayer)
+	const bool bHasPacketPlayer = static_cast<bool>(m_packetPlayer);
+	if (!bHasPacketPlayer)
 	{
 		return;
 	}
+
 	m_packetPlayer->UpdateTextures(m_backend);
-	if (!packet.HasDrawData())
+
+	const bool bHasDrawData = packet.HasDrawData();
+	if (!bHasDrawData)
 	{
 		return;
 	}
 
 	std::uint64_t viewportTextureId = 0;
-	if (viewportTexture != nullptr)
+	const bool bHasViewportTexture = viewportTexture != nullptr;
+	if (bHasViewportTexture)
 	{
 		TransitionViewport(*viewportTexture, RhiResourceState::ShaderResource);
-		viewportTextureId = m_backend.ResolveTextureId(viewportTexture->GetShaderResourceView());
+		const auto shaderResourceView = viewportTexture->GetShaderResourceView();
+		viewportTextureId = m_backend.ResolveTextureId(shaderResourceView);
 	}
 
 	constexpr float clearColor[4] = {0.06f, 0.06f, 0.07f, 1.0f};
@@ -72,7 +81,8 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewp
 	m_packetPlayer->Render(packet, viewportTextureId, m_backend, commandList);
 	presentation.EndPresentRenderPass();
 
-	if (viewportTexture != nullptr)
+	const bool bViewportTexturePresent = viewportTexture != nullptr;
+	if (bViewportTexturePresent)
 	{
 		TransitionViewport(*viewportTexture, RhiResourceState::Common);
 	}
@@ -81,9 +91,11 @@ void UiFrameRenderer::Render(const UiRenderPacket& packet, PooledResource* viewp
 void UiFrameRenderer::TransitionViewport(PooledResource& texture, RhiResourceState after) noexcept
 {
 	const RhiResourceState before = texture.GetState();
-	if (before != after)
+	const bool bBeforeDiffers = before != after;
+	if (bBeforeDiffers)
 	{
-		m_deviceResources.GetCurrentGraphicsCommandList().TransitionResource(texture.GetResource(), before, after);
+		const auto& textureResource = texture.GetResource();
+		m_deviceResources.GetCurrentGraphicsCommandList().TransitionResource(textureResource, before, after);
 		texture.SetState(after);
 	}
 }

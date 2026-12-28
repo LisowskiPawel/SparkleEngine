@@ -10,7 +10,8 @@
 
 static std::filesystem::path GetConfigPath()
 {
-	return Filesystem::GetUserStateRootPath() / "Settings" / "ConsoleVariables.ini";
+	const auto configPath = Filesystem::GetUserStateRootPath() / "Settings" / "ConsoleVariables.ini";
+	return configPath;
 }
 
 void LoadUserConsoleVariables()
@@ -29,6 +30,7 @@ std::string SaveUserConsoleVariables(std::span<const ConsoleVariableControlValue
 	}
 	catch (const std::exception& error)
 	{
-		return error.what();
+		auto saveUserConsoleVariables = error.what();
+		return saveUserConsoleVariables;
 	}
 }

@@ -13,42 +13,48 @@ namespace TransparentLayers
 	static const uint MaximumCount = 32u;
 
 	// Finds the next surface along the ray, then moves the ray and its solids past it.
-	SolidTransport::Segment TakeNext(RaytracingAccelerationStructure sceneTlas, uint instanceMask, inout RayDesc ray, inout InteriorList interior)
+	SolidTransport::Segment TakeNext(RaytracingAccelerationStructure sceneTlas, uint instanceMask, inout RayDesc ray, inout RayMedium medium)
 	{
-		const SolidTransport::Segment layer = SolidTransport::TraceSegment(sceneTlas, ray, instanceMask, interior);
+		const SolidTransport::Segment layer = SolidTransport::TraceSegment(sceneTlas, ray, instanceMask, medium);
 		if (layer.bFound)
 		{
-			const float remainingDistance = ray.TMax - layer.Distance;
-			ray = RayEndpoints::Continuation(layer.Hit.PositionWorld, layer.Hit.GeometricNormalWorld, layer.Hit.PositionError, ray.Direction);
-			ray.TMax = remainingDistance;
-			interior = layer.InteriorBehind;
+			SolidTransport::AdvancePastHit(ray, layer.Hit, layer.Distance);
+			medium = layer.TransmittedMedium;
 		}
+
 		return layer;
 	}
 
+	float3 ShadowTransmittance(SolidTransport::Segment layer, float3 directionWorld)
+	{
+		// Straight shadows approximate refraction (nvpro-samples/vk_gltf_renderer 7d31471ad8, getShadowTransmission).
+		// Sparkle uses the lower-to-higher IOR ratio on both faces to avoid artificial total internal reflection.
+		SurfaceMaterial material = layer.Hit.Surface.Material;
+		const float inverseRelativeIor = rcp(material.RelativeIor);
+		material.RelativeIor = min(material.RelativeIor, inverseRelativeIor);
+		const float NoV = saturate(-dot(layer.NormalWorld, directionWorld));
+		const float3 shadowTransmittance = SurfaceBsdf::StraightTransmittance(material, NoV);
+		return shadowTransmittance;
+	}
+
 	// Share of the light at the far end of the ray that passes every transmissive surface on it, solids included (the shadow
-	// rays of NVIDIA's vk_gltf_renderer). Tint and absorption colour it. A solid also bends light and gathers it into
+	// rays of NVIDIA's vk_gltf_renderer). Surface tint colours it. A solid also bends light and gathers it into
 	// caustics, which a straight ray cannot find.
-	float3 TraceTransmittance(RaytracingAccelerationStructure sceneTlas, RayDesc ray, InteriorList interior)
+	float3 TraceTransmittance(RaytracingAccelerationStructure sceneTlas, RayDesc ray, RayMedium medium)
 	{
 		float3 transmittance = 1.0f.xxx;
-		[loop]
-		for (uint count = 0u; count < MaximumCount; ++count)
+		[loop] for (uint count = 0u; count < MaximumCount; ++count)
 		{
-			const SolidTransport::Segment layer = TakeNext(sceneTlas, RayTracingInstanceMaskTransmissive, ray, interior);
-			transmittance *= layer.Transmittance;
-			if (!layer.bFound || !any(transmittance > 0.0f))
+			const SolidTransport::Segment layer = TakeNext(sceneTlas, RayTracingInstanceMaskTransmissive, ray, medium);
+			const bool bStopTraversal = !layer.bFound || !any(transmittance > 0.0f);
+			if (bStopTraversal)
 			{
 				break;
 			}
 
-			// The straight line leaves a solid at the angle it had in air. By symmetry both crossings reflect the same share
-			// of light there, so each takes the index as seen from outside.
-			SurfaceMaterial material = layer.Hit.Surface.Material;
-			material.Eta = min(material.Eta, rcp(material.Eta));
-			const float NoV = saturate(-dot(layer.NormalWorld, ray.Direction));
-			transmittance *= SurfaceBsdf::StraightTransmittance(material, NoV);
+			transmittance *= ShadowTransmittance(layer, ray.Direction);
 		}
+
 		return transmittance;
 	}
 }

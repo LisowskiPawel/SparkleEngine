@@ -1,54 +1,41 @@
+// The light one sampled light point sends to the viewer from a surface, split by BSDF lobe.
+
 #pragma once
 
-#include "/Engine/BRDF/Diffuse.hlsli"
-#include "/Engine/BRDF/Fresnel.hlsli"
-#include "/Engine/BRDF/BxDFContext.hlsli"
-#include "/Engine/BRDF/Specular.hlsli"
-#include "/Engine/BRDF/Subsurface.hlsli"
 #include "/Engine/Lighting/LightSampling.hlsli"
-#include "/Engine/Material/SurfaceMaterial.hlsli"
+#include "/Engine/BRDF/SurfaceBsdf.hlsli"
+#include "/Engine/RayTracing/PathSurface.hlsli"
 
 namespace SurfaceLighting
 {
-	struct Contribution
-	{
-		float3 Diffuse;
-		float3 Specular;
-		float3 Subsurface;
-	};
+	// The smallest roughness an analytic light is reflected with. No scattered ray can hit such a light, so its highlight
+	// exists only here, and the lobe of a mirror has no width to meet it with. The value is RTXPT's kMinRoughness
+	// (BxDF.hlsli), below which RTXPT treats a surface as a mirror; the lobe is about as wide as the sun.
+	static const float MinimumHighlightRoughness = 0.04f;
 
-	// BSDF value of each lobe before the incident cosine. Direct lighting and path sampling share it, so one
-	// material scatters the same way in both estimators.
-	Contribution EvaluateBsdf(SurfaceMaterial material, BRDF::BxDFContext context)
+	// Shares SurfaceBsdf::Evaluate with path sampling, so a material scatters the same way in both. Only the highlight of
+	// an analytic light has a minimum width.
+	SurfaceBsdf::Lobes EvaluateDirectLightSample(PathSurface surface, LightSampling::DirectLightSample lightSample, float3 shadowVisibility)
 	{
-		const float3 fresnel = BRDF::Fresnel::Schlick(context.VoH, material.SpecularF0());
-		const float3 diffuseWeight = (1.0f - fresnel) * (1.0f - material.Metallic);
-		const float subsurfaceWeight = material.SubsurfaceStrength;
-		const float3 subsurface = BRDF::Subsurface::WrapLighting(material.BaseColor, material.SubsurfaceColor, context.NoL, subsurfaceWeight);
-
-		Contribution bsdf;
-		bsdf.Diffuse = BRDF::Diffuse::Lambert(material.BaseColor) * diffuseWeight * (1.0f - subsurfaceWeight);
-		bsdf.Specular = BRDF::Specular::GGX(context, material.Roughness, fresnel);
-		bsdf.Subsurface = subsurface * diffuseWeight * subsurfaceWeight;
-		return bsdf;
-	}
-
-	Contribution EvaluateDirectLightSample(SurfaceMaterial material, float3 normalWorld, float3 viewDirectionWorld, LightSampling::DirectLightSample lightSample, float shadowVisibility)
-	{
-		Contribution result = (Contribution) 0;
-		if (!lightSample.bValid || shadowVisibility <= 0.0f)
+		SurfaceBsdf::Lobes result = (SurfaceBsdf::Lobes) 0;
+		const bool bLightBlocked = !lightSample.bValid || !any(shadowVisibility > 0.0f);
+		if (bLightBlocked)
 		{
 			return result;
 		}
 
-		const BRDF::BxDFContext context = BRDF::BuildBxDFContext(normalWorld, viewDirectionWorld, lightSample.DirectionWorld);
-		if (context.NoL <= 0.0f || context.NoV <= 0.0f)
+		const float NoL = dot(surface.NormalWorld, lightSample.DirectionWorld);
+		const SurfaceBsdf::BxDFContext context = SurfaceBsdf::BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, lightSample.DirectionWorld);
+		const bool bInvalidHemisphere = NoL <= 0.0f || context.NoV <= 0.0f;
+		if (bInvalidHemisphere)
 		{
 			return result;
 		}
 
-		const float3 irradiance = lightSample.IncidentRadiance * (shadowVisibility * context.NoL / lightSample.PdfW);
-		result = EvaluateBsdf(material, context);
+		const float3 irradiance = lightSample.IncidentRadiance * shadowVisibility * (NoL / lightSample.PdfW);
+
+		surface.Material.Roughness = max(surface.Material.Roughness, MinimumHighlightRoughness);
+		result = SurfaceBsdf::Evaluate(surface.Material, context);
 		result.Diffuse *= irradiance;
 		result.Specular *= irradiance;
 		result.Subsurface *= irradiance;

@@ -53,5 +53,10 @@ struct UiRenderPacket final
 	std::vector<UiTextureUpload> TextureUploads;
 	std::vector<UiTextureHandle> TextureReleases;
 
-	bool HasDrawData() const noexcept { return DisplaySize[0] > 0.0f && DisplaySize[1] > 0.0f && !Commands.empty(); }
+	bool HasDrawData() const noexcept
+	{
+		const bool bHasArea = DisplaySize[0] > 0.0f && DisplaySize[1] > 0.0f;
+		const bool bDrawData = bHasArea && !Commands.empty();
+		return bDrawData;
+	}
 };

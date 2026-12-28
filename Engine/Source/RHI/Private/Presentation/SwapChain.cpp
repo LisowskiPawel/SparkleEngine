@@ -18,7 +18,8 @@ SwapChain::~SwapChain() noexcept = default;
 
 void SwapChain::Resize() noexcept
 {
-	if (m_window.HasValidSize())
+	const bool bHasValidSize = m_window.HasValidSize();
+	if (bHasValidSize)
 	{
 		// Presentation has no submission token, so the queue itself must run dry before its back buffers are released.
 		m_graphicsQueue.WaitForIdle();

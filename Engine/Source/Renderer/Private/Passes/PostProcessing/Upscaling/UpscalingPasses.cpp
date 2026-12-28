@@ -15,29 +15,41 @@
 RenderViewportExtent ResolveRenderExtent(RenderViewMode viewMode, RenderViewportExtent outputExtent)
 {
 	// A display-referred debug view shows the original pixels.
-	if (!IsSceneColorHdr(viewMode))
+	const bool bIsSceneColorHdr = IsSceneColorHdr(viewMode);
+	if (!bIsSceneColorHdr)
 	{
 		return outputExtent;
 	}
+
 	switch (GetUpscaler(viewMode))
 	{
 		case UpscalerKind::Linear:
-			return ResolveLinearRenderExtent(outputExtent);
+		{
+			auto renderExtent = ResolveLinearRenderExtent(outputExtent);
+			return renderExtent;
+		}
+
 		case UpscalerKind::NvidiaDlss:
-			return ResolveDlssRenderExtent(outputExtent);
+		{
+			auto renderExtent = ResolveDlssRenderExtent(outputExtent);
+			return renderExtent;
+		}
 	}
+
 	throw Diagnostics::Error("The render extent was requested for an unknown upscaler.");
 }
 
 float GetUpscalerMipBias(RenderViewMode viewMode, float renderFraction)
 {
 	// DLSS rebuilds the output from textures read one level finer (DLSS Programming Guide, section 3.5).
-	return GetUpscaler(viewMode) == UpscalerKind::NvidiaDlss ? std::log2(renderFraction) - 1.0f : 0.0f;
+	const auto upscalerMipBias = GetUpscaler(viewMode) == UpscalerKind::NvidiaDlss ? std::log2(renderFraction) - 1.0f : 0.0f;
+	return upscalerMipBias;
 }
 
 bool UpscalerIntegratesJitter(RenderViewMode viewMode)
 {
-	return GetUpscaler(viewMode) == UpscalerKind::NvidiaDlss;
+	const bool bUpscalerIntegratesJitter = GetUpscaler(viewMode) == UpscalerKind::NvidiaDlss;
+	return bUpscalerIntegratesJitter;
 }
 
 FrameGraphTextureHandle AddUpscalingPasses(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor, const GBufferTextures& gbuffer, FrameGraphTextureHandle exposure)
@@ -47,21 +59,34 @@ FrameGraphTextureHandle AddUpscalingPasses(FrameGraph& graph, const RenderFrame&
 	switch (GetUpscaler(frame.View.ViewMode))
 	{
 		case UpscalerKind::Linear:
-			return bAtOutputResolution ? sceneColor.Texture : AddLinearUpscalingPass(graph, sceneColor.Texture, outputExtent);
+		{
+			const auto addUpscalingPasses = bAtOutputResolution ? sceneColor.Texture : AddLinearUpscalingPass(graph, sceneColor.Texture, outputExtent);
+			return addUpscalingPasses;
+		}
+
 		case UpscalerKind::NvidiaDlss:
 			// Ray Reconstruction may have already resolved both size and jitter.
-			if (bAtOutputResolution && !sceneColor.JitterNdc)
 			{
-				return sceneColor.Texture;
+				const bool bCanBypass = bAtOutputResolution && !sceneColor.JitterNdc;
+				if (bCanBypass)
+				{
+					return sceneColor.Texture;
+				}
 			}
-			return AddDlssUpscalingPass(graph, frame, sceneColor, gbuffer, exposure);
+
+			{
+				auto resolvedAddUpscalingPasses = AddDlssUpscalingPass(graph, frame, sceneColor, gbuffer, exposure);
+				return resolvedAddUpscalingPasses;
+			}
 	}
+
 	throw Diagnostics::Error("The upscaling stage was asked for an unknown upscaler.");
 }
 
 void ReleaseUpscaler(UpscalerKind upscaler) noexcept
 {
-	if (upscaler == UpscalerKind::NvidiaDlss)
+	const bool bIsNvidiaDlss = upscaler == UpscalerKind::NvidiaDlss;
+	if (bIsNvidiaDlss)
 	{
 		ReleaseDlss();
 	}

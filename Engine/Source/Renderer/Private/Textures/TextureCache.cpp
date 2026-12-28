@@ -38,32 +38,47 @@ public:
 private:
 	bool HasSourceFile() const noexcept override { return true; }
 
-	void ReadSource() override { m_file = ReadCookedTextureFile(m_source.Path, GetReservedBytes()); }
+	void ReadSource() override
+	{
+		const auto reservedBytes = GetReservedBytes();
+		m_file = ReadCookedTextureFile(m_source.Path, reservedBytes);
+	}
 
 	void Prepare() override { m_decoded = DecodeCookedTexture(m_source.Path, std::move(m_file)); }
 
-	std::uint64_t GetUploadBytes() const noexcept override { return m_decoded.GetPayload().size(); }
+	std::uint64_t GetUploadBytes() const noexcept override
+	{
+		const std::uint64_t uploadBytes = m_decoded.GetPayload().size();
+		return uploadBytes;
+	}
 
 	void Upload(RhiCommandList& commandList) override
 	{
 		m_uploaded = CreateGpuTexture(m_cache.m_dynamicRhi, commandList, m_source.Path, m_decoded);
 		m_decoded = {};
+
 		const RhiResourceHandle resource = m_cache.m_dynamicRhi.GetResourceService().GetResourceHandle(m_uploaded.Resource);
 		m_cache.m_frameUploads.push_back(resource);
 	}
 
 	void Activate() override
 	{
-		if (!m_cache.m_pathTextures.try_emplace(m_source.CacheKey, m_uploaded).second)
+		const bool bTryEmplace = static_cast<bool>(m_cache.m_pathTextures.try_emplace(m_source.CacheKey, m_uploaded).second);
+		if (!bTryEmplace)
 		{
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, "A scene texture path was activated twice.");
 		}
+
 		m_uploaded = {};
 		m_cache.m_pendingTextures.erase(m_source.CacheKey);
 		++m_cache.m_bindingRevision;
 	}
 
-	std::string Describe() const override { return std::format("Texture '{}'", m_source.Path.string()); }
+	std::string Describe() const override
+	{
+		auto text = std::format("Texture '{}'", m_source.Path.string());
+		return text;
+	}
 
 	TextureCache& m_cache;
 	ResolvedTexturePath m_source;
@@ -84,6 +99,7 @@ TextureCache::~TextureCache() noexcept
 	{
 		ReleaseGpuTexture(m_dynamicRhi, texture);
 	}
+
 	for (auto& [key, texture] : m_pathTextures)
 	{
 		ReleaseGpuTexture(m_dynamicRhi, texture);
@@ -94,16 +110,22 @@ TextureCache::ResolvedTexturePath TextureCache::ResolveTexturePath(const std::fi
 {
 	const std::optional<std::filesystem::path> resolvedPath = Filesystem::ResolveCookedTexturePath(texturePath);
 	TextureKey cacheKey = resolvedPath ? Paths::MakePathKey(*resolvedPath) : TextureKey{};
-	if (cacheKey.empty())
+	const bool bCacheKeyEmpty = cacheKey.empty();
+	if (bCacheKeyEmpty)
 	{
-		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, std::format("Cooked texture '{}' could not be resolved.", texturePath.string()));
+		const auto texturePathText = texturePath.string();
+		const std::string message = std::format("Cooked texture '{}' could not be resolved.", texturePathText);
+		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 	}
-	return {.Path = *resolvedPath, .CacheKey = std::move(cacheKey)};
+
+	TextureCache::ResolvedTexturePath resolvedTexturePath = {.Path = *resolvedPath, .CacheKey = std::move(cacheKey)};
+	return resolvedTexturePath;
 }
 
 void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
 {
-	if (m_defaultTextures.back())
+	const bool bDefaultsLoaded = static_cast<bool>(m_defaultTextures.back());
+	if (bDefaultsLoaded)
 	{
 		return;
 	}
@@ -119,10 +141,13 @@ void TextureCache::LoadDefaultTextures(RhiCommandList& commandList)
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			const std::string message = std::format("Default texture '{}' failed to load: {}", path.string(), error.what());
+			const auto pathText = path.string();
+			const char* reason = error.what();
+			const std::string message = std::format("Default texture '{}' failed to load: {}", pathText, reason);
 			Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 		}
 	}
+
 	++m_bindingRevision;
 }
 
@@ -139,10 +164,12 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 		}
 
 		ResolvedTexturePath source = ResolveTexturePath(reference);
-		if (wantedKeys.insert(source.CacheKey).second)
+		const bool bInsert = static_cast<bool>(wantedKeys.insert(source.CacheKey).second);
+		if (bInsert)
 		{
 			QueueSceneTexture(source);
 		}
+
 		item->second = std::move(source.CacheKey);
 	}
 
@@ -150,10 +177,12 @@ void TextureCache::SynchronizeSceneTextures(std::span<const std::string_view> re
 		m_pendingTextures,
 		[&](const auto& pending)
 		{
-			if (wantedKeys.contains(pending.first))
+			const bool bContains = wantedKeys.contains(pending.first);
+			if (bContains)
 			{
 				return false;
 			}
+
 			pending.second->Cancel();
 			return true;
 		});
@@ -170,15 +199,19 @@ void TextureCache::ReleaseSceneTextures(const std::unordered_set<TextureKey>& ke
 		m_pathTextures,
 		[&](auto& texture)
 		{
-			if (keptKeys.contains(texture.first))
+			const bool bContains = keptKeys.contains(texture.first);
+			if (bContains)
 			{
 				return false;
 			}
+
 			releasedBytes += texture.second.EstimatedByteSize;
 			ReleaseGpuTexture(m_dynamicRhi, texture.second);
+
 			return true;
 		});
-	if (releasedCount != 0)
+	const bool bHasReleasedCount = releasedCount != 0;
+	if (bHasReleasedCount)
 	{
 		m_streaming.Retire(releasedBytes);
 		++m_bindingRevision;
@@ -187,20 +220,27 @@ void TextureCache::ReleaseSceneTextures(const std::unordered_set<TextureKey>& ke
 
 void TextureCache::QueueSceneTexture(const ResolvedTexturePath& source)
 {
-	if (m_pathTextures.contains(source.CacheKey) || m_pendingTextures.contains(source.CacheKey))
+	const bool bKnownTexture = m_pathTextures.contains(source.CacheKey) || m_pendingTextures.contains(source.CacheKey);
+	if (bKnownTexture)
 	{
 		return;
 	}
 
 	std::error_code error;
+
 	// The pixels are most of the file, so its size bounds what reading and decoding it may hold.
 	const std::uintmax_t fileBytes = std::filesystem::file_size(source.Path, error);
-	if (error)
+	const bool bHasError = static_cast<bool>(error);
+	if (bHasError)
 	{
-		const std::string message = std::format("Scene texture '{}' cannot be measured: {}", source.Path.string(), error.message());
+		const auto reason = error.message();
+		const auto pathText = source.Path.string();
+		const std::string message = std::format("Scene texture '{}' cannot be measured: {}", pathText, reason);
 		Diagnostics::Fatal(g_textureCacheLogger, __FILE__, __LINE__, message);
 	}
-	StreamedAsset& admitted = m_streaming.Admit(std::make_unique<SceneTextureRequest>(*this, source, fileBytes));
+
+	auto request = std::make_unique<SceneTextureRequest>(*this, source, fileBytes);
+	StreamedAsset& admitted = m_streaming.Admit(std::move(request));
 	m_pendingTextures.emplace(source.CacheKey, &admitted);
 }
 
@@ -220,15 +260,19 @@ void TextureCache::UpdateSceneTextures(RhiDeviceResources& deviceResources)
 
 	m_frameUploads.clear();
 	const bool bIndependentCopy = deviceResources.GetDynamicRhi().GetCapabilities().Queues.SupportsIndependent(RhiQueueType::Copy);
-	if (!bIndependentCopy || !m_streaming.HasPreparedAssets())
+	const bool bSkipUpload = !bIndependentCopy || !m_streaming.HasPreparedAssets();
+	if (bSkipUpload)
 	{
 		m_streaming.UploadPrepared(graphicsCommandList);
 		return;
 	}
 
 	RhiCommandRecordingLease uploadLease = deviceResources.AcquireCommandRecordingLease(RhiQueueType::Copy);
-	m_streaming.UploadPrepared(uploadLease.GetCommandList());
-	if (m_frameUploads.empty())
+	auto& commandList = uploadLease.GetCommandList();
+	m_streaming.UploadPrepared(commandList);
+
+	const bool bFrameUploadsEmpty = m_frameUploads.empty();
+	if (bFrameUploadsEmpty)
 	{
 		return;
 	}
@@ -236,6 +280,7 @@ void TextureCache::UpdateSceneTextures(RhiDeviceResources& deviceResources)
 	const RhiSubmissionToken uploadToken = deviceResources.SubmitCommandRecordingBatch(std::span(&uploadLease, 1));
 	m_streaming.RecordUploadSubmission(uploadToken);
 	deviceResources.QueueWait(RhiQueueType::Graphics, uploadToken);
+
 	for (const RhiResourceHandle resource : m_frameUploads)
 	{
 		graphicsCommandList.TransitionResource(resource, RhiResourceState::Common, RhiResourceState::ShaderResource);
@@ -244,25 +289,38 @@ void TextureCache::UpdateSceneTextures(RhiDeviceResources& deviceResources)
 
 const GpuTexture* TextureCache::ResolveTextureOrDefault(const std::string& texturePath, DefaultTexture fallback) const
 {
-	if (!texturePath.empty())
+	const bool bTexturePathEmpty = texturePath.empty();
+	if (!bTexturePathEmpty)
 	{
 		const auto key = m_sceneTextureKeys.find(texturePath);
-		if (key == m_sceneTextureKeys.end())
+		const bool bMissingKey = key == m_sceneTextureKeys.end();
+		if (bMissingKey)
 		{
 			return nullptr;
 		}
+
 		// A scene texture that is not resident yet is still loading, and shows its fallback until it arrives.
 		const auto texture = m_pathTextures.find(key->second);
-		if (texture != m_pathTextures.end())
+		const bool bFoundTexture = texture != m_pathTextures.end();
+		if (bFoundTexture)
 		{
 			return &texture->second;
 		}
 	}
-	return &m_defaultTextures.at(static_cast<std::size_t>(fallback));
+
+	auto textureOrDefault = &m_defaultTextures.at(static_cast<std::size_t>(fallback));
+	return textureOrDefault;
 }
 
 bool TextureCache::IsTextureResident(const std::string& texturePath) const
 {
 	const auto key = m_sceneTextureKeys.find(texturePath);
-	return texturePath.empty() || (key != m_sceneTextureKeys.end() && m_pathTextures.contains(key->second));
+	const bool bTexturePathEmpty = texturePath.empty();
+	if (bTexturePathEmpty)
+	{
+		return true;
+	}
+
+	const bool bTextureResident = key != m_sceneTextureKeys.end() && m_pathTextures.contains(key->second);
+	return bTextureResident;
 }

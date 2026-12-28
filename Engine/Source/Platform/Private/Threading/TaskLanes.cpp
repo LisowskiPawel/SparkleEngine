@@ -2,17 +2,12 @@
 
 #include "Platform/Public/Threading/TaskLanes.h"
 
-#include "Core/Public/Console/ConsoleVariable.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
+#include "Threading/TaskLaneSettings.h"
 
 #include <algorithm>
 #include <cstdint>
-
-static ConsoleVariable<std::uint32_t> CVarTaskFrameCriticalWorkerCount{"task.FrameCriticalWorkerCount", 1, "Frame-critical task workers. Sweep explicitly before changing the product default."};
-static ConsoleVariable<std::uint32_t> CVarTaskBackgroundWorkerCount{"task.BackgroundWorkerCount", 1, "Background task workers. Sweep independently from frame-critical work."};
-static ConsoleVariable<std::uint32_t> CVarTaskBlockingIoWorkerCount{"task.BlockingIoWorkerCount", 1, "Blocking-I/O task workers. Keep bounded independently from CPU task lanes."};
-static ConsoleVariable<bool> CVarTaskSerialExecution{"task.SerialExecution", false, "Run task kernels directly on their deterministic caller-thread path."};
 
 static constexpr std::uint64_t MaximumWorkerCount = 256;
 
@@ -44,7 +39,8 @@ TaskLanes::TaskLanes()
 	}
 
 	const std::uint32_t smallestLane = std::min({frameCriticalWorkers, backgroundWorkers, blockingIoWorkers});
-	if (smallestLane == 0 || totalWorkers > MaximumWorkerCount)
+	const bool bInvalidWorkerCount = smallestLane == 0 || totalWorkers > MaximumWorkerCount;
+	if (bInvalidWorkerCount)
 	{
 		throw Diagnostics::Error("Task lanes require all zero or all positive frame/background/I/O worker counts, with at most 256 workers in total.");
 	}
@@ -59,7 +55,8 @@ TaskLanes::~TaskLanes() = default;
 ExternalLaneThread::ExternalLaneThread(enki::TaskScheduler* lane) :
 	m_lane(lane)
 {
-	if (m_lane && !m_lane->RegisterExternalTaskThread())
+	const bool bRegistrationFailed = m_lane && !m_lane->RegisterExternalTaskThread();
+	if (bRegistrationFailed)
 	{
 		throw Diagnostics::Error("The task lane's external slot is already taken by another thread.");
 	}
@@ -67,7 +64,8 @@ ExternalLaneThread::ExternalLaneThread(enki::TaskScheduler* lane) :
 
 ExternalLaneThread::~ExternalLaneThread() noexcept
 {
-	if (m_lane)
+	const bool bHasLane = static_cast<bool>(m_lane);
+	if (bHasLane)
 	{
 		m_lane->DeRegisterExternalTaskThread();
 	}

@@ -22,6 +22,7 @@ public:
 
 	// Returns a resource nothing else holds, creating one when none matches. Its previous contents are undefined.
 	PooledResourceRef Acquire(const PooledResourceDesc& desc, std::string_view name);
+
 	// Ends the frame: resources that stayed unused for several frames are released.
 	void ReleaseUnused() noexcept;
 

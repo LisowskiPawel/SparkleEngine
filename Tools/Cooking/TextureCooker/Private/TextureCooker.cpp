@@ -13,42 +13,49 @@ static CookedTextureAssetHeader DescribeCookedTexture(const DirectX::TexMetadata
 {
 	const auto intent = DirectX::IsSRGB(metadata.format) ? TextureFormatIntent::ColorSrgb : TextureFormatIntent::DataLinear;
 	const auto dimension = metadata.IsCubemap() ? RhiTextureDimension::TextureCube : RhiTextureDimension::Texture2D;
-	return {
-		.width = static_cast<std::uint32_t>(metadata.width),
-		.height = static_cast<std::uint32_t>(metadata.height),
-		.format = static_cast<std::uint32_t>(metadata.format),
-		.formatIntent = static_cast<std::uint32_t>(intent),
-		.mipCount = static_cast<std::uint32_t>(metadata.mipLevels),
-		.packedLayout = PackCookedTextureLayout(dimension, static_cast<std::uint16_t>(metadata.arraySize))};
+	CookedTextureAssetHeader describeCookedTexture = {
+		.Width = static_cast<std::uint32_t>(metadata.width),
+		.Height = static_cast<std::uint32_t>(metadata.height),
+		.Format = static_cast<std::uint32_t>(metadata.format),
+		.FormatIntent = static_cast<std::uint32_t>(intent),
+		.MipCount = static_cast<std::uint32_t>(metadata.mipLevels),
+		.PackedLayout = PackCookedTextureLayout(dimension, static_cast<std::uint16_t>(metadata.arraySize))};
+	return describeCookedTexture;
 }
 
 void CookTexture(const TextureCookRequest& request, const std::filesystem::path& cookedPath)
 {
 	DirectX::ScratchImage source = LoadTextureSource(request);
-	const DirectX::ScratchImage texture = ProcessTexture(request.policy, std::move(source));
+	const DirectX::ScratchImage texture = ProcessTexture(request.Policy, std::move(source));
 	const std::span images(texture.GetImages(), texture.GetImageCount());
 
 	// All mip records come before the pixels.
 	Files::BinaryFileWriter output(cookedPath);
-	const CookedTextureAssetHeader header = DescribeCookedTexture(texture.GetMetadata());
+	const auto& metadata = texture.GetMetadata();
+	const CookedTextureAssetHeader header = DescribeCookedTexture(metadata);
 	output.WriteValue(header);
+
 	for (const DirectX::Image& image : images)
 	{
-		if (!std::in_range<std::uint32_t>(image.slicePitch))
+		const bool bUint32T = std::in_range<std::uint32_t>(image.slicePitch);
+		if (!bUint32T)
 		{
 			throw Diagnostics::Error("A mip level exceeds the 4 GiB limit of the cooked texture file.");
 		}
+
 		const CookedTextureMipHeader mip{
-			.width = static_cast<std::uint32_t>(image.width),
-			.height = static_cast<std::uint32_t>(image.height),
-			.rowPitch = static_cast<std::uint32_t>(image.rowPitch),
-			.slicePitch = static_cast<std::uint32_t>(image.slicePitch),
-			.dataSize = static_cast<std::uint32_t>(image.slicePitch)};
+			.Width = static_cast<std::uint32_t>(image.width),
+			.Height = static_cast<std::uint32_t>(image.height),
+			.RowPitch = static_cast<std::uint32_t>(image.rowPitch),
+			.SlicePitch = static_cast<std::uint32_t>(image.slicePitch),
+			.DataSize = static_cast<std::uint32_t>(image.slicePitch)};
 		output.WriteValue(mip);
 	}
+
 	for (const DirectX::Image& image : images)
 	{
 		output.WriteBytes(image.pixels, image.slicePitch);
 	}
+
 	output.Close();
 }

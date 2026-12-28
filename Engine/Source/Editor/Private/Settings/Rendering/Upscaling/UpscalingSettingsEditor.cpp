@@ -12,6 +12,7 @@ void DrawUpscalingSettings(ConsoleVariableControlRequest& edits)
 		{"Linear", static_cast<int>(UpscalerKind::Linear)},
 		{"NVIDIA DLSS", static_cast<int>(UpscalerKind::NvidiaDlss)},
 	};
+
 	static constexpr ComboOption QualityOptions[] = {
 		{"Native", static_cast<int>(UpscalerQualityMode::Native)},
 		{"Quality", static_cast<int>(UpscalerQualityMode::Quality)},

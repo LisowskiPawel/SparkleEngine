@@ -12,7 +12,8 @@ TimeOfDayInput::TimeOfDayInput(InputSystem& input)
 		[this](const InputEvent& event)
 		{
 			const auto* key = std::get_if<KeyboardEvent>(&event);
-			if (key != nullptr && key->KeyCode == Key::T)
+			const bool bTogglePressed = key != nullptr && key->KeyCode == Key::T;
+			if (bTogglePressed)
 			{
 				m_bDayPassing = key->bPressed;
 			}

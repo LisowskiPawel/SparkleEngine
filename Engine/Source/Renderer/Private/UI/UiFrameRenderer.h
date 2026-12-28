@@ -25,6 +25,7 @@ public:
 	// Takes over the packet's texture changes, whether or not a frame is drawn for it.
 	void ReceiveTextures(const UiRenderPacket& packet);
 	void BeginFrame() noexcept;
+
 	// The viewport's texture is null until a frame has rendered it.
 	void Render(const UiRenderPacket& packet, PooledResource* viewportTexture) noexcept;
 

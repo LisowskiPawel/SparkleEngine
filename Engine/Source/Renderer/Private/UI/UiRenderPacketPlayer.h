@@ -23,6 +23,7 @@ public:
 	// Every packet has to pass through here, also one that is not drawn: ImGui reports a change to a texture only once.
 	void ReceiveTextures(const UiRenderPacket& packet);
 	void UpdateTextures(ImGuiRendererBackend& renderer);
+
 	// A command that shows the viewport is left out while there is no texture id for it.
 	void Render(const UiRenderPacket& packet, std::uint64_t viewportTextureId, ImGuiRendererBackend& renderer, RhiCommandList& commandList);
 	void ReleaseTextures(ImGuiRendererBackend& renderer) noexcept;

@@ -27,6 +27,7 @@ struct SkyPhotograph final
 	// When the sun, or the full moon opposite to it, stands as high as in the photograph.
 	float Hour;
 	const char* Texture;
+
 	// Lux that the photograph gives level ground while a texel of value one is one candela per square metre.
 	float Illuminance;
 	// Where the unturned photograph has the sun: the angle from +X toward +Z.
@@ -57,17 +58,21 @@ static constexpr std::array kSkies = std::to_array<SkyPhotograph>({
 static float WrapHour(float hour) noexcept
 {
 	const float remainder = std::fmod(hour, kHoursPerDay);
-	return remainder < 0.0f ? remainder + kHoursPerDay : remainder;
+	const auto wrapHour = remainder < 0.0f ? remainder + kHoursPerDay : remainder;
+	return wrapHour;
 }
 
 static bool HasOwnSky(const std::optional<SceneSkyDesc>& sky)
 {
 	const auto isShown = [&sky](const SkyPhotograph& photograph)
 	{
-		return sky->Image.TexturePath == photograph.Texture;
+		const bool bMatches = sky->Image.TexturePath == photograph.Texture;
+		return bMatches;
 	};
+
 	const bool bHasSkyTexture = sky && !sky->Image.TexturePath.empty();
-	return bHasSkyTexture && std::ranges::none_of(kSkies, isShown);
+	const bool bOwnSky = bHasSkyTexture && std::ranges::none_of(kSkies, isShown);
+	return bOwnSky;
 }
 
 static bool CanLight(const GameWorld& world)
@@ -77,12 +82,14 @@ static bool CanLight(const GameWorld& world)
 	const bool bHasLevel = view.GetActiveCamera() != nullptr;
 	const bool bSkySwitchedOff = sky && !sky->bEnabled;
 	const bool bSkyActive = bHasLevel && !bSkySwitchedOff;
-	return bSkyActive && !HasOwnSky(sky);
+	const bool bLight = bSkyActive && !HasOwnSky(sky);
+	return bLight;
 }
 
 static SkyImage MakeSkyImage(const SkyPhotograph& photograph, float illuminance)
 {
-	return {.Luminance = illuminance / photograph.Illuminance, .RotationRadians = -DirectX::XMConvertToRadians(photograph.SunAzimuthDegrees), .TexturePath = photograph.Texture};
+	SkyImage skyImage = {.Luminance = illuminance / photograph.Illuminance, .RotationRadians = -DirectX::XMConvertToRadians(photograph.SunAzimuthDegrees), .TexturePath = photograph.Texture};
+	return skyImage;
 }
 
 // Fades from the photograph before the hour to the one after it, the way SetCubemapBlend of Unreal Engine's sky light moves
@@ -110,7 +117,13 @@ static WorldEditPayload MakeLightEdit(const GameWorld& world, const Daylight& da
 {
 	const WorldReadView view = world.AcquireReadView();
 	const std::span<const WorldLightReadData> lights = view.GetLights();
-	const auto current = std::ranges::find_if(lights, [](const WorldLightReadData& row) { return row.Description.GetKind() == SceneLightKind::Directional; });
+	const auto current = std::ranges::find_if(
+		lights,
+		[](const WorldLightReadData& row)
+		{
+			const bool bMatches = row.Description.GetKind() == SceneLightKind::Directional;
+			return bMatches;
+		});
 	const bool bExists = current != lights.end();
 
 	SceneLightDesc light = bExists ? current->Description : SceneLightDesc{.Common = {.Name = "Sun"}, .Payload = DirectionalLightDesc{}};
@@ -119,7 +132,9 @@ static WorldEditPayload MakeLightEdit(const GameWorld& world, const Daylight& da
 	DirectionalLightDesc& directional = std::get<DirectionalLightDesc>(light.Payload);
 	directional.Direction = daylight.LightDirection;
 	directional.Illuminance = daylight.LightIlluminance;
-	return bExists ? WorldEditPayload(SetLightDescriptionCommand{current->Entity, std::move(light)}) : WorldEditPayload(AddLightCommand{std::move(light)});
+
+	const auto lightEdit = bExists ? WorldEditPayload(SetLightDescriptionCommand{current->Entity, std::move(light)}) : WorldEditPayload(AddLightCommand{std::move(light)});
+	return lightEdit;
 }
 
 void TimeOfDay::Advance(float hours) noexcept
@@ -132,13 +147,17 @@ void TimeOfDay::Update(GameWorld& world)
 {
 	const float hour = WrapHour(CVarTimeOfDay.Get());
 	const std::uint64_t generation = world.GetGeneration();
-	if (hour == m_litHour && generation == m_litGeneration)
+	const bool bLightingCurrent = hour == m_litHour && generation == m_litGeneration;
+	if (bLightingCurrent)
 	{
 		return;
 	}
+
 	m_litHour = hour;
 	m_litGeneration = generation;
-	if (!CanLight(world))
+
+	const bool bCanLight = CanLight(world);
+	if (!bCanLight)
 	{
 		return;
 	}
@@ -151,6 +170,7 @@ void TimeOfDay::Update(GameWorld& world)
 		SPDLOG_LOGGER_ERROR(g_timeOfDayLogger, "The level keeps its light, because its sky was refused. Cook the textures of the engine. {}", skyEdit.Message);
 		return;
 	}
+
 	WorldEditPayload lightEdit = MakeLightEdit(world, daylight);
 	world.SubmitEdit(std::move(lightEdit), generation);
 }

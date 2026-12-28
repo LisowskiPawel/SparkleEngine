@@ -16,12 +16,24 @@ public:
 	TaskLanes(const TaskLanes&) = delete;
 	TaskLanes& operator=(const TaskLanes&) = delete;
 
-	// A null lane selects the caller's serial path: task.SerialExecution, or zero workers on every lane.
-	enki::TaskScheduler* GetFrameCritical() const noexcept { return m_frameCritical.get(); }
+	// A null lane selects the caller's serial path: r.Tasks.SerialExecution, or zero workers on every lane.
+	enki::TaskScheduler* GetFrameCritical() const noexcept
+	{
+		auto frameCritical = m_frameCritical.get();
+		return frameCritical;
+	}
 
-	enki::TaskScheduler* GetBackground() const noexcept { return m_background.get(); }
+	enki::TaskScheduler* GetBackground() const noexcept
+	{
+		auto background = m_background.get();
+		return background;
+	}
 
-	enki::TaskScheduler* GetBlockingIo() const noexcept { return m_blockingIo.get(); }
+	enki::TaskScheduler* GetBlockingIo() const noexcept
+	{
+		auto blockingIo = m_blockingIo.get();
+		return blockingIo;
+	}
 
 private:
 	std::unique_ptr<enki::TaskScheduler> m_frameCritical;

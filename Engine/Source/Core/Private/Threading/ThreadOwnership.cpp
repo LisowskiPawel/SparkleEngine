@@ -15,7 +15,8 @@ namespace Threading
 
 	void SetCurrentThreadRole(const wchar_t* role) noexcept
 	{
-		SetThreadDescription(GetCurrentThread(), role);
+		const auto currentThread = GetCurrentThread();
+		SetThreadDescription(currentThread, role);
 	}
 
 	OwnerThread::OwnerThread(std::string ownerDescription) noexcept :
@@ -25,7 +26,8 @@ namespace Threading
 
 	void OwnerThread::AssertAccess(std::source_location location) const noexcept
 	{
-		if (std::this_thread::get_id() == m_thread)
+		const bool bGetIdMatches = std::this_thread::get_id() == m_thread;
+		if (bGetIdMatches)
 		{
 			return;
 		}

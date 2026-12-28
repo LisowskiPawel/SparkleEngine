@@ -71,9 +71,11 @@ private:
 	std::unordered_map<std::string, TextureKey> m_sceneTextureKeys;
 	std::unordered_map<TextureKey, GpuTexture> m_pathTextures;
 	std::unordered_map<TextureKey, StreamedAsset*> m_pendingTextures;
+
 	// When a copy queue wrote this frame's uploads, the graphics queue still has to make them readable.
 	std::vector<RhiResourceHandle> m_frameUploads;
 	std::uint64_t m_bindingRevision = 0;
+
 	// Destroyed first: its requests release their textures through the members above.
 	AssetStreaming m_streaming;
 };

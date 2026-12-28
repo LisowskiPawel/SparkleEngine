@@ -9,7 +9,11 @@ struct UiTextureHandle final
 	// Zero names no image. The UI's own textures use the unique ids the UI library numbers them with, from one upwards.
 	std::uint64_t Value = 0;
 
-	constexpr explicit operator bool() const noexcept { return Value != 0; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != 0;
+		return bValid;
+	}
 
 	constexpr bool operator==(const UiTextureHandle&) const noexcept = default;
 };

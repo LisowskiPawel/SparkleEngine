@@ -28,6 +28,7 @@ FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExte
 	parameters->SceneColor = sceneColor;
 	parameters->ExposureTexture = exposure;
 	parameters->ToneMappedColor = toneMappedColor;
+
 	const auto toneMapper = GetToneMapper();
 	parameters->ToneMapper = static_cast<std::uint32_t>(toneMapper);
 

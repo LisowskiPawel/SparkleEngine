@@ -24,7 +24,11 @@ struct TextureCookPolicy final
 	TextureDimension dimension = TextureDimension::Texture2D;
 	TextureChannelMask channelMask = TextureChannelMask::Rgba;
 
-	bool IsSrgb() const noexcept { return colorSpace == TextureColorSpace::Srgb; }
+	bool IsSrgb() const noexcept
+	{
+		const bool bSrgb = colorSpace == TextureColorSpace::Srgb;
+		return bSrgb;
+	}
 
 	bool operator==(const TextureCookPolicy&) const noexcept = default;
 };
@@ -43,5 +47,6 @@ void CookTexture(const TextureCookRequest& request, const std::filesystem::path&
 
 // Part of the name of a cooked texture, so textures cooked with different policies do not share a file.
 std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy);
+
 void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests);
 std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::path& inputPath);

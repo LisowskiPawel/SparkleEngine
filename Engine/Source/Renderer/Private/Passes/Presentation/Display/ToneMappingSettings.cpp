@@ -12,5 +12,6 @@ static ConsoleVariable<EngineToneMapper> CVarToneMapper(
 
 EngineToneMapper GetToneMapper() noexcept
 {
-	return CVarToneMapper.Get();
+	auto toneMapper = CVarToneMapper.Get();
+	return toneMapper;
 }

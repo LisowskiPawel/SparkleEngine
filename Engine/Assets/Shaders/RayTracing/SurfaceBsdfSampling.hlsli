@@ -18,16 +18,12 @@ namespace SurfaceBsdf
 		float3 SpecularThroughput;
 		// Whether the specular lobe drew the direction. The density of the other lobe weighs it either way.
 		bool bSpecularLobe;
-		// Density over solid angle of the direction. Zero for a mirror, straight transmission and refraction, whose light no
-		// light sample carries.
-		float PdfW;
 	};
 
-	// Chance of drawing the direction from each lobe. The four add up to one.
+	// Chance of drawing the direction from each lobe. The three add up to one.
 	struct LobeProbabilities
 	{
 		float DiffuseReflection;
-		float DiffuseTransmission;
 		// Straight through a thin wall or past what it does not cover.
 		float ThinTransmission;
 		// Reflection, and on the boundary of a solid refraction as well: the sampled microfacet chooses between them.
@@ -43,20 +39,28 @@ namespace SurfaceBsdf
 		const float3 reflected = Fresnel(material, NoV);
 		const float3 refracted = material.bRefractive ? (1.0f - reflected) * material.SpecularTransmissionAlbedo() : 0.0f.xxx;
 		const bool bPassesStraight = !material.bRefractive && !surface.bBlendedOverBackground;
+
 		LobeProbabilities probabilities;
-		probabilities.DiffuseReflection = material.Opacity * CommonColor::LuminanceRec709(material.DiffuseAlbedo());
-		probabilities.DiffuseTransmission = material.Opacity * CommonColor::LuminanceRec709(material.DiffuseTransmissionAlbedo());
-		probabilities.ThinTransmission = bPassesStraight ? CommonColor::LuminanceRec709(StraightTransmittance(material, NoV)) : 0.0f;
+		const float3 diffuseAlbedo = material.DiffuseAlbedo();
+		probabilities.DiffuseReflection = material.Opacity * CommonColor::LuminanceRec709(diffuseAlbedo);
+		probabilities.ThinTransmission = 0.0f;
+		if (bPassesStraight)
+		{
+			const float3 transmittance = StraightTransmittance(material, NoV);
+			probabilities.ThinTransmission = CommonColor::LuminanceRec709(transmittance);
+		}
+
 		probabilities.Specular = material.Opacity * CommonColor::LuminanceRec709(reflected + refracted);
 
-		const float totalWeight = probabilities.DiffuseReflection + probabilities.DiffuseTransmission + probabilities.ThinTransmission + probabilities.Specular;
-		if (totalWeight <= 0.0f)
+		const float totalWeight = probabilities.DiffuseReflection + probabilities.ThinTransmission + probabilities.Specular;
+		const bool bNoLobeWeight = totalWeight <= 0.0f;
+		if (bNoLobeWeight)
 		{
-			const LobeProbabilities unlit = {0.5f, 0.0f, 0.0f, 0.5f};
+			const LobeProbabilities unlit = {0.5f, 0.0f, 0.5f};
 			return unlit;
 		}
+
 		probabilities.DiffuseReflection /= totalWeight;
-		probabilities.DiffuseTransmission /= totalWeight;
 		probabilities.ThinTransmission /= totalWeight;
 		probabilities.Specular /= totalWeight;
 		return probabilities;
@@ -65,7 +69,14 @@ namespace SurfaceBsdf
 	// Chance that a sampled microfacet reflects instead of refracts. Only the dielectric part of a solid refracts.
 	float FacetReflectionChance(SurfaceMaterial material, float VoH)
 	{
-		return material.bRefractive ? lerp(DielectricInterface::Fresnel(VoH, material.Eta), 1.0f, material.Metallic) : 1.0f;
+		if (!material.bRefractive)
+		{
+			return 1.0f;
+		}
+
+		const float fresnel = DielectricInterface::Fresnel(VoH, material.RelativeIor);
+		const float facetReflectionChance = lerp(fresnel, 1.0f, material.Metallic);
+		return facetReflectionChance;
 	}
 
 	// Density over solid angle of a direction under all continuous lobes that reach its side of the surface.
@@ -76,27 +87,21 @@ namespace SurfaceBsdf
 		const float NoL = dot(surface.NormalWorld, directionWorld);
 		const float NoV = dot(surface.NormalWorld, surface.ViewDirectionWorld);
 		const bool bThroughSurface = dot(surface.GeometricNormalWorld, directionWorld) <= 0.0f;
-		if (NoV <= 0.0f || bThroughSurface != (NoL <= 0.0f))
+		const bool bInvalidHemisphere = NoV <= 0.0f || NoL <= 0.0f;
+		if (bInvalidHemisphere)
 		{
 			return 0.0f;
 		}
+
 		if (bThroughSurface)
 		{
-			return probabilities.DiffuseTransmission * -NoL * INV_PI;
+			return 0.0f;
 		}
 
 		const BxDFContext context = BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, directionWorld);
 		const float specularPdfW = FacetReflectionChance(surface.Material, context.VoH) * Microfacet::VisibleNormalReflectionPdf(surface.NormalWorld, context.HalfVector, NoV, alpha);
-		return probabilities.DiffuseReflection * NoL * INV_PI + probabilities.Specular * specularPdfW;
-	}
-
-	// The density with which Sample draws the direction, for a light sample that shares the light there with it.
-	float PdfW(PathSurface surface, float3 directionWorld)
-	{
-		const float NoV = saturate(dot(surface.NormalWorld, surface.ViewDirectionWorld));
-		const LobeProbabilities probabilities = ResolveLobeProbabilities(surface, NoV);
-		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
-		return MixturePdfW(surface, directionWorld, alpha, probabilities);
+		const float mixturePdfW = probabilities.DiffuseReflection * NoL * INV_PI + probabilities.Specular * specularPdfW;
+		return mixturePdfW;
 	}
 
 	// Weighs a direction drawn from any continuous lobe by the density of all: the one-sample model with the balance
@@ -105,20 +110,16 @@ namespace SurfaceBsdf
 	{
 		DirectionSample result = (DirectionSample) 0;
 		result.DirectionWorld = directionWorld;
-		result.PdfW = MixturePdfW(surface, directionWorld, alpha, probabilities);
-		if (result.PdfW <= 0.0f)
+
+		const float pdfW = MixturePdfW(surface, directionWorld, alpha, probabilities);
+		const bool bInvalidPdf = pdfW <= 0.0f;
+		if (bInvalidPdf)
 		{
 			return result;
 		}
 
 		const float NoL = dot(surface.NormalWorld, directionWorld);
-		const float NoV = dot(surface.NormalWorld, surface.ViewDirectionWorld);
-		const float cosineOverPdf = abs(NoL) / result.PdfW;
-		if (NoL <= 0.0f)
-		{
-			result.DiffuseThroughput = EvaluateDiffuseTransmission(surface.Material, NoV) * cosineOverPdf;
-			return result;
-		}
+		const float cosineOverPdf = NoL / pdfW;
 
 		const BxDFContext context = BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, directionWorld);
 		const Lobes bsdf = Evaluate(surface.Material, context);
@@ -130,14 +131,17 @@ namespace SurfaceBsdf
 	// The normal of the microfacet the viewer sees. A smooth surface has only its own.
 	float3 SampleFacetNormal(PathSurface surface, float alpha, float2 sample)
 	{
-		if (alpha == 0.0f)
+		const bool bSmoothSurface = alpha == 0.0f;
+		if (bSmoothSurface)
 		{
 			return surface.NormalWorld;
 		}
 
 		const float3x3 basis = BuildOrthonormalBasis(surface.NormalWorld);
 		const float3 localView = mul(basis, surface.ViewDirectionWorld);
-		return mul(Microfacet::SampleVisibleNormal(localView, alpha, sample), basis);
+		const float3 localNormal = Microfacet::SampleVisibleNormal(localView, alpha, sample);
+		const float3 facetNormal = mul(localNormal, basis);
+		return facetNormal;
 	}
 
 	// A mirror reflects along one direction, so its throughput is the Fresnel reflectance over the chance of choosing it.
@@ -145,31 +149,37 @@ namespace SurfaceBsdf
 	{
 		DirectionSample result = (DirectionSample) 0;
 		result.DirectionWorld = reflect(-surface.ViewDirectionWorld, surface.NormalWorld);
+
 		const float NoV = dot(surface.ViewDirectionWorld, surface.NormalWorld);
 		const float NgV = dot(surface.ViewDirectionWorld, surface.GeometricNormalWorld);
 		const float NgL = dot(result.DirectionWorld, surface.GeometricNormalWorld);
-		if (min(NoV, NgV) > 0.0f && NgL > 0.0f)
+		const bool bValidReflection = min(NoV, NgV) > 0.0f && NgL > 0.0f;
+		if (bValidReflection)
 		{
 			result.SpecularThroughput = surface.Material.Opacity * Fresnel(surface.Material, NoV) / specularProbability;
 		}
+
 		return result;
 	}
 
 	// Throughput of refraction about a sampled microfacet: masking of the refracted direction times the tint. The Fresnel
 	// term cancels against the chance of not reflecting (Walter et al. 2007, "Microfacet Models for Refraction through
-	// Rough Surfaces", sections 5.2 and 5.3; RTXPT, SpecularReflectionTransmissionMicrofacet). Radiance also scales with
-	// the square of eta, which is left out: what one crossing gains the other loses (PBRT-v4 9.5.2).
+	// Rough Surfaces", sections 5.2 and 5.3). RTXPT BxDF.hlsli uses eval / pdf for rough transmission.
+	// Sparkle omits the squared IOR ratio. It cancels only for paths ending in the starting medium.
 	DirectionSample SampleRefraction(PathSurface surface, float alpha, float3 facetNormal, float specularProbability)
 	{
 		DirectionSample result = (DirectionSample) 0;
-		result.DirectionWorld = refract(-surface.ViewDirectionWorld, facetNormal, surface.Material.Eta);
+		result.DirectionWorld = refract(-surface.ViewDirectionWorld, facetNormal, surface.Material.RelativeIor);
+
 		const float NoL = -dot(surface.NormalWorld, result.DirectionWorld);
 		const float NgL = -dot(surface.GeometricNormalWorld, result.DirectionWorld);
-		if (min(NoL, NgL) > 0.0f)
+		const bool bAboveBothNormals = min(NoL, NgL) > 0.0f;
+		if (bAboveBothNormals)
 		{
 			result.SpecularThroughput = surface.Material.SpecularTransmissionAlbedo()
 				* (surface.Material.Opacity * Microfacet::Masking(NoL, alpha) / ((1.0f - surface.Material.Metallic) * specularProbability));
 		}
+
 		return result;
 	}
 
@@ -187,42 +197,58 @@ namespace SurfaceBsdf
 	DirectionSample SampleSpecular(PathSurface surface, float alpha, float lobeSample, float2 directionSample, LobeProbabilities probabilities)
 	{
 		const float3 facetNormal = SampleFacetNormal(surface, alpha, directionSample);
-		const float VoH = saturate(dot(surface.ViewDirectionWorld, facetNormal));
+		const float viewDotHalf = dot(surface.ViewDirectionWorld, facetNormal);
+		const float VoH = saturate(viewDotHalf);
 		const float reflectionChance = FacetReflectionChance(surface.Material, VoH);
-		if (lobeSample >= reflectionChance && reflectionChance < 1.0f)
+		const bool bSampleRefraction = lobeSample >= reflectionChance && reflectionChance < 1.0f;
+		if (bSampleRefraction)
 		{
-			return SampleRefraction(surface, alpha, facetNormal, probabilities.Specular);
+			const DirectionSample resolvedSpecular = SampleRefraction(surface, alpha, facetNormal, probabilities.Specular);
+			return resolvedSpecular;
 		}
-		if (alpha == 0.0f)
+
+		const bool bSmoothSurface = alpha == 0.0f;
+		if (bSmoothSurface)
 		{
-			return SampleMirror(surface, probabilities.Specular * reflectionChance);
+			const DirectionSample resolvedSpecular = SampleMirror(surface, probabilities.Specular * reflectionChance);
+			return resolvedSpecular;
 		}
-		const float3 directionWorld = normalize(reflect(-surface.ViewDirectionWorld, facetNormal));
+
+		const float3 reflected = reflect(-surface.ViewDirectionWorld, facetNormal);
+		const float3 directionWorld = normalize(reflected);
 		// A steep facet can reflect below the surface, where the lobe has no value.
-		if (dot(surface.NormalWorld, directionWorld) <= 0.0f)
+		const bool bBelowShadingSurface = dot(surface.NormalWorld, directionWorld) <= 0.0f;
+		if (bBelowShadingSurface)
 		{
-			return (DirectionSample) 0;
+			const DirectionSample specular = (DirectionSample) 0;
+			return specular;
 		}
-		return WeighMixtureDirection(surface, directionWorld, alpha, probabilities);
+
+		const DirectionSample resolvedSpecular = WeighMixtureDirection(surface, directionWorld, alpha, probabilities);
+		return resolvedSpecular;
 	}
 
 	DirectionSample Sample(PathSurface surface, float lobeSample, float2 directionSample)
 	{
-		const float NoV = saturate(dot(surface.NormalWorld, surface.ViewDirectionWorld));
+		const float normalDotView = dot(surface.NormalWorld, surface.ViewDirectionWorld);
+		const float NoV = saturate(normalDotView);
 		const LobeProbabilities probabilities = ResolveLobeProbabilities(surface, NoV);
-		const float diffuseProbability = probabilities.DiffuseReflection + probabilities.DiffuseTransmission;
 		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
-		if (lobeSample < diffuseProbability)
+
+		const bool bSampleDiffuse = lobeSample < probabilities.DiffuseReflection;
+		if (bSampleDiffuse)
 		{
-			const float3 lobeNormal = lobeSample < probabilities.DiffuseReflection ? surface.NormalWorld : -surface.NormalWorld;
-			const float3 directionWorld = CommonSampling::SampleCosineHemisphereDirection(lobeNormal, directionSample);
-			return WeighMixtureDirection(surface, directionWorld, alpha, probabilities);
+			const float3 directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.NormalWorld, directionSample);
+			const DirectionSample resolvedDirectionSample = WeighMixtureDirection(surface, directionWorld, alpha, probabilities);
+			return resolvedDirectionSample;
 		}
 
-		const float specularStart = diffuseProbability + probabilities.ThinTransmission;
-		if (lobeSample < specularStart)
+		const float specularStart = probabilities.DiffuseReflection + probabilities.ThinTransmission;
+		const bool bSampleThinTransmission = lobeSample < specularStart;
+		if (bSampleThinTransmission)
 		{
-			return SampleThinTransmission(surface, NoV, probabilities.ThinTransmission);
+			const DirectionSample resolvedDirectionSample = SampleThinTransmission(surface, NoV, probabilities.ThinTransmission);
+			return resolvedDirectionSample;
 		}
 
 		const float specularSample = saturate((lobeSample - specularStart) / probabilities.Specular);
