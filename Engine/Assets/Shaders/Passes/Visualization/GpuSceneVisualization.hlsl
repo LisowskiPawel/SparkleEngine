@@ -12,10 +12,15 @@ float3 InstanceColor(uint gpuSceneSlot)
 	return 0.15f.xxx + 0.85f * channels;
 }
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const uint identity = GBufferInstanceIdentity[pixelCoord];
-	SceneColor[pixelCoord] = identity == 0u ? 0.0f.xxxx : float4(InstanceColor(identity - 1u), 1.0f);
+	if (identity == 0u)
+	{
+		SceneColor[pixelCoord] = 0.0f.xxxx;
+		return;
+	}
+	const float3 color = InstanceColor(identity - 1u);
+	SceneColor[pixelCoord] = float4(color, 1.0f);
 }

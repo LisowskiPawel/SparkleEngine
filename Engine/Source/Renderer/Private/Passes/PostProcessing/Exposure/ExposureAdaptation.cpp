@@ -59,7 +59,7 @@ FrameGraphTextureHandle AddExposureAdaptationPass(FrameGraph& graph, const Rende
 	parameters->AverageLuminance = averageLuminance;
 	parameters->ExposureHistoryValid = textures.bPreviousValid ? 1u : 0u;
 	parameters->Frame = BuildFrameUniformData(frame.FrameId, frame.UnscaledDelta);
-	BindExposureSettings(*parameters, frame.View.exposureOverrides);
+	BindExposureSettings(*parameters, frame.View.ExposureOverrides);
 
 	graph.Dispatch<ExposureAdaptationCS>(parameters, {1u, 1u, 1u}, RhiQueueType::Compute);
 	graph.QueueTextureExtraction(textures.Current, &history);

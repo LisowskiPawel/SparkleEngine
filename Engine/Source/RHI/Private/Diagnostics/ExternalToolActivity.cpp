@@ -9,7 +9,8 @@ bool ExternalToolActivity::HasGraphicsCapture(ExternalCaptureProvider allowedPro
 	const bool bPix = allowedProvider != ExternalCaptureProvider::Pix && GetModuleHandleW(L"WinPixGpuCapturer.dll") != nullptr;
 	const bool bRenderDoc = allowedProvider != ExternalCaptureProvider::RenderDoc && GetModuleHandleW(L"renderdoc.dll") != nullptr;
 	const bool bNsight = allowedProvider != ExternalCaptureProvider::Nsight && GetModuleHandleW(L"ngfx-capture-injection.dll") != nullptr;
-	return bPix || bRenderDoc || bNsight;
+	const bool bPixOrRenderDoc = bPix || bRenderDoc;
+	return bPixOrRenderDoc || bNsight;
 }
 
 bool ExternalToolActivity::HasTrace() noexcept

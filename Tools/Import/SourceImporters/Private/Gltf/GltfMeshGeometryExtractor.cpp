@@ -56,7 +56,8 @@ static GltfPrimitiveAttributes ReadAttributes(const cgltf_primitive& primitive, 
 		const auto destination = FindDestination(attributes, source);
 		if (!destination)
 		{
-			throw Diagnostics::Error(std::format("unsupported vertex attribute '{}'", source.name));
+			const std::string message = std::format("unsupported vertex attribute '{}'", source.name);
+			throw Diagnostics::Error(message);
 		}
 		const bool bAuxiliarySet = source.type == cgltf_attribute_type_texcoord || source.type == cgltf_attribute_type_color;
 		if (!bAuxiliarySet || source.index == 0)
@@ -81,73 +82,73 @@ static GltfPrimitiveAttributes ReadAttributes(const cgltf_primitive& primitive, 
 static void PopulateVertices(const GltfPrimitiveAttributes& attributes, ImportedMeshPrimitive& primitive)
 {
 	const bool bRgbColors = attributes.Colors && attributes.Colors->type == cgltf_type_vec3;
-	std::vector<VertexData>& vertices = primitive.geometry.vertices;
+	std::vector<VertexData>& vertices = primitive.Geometry.Vertices;
 	vertices.resize(attributes.Positions->count);
-	primitive.skinInfluences.resize(attributes.Joints[0] ? vertices.size() : 0);
+	primitive.SkinInfluences.resize(attributes.Joints[0] ? vertices.size() : 0);
 	for (std::size_t index = 0; index < vertices.size(); ++index)
 	{
 		VertexData& vertex = vertices[index];
 		const auto sourcePosition = GltfAccessorReader::ReadFloat3(*attributes.Positions, index);
-		vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
+		vertex.Position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 		const auto sourceNormal = GltfAccessorReader::ReadFloat3(*attributes.Normals, index);
-		vertex.normal = GltfCoordinateConverter::ConvertSpatialVector(sourceNormal);
+		vertex.Normal = GltfCoordinateConverter::ConvertSpatialVector(sourceNormal);
 		if (attributes.Tangents)
 		{
 			const auto sourceTangent = GltfAccessorReader::ReadFloat4(*attributes.Tangents, index);
-			vertex.tangent = GltfCoordinateConverter::ConvertTangentFrame(sourceTangent);
+			vertex.Tangent = GltfCoordinateConverter::ConvertTangentFrame(sourceTangent);
 		}
 		if (attributes.TextureCoordinates)
 		{
-			vertex.uv = GltfAccessorReader::ReadFloat2(*attributes.TextureCoordinates, index);
+			vertex.Uv = GltfAccessorReader::ReadFloat2(*attributes.TextureCoordinates, index);
 		}
 		if (bRgbColors)
 		{
 			const auto color = GltfAccessorReader::ReadFloat3(*attributes.Colors, index);
-			vertex.color = {color.x, color.y, color.z, 1.0f};
+			vertex.Color = {color.x, color.y, color.z, 1.0f};
 		}
 		else if (attributes.Colors)
 		{
-			vertex.color = GltfAccessorReader::ReadFloat4(*attributes.Colors, index);
+			vertex.Color = GltfAccessorReader::ReadFloat4(*attributes.Colors, index);
 		}
 		if (attributes.Joints[0])
 		{
-			primitive.skinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
+			primitive.SkinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
 		}
 	}
 }
 
 static void PopulateIndices(const cgltf_accessor* source, MeshData& geometry)
 {
-	geometry.indices.resize(source ? source->count : 0);
-	const bool bIncomplete = geometry.indices.empty() || geometry.indices.size() % 3 != 0;
-	const std::size_t unpackedCount = bIncomplete ? 0 : cgltf_accessor_unpack_indices(source, geometry.indices.data(), sizeof(std::uint32_t), geometry.indices.size());
-	if (bIncomplete || unpackedCount != geometry.indices.size())
+	geometry.Indices.resize(source ? source->count : 0);
+	const bool bIncomplete = geometry.Indices.empty() || geometry.Indices.size() % 3 != 0;
+	const std::size_t unpackedCount = bIncomplete ? 0 : cgltf_accessor_unpack_indices(source, geometry.Indices.data(), sizeof(std::uint32_t), geometry.Indices.size());
+	if (bIncomplete || unpackedCount != geometry.Indices.size())
 	{
 		throw Diagnostics::Error("missing or incomplete triangle indices");
 	}
 	// Validation bounds dense index buffers but not values substituted by a sparse accessor.
-	if (std::ranges::max(geometry.indices) >= geometry.vertices.size())
+	if (std::ranges::max(geometry.Indices) >= geometry.Vertices.size())
 	{
 		throw Diagnostics::Error("out-of-range triangle index");
 	}
-	for (std::size_t index = 0; index < geometry.indices.size(); index += 3)
+	for (std::size_t index = 0; index < geometry.Indices.size(); index += 3)
 	{
-		std::swap(geometry.indices[index + 1], geometry.indices[index + 2]);
+		std::swap(geometry.Indices[index + 1], geometry.Indices[index + 2]);
 	}
 }
 
 ImportedMeshPrimitive ExtractGltfMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
 {
-	const auto textures = material ? std::span(material->textureSources) : std::span<const ImportedTextureSource>{};
-	const GltfPrimitiveAttributes attributes = ReadAttributes(primitive, !textures.empty());
+	const bool bTextured = material && !material->TextureSources.empty();
+	const GltfPrimitiveAttributes attributes = ReadAttributes(primitive, bTextured);
 	ImportedMeshPrimitive imported;
 	PopulateVertices(attributes, imported);
-	PopulateIndices(primitive.indices, imported.geometry);
+	PopulateIndices(primitive.indices, imported.Geometry);
 
-	const bool bNormalMapped = std::ranges::find(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup) != textures.end();
+	const bool bNormalMapped = material && material->FindTexture(TextureGroup::NormalMap);
 	if (!attributes.Tangents && bNormalMapped)
 	{
-		GltfTangentGeneration::Generate(imported);
+		GltfTangentGeneration::Generate(imported.Geometry);
 	}
 	return imported;
 }

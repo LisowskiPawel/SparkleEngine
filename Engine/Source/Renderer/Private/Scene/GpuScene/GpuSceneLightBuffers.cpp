@@ -44,11 +44,15 @@ void GpuSceneLightBuffers::UpdateTable(PersistentStructuredBuffer& buffer, std::
 
 GpuSceneLightBufferViews GpuSceneLightBuffers::Update(const RenderSceneFrame& frame, std::uint32_t frameIndex)
 {
+	const auto directionalLightCount = frame.DirectionalLights.size();
+	const auto pointLightCount = frame.PointLights.size();
+	const auto spotLightCount = frame.SpotLights.size();
+	const auto rectLightCount = frame.RectLights.size();
 	const SceneLightingUniformData uniform{
-		.DirectionalLightCount = ValidateLightCount("directional", frame.DirectionalLights.size(), kMaximumDirectionalLightCount),
-		.PointLightCount = ValidateLightCount("point", frame.PointLights.size(), kMaximumLocalLightCountPerKind),
-		.SpotLightCount = ValidateLightCount("spot", frame.SpotLights.size(), kMaximumLocalLightCountPerKind),
-		.RectLightCount = ValidateLightCount("rect", frame.RectLights.size(), kMaximumLocalLightCountPerKind)};
+		.DirectionalLightCount = ValidateLightCount("directional", directionalLightCount, kMaximumDirectionalLightCount),
+		.PointLightCount = ValidateLightCount("point", pointLightCount, kMaximumLocalLightCountPerKind),
+		.SpotLightCount = ValidateLightCount("spot", spotLightCount, kMaximumLocalLightCountPerKind),
+		.RectLightCount = ValidateLightCount("rect", rectLightCount, kMaximumLocalLightCountPerKind)};
 
 	FrameBuffers& buffers = m_frames[frameIndex % m_frames.size()];
 	UpdateTable(

@@ -7,7 +7,9 @@
 
 float ClampExposure(float exposure)
 {
-	return clamp(exposure, Exposure::FromEv100(MaximumEv100), Exposure::FromEv100(MinimumEv100));
+	const float minimumExposure = Exposure::FromEv100(MaximumEv100);
+	const float maximumExposure = Exposure::FromEv100(MinimumEv100);
+	return clamp(exposure, minimumExposure, maximumExposure);
 }
 
 // Scales the log-average scene luminance to the target key (Reinhard et al. 2002, equations 1 and 2).
@@ -26,7 +28,10 @@ float AdaptExposure(float previousExposure, float targetExposure)
 {
 	const float adaptationSpeed = targetExposure > previousExposure ? ExposureAdaptationSpeedUp : ExposureAdaptationSpeedDown;
 	const float adaptation = 1.0f - exp(-DeltaTimeSeconds * adaptationSpeed);
-	return exp2(lerp(log2(previousExposure), log2(targetExposure), adaptation));
+	const float targetLogExposure = log2(targetExposure);
+	const float previousLogExposure = log2(previousExposure);
+	const float adaptedLogExposure = lerp(previousLogExposure, targetLogExposure, adaptation);
+	return exp2(adaptedLogExposure);
 }
 
 float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
@@ -44,7 +49,12 @@ float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
 		{
 			targetExposure = ClampExposure(bHistoryUsable ? previousPayload.r : 1.0f);
 		}
-		exposure = bHistoryUsable ? ClampExposure(AdaptExposure(previousPayload.r, targetExposure)) : targetExposure;
+		exposure = targetExposure;
+		if (bHistoryUsable)
+		{
+			const float adapted = AdaptExposure(previousPayload.r, targetExposure);
+			exposure = ClampExposure(adapted);
+		}
 	}
 	return float4(exposure, averageLuminance, targetExposure, float(ExposureMode));
 }

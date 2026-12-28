@@ -15,7 +15,9 @@ GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const C
 	const auto header = reader.Read<GlobalShaderMapHeader>();
 	if (!header.HasExpectedLayout())
 	{
-		throw Diagnostics::Error(std::format("Invalid global shader map header in '{}'. Recook shaders for this build.", path.string()));
+		const auto pathText = path.string();
+		const std::string message = std::format("Invalid global shader map header in '{}'. Recook shaders for this build.", pathText);
+		throw Diagnostics::Error(message);
 	}
 	if (header.CookHash == 0 || header.CookHash != library.GetCookHash())
 	{
@@ -24,7 +26,9 @@ GlobalShaderMap GlobalShaderMap::Open(const std::filesystem::path& path, const C
 
 	if (MeasureGlobalShaderMap(header) != file.GetBytes().size())
 	{
-		throw Diagnostics::Error(std::format("Global shader map '{}' does not match its declared byte count.", path.string()));
+		const auto pathText = path.string();
+		const std::string message = std::format("Global shader map '{}' does not match its declared byte count.", pathText);
+		throw Diagnostics::Error(message);
 	}
 
 	map.m_cookHash = header.CookHash;

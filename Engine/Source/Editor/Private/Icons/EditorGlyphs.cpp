@@ -21,7 +21,8 @@ namespace EditorGlyphs
 			config.MergeMode = true;
 			config.PixelSnapH = true;
 			config.GlyphMinAdvanceX = bodySizePixels;
-			const std::string path = Strings::ToNarrow(iconFont.wstring());
+			const auto iconFontText = iconFont.wstring();
+			const std::string path = Strings::ToNarrow(iconFontText);
 			ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), bodySizePixels * 0.86f, &config);
 		}
 	}

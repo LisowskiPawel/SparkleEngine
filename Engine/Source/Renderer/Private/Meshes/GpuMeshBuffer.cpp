@@ -37,24 +37,32 @@ void GpuMeshBuffer::Upload(DynamicRhi& dynamicRhi, RhiCommandList& commandList, 
 	m_resource = resources.CreateBufferResource(desc, RhiMemoryResidencyClass::DeviceLocal, debugName);
 	if (!m_resource)
 	{
-		Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, std::format("GPU mesh buffer '{}' allocation failed.", Strings::ToNarrow(debugName)));
+		const std::string debugNameText = Strings::ToNarrow(debugName);
+		const std::string message = std::format("GPU mesh buffer '{}' allocation failed.", debugNameText);
+		Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, message);
 	}
 
 	const RhiResourceState finalState = bStructured ? RhiResourceState::ShaderResource : RhiResourceState::Common;
 	const bool bUploaded = dynamicRhi.GetUploadService().UploadBuffer(commandList, m_resource, payload, finalState, debugName);
 	if (!bUploaded)
 	{
-		Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, std::format("GPU mesh buffer '{}' upload failed.", Strings::ToNarrow(debugName)));
+		const std::string debugNameText = Strings::ToNarrow(debugName);
+		const std::string message = std::format("GPU mesh buffer '{}' upload failed.", debugNameText);
+		Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, message);
 	}
 
 	if (bStructured)
 	{
-		const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::BufferShaderResource(resources.GetResourceHandle(m_resource), payload.size_bytes(), strideInBytes);
+		const auto resourceHandle = resources.GetResourceHandle(m_resource);
+		const auto payloadSize = payload.size_bytes();
+		const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::BufferShaderResource(resourceHandle, payloadSize, strideInBytes);
 		m_view = dynamicRhi.GetDescriptorService().CreateResourceView(viewDesc);
 		m_shaderResourceView = dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(m_view);
 		if (!m_shaderResourceView)
 		{
-			Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, std::format("GPU mesh buffer '{}' has no shader-resource descriptor.", Strings::ToNarrow(debugName)));
+			const std::string debugNameText = Strings::ToNarrow(debugName);
+			const std::string message = std::format("GPU mesh buffer '{}' has no shader-resource descriptor.", debugNameText);
+			Diagnostics::Fatal(g_gpuMeshBufferLogger, __FILE__, __LINE__, message);
 		}
 	}
 }

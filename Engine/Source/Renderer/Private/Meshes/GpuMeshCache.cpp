@@ -50,7 +50,11 @@ private:
 		}
 	}
 
-	std::string Describe() const override { return std::format("Mesh asset {}", m_source.GetAssetId()); }
+	std::string Describe() const override
+	{
+		const auto assetId = m_source.GetAssetId();
+		return std::format("Mesh asset {}", assetId);
+	}
 
 	GpuMeshCache& m_cache;
 	GpuMeshHandle m_handle;
@@ -84,7 +88,8 @@ GpuMeshHandle GpuMeshCache::Request(const ImmutableRenderMeshHandle& mesh)
 	}
 
 	const GpuMeshHandle handle{m_nextHandle++};
-	m_streaming.Admit(std::make_unique<MeshRequest>(*this, handle, mesh));
+	auto request = std::make_unique<MeshRequest>(*this, handle, mesh);
+	m_streaming.Admit(std::move(request));
 	m_requestedMeshes.emplace(key, handle);
 	return handle;
 }

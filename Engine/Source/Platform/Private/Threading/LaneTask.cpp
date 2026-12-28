@@ -44,7 +44,8 @@ void LaneTask::Wait() noexcept
 	// enkiTS keeps one registration per thread for all schedulers, so a thread registered on another lane cannot wait here.
 	const std::uint32_t thread = m_lane->GetThreadNum();
 	const bool bGuest = thread == enki::NO_THREAD_NUM;
-	if ((bGuest && !m_lane->RegisterExternalTaskThread()) || (!bGuest && thread != 0))
+	const bool bCanWait = bGuest ? m_lane->RegisterExternalTaskThread() : thread == 0;
+	if (!bCanWait)
 	{
 		Diagnostics::Fatal(g_laneTaskLogger, __FILE__, __LINE__, "Waiting for lane work requires the lanes' creator or a thread that can take the lane's external slot.");
 	}

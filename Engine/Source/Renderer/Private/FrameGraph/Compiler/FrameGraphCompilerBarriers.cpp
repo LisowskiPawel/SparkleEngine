@@ -6,8 +6,8 @@
 
 FrameGraphCompiler::ResourceUse& FrameGraphCompiler::GetUse(FrameGraphResourceHandle handle)
 {
-	const FrameGraphResource& resource = m_resources[handle.index];
-	return m_uses.try_emplace(resource.access.resource.Value, ResourceUse{.State = resource.initialState}).first->second;
+	const FrameGraphResource& resource = m_resources[handle.Index];
+	return m_uses.try_emplace(resource.Access.Resource.Value, ResourceUse{.State = resource.InitialState}).first->second;
 }
 
 static void AddTransition(std::vector<FrameGraphBarrier>& barriers, FrameGraphResourceHandle handle, RhiResourceState& current, RhiResourceState after)
@@ -51,19 +51,20 @@ void FrameGraphCompiler::BuildPassBarriers(FrameGraphPassIndex passIndex)
 	FrameGraphPass& pass = m_plan.Passes[passIndex];
 	for (const PassResourceDeclaration& declaration : pass.Declarations)
 	{
-		ResourceUse& use = GetUse(declaration.handle);
-		AcquireOnQueue(passIndex, declaration.handle, use);
+		ResourceUse& use = GetUse(declaration.Handle);
+		AcquireOnQueue(passIndex, declaration.Handle, use);
 
-		const RhiResourceState required = GetRequiredState(declaration.usage);
+		const RhiResourceState required = GetRequiredState(declaration.Usage);
 		const bool bFirstUseInPass = use.LastPass != passIndex;
 		const bool bOrdersWrites = required == RhiResourceState::UnorderedAccess || use.bBuiltByLastPass;
-		if (use.State == required && bOrdersWrites && bFirstUseInPass)
+		const bool bSameStateWrite = use.State == required && bOrdersWrites;
+		if (bSameStateWrite && bFirstUseInPass)
 		{
-			pass.BarriersBefore.push_back({.Handle = declaration.handle, .Before = required, .After = required});
+			pass.BarriersBefore.push_back({.Handle = declaration.Handle, .Before = required, .After = required});
 		}
-		AddTransition(pass.BarriersBefore, declaration.handle, use.State, required);
+		AddTransition(pass.BarriersBefore, declaration.Handle, use.State, required);
 		use.LastPass = passIndex;
-		use.bBuiltByLastPass = declaration.usage == ResourceUsage::AccelerationStructureBuild;
+		use.bBuiltByLastPass = declaration.Usage == ResourceUsage::AccelerationStructureBuild;
 	}
 }
 
@@ -73,7 +74,7 @@ void FrameGraphCompiler::BuildFinalBarriers()
 	{
 		const FrameGraphResource& resource = m_resources[index];
 		const FrameGraphResourceHandle handle{index};
-		const auto found = m_uses.find(resource.access.resource.Value);
+		const auto found = m_uses.find(resource.Access.Resource.Value);
 		if (found == m_uses.end())
 		{
 			continue;
@@ -87,11 +88,11 @@ void FrameGraphCompiler::BuildFinalBarriers()
 		}
 		if (resource.RestoresInitialState())
 		{
-			AddTransition(m_plan.FinalBarriers, handle, use.State, resource.initialState);
+			AddTransition(m_plan.FinalBarriers, handle, use.State, resource.InitialState);
 		}
-		if (resource.pooled != nullptr)
+		if (resource.Pooled != nullptr)
 		{
-			resource.pooled->SetState(use.State);
+			resource.Pooled->SetState(use.State);
 		}
 	}
 }

@@ -35,8 +35,8 @@ void AddGBufferVisualizationPass(FrameGraph& graph, const RenderFrame& frame, co
 	parameters->GBufferMaterial = gbuffer.Material;
 	parameters->GBufferEmissive = gbuffer.Emissive;
 	parameters->GBufferSubsurface = gbuffer.Subsurface;
-	parameters->View = frame.View.uniform;
+	parameters->View = frame.View.Uniform;
 
-	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.renderExtent, 8u, 8u);
+	const auto groupCount = ComputeDispatchDesc::Cover2D(frame.View.RenderExtent, 8u, 8u);
 	graph.Dispatch<GBufferVisualizationCS>(parameters, groupCount);
 }

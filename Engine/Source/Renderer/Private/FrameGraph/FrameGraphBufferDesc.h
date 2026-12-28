@@ -8,9 +8,9 @@
 
 struct FrameGraphBufferDesc
 {
-	std::string name;
-	std::uint64_t sizeInBytes = 0;
-	std::uint32_t strideInBytes = 0;
+	std::string Name;
+	std::uint64_t SizeInBytes = 0;
+	std::uint32_t StrideInBytes = 0;
 
 	static FrameGraphBufferDesc Create(std::string_view name, std::uint64_t sizeInBytes, std::uint32_t strideInBytes = 0) noexcept
 	{

@@ -7,6 +7,7 @@
 #include <cgltf.h>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <span>
 #include <utility>
@@ -38,13 +39,14 @@ static DirectX::XMFLOAT4 ReadRotationKey(const cgltf_accessor& output, std::size
 	const auto components = GltfAccessorReader::ReadFloat4(output, index);
 	const auto source = GltfCoordinateConverter::ConvertRotationComponents(components);
 	const auto rotation = DirectX::XMLoadFloat4(&source);
-	if (DirectX::XMVectorGetX(DirectX::XMVector4LengthSq(rotation)) <= 1.0e-8f)
+	const auto rotationLengthSquared = DirectX::XMVector4LengthSq(rotation);
+	const float lengthSquared = DirectX::XMVectorGetX(rotationLengthSquared);
+	if (std::abs(lengthSquared - 1.0f) > 1.0e-4f)
 	{
-		throw Diagnostics::Error(std::format("keyframe {} has a zero-length rotation", index));
+		const std::string message = std::format("keyframe {} has a non-unit rotation", index);
+		throw Diagnostics::Error(message);
 	}
-	DirectX::XMFLOAT4 value;
-	DirectX::XMStoreFloat4(&value, DirectX::XMQuaternionNormalize(rotation));
-	return value;
+	return source;
 }
 
 static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animation_sampler& sampler, ImportedAnimationTargetPath targetPath)
@@ -67,13 +69,14 @@ static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animatio
 	for (std::size_t index = 0; index < keyframes.size(); ++index)
 	{
 		auto& keyframe = keyframes[index];
-		keyframe.timeSeconds = GltfAccessorReader::ReadFloat(*sampler.input, index);
-		if (keyframe.timeSeconds < 0.0f || keyframe.timeSeconds <= previousTime)
+		keyframe.TimeSeconds = GltfAccessorReader::ReadFloat(*sampler.input, index);
+		if (keyframe.TimeSeconds < 0.0f || keyframe.TimeSeconds <= previousTime)
 		{
-			throw Diagnostics::Error(std::format("keyframe {} is not strictly time ordered", index));
+			const std::string message = std::format("keyframe {} is not strictly time ordered", index);
+			throw Diagnostics::Error(message);
 		}
-		keyframe.value = bRotation ? ReadRotationKey(*sampler.output, index) : ReadVectorKey(*sampler.output, index, targetPath);
-		previousTime = keyframe.timeSeconds;
+		keyframe.Value = bRotation ? ReadRotationKey(*sampler.output, index) : ReadVectorKey(*sampler.output, index, targetPath);
+		previousTime = keyframe.TimeSeconds;
 	}
 	return keyframes;
 }
@@ -82,8 +85,8 @@ static std::pair<std::uint32_t, std::uint32_t> FindSkeletonJoint(std::span<const
 {
 	for (std::size_t skeletonIndex = 0; skeletonIndex < skeletons.size(); ++skeletonIndex)
 	{
-		const auto& joints = skeletons[skeletonIndex].joints;
-		const auto joint = std::ranges::find(joints, sourceNodeIndex, &ImportedJoint::sourceNodeIndex);
+		const auto& joints = skeletons[skeletonIndex].Joints;
+		const auto joint = std::ranges::find(joints, sourceNodeIndex, &ImportedJoint::SourceNodeIndex);
 		if (joint != joints.end())
 		{
 			return {static_cast<std::uint32_t>(skeletonIndex), static_cast<std::uint32_t>(joint - joints.begin())};
@@ -98,25 +101,26 @@ static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel&
 	{
 		throw Diagnostics::Error("missing target node");
 	}
-	const auto targetNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, source.target_node));
-	const auto [skeletonIndex, jointIndex] = FindSkeletonJoint(importedScene.skeletons, targetNodeIndex);
-	const bool bOtherSkeleton = clip.targetSkeletonIndex != kInvalidSceneSkeletonIndex && clip.targetSkeletonIndex != skeletonIndex;
+	const auto nodeIndex = cgltf_node_index(&data, source.target_node);
+	const auto targetNodeIndex = static_cast<std::uint32_t>(nodeIndex);
+	const auto [skeletonIndex, jointIndex] = FindSkeletonJoint(importedScene.Skeletons, targetNodeIndex);
+	const bool bOtherSkeleton = clip.TargetSkeletonIndex != kInvalidSceneSkeletonIndex && clip.TargetSkeletonIndex != skeletonIndex;
 	if (skeletonIndex == kInvalidSceneSkeletonIndex || bOtherSkeleton)
 	{
 		throw Diagnostics::Error("target is not a joint of the animated skeleton");
 	}
-	clip.targetSkeletonIndex = skeletonIndex;
+	clip.TargetSkeletonIndex = skeletonIndex;
 
 	const auto targetPath = ReadTargetPath(source.target_path);
-	const bool bDuplicate = std::ranges::any_of(clip.channels, [&](const ImportedAnimationChannel& channel) { return channel.targetJointIndex == jointIndex && channel.targetPath == targetPath; });
+	const bool bDuplicate = std::ranges::any_of(clip.Channels, [&](const ImportedAnimationChannel& channel) { return channel.TargetJointIndex == jointIndex && channel.TargetPath == targetPath; });
 	if (bDuplicate)
 	{
 		throw Diagnostics::Error("target path is already animated");
 	}
 
 	auto keyframes = ReadKeyframes(*source.sampler, targetPath);
-	clip.durationSeconds = (std::max) (clip.durationSeconds, keyframes.back().timeSeconds);
-	clip.channels.push_back({jointIndex, targetPath, std::move(keyframes)});
+	clip.DurationSeconds = (std::max) (clip.DurationSeconds, keyframes.back().TimeSeconds);
+	clip.Channels.push_back({jointIndex, targetPath, std::move(keyframes)});
 }
 
 ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const RequiredSourceAnimation& required, const ImportedScene& importedScene)
@@ -125,16 +129,18 @@ ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const 
 	const char* name = required.sourceIndex < animations.size() ? animations[required.sourceIndex].name : nullptr;
 	if (required.sourceIndex >= animations.size() || required.name != (name ? name : ""))
 	{
-		throw Diagnostics::Error(std::format("glTF source does not contain required animation '{}' at source index {}.", required.name, required.sourceIndex));
+		const std::string message = std::format("glTF source does not contain required animation '{}' at source index {}.", required.name, required.sourceIndex);
+		throw Diagnostics::Error(message);
 	}
 	const auto channels = std::span(animations[required.sourceIndex].channels, animations[required.sourceIndex].channels_count);
 	if (channels.size() != required.channelCount)
 	{
-		throw Diagnostics::Error(std::format("glTF animation '{}' requires {} channels but has {}.", required.name, required.channelCount, channels.size()));
+		const std::string message = std::format("glTF animation '{}' requires {} channels but has {}.", required.name, required.channelCount, channels.size());
+		throw Diagnostics::Error(message);
 	}
 
-	ImportedAnimationClip clip{.name = required.name, .sourceAnimationIndex = required.sourceIndex};
-	clip.channels.reserve(channels.size());
+	ImportedAnimationClip clip{.Name = required.name, .SourceAnimationIndex = required.sourceIndex};
+	clip.Channels.reserve(channels.size());
 	for (const auto& channel : channels)
 	{
 		try
@@ -143,7 +149,9 @@ ImportedAnimationClip ImportGltfRequiredAnimation(const cgltf_data& data, const 
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			throw Diagnostics::Error(std::format("glTF animation '{}' channel {}: {}.", required.name, clip.channels.size(), error.what()));
+			const char* reason = error.what();
+			const std::string message = std::format("glTF animation '{}' channel {}: {}.", required.name, clip.Channels.size(), reason);
+			throw Diagnostics::Error(message);
 		}
 	}
 	return clip;

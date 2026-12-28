@@ -60,6 +60,7 @@ void GFSDK_AFTERMATH_CALL GpuCrashSession::MarkerCallback(const void* marker, st
 	if (size == 0)
 	{
 		const auto text = static_cast<GpuCrashSession*>(user)->Markers().Resolve(marker);
-		resolve(text.data(), static_cast<std::uint32_t>(text.size()));
+		auto* const textData = text.data();
+		resolve(textData, static_cast<std::uint32_t>(text.size()));
 	}
 }

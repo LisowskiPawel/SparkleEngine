@@ -19,11 +19,11 @@ struct FrameGraphResourceViewRequirements
 
 struct FrameGraphPhysicalResource
 {
-	RhiResourceHandle resource = {};
-	RhiResourceViewHandle renderTargetView = {};
-	RhiResourceViewHandle depthStencilView = {};
-	RhiResourceViewHandle shaderResourceView = {};
-	RhiResourceViewHandle unorderedAccessView = {};
+	RhiResourceHandle Resource = {};
+	RhiResourceViewHandle RenderTargetView = {};
+	RhiResourceViewHandle DepthStencilView = {};
+	RhiResourceViewHandle ShaderResourceView = {};
+	RhiResourceViewHandle UnorderedAccessView = {};
 	// False when whoever registered the resource supplied the view and keeps owning it.
 	bool bOwnsShaderResourceView = false;
 

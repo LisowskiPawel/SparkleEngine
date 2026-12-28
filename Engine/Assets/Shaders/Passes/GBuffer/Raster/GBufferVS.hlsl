@@ -37,7 +37,9 @@ void main(in GBufferVertexInput input, out GBufferVertexOutput output)
 	output.Position = positionClip + float4(CurrentJitterNdc * positionClip.w, 0.0f, 0.0f);
 	// The tangent frame is interpolated as it is and normalized per pixel, as MikkTSpace asks and ray hits do.
 	output.NormalWorld = mul((float3x3) meshInstance.WorldInverseMatrix, localVertex.Normal);
-	output.TangentWorld = float4(mul(localVertex.Tangent, (float3x3) meshInstance.WorldMatrix), TransformTangentSign(input.Tangent.w, meshInstance));
+	const float tangentSign = TransformTangentSign(input.Tangent.w, meshInstance);
+	const float3 tangentWorld = mul(localVertex.Tangent, (float3x3) meshInstance.WorldMatrix);
+	output.TangentWorld = float4(tangentWorld, tangentSign);
 	output.TexCoord = input.TexCoord;
 	output.Color = input.Color;
 	output.PrevClipPosition = mul(previousPositionWorld, PreviousWorldToClipMatrix);

@@ -22,7 +22,11 @@ public:
 	{
 	}
 
-	bool IsValid() const noexcept { return m_assetId != Assets::InvalidAssetId && m_generation != 0 && m_resource != nullptr; }
+	bool IsValid() const noexcept
+	{
+		const bool bHasIdentity = m_assetId != Assets::InvalidAssetId && m_generation != 0;
+		return bHasIdentity && m_resource != nullptr;
+	}
 
 	Assets::AssetId GetAssetId() const noexcept { return m_assetId; }
 

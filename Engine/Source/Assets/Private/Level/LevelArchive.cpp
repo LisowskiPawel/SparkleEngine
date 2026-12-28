@@ -31,11 +31,13 @@ namespace LevelParsing
 			return std::nullopt;
 		}
 
-		const std::size_t nameBegin = (std::min) (m_key.find_first_not_of("0123456789", kind.size()), m_key.size());
+		const auto kindSize = kind.size();
+		const std::size_t nameBegin = (std::min) (m_key.find_first_not_of("0123456789", kindSize), m_key.size());
 		const std::string_view digits = m_key.substr(kind.size(), nameBegin - kind.size());
 		if (digits.size() > 1 && digits.front() == '0')
 		{
-			throw Diagnostics::Error(std::format("Level field '{}' requires a canonical index.", m_key));
+			const std::string message = std::format("Level field '{}' requires a canonical index.", m_key);
+			throw Diagnostics::Error(message);
 		}
 		SetPrefix(m_key.substr(0, nameBegin));
 		return ParseIndex(digits, m_key);
@@ -76,11 +78,11 @@ namespace LevelParsing
 		}
 	}
 
-	void LevelArchive::Serialize(std::string_view name, bool& value)
+	void LevelArchive::Serialize(std::string_view name, bool& bValue)
 	{
-		if (SerializeText(name, value ? "true" : "false"))
+		if (SerializeText(name, bValue ? "true" : "false"))
 		{
-			value = ParseBool(m_text, m_key);
+			bValue = ParseBool(m_text, m_key);
 		}
 	}
 
@@ -120,11 +122,13 @@ namespace LevelParsing
 
 		float value = 0.0f;
 		const char* end = number.data() + number.size();
-		const std::from_chars_result parsed = std::from_chars(number.data(), end, value);
+		auto* const numberData = number.data();
+		const std::from_chars_result parsed = std::from_chars(numberData, end, value);
 		const bool bParsed = parsed.ec == std::errc{} && parsed.ptr == end;
 		if (!bParsed || !std::isfinite(value))
 		{
-			throw Diagnostics::Error(std::format("Invalid {}.", field));
+			const std::string message = std::format("Invalid {}.", field);
+			throw Diagnostics::Error(message);
 		}
 		return value;
 	}
@@ -134,7 +138,8 @@ namespace LevelParsing
 		const std::vector<std::string_view> components = Strings::Split(text, ',');
 		if (components.size() != 3)
 		{
-			throw Diagnostics::Error(std::format("Invalid {}.", field));
+			const std::string message = std::format("Invalid {}.", field);
+			throw Diagnostics::Error(message);
 		}
 		return {ParseFloat(components[0], field), ParseFloat(components[1], field), ParseFloat(components[2], field)};
 	}
@@ -144,7 +149,8 @@ namespace LevelParsing
 		bool bValue = false;
 		if (!Strings::TryParseBool(text, bValue))
 		{
-			throw Diagnostics::Error(std::format("Invalid {}.", field));
+			const std::string message = std::format("Invalid {}.", field);
+			throw Diagnostics::Error(message);
 		}
 		return bValue;
 	}
@@ -153,10 +159,12 @@ namespace LevelParsing
 	{
 		std::uint32_t index = 0;
 		const char* end = text.data() + text.size();
-		const std::from_chars_result parsed = std::from_chars(text.data(), end, index);
+		auto* const textBegin = text.data();
+		const std::from_chars_result parsed = std::from_chars(textBegin, end, index);
 		if (parsed.ec != std::errc{} || parsed.ptr != end)
 		{
-			throw Diagnostics::Error(std::format("Invalid {}.", field));
+			const std::string message = std::format("Invalid {}.", field);
+			throw Diagnostics::Error(message);
 		}
 		return index;
 	}

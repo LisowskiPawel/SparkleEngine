@@ -86,7 +86,13 @@ void GpuCrashIncidentSink::RunWriter() noexcept
 	std::unique_lock lock(m_mutex);
 	while (true)
 	{
-		m_workChanged.wait(lock, [this] { return !m_pending.empty() || (m_result && m_outstandingCount == 0); });
+		m_workChanged.wait(
+			lock,
+			[this]
+			{
+				const bool bFinished = m_result && m_outstandingCount == 0;
+				return !m_pending.empty() || bFinished;
+			});
 		if (m_pending.empty())
 		{
 			break;

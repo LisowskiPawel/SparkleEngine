@@ -8,8 +8,12 @@
 ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 {
 	constexpr std::string_view shaderTypeDomain = "Sparkle.ShaderType|";
-	std::uint64_t hash = Hash::ContinueFnv1a64(Hash::kFnv64OffsetBasis, shaderTypeDomain.data(), shaderTypeDomain.size());
-	hash = Hash::ContinueFnv1a64(hash, shaderName.data(), shaderName.size());
+	auto* const shaderTypeDomainData = shaderTypeDomain.data();
+	const auto shaderTypeDomainSize = shaderTypeDomain.size();
+	std::uint64_t hash = Hash::ContinueFnv1a64(Hash::kFnv64OffsetBasis, shaderTypeDomainData, shaderTypeDomainSize);
+	auto* const shaderNameData = shaderName.data();
+	const auto shaderNameSize = shaderName.size();
+	hash = Hash::ContinueFnv1a64(hash, shaderNameData, shaderNameSize);
 	return Hash::FinalizeFnv1a64(hash);
 }
 
@@ -18,7 +22,9 @@ ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderPar
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
 	for (const ShaderParameterDesc& parameter : parameters)
 	{
-		hash = Hash::ContinueFnv1a64(hash, parameter.Name.data(), parameter.Name.size());
+		auto* const nameData = parameter.Name.data();
+		const auto nameLength = parameter.Name.size();
+		hash = Hash::ContinueFnv1a64(hash, nameData, nameLength);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.Kind);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ArrayCount);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueSizeInBytes);
@@ -31,13 +37,16 @@ const char* RayTracingShaderMetadata::FindContractError(ShaderStage stage) const
 {
 	const bool bRayTracing = IsRayTracingShaderStage(stage);
 	const bool bDispatchStage = stage == ShaderStage::RayGeneration;
-	const bool bHasSharedContract = PayloadSizeInBytes != 0 || AttributeSizeInBytes != 0 || MinimumRecursionDepth != 0;
-	const bool bCompleteSharedContract = PayloadSizeInBytes != 0 && AttributeSizeInBytes != 0 && MinimumRecursionDepth != 0;
+	const bool bHasRayData = PayloadSizeInBytes != 0 || AttributeSizeInBytes != 0;
+	const bool bHasSharedContract = bHasRayData || MinimumRecursionDepth != 0;
+	const bool bHasRayDataSizes = PayloadSizeInBytes != 0 && AttributeSizeInBytes != 0;
+	const bool bCompleteSharedContract = bHasRayDataSizes && MinimumRecursionDepth != 0;
 	if (bDispatchStage && !bCompleteSharedContract)
 	{
 		return "incomplete-ray-tracing-contract";
 	}
-	if (bRayTracing && !bDispatchStage && bHasSharedContract)
+	const bool bRayTracingExport = bRayTracing && !bDispatchStage;
+	if (bRayTracingExport && bHasSharedContract)
 	{
 		return "shared-ray-tracing-contract-on-non-dispatch-stage";
 	}

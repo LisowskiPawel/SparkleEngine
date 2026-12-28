@@ -9,7 +9,8 @@
 static void RunGame(const RendererGraphicsLaunch& graphics)
 {
 	EngineLoop engine("Sparkle Game", graphics, false);
-	engine.GetWorld().BindCameraInput(engine.GetInput());
+	auto& input = engine.GetInput();
+	engine.GetWorld().BindCameraInput(input);
 	const TimeOfDayInput timeOfDayInput(engine.GetInput());
 
 	// A day passes in 24 seconds.

@@ -32,7 +32,8 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 	layout->setSpacing(0);
 	m_catalog = new LauncherLevelCatalog(m_workspace, this);
 	layout->addWidget(m_catalog, 1);
-	layout->addWidget(CreateFooter());
+	const auto footer = CreateFooter();
+	layout->addWidget(footer);
 
 	connect(m_catalog, &LauncherLevelCatalog::ReloadRequested, this, &LauncherMainWindow::RefreshCatalog);
 	connect(m_catalog, &LauncherLevelCatalog::LevelRequested, this, &LauncherMainWindow::RequestLevel);
@@ -50,7 +51,9 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 	QFile style(":/SparkleLauncher/Ui/Launcher.qss");
 	if (style.open(QIODevice::ReadOnly))
 	{
-		setStyleSheet(QString::fromUtf8(style.readAll()));
+		const auto styleBytes = style.readAll();
+		const auto styleSheet = QString::fromUtf8(styleBytes);
+		setStyleSheet(styleSheet);
 	}
 
 	RefreshCaptureSelector();
@@ -64,7 +67,8 @@ void LauncherMainWindow::RefreshCatalog()
 		return;
 	}
 
-	const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(m_workspace, m_gpuCrashDebugging->isChecked());
+	const bool bCrashDebugging = m_gpuCrashDebugging->isChecked();
+	const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(m_workspace, bCrashDebugging);
 	const std::filesystem::path cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 	const std::string graphicsApi = m_graphicsApi->currentData().toString().toStdString();
 	m_catalog->Refresh(cooked, graphicsApi);
@@ -91,12 +95,13 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocal
 	const QString role = bEditor ? "Editor" : "Game";
 	const QString profile = m_configuration->currentData().toString() + role;
 
+	const auto selectedTool = m_capture->currentData().toInt();
 	LevelLaunch level{
 		.Workspace = m_workspace,
 		.LevelId = id.toStdString(),
 		.Profile = profile.toStdString(),
 		.GraphicsApi = m_graphicsApi->currentData().toString().toStdString(),
-		.Capture = static_cast<ExternalCaptureProvider>(m_capture->currentData().toInt()),
+		.Capture = static_cast<ExternalCaptureProvider>(selectedTool),
 		.bGpuCrashDebugging = m_gpuCrashDebugging->isChecked()};
 
 	m_catalog->SetBusy(true);

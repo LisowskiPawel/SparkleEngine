@@ -3,7 +3,6 @@
 #pragma once
 
 #include "/Engine/Lighting/DirectLightSampling.hlsli"
-#include "/Engine/Lighting/SurfaceLighting.hlsli"
 #include "/Engine/Passes/Lighting/Restir/RestirReservoir.hlsli"
 #include "/Engine/RayTracing/Shadows/RayTracedShadowTrace.hlsli"
 
@@ -24,8 +23,7 @@ void TraceAndStoreDirectShadowSignal(uint2 pixelCoord)
 		const float3 viewDirectionWorld = normalize(ComputePixelRayOriginWorld(pixelCoord) - positionWorld);
 		const float3 gBufferNormal = LoadGBufferNormal(pixelCoord);
 		const float3 normalWorld = FaceShadingNormalToViewer(gBufferNormal, viewDirectionWorld);
-		const float3 litSideNormalWorld = SurfaceLighting::LitSideNormal(normalWorld, normalWorld, lightSample.DirectionWorld);
-		const float3 shadowOffset = litSideNormalWorld * GBufferPositionError(positionWorld, normalWorld);
+		const float3 shadowOffset = normalWorld * GBufferPositionError(positionWorld, normalWorld);
 		visibility = TraceDirectLightVisibility(SceneTlas, positionWorld, shadowOffset, lightSample, Air);
 	}
 	ShadowVisibilitySignal[pixelCoord] = float4(visibility, 1.0f);

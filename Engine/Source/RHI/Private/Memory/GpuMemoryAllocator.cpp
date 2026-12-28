@@ -80,7 +80,9 @@ bool GpuMemoryAllocator::WriteBuffer(const GpuAllocationRecord& buffer, std::uin
 		return false;
 	}
 
-	std::memcpy(memory.data() + offsetInBytes, bytes.data(), bytes.size());
+	auto* const bytesData = bytes.data();
+	const auto byteCount = bytes.size();
+	std::memcpy(memory.data() + offsetInBytes, bytesData, byteCount);
 	return FlushMappedRange(buffer, offsetInBytes, bytes.size());
 }
 
@@ -101,7 +103,8 @@ void GpuMemoryAllocator::QueueDestroyResource(std::unique_ptr<GpuAllocationRecor
 	// structures, so a released resource waits for everything submitted so far.
 	for (const auto& queue : m_queues)
 	{
-		record->RecordingLifetime.MarkUsed(queue->GetLastSubmittedToken());
+		const auto lastSubmittedToken = queue->GetLastSubmittedToken();
+		record->RecordingLifetime.MarkUsed(lastSubmittedToken);
 	}
 	record->bPendingRelease = true;
 	m_pendingReleases.push_back(std::move(record));
@@ -150,7 +153,8 @@ void GpuMemoryAllocator::RefreshRecordingSnapshot() noexcept
 	auto snapshot = std::make_shared<RecordingSnapshot>();
 	{
 		std::scoped_lock lock(m_recordsMutex);
-		snapshot->Records.reserve(m_liveRecords.size());
+		const auto liveRecordCount = m_liveRecords.size();
+		snapshot->Records.reserve(liveRecordCount);
 		for (GpuAllocationRecord* record : m_liveRecords)
 		{
 			if (record->IsExposed())

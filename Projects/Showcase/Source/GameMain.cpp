@@ -2,7 +2,7 @@
 
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Application/Public/GameApplicationLaunch.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Workspace/Public/ToolOutputPaths.h"
 
 int main()
 {

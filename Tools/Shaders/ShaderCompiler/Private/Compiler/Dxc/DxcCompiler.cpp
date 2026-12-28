@@ -44,7 +44,8 @@ public:
 		{
 			const std::string& text = m_sources.Read(path);
 			ComPtr<IDxcBlobEncoding> blob;
-			const HRESULT created = m_utils->CreateBlobFromPinned(text.data(), static_cast<UINT32>(text.size()), DXC_CP_UTF8, &blob);
+			auto* const textData = text.data();
+			const HRESULT created = m_utils->CreateBlobFromPinned(textData, static_cast<UINT32>(text.size()), DXC_CP_UTF8, &blob);
 			*source = blob.Detach();
 			m_dependencies.insert(std::move(path));
 			return created;
@@ -68,22 +69,26 @@ static void RequireSuccess(HRESULT status, std::string_view operation)
 {
 	if (FAILED(status))
 	{
-		throw Diagnostics::Error(std::format("DXC could not {} (HRESULT {:#010x}).", operation, static_cast<std::uint32_t>(status)));
+		const auto message = std::format("DXC could not {} (HRESULT {:#010x}).", operation, static_cast<std::uint32_t>(status));
+		throw Diagnostics::Error(message);
 	}
 }
 
 static std::vector<std::uint8_t> ReadBytes(IDxcResult& result, DXC_OUT_KIND kind, IDxcBlobWide** name = nullptr)
 {
 	ComPtr<IDxcBlob> blob;
-	RequireSuccess(result.GetOutput(kind, IID_PPV_ARGS(&blob), name), "return a requested binary output");
-	const auto* bytes = static_cast<const std::uint8_t*>(blob->GetBufferPointer());
+	const auto outputResult = result.GetOutput(kind, IID_PPV_ARGS(&blob), name);
+	RequireSuccess(outputResult, "return a requested binary output");
+	const auto bytecode = blob->GetBufferPointer();
+	const auto* bytes = static_cast<const std::uint8_t*>(bytecode);
 	return {bytes, bytes + blob->GetBufferSize()};
 }
 
 static std::string ReadText(IDxcResult& result, DXC_OUT_KIND kind)
 {
 	ComPtr<IDxcBlobUtf8> text;
-	RequireSuccess(result.GetOutput(kind, IID_PPV_ARGS(&text), nullptr), "return a requested text output");
+	const auto textResult = result.GetOutput(kind, IID_PPV_ARGS(&text), nullptr);
+	RequireSuccess(textResult, "return a requested text output");
 	return {text->GetStringPointer(), text->GetStringLength()};
 }
 
@@ -91,7 +96,8 @@ static std::string DisassembleDxil(IDxcCompiler3& compiler, std::span<const std:
 {
 	const DxcBuffer buffer{.Ptr = code.data(), .Size = code.size(), .Encoding = 0};
 	ComPtr<IDxcResult> result;
-	RequireSuccess(compiler.Disassemble(&buffer, IID_PPV_ARGS(&result)), "disassemble DXIL");
+	const auto disassembleResult = compiler.Disassemble(&buffer, IID_PPV_ARGS(&result));
+	RequireSuccess(disassembleResult, "disassemble DXIL");
 	return ReadText(*result.Get(), DXC_OUT_DISASSEMBLY);
 }
 
@@ -99,13 +105,16 @@ static std::string DisassembleSpirV(std::span<const std::uint8_t> bytecode)
 {
 	// The native decoder requires aligned words, while compiler results own bytes.
 	std::vector<std::uint32_t> words(bytecode.size() / sizeof(std::uint32_t));
-	std::memcpy(words.data(), bytecode.data(), words.size() * sizeof(std::uint32_t));
+	auto* const wordsData = words.data();
+	auto* const bytecodeData = bytecode.data();
+	std::memcpy(wordsData, bytecodeData, words.size() * sizeof(std::uint32_t));
 	std::string diagnostic;
 	spvtools::SpirvTools tools(SPV_ENV_UNIVERSAL_1_6);
 	tools.SetMessageConsumer([&diagnostic](spv_message_level_t, const char*, const spv_position_t&, const char* message) { diagnostic = message; });
 
 	std::string disassembly;
-	if (!tools.Disassemble(words, &disassembly, SPV_BINARY_TO_TEXT_OPTION_INDENT | SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES))
+	const bool bDisassembled = tools.Disassemble(words, &disassembly, SPV_BINARY_TO_TEXT_OPTION_INDENT | SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES);
+	if (!bDisassembled)
 	{
 		throw Diagnostics::Error("SPIR-V disassembly failed: " + diagnostic);
 	}
@@ -125,7 +134,8 @@ static ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompi
 
 	const DxcBuffer source{.Ptr = job.Source.data(), .Size = job.Source.size(), .Encoding = DXC_CP_UTF8};
 	ComPtr<IDxcResult> result;
-	const HRESULT started = compiler.Compile(&source, pointers.data(), static_cast<UINT32>(pointers.size()), &includes, IID_PPV_ARGS(&result));
+	auto* const pointersData = pointers.data();
+	const HRESULT started = compiler.Compile(&source, pointersData, static_cast<UINT32>(pointers.size()), &includes, IID_PPV_ARGS(&result));
 	RequireSuccess(started, "start a compile");
 	return result;
 }
@@ -157,17 +167,22 @@ static void ReadDebugArtifacts(IDxcCompiler3& compiler, IDxcResult& output, Shad
 ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnapshot& sources)
 {
 	ComPtr<IDxcCompiler3> compiler;
-	RequireSuccess(DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler)), "create a compiler");
+	const auto dxcCreateInstanceResult = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
+	RequireSuccess(dxcCreateInstanceResult, "create a compiler");
 	ComPtr<IDxcUtils> utils;
-	RequireSuccess(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils)), "create its utilities");
+	const auto utilityResult = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils));
+	RequireSuccess(utilityResult, "create its utilities");
 	const auto includes = Microsoft::WRL::Make<DxcIncludeHandler>(*utils.Get(), sources);
 	const ComPtr<IDxcResult> output = RunCompiler(*compiler.Get(), job, *includes.Get());
 	HRESULT status = E_FAIL;
-	RequireSuccess(output->GetStatus(&status), "report the compile status");
+	const auto statusResult = output->GetStatus(&status);
+	RequireSuccess(statusResult, "report the compile status");
 	ShaderCompileResult result{.Dependencies = includes->GetDependencies(), .CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
 	if (FAILED(status))
 	{
-		throw Diagnostics::Error(std::format("DXC compile failed for {}.\n{}", DescribeShaderCompileJob(job), result.CompilerOutput));
+		const auto jobDescription = DescribeShaderCompileJob(job);
+		const std::string message = std::format("DXC compile failed for {}.\n{}", jobDescription, result.CompilerOutput);
+		throw Diagnostics::Error(message);
 	}
 
 	result.Bytecode = ReadBytes(*output.Get(), DXC_OUT_OBJECT);

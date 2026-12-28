@@ -54,7 +54,8 @@ void EngineLoop::Simulate(const RenderViewCameraData* viewCamera)
 {
 	m_renderer->BeginSimulationFrame(m_frameId);
 	m_timeOfDay.Update(m_world);
-	m_world.Update(GetDeltaSeconds());
+	const auto deltaSeconds = GetDeltaSeconds();
+	m_world.Update(deltaSeconds);
 	m_renderer->EndSimulationFrame(m_frameId);
 
 	RenderFrameSubmission submission = m_world.ExtractRenderFrameSubmission(m_frameId);

@@ -21,7 +21,9 @@ namespace Exposure
 	// Pixels that are not finite contribute no sample.
 	bool TryMeasureLuminance(float3 linearHdrColor, out float luminance)
 	{
-		luminance = CommonColor::LuminanceRec709(CommonColor::ClampPositive(linearHdrColor));
-		return all(isfinite(linearHdrColor));
+		const float3 positiveColor = CommonColor::ClampPositive(linearHdrColor);
+		luminance = CommonColor::LuminanceRec709(positiveColor);
+		const bool3 bFiniteChannels = isfinite(linearHdrColor);
+		return all(bFiniteChannels);
 	}
 }

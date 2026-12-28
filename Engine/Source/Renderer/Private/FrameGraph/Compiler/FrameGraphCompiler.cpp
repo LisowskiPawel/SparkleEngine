@@ -41,25 +41,27 @@ void FrameGraphCompiler::CompileSubmission()
 void FrameGraphCompiler::CullPasses()
 {
 	std::vector<bool> neededResources;
-	neededResources.reserve(m_resources.size());
+	const auto resourceCount = m_resources.size();
+	neededResources.reserve(resourceCount);
 	for (const FrameGraphResource& resource : m_resources)
 	{
-		neededResources.push_back(resource.kind == FrameGraphResourceKind::BackBuffer || resource.extractionTarget != nullptr);
+		neededResources.push_back(resource.Kind == FrameGraphResourceKind::BackBuffer || resource.ExtractionTarget != nullptr);
 	}
 
 	const auto writesNeededResource = [&neededResources](const PassResourceDeclaration& declaration)
 	{
-		return WritesResource(declaration.usage) && neededResources[declaration.handle.index];
+		return WritesResource(declaration.Usage) && neededResources[declaration.Handle.Index];
 	};
 	std::vector<FrameGraphPass> neededPasses;
-	neededPasses.reserve(m_plan.Passes.size());
+	const auto passCount = m_plan.Passes.size();
+	neededPasses.reserve(passCount);
 	for (FrameGraphPass& pass : m_plan.Passes | std::views::reverse)
 	{
 		if (std::ranges::any_of(pass.Declarations, writesNeededResource))
 		{
 			for (const PassResourceDeclaration& declaration : pass.Declarations)
 			{
-				neededResources[declaration.handle.index] = true;
+				neededResources[declaration.Handle.Index] = true;
 			}
 			neededPasses.push_back(std::move(pass));
 		}
@@ -118,7 +120,8 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 	{
 		const bool bOnWorker = RecordsOnWorker(passes[index].Kind);
 		const bool bChunkFull = bOnWorker && chunkCost >= targetCost;
-		if (chunks.empty() || chunks.back().bOnWorker != bOnWorker || bChunkFull)
+		const bool bNeedsNewChunk = chunks.empty() || chunks.back().bOnWorker != bOnWorker;
+		if (bNeedsNewChunk || bChunkFull)
 		{
 			chunks.push_back({.FirstPass = firstPass + index, .bOnWorker = bOnWorker});
 			chunkCost = 0;
@@ -139,7 +142,8 @@ static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const Fra
 void FrameGraphCompiler::BuildSubmissionBatches()
 {
 	std::vector<FrameGraphBatchIndex> passBatches;
-	passBatches.reserve(m_plan.Passes.size());
+	const auto passCount = m_plan.Passes.size();
+	passBatches.reserve(passCount);
 	for (const FrameGraphPass& pass : m_plan.Passes)
 	{
 		JoinOrOpenBatch(pass, passBatches);
@@ -157,7 +161,8 @@ void FrameGraphCompiler::BuildSubmissionBatches()
 		const auto firstPass = static_cast<FrameGraphPassIndex>(first - passBatches.begin());
 		FrameGraphSubmissionBatch& batch = m_plan.Batches[batchIndex];
 		const bool bSplits = batch.Queue == RhiQueueType::Graphics;
-		batch.Chunks = SplitIntoChunks(passes.subspan(firstPass, last - first), firstPass, bSplits ? 1 + spareLists : 1);
+		const auto batchPasses = passes.subspan(firstPass, last - first);
+		batch.Chunks = SplitIntoChunks(batchPasses, firstPass, bSplits ? 1 + spareLists : 1);
 		spareLists -= bSplits ? batch.Chunks.size() - 1 : 0;
 	}
 }
@@ -173,7 +178,8 @@ void FrameGraphCompiler::JoinOrOpenBatch(const FrameGraphPass& pass, std::span<c
 	}
 
 	const bool bSameQueue = !m_plan.Batches.empty() && m_plan.Batches.back().Queue == pass.Queue;
-	if (!bSameQueue || !std::ranges::equal(candidate.WaitForBatches, m_plan.Batches.back().WaitForBatches, std::ranges::less_equal{}))
+	const bool bCanReuseBatch = bSameQueue && std::ranges::equal(candidate.WaitForBatches, m_plan.Batches.back().WaitForBatches, std::ranges::less_equal{});
+	if (!bCanReuseBatch)
 	{
 		m_plan.Batches.push_back(std::move(candidate));
 	}

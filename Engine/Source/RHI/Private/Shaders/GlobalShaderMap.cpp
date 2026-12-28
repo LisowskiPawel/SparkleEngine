@@ -14,10 +14,10 @@ const GlobalShaderMapEntry* GlobalShaderMap::Find(ShaderTypeId shaderType, Shade
 		m_entries.begin(),
 		m_entries.end(),
 		std::pair{shaderType, target},
-		[](const GlobalShaderMapEntry& entry, const std::pair<ShaderTypeId, ShaderTarget>& key)
-		{ return entry.ShaderType < key.first || (entry.ShaderType == key.first && entry.Target < key.second); });
+		[](const GlobalShaderMapEntry& entry, const std::pair<ShaderTypeId, ShaderTarget>& key) { return std::pair{entry.ShaderType, entry.Target} < key; });
 
-	return found != m_entries.end() && found->ShaderType == shaderType && found->Target == target ? &*found : nullptr;
+	const bool bFoundType = found != m_entries.end() && found->ShaderType == shaderType;
+	return bFoundType && found->Target == target ? &*found : nullptr;
 }
 
 std::string_view GlobalShaderMap::ResolveString(ShaderMapStringRef ref) const noexcept

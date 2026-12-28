@@ -76,7 +76,8 @@ static bool AddMatchingShaderExport(nlohmann::json& identity, const RhiGpuCrashP
 		const auto receipt = ReadMatchingReceipt(path, {"globalShaderMapSha256", "cookedShaderLibrarySha256"}, {{"globalShaderMapSha256", mapHash}, {"cookedShaderLibrarySha256", libraryHash}});
 		if (!receipt.is_null())
 		{
-			identity["shaderExportPath"] = Strings::ToNarrow(path.native());
+			const auto& nativePath = path.native();
+			identity["shaderExportPath"] = Strings::ToNarrow(nativePath);
 			identity["shaderExportSha256"] = receipt.at("receiptSha256");
 			identity["globalShaderMapSha256"] = mapHash;
 			identity["cookedShaderLibrarySha256"] = libraryHash;

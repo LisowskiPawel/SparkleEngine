@@ -27,7 +27,9 @@ static bool RelaunchEditorProcess()
 	std::wstring commandLine(GetCommandLineW());
 	STARTUPINFOW startup{.cb = sizeof(STARTUPINFOW)};
 	PROCESS_INFORMATION child{};
-	const bool bLaunched = CreateProcessW(executable.c_str(), commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &child) != FALSE;
+	auto* const executableText = executable.c_str();
+	auto* const commandLineData = commandLine.data();
+	const bool bLaunched = CreateProcessW(executableText, commandLineData, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &child) != FALSE;
 	if (bLaunched)
 	{
 		CloseHandle(child.hThread);
@@ -160,7 +162,8 @@ ConsoleOutputRecord EditorApplication::StartShaderCompile(bool bGenerateSymbols)
 	}
 	catch (const std::exception& error)
 	{
-		return ConsoleOutputRecord::Error(error.what());
+		const char* reason = error.what();
+		return ConsoleOutputRecord::Error(reason);
 	}
 }
 
@@ -168,7 +171,8 @@ void EditorApplication::StartViewportCapture()
 {
 	if (m_viewportCapture.IsRunning())
 	{
-		m_ui.AppendConsoleOutput(ConsoleOutputRecord::Error("Viewport capture is already in progress."), true);
+		auto captureError = ConsoleOutputRecord::Error("Viewport capture is already in progress.");
+		m_ui.AppendConsoleOutput(std::move(captureError), true);
 		return;
 	}
 
@@ -186,7 +190,9 @@ void EditorApplication::StartViewportCapture()
 	}
 	catch (const std::exception& error)
 	{
-		m_ui.AppendConsoleOutput(ConsoleOutputRecord::Error(error.what()), true);
+		const char* reason = error.what();
+		auto failure = ConsoleOutputRecord::Error(reason);
+		m_ui.AppendConsoleOutput(std::move(failure), true);
 	}
 }
 
@@ -199,7 +205,9 @@ bool EditorApplication::ReloadShaders()
 	}
 	catch (const std::exception& error)
 	{
-		m_ui.AppendConsoleOutput(ConsoleOutputRecord::Error(error.what()), true);
+		const char* reason = error.what();
+		auto failure = ConsoleOutputRecord::Error(reason);
+		m_ui.AppendConsoleOutput(std::move(failure), true);
 		return false;
 	}
 }
@@ -212,7 +220,8 @@ void EditorApplication::Restart()
 	}
 	else
 	{
-		m_ui.AppendConsoleOutput(ConsoleOutputRecord::Error("Editor restart could not launch a new process."), true);
+		auto restartError = ConsoleOutputRecord::Error("Editor restart could not launch a new process.");
+		m_ui.AppendConsoleOutput(std::move(restartError), true);
 	}
 }
 

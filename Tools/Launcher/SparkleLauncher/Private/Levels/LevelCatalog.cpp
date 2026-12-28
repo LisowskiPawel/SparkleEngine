@@ -2,8 +2,8 @@
 
 #include "Levels/LevelCatalog.h"
 
-#include "ToolSupport/Public/ToolOutputPaths.h"
-#include "ToolSupport/Public/ProjectScene.h"
+#include "Workspace/Public/ToolOutputPaths.h"
+#include "SceneRecipe/Public/ProjectScene.h"
 #include "Assets/Public/Level/LevelDocument.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -21,16 +21,18 @@ static const std::filesystem::path kLauncherAssets = "Tools/Launcher/SparkleLaun
 // Identities become file names of levels, locks and downloads.
 static void RequireSafeIdentity(std::string_view id)
 {
-	if (id.empty() || Paths::MakeSafePathComponent(id) != id || id.find('.') != std::string_view::npos)
+	const bool bInvalidComponent = id.empty() || Paths::MakeSafePathComponent(id) != id;
+	if (bInvalidComponent || id.find('.') != std::string_view::npos)
 	{
-		throw Diagnostics::Error(std::format("Catalog entry '{}' needs an identity of letters, digits, '-' and '_'.", id));
+		const std::string message = std::format("Catalog entry '{}' needs an identity of letters, digits, '-' and '_'.", id);
+		throw Diagnostics::Error(message);
 	}
 }
 
 // Discovery reads file sizes only. Sync verifies the hashes before installing anything.
 static bool HasMissingFiles(const std::filesystem::path& root, const nlohmann::json& files, std::uintmax_t& missingBytes)
 {
-	bool missing = false;
+	bool bMissing = false;
 	std::error_code error;
 	for (const auto& [name, file] : files.items())
 	{
@@ -38,11 +40,11 @@ static bool HasMissingFiles(const std::filesystem::path& root, const nlohmann::j
 		const auto path = root / name;
 		if (std::filesystem::file_size(path, error) != size)
 		{
-			missing = true;
+			bMissing = true;
 			missingBytes += size;
 		}
 	}
-	return missing;
+	return bMissing;
 }
 
 static bool ArchiveNeedsRepair(const std::filesystem::path& path)
@@ -54,7 +56,9 @@ static bool ArchiveNeedsRepair(const std::filesystem::path& path)
 	try
 	{
 		std::uintmax_t bytes = 0;
-		return HasMissingFiles(path.parent_path(), nlohmann::json::parse(Files::ReadFileText(path)), bytes);
+		const std::string pathText = Files::ReadFileText(path);
+		const auto manifest = nlohmann::json::parse(pathText);
+		return HasMissingFiles(path.parent_path(), manifest, bytes);
 	}
 	catch (const nlohmann::json::exception&)
 	{
@@ -67,36 +71,40 @@ static AssetPack ReadAssetPack(const std::string& id, const LauncherLevel& level
 	RequireSafeIdentity(id);
 	AssetPack pack;
 	const auto name = id + ".pack.json";
-	pack.manifestPath = level.recipeDirectory / name;
-	if (!std::filesystem::is_regular_file(pack.manifestPath))
+	pack.ManifestPath = level.RecipeDirectory / name;
+	if (!std::filesystem::is_regular_file(pack.ManifestPath))
 	{
-		const auto shared = level.recipeDirectory.parent_path().parent_path() / "Shared";
-		pack.manifestPath = shared / name;
+		const auto shared = level.RecipeDirectory.parent_path().parent_path() / "Shared";
+		pack.ManifestPath = shared / name;
 	}
-	const auto recipe = nlohmann::json::parse(Files::ReadFileText(pack.manifestPath));
-	pack.sourcePageUrl = recipe.at("sourcePageUrl").get<std::string>();
+	const std::string manifestPathText = Files::ReadFileText(pack.ManifestPath);
+	const auto recipe = nlohmann::json::parse(manifestPathText);
+	pack.SourcePageUrl = recipe.at("sourcePageUrl").get<std::string>();
 	pack.bLocal = recipe.at("sourceUrl").get<std::string>().empty();
-	pack.rootPath = level.assetDirectory;
+	pack.RootPath = level.AssetDirectory;
 	if (recipe.contains("folder"))
 	{
 		const auto folder = recipe.at("folder").get<std::string>();
 		RequireSafeIdentity(folder);
-		pack.rootPath /= folder;
+		pack.RootPath /= folder;
 	}
-	pack.requiredRelativePath = recipe.value("requiredRelativePath", level.sceneSourcePath.lexically_relative(pack.rootPath));
-	const auto required = pack.rootPath / pack.requiredRelativePath;
-	if (pack.requiredRelativePath.empty() || !Paths::IsUnderRoot(required, pack.rootPath))
+	const auto relativeScenePath = level.SceneSourcePath.lexically_relative(pack.RootPath);
+	pack.RequiredRelativePath = recipe.value("requiredRelativePath", relativeScenePath);
+	const auto required = pack.RootPath / pack.RequiredRelativePath;
+	if (pack.RequiredRelativePath.empty() || !Paths::IsUnderRoot(required, pack.RootPath))
 	{
-		throw Diagnostics::Error(std::format("Pack '{}' needs its required file inside the pack.", id));
+		const std::string message = std::format("Pack '{}' needs its required file inside the pack.", id);
+		throw Diagnostics::Error(message);
 	}
 	if (recipe.contains("archive"))
 	{
-		pack.bMissing = ArchiveNeedsRepair(pack.rootPath / ".sparkle-files.json");
-		pack.downloadBytes = recipe.at("archive").at("bytes").get<std::uintmax_t>();
+		pack.bMissing = ArchiveNeedsRepair(pack.RootPath / ".sparkle-files.json");
+		pack.DownloadBytes = recipe.at("archive").at("bytes").get<std::uintmax_t>();
 	}
 	else
 	{
-		pack.bMissing = HasMissingFiles(pack.rootPath, recipe.at("files"), pack.downloadBytes);
+		const auto& files = recipe.at("files");
+		pack.bMissing = HasMissingFiles(pack.RootPath, files, pack.DownloadBytes);
 	}
 	if (!std::filesystem::is_regular_file(required))
 	{
@@ -109,33 +117,34 @@ LauncherLevel LoadLauncherLevel(const std::filesystem::path& workspace, const st
 {
 	RequireSafeIdentity(id);
 	LauncherLevel level;
-	level.id = id;
-	level.recipeDirectory = workspace / kLauncherAssets / "Levels" / id;
-	const auto recipe = nlohmann::json::parse(Files::ReadFileText(level.recipeDirectory / "Card.json"));
-	level.displayName = recipe.at("displayName").get<std::string>();
-	level.description = recipe.at("description").get<std::string>();
+	level.Id = id;
+	level.RecipeDirectory = workspace / kLauncherAssets / "Levels" / id;
+	const std::string jsonText = Files::ReadFileText(level.RecipeDirectory / "Card.json");
+	const auto recipe = nlohmann::json::parse(jsonText);
+	level.DisplayName = recipe.at("displayName").get<std::string>();
+	level.Description = recipe.at("description").get<std::string>();
 	const auto directory = SparkleTools::ShowcaseDirectory(workspace) / "Levels" / id;
-	level.sourcePath = directory / (id + ".level");
-	level.sceneSourcePath = ReadProjectScene(level.sourcePath).sourcePath;
-	if (level.sceneSourcePath.empty())
+	level.SourcePath = directory / (id + ".level");
+	level.SceneSourcePath = ReadProjectScene(level.SourcePath).SourcePath;
+	if (level.SceneSourcePath.empty())
 	{
 		return level;
 	}
 
-	level.assetDirectory = directory / "Assets";
+	level.AssetDirectory = directory / "Assets";
 	const auto packs = recipe.value("packs", std::vector<std::string>{});
 	std::set<std::wstring> destinations;
 	for (const auto& packId : packs)
 	{
 		AssetPack pack = ReadAssetPack(packId, level);
 		// Each pack is replaced as a unit. Siblings must have independent destinations.
-		if ((packs.size() > 1 && pack.rootPath == level.assetDirectory) || !destinations.insert(Paths::MakePathKey(pack.rootPath)).second)
+		const bool bSharesRoot = packs.size() > 1 && pack.RootPath == level.AssetDirectory;
+		const auto destination = Paths::MakePathKey(pack.RootPath);
+		if (bSharesRoot || !destinations.insert(destination).second)
 		{
 			throw Diagnostics::Error("Overlapping asset packs for level: " + id);
 		}
-		level.bNeedsSync |= pack.bMissing;
-		level.bNeedsLocalFiles |= pack.bMissing && pack.bLocal;
-		level.assetPacks.push_back(std::move(pack));
+		level.AssetPacks.push_back(std::move(pack));
 	}
 	return level;
 }
@@ -146,9 +155,10 @@ std::vector<LauncherLevel> ListLauncherLevels(const std::filesystem::path& works
 	const auto project = SparkleTools::ShowcaseDirectory(workspace);
 	for (const auto& path : LevelParsing::ListLevelDocuments(project))
 	{
-		levels.push_back(LoadLauncherLevel(workspace, path.stem().string()));
+		auto loadedLevel = LoadLauncherLevel(workspace, path.stem().string());
+		levels.push_back(std::move(loadedLevel));
 	}
-	std::ranges::sort(levels, {}, &LauncherLevel::displayName);
-	std::ranges::stable_partition(levels, [](const LauncherLevel& level) { return level.sceneSourcePath.empty(); });
+	std::ranges::sort(levels, {}, &LauncherLevel::DisplayName);
+	std::ranges::stable_partition(levels, [](const LauncherLevel& level) { return level.SceneSourcePath.empty(); });
 	return levels;
 }

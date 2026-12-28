@@ -22,7 +22,8 @@ EditorUi::~EditorUi() noexcept = default;
 RenderViewCameraData EditorUi::UpdateViewportCamera(float deltaSeconds)
 {
 	m_implementation->RefreshScene();
-	return m_implementation->m_viewportPanel.UpdateCamera(m_implementation->m_scene.GetWorld(), deltaSeconds);
+	auto& world = m_implementation->m_scene.GetWorld();
+	return m_implementation->m_viewportPanel.UpdateCamera(world, deltaSeconds);
 }
 
 void EditorUi::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
@@ -64,7 +65,8 @@ EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) 
 
 EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapshot& presentation)
 {
-	m_imguiContext.BeginFrame(m_inputSystem.IsMouseCaptured());
+	const bool bMouseCaptured = m_inputSystem.IsMouseCaptured();
+	m_imguiContext.BeginFrame(bMouseCaptured);
 	EditorTransactionHistory& history = m_scene.GetHistory();
 	if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
 	{
@@ -99,7 +101,8 @@ void EditorUiImplementation::RefreshScene()
 	const bool bCameraReplaced = m_scene.Refresh();
 	if (bCameraReplaced)
 	{
-		m_viewportPanel.MoveToLevelCamera(m_scene.GetWorld());
+		auto& world = m_scene.GetWorld();
+		m_viewportPanel.MoveToLevelCamera(world);
 	}
 }
 
@@ -134,7 +137,8 @@ void EditorUiImplementation::BeginInputRouting(bool bLevelChanging)
 	const ImGuiIO& io = ImGui::GetIO();
 	const bool bPopupOpen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 	// A press in the viewport must not hand the keyboard to the game while the user types in a text field.
-	const bool bGameInputBlocked = bLevelChanging || bPopupOpen || io.WantTextInput;
+	const bool bUiBlocksInput = bLevelChanging || bPopupOpen;
+	const bool bGameInputBlocked = bUiBlocksInput || io.WantTextInput;
 	// Keyboard navigation can claim a focused viewport even while camera look owns the pointer.
 	const bool bUiKeyboardCapture = io.WantCaptureKeyboard && !m_inputSystem.IsMouseCaptured();
 	m_inputSystem.BeginInputRoutingFrame(bGameInputBlocked, bUiKeyboardCapture);
@@ -178,7 +182,8 @@ void EditorUiImplementation::DrawPanels(const ViewportPresentationSnapshot& pres
 	const float consoleHeight = m_consolePanel.GetDockHeight(centerHeight);
 	const ImVec2 position(m_outlinerWidth, menuHeight);
 	const ImVec2 size(viewportWidth, centerHeight - consoleHeight);
-	m_viewportPanel.Draw(position, size, m_levelSession.GetActiveLevelName(), presentation);
+	const auto& activeLevelName = m_levelSession.GetActiveLevelName();
+	m_viewportPanel.Draw(position, size, activeLevelName, presentation);
 	const ImVec2 consolePosition(position.x, position.y + size.y);
 	m_consolePanel.Draw(consolePosition, ImVec2(size.x, consoleHeight));
 
@@ -199,7 +204,8 @@ void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
 
 	const ImGuiViewport& viewport = *ImGui::GetMainViewport();
 	const float width = (std::min) (560.0f * ImGui::GetStyle().FontScaleDpi, viewport.WorkSize.x);
-	ImGui::SetNextWindowPos(viewport.GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+	const auto workCenter = viewport.GetWorkCenter();
+	ImGui::SetNextWindowPos(workCenter, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 	ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
 	const char* title = bLoading ? "Loading level##LevelLoading" : "Level operation##LevelFailure";
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse
@@ -207,7 +213,8 @@ void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
 	bool bOpen = true;
 	if (ImGui::Begin(title, bLoading ? nullptr : &bOpen, flags) && !diagnostic.empty())
 	{
-		ImGui::TextWrapped("%.*s", static_cast<int>(diagnostic.size()), diagnostic.data());
+		auto* const diagnosticData = diagnostic.data();
+		ImGui::TextWrapped("%.*s", static_cast<int>(diagnostic.size()), diagnosticData);
 	}
 	ImGui::End();
 	if (!bOpen)

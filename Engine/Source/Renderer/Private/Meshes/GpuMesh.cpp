@@ -33,12 +33,12 @@ GpuMesh::GpuMesh(DynamicRhi& dynamicRhi, RhiCommandList& commandList, ImmutableR
 
 std::span<const VertexData> GpuMesh::GetVertices() const noexcept
 {
-	return m_source.GetResource()->Geometry.vertices;
+	return m_source.GetResource()->Geometry.Vertices;
 }
 
 std::span<const std::uint32_t> GpuMesh::GetRayTracingHitIndices() const noexcept
 {
-	return m_source.GetResource()->Geometry.indices;
+	return m_source.GetResource()->Geometry.Indices;
 }
 
 std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
@@ -50,25 +50,26 @@ std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
 	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
-	const std::span<const VertexData> vertices{meshData.vertices};
+	const std::span<const VertexData> vertices{meshData.Vertices};
 	m_vertexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(vertices), RhiBufferKind::Vertex, sizeof(VertexData), L"GpuMesh_VertexBuffer");
 
+	const auto& vertexBufferResource = m_vertexBuffer.GetResource();
+	const auto vertexBufferSize = meshData.GetVertexBufferSize();
 	m_vertexBufferView = RhiVertexBufferView{
-		.Resource = resources.GetResourceHandle(m_vertexBuffer.GetResource()),
-		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetVertexBufferSize()),
+		.Resource = resources.GetResourceHandle(vertexBufferResource),
+		.SizeInBytes = static_cast<std::uint32_t>(vertexBufferSize),
 		.StrideInBytes = sizeof(VertexData)};
 }
 
 void GpuMesh::CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
 	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
-	const std::span<const std::uint32_t> indices{meshData.indices};
+	const std::span<const std::uint32_t> indices{meshData.Indices};
 	m_indexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(indices), RhiBufferKind::Index, 0, L"GpuMesh_IndexBuffer");
 
-	m_indexBufferView = RhiIndexBufferView{
-		.Resource = resources.GetResourceHandle(m_indexBuffer.GetResource()),
-		.SizeInBytes = static_cast<std::uint32_t>(meshData.GetIndexBufferSize()),
-		.Format = RhiIndexFormat::UInt32};
+	const auto& indexBufferResource = m_indexBuffer.GetResource();
+	const auto indexBufferSize = meshData.GetIndexBufferSize();
+	m_indexBufferView = RhiIndexBufferView{.Resource = resources.GetResourceHandle(indexBufferResource), .SizeInBytes = static_cast<std::uint32_t>(indexBufferSize), .Format = RhiIndexFormat::UInt32};
 }
 
 void GpuMesh::Bind(RhiCommandList& commandList) const noexcept
@@ -82,11 +83,11 @@ const RhiVertexInputDeclaration& GpuMesh::GetVertexInputDeclaration() const noex
 	static const RhiVertexInputDeclaration declaration{
 		.Bindings = {RhiVertexInputBinding{.Binding = 0, .StrideInBytes = sizeof(VertexData)}},
 		.Elements =
-			{RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, position)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, uv)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, normal)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, tangent)},
-				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Color, .Location = 4, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, color)}},
+			{RhiVertexInputElement{.Semantic = RhiVertexSemantic::Position, .Location = 0, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, Position)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::TexCoord, .Location = 1, .Binding = 0, .Format = RhiVertexElementFormat::Float2, .OffsetInBytes = offsetof(VertexData, Uv)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Normal, .Location = 2, .Binding = 0, .Format = RhiVertexElementFormat::Float3, .OffsetInBytes = offsetof(VertexData, Normal)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Tangent, .Location = 3, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, Tangent)},
+				RhiVertexInputElement{.Semantic = RhiVertexSemantic::Color, .Location = 4, .Binding = 0, .Format = RhiVertexElementFormat::Float4, .OffsetInBytes = offsetof(VertexData, Color)}},
 		.BindingCount = 1,
 		.ElementCount = 5};
 

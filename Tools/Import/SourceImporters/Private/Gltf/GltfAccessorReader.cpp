@@ -20,7 +20,9 @@ namespace GltfAccessorReader
 		const bool bDecoded = bExpectedShape && cgltf_accessor_read_float(&accessor, index, element.data(), element.size());
 		if (!bDecoded || !std::ranges::all_of(element, [](float value) { return std::isfinite(value); }))
 		{
-			throw Diagnostics::Error(std::format("Cannot decode glTF accessor element {} as {} finite components.", index, element.size()));
+			const auto elementSize = element.size();
+			const std::string message = std::format("Cannot decode glTF accessor element {} as {} finite components.", index, elementSize);
+			throw Diagnostics::Error(message);
 		}
 	}
 

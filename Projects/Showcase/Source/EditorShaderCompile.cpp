@@ -7,7 +7,7 @@
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Workspace/Public/ToolOutputPaths.h"
 
 #include <span>
 #include <string>
@@ -39,7 +39,8 @@ static ConsoleOutputRecord DescribeCompileFailure(const std::filesystem::path& l
 	constexpr std::size_t maximumOutputBytes = 2048;
 	const std::string& output = result.CapturedOutput;
 	const std::size_t tailStart = output.size() > maximumOutputBytes ? output.size() - maximumOutputBytes : 0;
-	const std::string logPath = Strings::ToNarrow(log.wstring());
+	const auto logText = log.wstring();
+	const std::string logPath = Strings::ToNarrow(logText);
 	return ConsoleOutputRecord::Error("Shader compilation failed; see " + logPath + ".\n" + result.FailureReason + "\n" + output.substr(tailStart));
 }
 

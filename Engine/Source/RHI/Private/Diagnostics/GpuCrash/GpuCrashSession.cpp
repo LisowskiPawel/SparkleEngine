@@ -47,7 +47,8 @@ GpuCrashSession::GpuCrashSession(RhiBackendApi api, const RhiGpuCrashPaths& path
 	}
 
 	const auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
-	m_incidentId = std::format("{}-{}", GetCurrentProcessId(), timestamp);
+	const auto currentProcessId = GetCurrentProcessId();
+	m_incidentId = std::format("{}-{}", currentProcessId, timestamp);
 
 	auto identity = ResolveGpuCrashLaunchIdentity(api, paths, m_shaderFilesLock);
 

@@ -6,6 +6,5 @@
 #include <stop_token>
 #include <string>
 
-inline constexpr const char* kAssetSyncScript = "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
-
+bool CanSyncLevels(const std::filesystem::path& workspace);
 void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop, const std::string& localUrl = {});

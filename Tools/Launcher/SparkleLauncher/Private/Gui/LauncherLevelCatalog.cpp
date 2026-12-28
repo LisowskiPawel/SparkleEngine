@@ -3,7 +3,7 @@
 #include "Gui/LauncherLevelCatalog.h"
 
 #include "Gui/LauncherLevelWidgets.h"
-#include "Levels/CookedContentReadiness.h"
+#include "Levels/LevelReadiness.h"
 #include "Levels/LevelAcquisition.h"
 
 #include "Levels/LevelCatalog.h"
@@ -21,24 +21,16 @@
 #include <cstdint>
 #include <utility>
 
-enum class LevelReadiness : std::uint8_t
-{
-	Ready,
-	SyncRequired,
-	CookRequired,
-	Unavailable
-};
-
 class LevelCard final : public QWidget
 {
 public:
 	LevelCard(const LauncherLevel& level, QUrl sourceUrl, LevelReadiness readiness, std::uintmax_t downloadBytes, QWidget* parent) :
 		QWidget(parent),
-		Id(QString::fromStdString(level.id)),
+		Id(QString::fromStdString(level.Id)),
 		Primary(new QPushButton(readiness == LevelReadiness::SyncRequired ? "Sync" : "Open", this)),
 		Source(new QPushButton("Source", this)),
-		m_title(QString::fromStdString(level.displayName.empty() ? level.id : level.displayName)),
-		m_description(QString::fromStdString(level.description)),
+		m_title(QString::fromStdString(level.DisplayName.empty() ? level.Id : level.DisplayName)),
+		m_description(QString::fromStdString(level.Description)),
 		m_art(QStringLiteral(":/SparkleLauncher/Levels/") + Id + "/Thumbnail"),
 		m_accent(readiness == LevelReadiness::Ready ? "#76b900" : "#ffb454")
 	{
@@ -74,12 +66,14 @@ protected:
 		const QRect body = BodyRect();
 		const int buttonWidth = std::min(88, (body.width() - 8) / 2);
 		Primary->setGeometry(body.right() + 1 - buttonWidth, body.bottom() - 27, buttonWidth, 28);
-		Source->setGeometry(body.left(), body.bottom() - 27, buttonWidth, 28);
+		const auto bodyLeft = body.left();
+		Source->setGeometry(bodyLeft, body.bottom() - 27, buttonWidth, 28);
 	}
 
 	void mouseReleaseEvent(QMouseEvent* event) override
 	{
-		if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()))
+		const QPoint position = event->position().toPoint();
+		if (event->button() == Qt::LeftButton && rect().contains(position))
 		{
 			Primary->click();
 		}
@@ -92,18 +86,22 @@ protected:
 		const QRect art(0, 0, ArtworkWidth(), height());
 		DrawCoverPixmap(painter, art, m_art);
 		painter.setPen(underMouse() ? m_accent : QColor("#343934"));
-		painter.drawRect(rect().adjusted(0, 0, -1, -1));
+		const auto outline = rect().adjusted(0, 0, -1, -1);
+		painter.drawRect(outline);
 
 		const QRect body = BodyRect();
 		const QRect heading(body.left(), body.top(), body.width(), 22);
-		painter.fillRect(QRect(heading.topLeft(), QSize(2, 22)), m_accent);
+		const auto titleOrigin = heading.topLeft();
+		const QRect accent(titleOrigin, QSize(2, 22));
+		painter.fillRect(accent, m_accent);
 		QFont textFont = font();
 		textFont.setPointSizeF(10.5);
 		textFont.setBold(true);
 		painter.setFont(textFont);
 		painter.setPen(QColor("#f4f6f3"));
 		const QRect title = heading.adjusted(11, 0, 0, 0);
-		const QString elidedTitle = painter.fontMetrics().elidedText(m_title, Qt::ElideRight, title.width());
+		const auto titleWidth = title.width();
+		const QString elidedTitle = painter.fontMetrics().elidedText(m_title, Qt::ElideRight, titleWidth);
 		painter.drawText(title, Qt::AlignVCenter, elidedTitle);
 
 		textFont.setBold(false);
@@ -120,7 +118,13 @@ protected:
 private:
 	int ArtworkWidth() const noexcept { return width() * 2 / 5; }
 
-	QRect BodyRect() const { return rect().adjusted(ArtworkWidth(), 0, 0, 0).marginsRemoved(QMargins(14, 11, 14, 11)); }
+	QRect BodyRect() const
+	{
+		const int artworkWidth = ArtworkWidth();
+		const QRect body = rect().adjusted(artworkWidth, 0, 0, 0);
+		const QMargins margins(14, 11, 14, 11);
+		return body.marginsRemoved(margins);
+	}
 
 	QString m_title;
 	QString m_description;
@@ -144,7 +148,8 @@ public:
 		const int count = static_cast<int>(Cards.size());
 		const int columns = std::clamp((width() + spacing) / (minimumCardWidth + spacing), 1, std::max(1, count));
 		const int cellWidth = std::min(maximumCardWidth, (width() - (columns - 1) * spacing) / columns);
-		const int cellHeight = static_cast<int>(std::round(cellWidth / cardAspectRatio));
+		const auto rowHeight = std::round(cellWidth / cardAspectRatio);
+		const int cellHeight = static_cast<int>(rowHeight);
 		for (int index = 0; index < count; ++index)
 		{
 			Cards[index]->setGeometry(index % columns * (cellWidth + spacing), index / columns * (cellHeight + spacing), cellWidth, cellHeight);
@@ -171,7 +176,8 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 	auto* pageLayout = new QVBoxLayout(page);
 	pageLayout->setContentsMargins(0, 0, 0, 32);
 	pageLayout->setSpacing(0);
-	pageLayout->addWidget(CreateLevelHeroCard(page));
+	const auto card = CreateLevelHeroCard(page);
+	pageLayout->addWidget(card);
 
 	auto* layout = new QVBoxLayout();
 	pageLayout->addLayout(layout);
@@ -205,40 +211,13 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 
 static QUrl ResolveSourceUrl(const LauncherLevel& level)
 {
-	if (level.assetPacks.empty())
+	if (level.AssetPacks.empty())
 	{
 		return {};
 	}
-	const AssetPack& source = level.assetPacks.front();
-	return QUrl(QString::fromStdString(source.sourcePageUrl));
-}
-
-// A level is offered for sync only while its content can still be acquired from this workspace.
-struct LevelStatus
-{
-	LevelReadiness readiness;
-	std::uintmax_t downloadBytes = 0;
-};
-
-static LevelStatus GetLevelStatus(const LauncherLevel& level, bool bPrepared, bool bCanSync)
-{
-	if (bCanSync && level.bNeedsSync)
-	{
-		LevelStatus status{LevelReadiness::SyncRequired};
-		for (const AssetPack& pack : level.assetPacks)
-		{
-			if (pack.bMissing && !pack.bLocal)
-			{
-				status.downloadBytes += pack.downloadBytes;
-			}
-		}
-		return status;
-	}
-	if (bPrepared)
-	{
-		return {LevelReadiness::Ready};
-	}
-	return {bCanSync ? LevelReadiness::CookRequired : LevelReadiness::Unavailable};
+	const AssetPack& source = level.AssetPacks.front();
+	const auto sourceUrlText = QString::fromStdString(source.SourcePageUrl);
+	return QUrl(sourceUrlText);
 }
 
 void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
@@ -255,18 +234,16 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	try
 	{
 		const bool bSharedContentReady = HasPreparedSharedContent(cooked, graphicsApi);
-		std::error_code fileError;
-		const bool bCanSync = std::filesystem::is_regular_file(m_workspace / kAssetSyncScript, fileError);
+		const bool bCanSync = CanSyncLevels(m_workspace);
 		for (const LauncherLevel& level : ListLauncherLevels(m_workspace))
 		{
-			const bool bPrepared = bSharedContentReady && HasPreparedLevelScene(cooked, level);
-			const auto [readiness, downloadBytes] = GetLevelStatus(level, bPrepared, bCanSync);
-			const bool bSync = readiness == LevelReadiness::SyncRequired;
+			const auto status = GetLevelStatus(level, cooked, bSharedContentReady, bCanSync);
+			const bool bSync = status.Readiness == LevelReadiness::SyncRequired;
 			const QUrl sourceUrl = ResolveSourceUrl(level);
-			auto* card = new LevelCard(level, sourceUrl, readiness, downloadBytes, m_grid);
+			auto* card = new LevelCard(level, sourceUrl, status.Readiness, status.DownloadBytes, m_grid);
 			m_grid->Cards.push_back(card);
 			card->show();
-			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync, local = level.bNeedsLocalFiles]() { emit LevelRequested(card->Id, bSync, local); });
+			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync, local = status.bNeedsLocalFiles]() { emit LevelRequested(card->Id, bSync, local); });
 			if (card->Id == focusedId)
 			{
 				restoreFocus = bSourceFocused && !card->Source->isHidden() ? card->Source : card->Primary;
@@ -275,7 +252,8 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	}
 	catch (const std::exception& failure)
 	{
-		error = QString::fromUtf8(failure.what()) + "\nCheck the Launcher level recipes and reload the scene list.";
+		const char* reason = failure.what();
+		error = QString::fromUtf8(reason) + "\nCheck the Launcher level recipes and reload the scene list.";
 	}
 	m_error->setText(error);
 	m_error->setVisible(!error.isEmpty());

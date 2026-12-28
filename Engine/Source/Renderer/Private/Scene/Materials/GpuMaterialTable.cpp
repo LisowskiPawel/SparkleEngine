@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <format>
 #include <utility>
 
@@ -60,9 +59,9 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 	const std::string emptyPath;
 	for (const MaterialTextureSlot& slot : kMaterialTextureSlots)
 	{
-		const auto reference = std::ranges::find(desc.textureReferences, slot.Group, &MaterialTextureReference::textureGroup);
-		const bool bHasReference = reference != desc.textureReferences.end();
-		const std::string& path = bHasReference ? reference->texturePath : emptyPath;
+		const auto reference = std::ranges::find(desc.TextureReferences, slot.Group, &MaterialTextureReference::TextureGroup);
+		const bool bHasReference = reference != desc.TextureReferences.end();
+		const std::string& path = bHasReference ? reference->TexturePath : emptyPath;
 		textures[slot.Index] = textureCache.ResolveTextureOrDefault(path, slot.Fallback);
 		if (textures[slot.Index] == nullptr)
 		{
@@ -71,7 +70,7 @@ static MaterialTextures ResolveMaterialTextures(const TextureCache& textureCache
 		if (bHasReference)
 		{
 			material.TextureFlags |= GetTextureGroupFlag(slot.Group);
-			material.TextureMappings[slot.Index] = BuildTextureMapping(reference->mapping);
+			material.TextureMappings[slot.Index] = BuildTextureMapping(reference->Mapping);
 		}
 	}
 	return textures;
@@ -85,13 +84,14 @@ static void ValidateMaterialTextures(const MaterialTextures& textures, std::size
 		const bool bSingle2DImage = texture->Dimension == RhiTextureDimension::Texture2D && texture->ArraySize == 1;
 		if (!bSingle2DImage || texture->Format == PixelFormat::R32_UInt)
 		{
+			const auto formatName = PixelFormatName(texture->Format);
 			const std::string message = std::format(
 				"Material {} texture slot {} binds {} layers with dimension {} and format {}. Material shaders require one 2D image sampled as floating-point values.",
 				materialIndex,
 				slot,
 				texture->ArraySize,
 				static_cast<std::uint32_t>(texture->Dimension),
-				PixelFormatName(texture->Format));
+				formatName);
 			Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, message);
 		}
 	}
@@ -160,11 +160,11 @@ static std::unique_ptr<RhiBindingSet> BindMaterialTextures(
 // Only light that enters a surface can cross the body behind it, and partial coverage bounds none.
 static MaterialTransparency ResolveTransparency(const MaterialProperties& properties) noexcept
 {
-	if (properties.alphaMode == AlphaMode::Blend)
+	if (properties.AlphaMode == AlphaMode::Blend)
 	{
 		return MaterialTransparency::Blended;
 	}
-	if (properties.transmission <= 0.0f)
+	if (properties.TransmissionFactor <= 0.0f)
 	{
 		return MaterialTransparency::Opaque;
 	}
@@ -183,21 +183,6 @@ static bool IsDoubleSided(const MaterialProperties& properties) noexcept
 	return properties.bDoubleSided || IsRefractive(properties);
 }
 
-// Extinction from the colour and distance glTF gives (KHR_materials_volume).
-static DirectX::XMFLOAT3 ComputeVolumeExtinction(const MaterialProperties& properties) noexcept
-{
-	if (!IsRefractive(properties))
-	{
-		return {};
-	}
-	const auto computeChannel = [distance = properties.attenuationDistance](float color)
-	{
-		return -std::log(color) / distance;
-	};
-	const DirectX::XMFLOAT3& color = properties.attenuationColor;
-	return {computeChannel(color.x), computeChannel(color.y), computeChannel(color.z)};
-}
-
 static std::uint32_t ResolveMaterialFlags(const MaterialProperties& properties) noexcept
 {
 	const std::uint32_t doubleSidedFlag = IsDoubleSided(properties) ? MaterialShaderFlags::DoubleSided : 0u;
@@ -208,19 +193,16 @@ static std::uint32_t ResolveMaterialFlags(const MaterialProperties& properties) 
 static MaterialShaderData BuildMaterialShaderData(const MaterialProperties& properties) noexcept
 {
 	return {
-		.BaseColor = properties.baseColor,
-		.EmissiveColor = properties.emissiveColor,
-		.Metallic = properties.metallic,
-		.Roughness = properties.roughness,
-		.F0 = properties.f0,
-		.AlphaCutoff = properties.alphaCutoff,
-		.AlphaMode = static_cast<std::uint32_t>(properties.alphaMode),
-		.SubsurfaceColor = properties.subsurfaceColor,
-		.SubsurfaceStrength = properties.subsurfaceStrength,
-		.Transmission = properties.transmission,
-		.DiffuseTransmission = properties.diffuseTransmission,
-		.VolumeExtinction = ComputeVolumeExtinction(properties),
-		.nestedPriority = properties.nestedPriority,
+		.BaseColor = properties.BaseColor,
+		.EmissiveColor = properties.EmissiveColor,
+		.Metallic = properties.Metallic,
+		.Roughness = properties.Roughness,
+		.F0 = properties.F0,
+		.AlphaCutoff = properties.AlphaCutoff,
+		.AlphaMode = static_cast<std::uint32_t>(properties.AlphaMode),
+		.SubsurfaceColor = properties.SubsurfaceColor,
+		.SubsurfaceStrength = properties.SubsurfaceStrength,
+		.TransmissionFactor = properties.TransmissionFactor,
 		.Flags = ResolveMaterialFlags(properties)};
 }
 
@@ -244,18 +226,19 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	for (std::size_t materialIndex = 0; materialIndex < materialCount; ++materialIndex)
 	{
 		const MaterialDesc& desc = materials.Values[materialIndex];
-		MaterialShaderData& row = rows.emplace_back(BuildMaterialShaderData(desc.properties));
+		const auto shaderData = BuildMaterialShaderData(desc.Properties);
+		MaterialShaderData& row = rows.emplace_back(shaderData);
 		const MaterialTextures materialTextures = ResolveMaterialTextures(textures, desc, row);
 		ValidateMaterialTextures(materialTextures, materialIndex);
 		row.TextureFlags |= ResolveNormalTextureFlags(*materialTextures[MaterialTextureSlots::Normal]);
 
 		std::unique_ptr<RhiBindingSet> rasterTextureTable = BindMaterialTextures(descriptors, materialTextures, sceneTextures, row);
-		const MaterialProperties& properties = desc.properties;
+		const MaterialProperties& properties = desc.Properties;
 		m_materials.push_back(
-			{.alphaMode = properties.alphaMode,
-				.transparency = ResolveTransparency(properties),
+			{.AlphaMode = properties.AlphaMode,
+				.Transparency = ResolveTransparency(properties),
 				.bDoubleSided = IsDoubleSided(properties),
-				.rasterTextureTable = rasterTextureTable->GetTableBinding()});
+				.RasterTextureTable = rasterTextureTable->GetTableBinding()});
 		m_rasterTextureTables.push_back(std::move(rasterTextureTable));
 	}
 	// A scene without materials still binds one default row.
@@ -265,7 +248,8 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	}
 
 	m_textureTable = CreateTextureTable(descriptors, sceneTextures);
-	m_materialBuffer = OwnedStructuredBuffer(dynamicRhi.GetResourceService(), std::as_bytes(std::span(rows)), sizeof(MaterialShaderData), L"SceneMaterials");
+	auto& resourceService = dynamicRhi.GetResourceService();
+	m_materialBuffer = OwnedStructuredBuffer(resourceService, std::as_bytes(std::span(rows)), sizeof(MaterialShaderData), L"SceneMaterials");
 	if (!m_materialBuffer)
 	{
 		Diagnostics::Fatal(g_gpuMaterialTableLogger, __FILE__, __LINE__, "Scene material buffer upload failed.");

@@ -39,7 +39,7 @@ namespace LevelParsing
 		void SetPrefix(std::string_view prefix) { m_prefix = prefix; }
 
 		void Serialize(std::string_view name, float& value);
-		void Serialize(std::string_view name, bool& value);
+		void Serialize(std::string_view name, bool& bValue);
 		void Serialize(std::string_view name, std::uint32_t& value);
 		void Serialize(std::string_view name, std::string& value);
 		void Serialize(std::string_view name, DirectX::XMFLOAT3& value);

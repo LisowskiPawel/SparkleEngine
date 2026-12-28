@@ -18,10 +18,12 @@ GpuSceneRayTracingHitBuffers::GpuSceneRayTracingHitBuffers(RhiResourceService& r
 // A mesh handle is never reused, so the object slots and their mesh handles identify the geometry completely.
 static std::uint64_t HashInstanceSet(std::span<const MeshInstance> meshInstances) noexcept
 {
-	std::uint64_t hash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, meshInstances.size());
+	const auto meshInstanceCount = meshInstances.size();
+	std::uint64_t hash = Hash::ContinueFnv1a64Value(Hash::kFnv64OffsetBasis, meshInstanceCount);
 	for (const MeshInstance& instance : meshInstances)
 	{
-		hash = Hash::ContinueFnv1a64Value(hash, instance.Object.GetValue());
+		const auto objectValue = instance.Object.GetValue();
+		hash = Hash::ContinueFnv1a64Value(hash, objectValue);
 		hash = Hash::ContinueFnv1a64Value(hash, instance.Mesh.Value);
 	}
 	return Hash::FinalizeFnv1a64(hash);
@@ -47,7 +49,9 @@ void GpuSceneRayTracingHitBuffers::Rebuild(const RenderSceneFrame& frame)
 	m_skinInfluences = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.SkinInfluences)), sizeof(geometry.SkinInfluences[0]), L"RayTracingHitSkinInfluences");
 	m_indices = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Indices)), sizeof(geometry.Indices[0]), L"RayTracingHitIndices");
 	m_instances = OwnedStructuredBuffer(m_resources, std::as_bytes(std::span(geometry.Instances)), sizeof(geometry.Instances[0]), L"RayTracingHitInstances");
-	if (!m_vertices || !m_skinInfluences || !m_indices || !m_instances)
+	const bool bMissingVertexData = !m_vertices || !m_skinInfluences;
+	const bool bMissingGeometry = !m_indices || !m_instances;
+	if (bMissingVertexData || bMissingGeometry)
 	{
 		Diagnostics::Fatal(g_gpuSceneRayTracingHitBuffersLogger, __FILE__, __LINE__, "Ray-tracing hit geometry allocation or upload failed.");
 	}

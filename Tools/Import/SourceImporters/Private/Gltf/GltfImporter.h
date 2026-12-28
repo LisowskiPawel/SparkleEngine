@@ -54,5 +54,5 @@ namespace GltfSkinImporter
 namespace GltfTangentGeneration
 {
 	// Only normal-mapped primitives without a tangent stream need generated frames.
-	void Generate(ImportedMeshPrimitive& primitive);
+	void Generate(MeshData& geometry);
 }

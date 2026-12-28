@@ -22,13 +22,13 @@ float3 VisualizeWorldDirection(float3 directionWorld)
 // glTF Sample Renderer, pbr.frag).
 float3 VisualizeEmission(float3 radiance)
 {
-	const float strongest = max(radiance.r, max(radiance.g, radiance.b));
+	const float greenBlueMax = max(radiance.g, radiance.b);
+	const float strongest = max(radiance.r, greenBlueMax);
 	const float strength = saturate(log2(1.0f + strongest * LUMINOUS_EFFICACY) / 10.0f);
 	return strongest > 0.0f ? radiance / strongest * strength : 0.0f.xxx;
 }
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const float4 tangent = GBufferWorldTangent[pixelCoord];
@@ -54,8 +54,11 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			outputColor = material.rrr;
 			break;
 		case (uint) RenderViewMode::GBufferEmissive:
-			outputColor = VisualizeEmission(max(GBufferEmissive[pixelCoord].rgb, 0.0f));
-			break;
+		{
+			const float3 emission = max(GBufferEmissive[pixelCoord].rgb, 0.0f);
+			outputColor = VisualizeEmission(emission);
+		}
+		break;
 		case (uint) RenderViewMode::GBufferAmbientOcclusion:
 			outputColor = material.ggg;
 			break;

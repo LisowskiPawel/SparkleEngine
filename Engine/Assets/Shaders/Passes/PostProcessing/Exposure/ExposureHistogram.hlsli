@@ -32,14 +32,14 @@ namespace ExposureHistogram
 		}
 
 		const float normalized = (float(bin - 1u) + 0.5f) / float(BinCount - 1u);
-		return exp2(lerp(MinimumLogLuminance, MaximumLogLuminance, normalized));
+		const float logLuminance = lerp(MinimumLogLuminance, MaximumLogLuminance, normalized);
+		return exp2(logLuminance);
 	}
 
 	uint CountSamples(StructuredBuffer<uint> histogramCounts)
 	{
 		uint sampleCount = 0u;
-		[loop]
-		for (uint bin = 0u; bin < BinCount; ++bin)
+		[loop] for (uint bin = 0u; bin < BinCount; ++bin)
 		{
 			sampleCount += histogramCounts[bin];
 		}
@@ -53,8 +53,7 @@ namespace ExposureHistogram
 		float cumulativeCount = 0.0f;
 		float weightedLuminance = 0.0f;
 		float retainedCount = 0.0f;
-		[loop]
-		for (uint bin = 0u; bin < BinCount; ++bin)
+		[loop] for (uint bin = 0u; bin < BinCount; ++bin)
 		{
 			const float nextCount = cumulativeCount + float(histogramCounts[bin]);
 			const float retainedBegin = max(cumulativeCount, lowCount);

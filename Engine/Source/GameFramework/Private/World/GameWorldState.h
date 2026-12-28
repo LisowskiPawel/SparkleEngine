@@ -47,7 +47,7 @@ private:
 	EntityId CreateEntity();
 	void AddCamera(const CameraDesc& camera);
 	void AddCameras(const LevelDesc& level, const SceneDesc& scene);
-	void AddLight(SceneLightDesc&& light);
+	void AddLight(SceneLightDesc light);
 	void AddMeshes(const LevelDesc& level, const SceneDesc& scene, std::stop_token stop);
 	void AddMesh(WorldMeshReadData mesh, MeshInstance binding, std::uint32_t fallbackMaterial);
 

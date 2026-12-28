@@ -43,7 +43,7 @@ FrameGraphTextureHandle AddExposureHistogramPasses(FrameGraph& graph, const LitS
 	constexpr std::uint32_t histogramBinCount = 512u;
 	const auto histogramDesc = FrameGraphBufferDesc::Create("ExposureHistogram", histogramBinCount * sizeof(std::uint32_t), sizeof(std::uint32_t));
 	const FrameGraphBufferHandle histogram = graph.CreateBuffer(histogramDesc);
-	const FrameGraphTextureHandle averageLuminance = graph.CreateTexture({.name = "ExposureAverageLuminance", .extent = {1u, 1u}, .format = PixelFormat::R32_Float});
+	const FrameGraphTextureHandle averageLuminance = graph.CreateTexture({.Name = "ExposureAverageLuminance", .Extent = {1u, 1u}, .Format = PixelFormat::R32_Float});
 
 	auto* clear = graph.AllocParameters<ExposureHistogramClearCS>();
 	clear->HistogramCounts = histogram;

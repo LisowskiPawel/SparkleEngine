@@ -10,30 +10,30 @@
 
 std::uint64_t CalculateSkinInfluenceBytes(const Mesh& mesh) noexcept
 {
-	return mesh.Kind == SceneMeshKind::Skeletal ? mesh.Geometry.vertices.size() * sizeof(VertexSkinInfluenceData) : 0;
+	return mesh.Kind == SceneMeshKind::Skeletal ? mesh.Geometry.Vertices.size() * sizeof(VertexSkinInfluenceData) : 0;
 }
 
 VertexSkinInfluenceData ConvertGpuMeshSkinInfluence(const VertexSkinInfluence& influence) noexcept
 {
 	return VertexSkinInfluenceData{
-		.JointIndices0 = {influence.jointIndices[0], influence.jointIndices[1], influence.jointIndices[2], influence.jointIndices[3]},
-		.JointIndices1 = {influence.jointIndices[4], influence.jointIndices[5], influence.jointIndices[6], influence.jointIndices[7]},
-		.JointWeights0 = {influence.jointWeights[0], influence.jointWeights[1], influence.jointWeights[2], influence.jointWeights[3]},
-		.JointWeights1 = {influence.jointWeights[4], influence.jointWeights[5], influence.jointWeights[6], influence.jointWeights[7]}};
+		.JointIndices0 = {influence.JointIndices[0], influence.JointIndices[1], influence.JointIndices[2], influence.JointIndices[3]},
+		.JointIndices1 = {influence.JointIndices[4], influence.JointIndices[5], influence.JointIndices[6], influence.JointIndices[7]},
+		.JointWeights0 = {influence.JointWeights[0], influence.JointWeights[1], influence.JointWeights[2], influence.JointWeights[3]},
+		.JointWeights1 = {influence.JointWeights[4], influence.JointWeights[5], influence.JointWeights[6], influence.JointWeights[7]}};
 }
 
 static void BuildLocalBounds(const MeshData& meshData, GpuMeshPreparedData& output)
 {
-	output.LocalBoundsMin = meshData.vertices.front().position;
+	output.LocalBoundsMin = meshData.Vertices.front().Position;
 	output.LocalBoundsMax = output.LocalBoundsMin;
-	for (const VertexData& vertex : std::span(meshData.vertices).subspan(1))
+	for (const VertexData& vertex : std::span(meshData.Vertices).subspan(1))
 	{
-		output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.position.x);
-		output.LocalBoundsMin.y = (std::min) (output.LocalBoundsMin.y, vertex.position.y);
-		output.LocalBoundsMin.z = (std::min) (output.LocalBoundsMin.z, vertex.position.z);
-		output.LocalBoundsMax.x = (std::max) (output.LocalBoundsMax.x, vertex.position.x);
-		output.LocalBoundsMax.y = (std::max) (output.LocalBoundsMax.y, vertex.position.y);
-		output.LocalBoundsMax.z = (std::max) (output.LocalBoundsMax.z, vertex.position.z);
+		output.LocalBoundsMin.x = (std::min) (output.LocalBoundsMin.x, vertex.Position.x);
+		output.LocalBoundsMin.y = (std::min) (output.LocalBoundsMin.y, vertex.Position.y);
+		output.LocalBoundsMin.z = (std::min) (output.LocalBoundsMin.z, vertex.Position.z);
+		output.LocalBoundsMax.x = (std::max) (output.LocalBoundsMax.x, vertex.Position.x);
+		output.LocalBoundsMax.y = (std::max) (output.LocalBoundsMax.y, vertex.Position.y);
+		output.LocalBoundsMax.z = (std::max) (output.LocalBoundsMax.z, vertex.Position.z);
 	}
 }
 
@@ -46,21 +46,23 @@ static void BuildSkinInfluences(const Mesh& mesh, GpuMeshPreparedData& output)
 	}
 
 	const std::vector<VertexSkinInfluence>& influences = mesh.SkinInfluences;
-	if (influences.size() != mesh.Geometry.vertices.size())
+	if (influences.size() != mesh.Geometry.Vertices.size())
 	{
 		throw Diagnostics::Error("Skeletal mesh skin influence count does not match its vertex count.");
 	}
 
-	output.GpuSkinInfluences.reserve(influences.size());
+	const auto influenceCount = influences.size();
+	output.GpuSkinInfluences.reserve(influenceCount);
 	for (const VertexSkinInfluence& influence : influences)
 	{
-		output.GpuSkinInfluences.push_back(ConvertGpuMeshSkinInfluence(influence));
+		const auto skinInfluence = ConvertGpuMeshSkinInfluence(influence);
+		output.GpuSkinInfluences.push_back(skinInfluence);
 	}
 }
 
 GpuMeshPreparedData PrepareGpuMesh(const Mesh& mesh)
 {
-	if (!mesh.Geometry.IsValid() || mesh.Geometry.indices.size() < 3)
+	if (!mesh.Geometry.IsValid() || mesh.Geometry.Indices.size() < 3)
 	{
 		throw Diagnostics::Error("GPU mesh preparation received invalid mesh geometry.");
 	}

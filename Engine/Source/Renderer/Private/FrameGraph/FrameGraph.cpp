@@ -25,7 +25,8 @@ FrameGraph::~FrameGraph()
 	{
 		if (resource.RestoresInitialState())
 		{
-			resource.access.ReleaseViews(m_dynamicRhi.GetDescriptorService());
+			auto& descriptorService = m_dynamicRhi.GetDescriptorService();
+			resource.Access.ReleaseViews(descriptorService);
 		}
 	}
 }
@@ -51,10 +52,10 @@ void FrameGraph::Execute(RhiCommandListExecutor& commandListExecutor, const Task
 
 	for (const FrameGraphResource& resource : m_resources)
 	{
-		if (resource.extractionTarget != nullptr)
+		if (resource.ExtractionTarget != nullptr)
 		{
-			assert(resource.poolReference && "An extracted texture must be written by a pass of this frame.");
-			*resource.extractionTarget = resource.poolReference;
+			assert(resource.PoolReference && "An extracted texture must be written by a pass of this frame.");
+			*resource.ExtractionTarget = resource.PoolReference;
 		}
 	}
 }

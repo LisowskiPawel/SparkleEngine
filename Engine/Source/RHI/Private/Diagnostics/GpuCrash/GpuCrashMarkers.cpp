@@ -27,7 +27,8 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 			const auto& entry = m_markers[index];
 			// The operation and label are already part of the stable diagnostic text.
 			const std::string_view text(entry.Text.data(), entry.TextLength);
-			if (entry.Parent == parent && text.front() == operation && text.substr(entry.LabelOffset) == label)
+			const bool bSameOperation = entry.Parent == parent && text.front() == operation;
+			if (bSameOperation && text.substr(entry.LabelOffset) == label)
 			{
 				id = static_cast<std::uint32_t>(index + 1);
 				return &entry;
@@ -39,7 +40,9 @@ const void* GpuCrashMarkers::Record(std::string_view label, std::uint32_t parent
 		}
 		auto& entry = m_markers[m_count];
 		const auto markerId = static_cast<std::uint32_t>(m_count + 1);
-		const auto result = std::format_to_n(entry.Text.data(), entry.Text.size(), "{} id={} parent={} {}", operation, markerId, parent, label);
+		auto* const textData = entry.Text.data();
+		const auto textLength = entry.Text.size();
+		const auto result = std::format_to_n(textData, textLength, "{} id={} parent={} {}", operation, markerId, parent, label);
 		if (result.size > static_cast<std::ptrdiff_t>(entry.Text.size()))
 		{
 			return UnknownToken();
@@ -62,7 +65,8 @@ std::string_view GpuCrashMarkers::Resolve(const void* token) const noexcept
 	std::lock_guard lock(m_mutex);
 	const auto address = reinterpret_cast<std::uintptr_t>(token);
 	const auto first = reinterpret_cast<std::uintptr_t>(m_markers.get());
-	if (address >= first && address - first < m_count * sizeof(MarkerEntry) && (address - first) % sizeof(MarkerEntry) == 0)
+	const bool bInRange = address >= first && address - first < m_count * sizeof(MarkerEntry);
+	if (bInRange && (address - first) % sizeof(MarkerEntry) == 0)
 	{
 		const auto& entry = *static_cast<const MarkerEntry*>(token);
 		return {entry.Text.data(), entry.TextLength};

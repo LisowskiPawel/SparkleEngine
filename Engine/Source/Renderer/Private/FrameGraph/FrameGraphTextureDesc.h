@@ -10,11 +10,11 @@
 
 struct FrameGraphTextureDesc final
 {
-	std::string name;
-	RenderViewportExtent extent;
-	PixelFormat format = PixelFormat::Unknown;
+	std::string Name;
+	RenderViewportExtent Extent;
+	PixelFormat Format = PixelFormat::Unknown;
 	// What an attachment that loads with a clear is set to.
-	std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
+	std::array<float, 4> ClearColor = {0.0f, 0.0f, 0.0f, 1.0f};
 	// The format is a depth format and the texture is only drawn to as a depth-stencil attachment.
 	bool bDepthStencil = false;
 };

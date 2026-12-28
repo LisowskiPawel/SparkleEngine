@@ -37,7 +37,8 @@ EditorTransactionHistory::EditorTransactionHistory(GameWorld& gameWorld, const W
 
 bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 {
-	WorldEditResult result = m_gameWorld.SubmitEdit(payload, m_shownWorld.GetGeneration());
+	const auto generation = m_shownWorld.GetGeneration();
+	WorldEditResult result = m_gameWorld.SubmitEdit(payload, generation);
 	m_editFailure = result.bAccepted ? std::nullopt : std::optional(std::move(result.Message));
 	return !m_editFailure;
 }

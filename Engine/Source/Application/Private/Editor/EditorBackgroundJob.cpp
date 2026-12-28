@@ -24,7 +24,8 @@ std::optional<ConsoleOutputRecord> EditorBackgroundJob::TakeResult()
 	}
 	catch (const std::exception& error)
 	{
-		return ConsoleOutputRecord::Error(error.what());
+		const char* reason = error.what();
+		return ConsoleOutputRecord::Error(reason);
 	}
 	catch (...)
 	{

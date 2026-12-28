@@ -19,7 +19,8 @@
 static void AppendTextureUpload(UiRenderPacket& packet, const ImTextureData& texture, UiTextureHandle handle)
 {
 	IM_ASSERT(texture.Format == ImTextureFormat_RGBA32);
-	const std::span<const std::byte> pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(texture.GetSizeInBytes())));
+	const auto sizeInBytes = texture.GetSizeInBytes();
+	const std::span<const std::byte> pixels = std::as_bytes(std::span(texture.Pixels, static_cast<std::size_t>(sizeInBytes)));
 	packet.TextureUploads.push_back(
 		{.Texture = handle,
 			.Width = static_cast<std::uint32_t>(texture.Width),
@@ -61,10 +62,11 @@ static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
 	packet.Indices.insert(packet.Indices.end(), drawList.IdxBuffer.begin(), drawList.IdxBuffer.end());
 	for (const ImDrawCmd& command : drawList.CmdBuffer)
 	{
+		const auto textureId = command.GetTexID();
 		packet.Commands.push_back(
 			UiDrawCommand{
 				.ClipRect = {command.ClipRect.x, command.ClipRect.y, command.ClipRect.z, command.ClipRect.w},
-				.TextureHandle = {static_cast<std::uint64_t>(command.GetTexID())},
+				.TextureHandle = {static_cast<std::uint64_t>(textureId)},
 				.ElementCount = command.ElemCount,
 				.IndexOffset = indexBase + command.IdxOffset,
 				.VertexOffset = vertexBase + static_cast<std::int32_t>(command.VtxOffset),
@@ -79,7 +81,8 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
 	const std::filesystem::path layoutPath = Filesystem::GetUserStateRootPath() / "Settings" / "EditorLayout.ini";
-	m_iniPath = Strings::ToNarrow(layoutPath.native());
+	const auto& nativeLayoutPath = layoutPath.native();
+	m_iniPath = Strings::ToNarrow(nativeLayoutPath);
 	io.IniFilename = m_iniPath.c_str();
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
 	io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;
@@ -99,8 +102,10 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	}
 
 	EditorGlyphs::MergeIntoDefaultFont(bodySizePixels);
-	ApplyDpiScale(m_window.GetDpiScale());
-	if (!ImGui_ImplSDL3_InitForOther(GetSdlWindow(m_window)))
+	const auto dpiScale = m_window.GetDpiScale();
+	ApplyDpiScale(dpiScale);
+	const auto sdlWindow = GetSdlWindow(m_window);
+	if (!ImGui_ImplSDL3_InitForOther(sdlWindow))
 	{
 		ImGui::DestroyContext();
 		throw std::runtime_error("Editor platform backend initialization failed.");
@@ -182,7 +187,8 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 	// These UI releases do not pass through Core and cannot duplicate logical routed releases.
 	SDL_Event release{};
 	release.type = SDL_EVENT_MOUSE_BUTTON_UP;
-	release.button.windowID = SDL_GetWindowID(GetSdlWindow(m_window));
+	const auto sdlWindow = GetSdlWindow(m_window);
+	release.button.windowID = SDL_GetWindowID(sdlWindow);
 	for (Uint8 button = SDL_BUTTON_LEFT; button <= SDL_BUTTON_X2; ++button)
 	{
 		release.button.button = button;

@@ -19,16 +19,16 @@ std::vector<FrameGraphResourceViewRequirements> FrameGraph::CollectViewRequireme
 	{
 		for (const PassResourceDeclaration& declaration : pass.Declarations)
 		{
-			FrameGraphResourceViewRequirements& required = views[declaration.handle.index];
-			required.bRenderTarget |= declaration.usage == ResourceUsage::RenderTarget;
-			required.bShaderRead |= declaration.usage == ResourceUsage::ShaderRead;
-			required.bUnorderedAccess |= declaration.usage == ResourceUsage::UnorderedAccess;
+			FrameGraphResourceViewRequirements& required = views[declaration.Handle.Index];
+			required.bRenderTarget |= declaration.Usage == ResourceUsage::RenderTarget;
+			required.bShaderRead |= declaration.Usage == ResourceUsage::ShaderRead;
+			required.bUnorderedAccess |= declaration.Usage == ResourceUsage::UnorderedAccess;
 		}
 	}
 	// Whoever receives an extracted texture reads it.
 	for (std::size_t index = 0; index < m_resources.size(); ++index)
 	{
-		views[index].bShaderRead |= m_resources[index].extractionTarget != nullptr;
+		views[index].bShaderRead |= m_resources[index].ExtractionTarget != nullptr;
 	}
 	return views;
 }
@@ -37,32 +37,32 @@ static PooledResourceDesc DescribePooledTexture(const FrameGraphTextureDesc& des
 {
 	PooledResourceDesc pooled{
 		.Texture = {
-			.Width = desc.extent.Width,
-			.Height = desc.extent.Height,
-			.Format = desc.format,
+			.Width = desc.Extent.Width,
+			.Height = desc.Extent.Height,
+			.Format = desc.Format,
 			.MipLevels = 1,
 			.bAllowRenderTarget = views.bRenderTarget,
 			.bAllowDepthStencil = desc.bDepthStencil,
 			.bAllowUnorderedAccess = views.bUnorderedAccess}};
 	if (desc.bDepthStencil)
 	{
-		pooled.Texture.ClearValue = {.ValueType = RhiClearValueType::DepthStencil, .Format = desc.format, .Depth = DepthConvention::ClearDepth};
+		pooled.Texture.ClearValue = {.ValueType = RhiClearValueType::DepthStencil, .Format = desc.Format, .Depth = DepthConvention::ClearDepth};
 	}
 	else if (views.bRenderTarget)
 	{
-		pooled.Texture.ClearValue = {.ValueType = RhiClearValueType::Color, .Format = desc.format, .Color = desc.clearColor};
+		pooled.Texture.ClearValue = {.ValueType = RhiClearValueType::Color, .Format = desc.Format, .Color = desc.ClearColor};
 	}
 	return pooled;
 }
 
 static PooledResourceDesc DescribePooledResource(const FrameGraphResource& resource, FrameGraphResourceViewRequirements views) noexcept
 {
-	if (resource.kind == FrameGraphResourceKind::Buffer)
+	if (resource.Kind == FrameGraphResourceKind::Buffer)
 	{
-		const FrameGraphBufferDesc& desc = resource.bufferDesc;
-		return {.Buffer = {.SizeInBytes = desc.sizeInBytes, .StrideInBytes = desc.strideInBytes, .bAllowUnorderedAccess = views.bUnorderedAccess}};
+		const FrameGraphBufferDesc& desc = resource.BufferDesc;
+		return {.Buffer = {.SizeInBytes = desc.SizeInBytes, .StrideInBytes = desc.StrideInBytes, .bAllowUnorderedAccess = views.bUnorderedAccess}};
 	}
-	return DescribePooledTexture(resource.textureDesc, views);
+	return DescribePooledTexture(resource.TextureDesc, views);
 }
 
 // Walks the passes in execution order: a resource is taken from the pool before its first pass and given back after its last,
@@ -74,7 +74,7 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 	{
 		for (const PassResourceDeclaration& declaration : m_plan.Passes[passIndex].Declarations)
 		{
-			lastPasses[declaration.handle.index] = passIndex;
+			lastPasses[declaration.Handle.Index] = passIndex;
 		}
 	}
 
@@ -82,19 +82,19 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 	{
 		for (const PassResourceDeclaration& declaration : m_plan.Passes[passIndex].Declarations)
 		{
-			FrameGraphResource& resource = m_resources[declaration.handle.index];
-			if (!resource.bExternal && resource.pooled == nullptr)
+			FrameGraphResource& resource = m_resources[declaration.Handle.Index];
+			if (!resource.bExternal && resource.Pooled == nullptr)
 			{
-				AcquirePooledResource(resource, views[declaration.handle.index]);
+				AcquirePooledResource(resource, views[declaration.Handle.Index]);
 			}
 		}
 		for (const PassResourceDeclaration& declaration : m_plan.Passes[passIndex].Declarations)
 		{
-			FrameGraphResource& resource = m_resources[declaration.handle.index];
-			const bool bKeptAfterFrame = resource.bExternal || resource.extractionTarget != nullptr;
-			if (!bKeptAfterFrame && lastPasses[declaration.handle.index] == passIndex)
+			FrameGraphResource& resource = m_resources[declaration.Handle.Index];
+			const bool bKeptAfterFrame = resource.bExternal || resource.ExtractionTarget != nullptr;
+			if (!bKeptAfterFrame && lastPasses[declaration.Handle.Index] == passIndex)
 			{
-				resource.poolReference.reset();
+				resource.PoolReference.reset();
 			}
 		}
 	}
@@ -103,41 +103,41 @@ void FrameGraph::AllocateTransientResources(std::span<const FrameGraphResourceVi
 void FrameGraph::AcquirePooledResource(FrameGraphResource& resource, FrameGraphResourceViewRequirements views)
 {
 	const PooledResourceDesc desc = DescribePooledResource(resource, views);
-	resource.poolReference = m_transientResourcePool.Acquire(desc, resource.debugName);
-	resource.pooled = resource.poolReference.get();
-	resource.initialState = resource.pooled->GetState();
-	resource.access = resource.pooled->EnsureViews(views);
+	resource.PoolReference = m_transientResourcePool.Acquire(desc, resource.DebugName);
+	resource.Pooled = resource.PoolReference.get();
+	resource.InitialState = resource.Pooled->GetState();
+	resource.Access = resource.Pooled->EnsureViews(views);
 }
 
 static void RequireUsageSupport(bool bSupported, const FrameGraphResource& resource, const char* usage)
 {
 	if (!bSupported)
 	{
-		const auto message = std::format("Frame graph pass uses registered resource '{}' as {}, which it was created without support for.", resource.debugName, usage);
+		const auto message = std::format("Frame graph pass uses registered resource '{}' as {}, which it was created without support for.", resource.DebugName, usage);
 		Diagnostics::Fatal(g_frameGraphAllocationLogger, __FILE__, __LINE__, message);
 	}
 }
 
 void FrameGraph::EnsureExternalViews(FrameGraphResource& resource, FrameGraphResourceViewRequirements required)
 {
-	if (resource.pooled != nullptr)
+	if (resource.Pooled != nullptr)
 	{
-		const RhiTextureResourceDesc& stored = resource.pooled->GetDesc().Texture;
+		const RhiTextureResourceDesc& stored = resource.Pooled->GetDesc().Texture;
 		RequireUsageSupport(!required.bUnorderedAccess || stored.bAllowUnorderedAccess, resource, "an unordered-access target");
 		RequireUsageSupport(!required.bRenderTarget || stored.bAllowRenderTarget, resource, "a render target");
-		resource.access = resource.pooled->EnsureViews(required);
+		resource.Access = resource.Pooled->EnsureViews(required);
 		return;
 	}
 
-	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceService().SupportsUnorderedAccess(resource.access.resource);
+	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceService().SupportsUnorderedAccess(resource.Access.Resource);
 	RequireUsageSupport(bWritable, resource, "an unordered-access target");
 	RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
-	if (resource.kind == FrameGraphResourceKind::Buffer)
+	if (resource.Kind == FrameGraphResourceKind::Buffer)
 	{
-		resource.access.EnsureBufferViews(resource.bufferDesc.sizeInBytes, resource.bufferDesc.strideInBytes, required, descriptors);
+		resource.Access.EnsureBufferViews(resource.BufferDesc.SizeInBytes, resource.BufferDesc.StrideInBytes, required, descriptors);
 	}
 	else
 	{
-		resource.access.EnsureTextureViews(resource.textureDesc.format, resource.textureDesc.bDepthStencil, required, descriptors);
+		resource.Access.EnsureTextureViews(resource.TextureDesc.Format, resource.TextureDesc.bDepthStencil, required, descriptors);
 	}
 }

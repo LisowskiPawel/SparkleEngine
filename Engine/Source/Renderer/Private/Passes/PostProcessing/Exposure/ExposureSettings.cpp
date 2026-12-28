@@ -13,7 +13,7 @@ static ConsoleVariable<EngineExposureMode> CVarExposureMode(
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarManualEv100(
-	"r.Exposure.ManualEV100",
+	"r.Exposure.Manual.Ev100",
 	kExposureDefaults.ManualEv100,
 	"Exposure value at ISO 100 used when r.Exposure.Mode is manual.",
 	ConsoleVariableScope::UserSetting);
@@ -25,31 +25,31 @@ static ConsoleVariable<float> CVarExposureCompensation(
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarExposureTargetLuminance(
-	"r.Exposure.TargetLuminance",
+	"r.Exposure.Automatic.TargetLuminance",
 	kExposureDefaults.TargetLuminance,
 	"Automatic exposure target scene luminance after metering.",
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarMinimumEv100(
-	"r.Exposure.MinEV100",
+	"r.Exposure.Automatic.MinEv100",
 	kExposureDefaults.MinimumEv100,
 	"Lowest exposure value automatic exposure adapts to, which bounds how bright dark scenes become.",
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarMaximumEv100(
-	"r.Exposure.MaxEV100",
+	"r.Exposure.Automatic.MaxEv100",
 	kExposureDefaults.MaximumEv100,
 	"Highest exposure value automatic exposure adapts to, which bounds how dark bright scenes become.",
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarExposureAdaptationSpeedUp(
-	"r.Exposure.AdaptationSpeedUp",
+	"r.Exposure.Automatic.AdaptationSpeedUp",
 	kExposureDefaults.AdaptationSpeedUp,
 	"Automatic exposure adaptation speed in inverse seconds when target exposure increases.",
 	ConsoleVariableScope::UserSetting);
 
 static ConsoleVariable<float> CVarExposureAdaptationSpeedDown(
-	"r.Exposure.AdaptationSpeedDown",
+	"r.Exposure.Automatic.AdaptationSpeedDown",
 	kExposureDefaults.AdaptationSpeedDown,
 	"Automatic exposure adaptation speed in inverse seconds when target exposure decreases.",
 	ConsoleVariableScope::UserSetting);

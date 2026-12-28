@@ -26,7 +26,8 @@ static void CheckDirectoryPath(const std::filesystem::path& directory)
 	for (const auto& component : directory.relative_path())
 	{
 		current /= component;
-		const DWORD attributes = GetFileAttributesW(current.c_str());
+		auto* const currentText = current.c_str();
+		const DWORD attributes = GetFileAttributesW(currentText);
 		if (attributes == INVALID_FILE_ATTRIBUTES)
 		{
 			const DWORD errorCode = GetLastError();
@@ -57,7 +58,8 @@ void GpuCrashIncidentSink::ReserveSlot(const std::filesystem::path& root)
 	{
 		const std::string slotName = std::format("slot-{}.partial", index);
 		const auto slot = root / slotName;
-		if (CreateDirectoryW(slot.c_str(), nullptr))
+		auto* const slotText = slot.c_str();
+		if (CreateDirectoryW(slotText, nullptr))
 		{
 			m_directory = slot;
 			return;
@@ -123,8 +125,11 @@ void GpuCrashIncidentSink::WriteManifest(const CollectionResult& result) noexcep
 			{"timedOut", result.bTimedOut}};
 
 		CheckDirectoryPath(m_directory);
-		Files::WriteFileTextAtomic(m_directory / "incident.json", manifest.dump());
-		SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, Strings::ToNarrow(m_directory.native()));
+		const auto manifestText = manifest.dump();
+		Files::WriteFileTextAtomic(m_directory / "incident.json", manifestText);
+		const auto& nativeDirectory = m_directory.native();
+		const std::string directoryText = Strings::ToNarrow(nativeDirectory);
+		SPDLOG_LOGGER_INFO(LogGpuCrashFiles, "GPU crash artifacts ({}) saved to {}", state, directoryText);
 	}
 	catch (const std::exception& error)
 	{
@@ -137,6 +142,7 @@ void GpuCrashIncidentSink::RemoveUnusedSlot() noexcept
 	// An unused slot is empty. A foreign file or a partial write keeps the directory intact.
 	if (!m_directory.empty())
 	{
-		RemoveDirectoryW(m_directory.c_str());
+		auto* const directoryText = m_directory.c_str();
+		RemoveDirectoryW(directoryText);
 	}
 }

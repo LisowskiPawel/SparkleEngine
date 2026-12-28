@@ -55,7 +55,8 @@ void EditorConsolePanel::SubmitLine(std::string_view line)
 		}
 	}
 	m_historyPosition = m_history.size();
-	Append(ConsoleOutputRecord::Success("> " + std::string(line)));
+	auto echo = ConsoleOutputRecord::Success("> " + std::string(line));
+	Append(std::move(echo));
 	ConsoleOutputRecord result = ExecuteConsoleLine(m_actions, line);
 	Append(std::move(result));
 }
@@ -107,9 +108,11 @@ void EditorConsolePanel::Draw(ImVec2 position, ImVec2 size)
 	ImGui::SetNextWindowPos(position);
 	ImGui::SetNextWindowSize(size);
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
-	if (ImGui::Begin(EditorGlyphs::Label(EditorGlyphs::Console, "Console###Console").c_str(), &m_bIsOpen, flags))
+	static const std::string consoleTitle = EditorGlyphs::Label(EditorGlyphs::Console, "Console###Console");
+	if (ImGui::Begin(consoleTitle.c_str(), &m_bIsOpen, flags))
 	{
-		if (ImGui::SmallButton(EditorGlyphs::Label(EditorGlyphs::Clear, "Clear output").c_str()))
+		static const std::string clearLabel = EditorGlyphs::Label(EditorGlyphs::Clear, "Clear output");
+		if (ImGui::SmallButton(clearLabel.c_str()))
 		{
 			m_scrollback.clear();
 		}
@@ -139,7 +142,8 @@ int EditorConsolePanel::HandleInput(ImGuiInputTextCallbackData* callbackData)
 	if (replacement)
 	{
 		data.DeleteChars(0, data.BufTextLen);
-		data.InsertChars(0, replacement->data(), replacement->data() + replacement->size());
+		auto* const replacementData = replacement->data();
+		data.InsertChars(0, replacementData, replacement->data() + replacement->size());
 	}
 	return 0;
 }
@@ -150,7 +154,8 @@ void EditorConsolePanel::DrawScrollback()
 	const ImVec2 available = ImGui::GetContentRegionAvail();
 	const float scrollbackHeight = (std::max) (32.0f, available.y - ImGui::GetFrameHeightWithSpacing());
 	const ImVec2 scrollbackSize(available.x, scrollbackHeight);
-	ImGui::InputTextMultiline("##EditorConsoleScrollback", m_scrollback.data(), m_scrollback.size() + 1, scrollbackSize, flags);
+	auto* const scrollbackData = m_scrollback.data();
+	ImGui::InputTextMultiline("##EditorConsoleScrollback", scrollbackData, m_scrollback.size() + 1, scrollbackSize, flags);
 }
 
 void EditorConsolePanel::DrawInputLine()

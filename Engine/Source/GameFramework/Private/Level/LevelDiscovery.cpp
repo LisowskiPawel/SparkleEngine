@@ -4,6 +4,7 @@
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Level/LevelDocument.h"
+#include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -17,26 +18,35 @@ static void LoadLevelFile(const std::filesystem::path& path, LevelSession::Level
 	try
 	{
 		LevelDesc description = LevelParsing::ReadLevelDescription(path);
-		const std::string fileLevelName = Strings::ToNarrow(path.stem().native());
-		if (description.name != fileLevelName)
+		const auto stem = path.stem();
+		const auto& nativeStem = stem.native();
+		const std::string fileLevelName = Strings::ToNarrow(nativeStem);
+		if (description.Name != fileLevelName)
 		{
-			SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.name);
+			SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Level filename '{}' does not match authored name '{}'.", fileLevelName, description.Name);
 			return;
 		}
-		if (!description.sceneAsset.empty() && !std::filesystem::is_regular_file(Paths::CookedSceneAsset(description.sceneAsset)))
+		if (!description.SceneAsset.empty())
 		{
-			return;
+			const auto scenePath = Paths::CookedSceneAsset(description.SceneAsset);
+			if (!std::filesystem::is_regular_file(scenePath))
+			{
+				return;
+			}
 		}
 		levels.try_emplace(fileLevelName, std::move(description));
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Invalid level document '{}': {}", Strings::ToNarrow(path.native()), error.what());
+		const auto& nativePath = path.native();
+		const std::string pathText = Strings::ToNarrow(nativePath);
+		SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Invalid level document '{}': {}", pathText, error.what());
 	}
 }
 
-LevelSession::LevelsByName DiscoverLevels(const std::filesystem::path& projectRoot)
+LevelSession::LevelsByName DiscoverProjectLevels()
 {
+	const auto& projectRoot = Filesystem::GetProjectPath();
 	LevelSession::LevelsByName levels;
 	try
 	{
@@ -47,9 +57,11 @@ LevelSession::LevelsByName DiscoverLevels(const std::filesystem::path& projectRo
 	}
 	catch (const std::filesystem::filesystem_error& error)
 	{
-		SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Could not discover level documents in '{}': {}.", Strings::ToNarrow(projectRoot.native()), error.what());
+		const auto& nativeProjectRoot = projectRoot.native();
+		const std::string rootText = Strings::ToNarrow(nativeProjectRoot);
+		SPDLOG_LOGGER_WARN(g_levelDiscoveryLogger, "Could not discover level documents in '{}': {}.", rootText, error.what());
 	}
 
-	levels.try_emplace("Empty", LevelDesc{.name = "Empty"});
+	levels.try_emplace("Empty", LevelDesc{.Name = "Empty"});
 	return levels;
 }

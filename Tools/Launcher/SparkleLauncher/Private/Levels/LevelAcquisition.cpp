@@ -7,12 +7,20 @@
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Levels/LevelCatalog.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Workspace/Public/ToolOutputPaths.h"
 
 #include <QtCore/QStandardPaths>
 
 #include <algorithm>
 #include <ranges>
+
+static constexpr const char* kAssetSyncScript = "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
+
+bool CanSyncLevels(const std::filesystem::path& workspace)
+{
+	std::error_code fileError;
+	return std::filesystem::is_regular_file(workspace / kAssetSyncScript, fileError);
+}
 
 static QString FindCMakeExecutable()
 {
@@ -38,7 +46,8 @@ static void RunStep(const Process::ChildProcessRequest& process, std::string_vie
 	}
 	constexpr std::size_t shownCharacters = 2000;
 	const std::string& output = result.CapturedOutput;
-	const std::string outputTail = output.substr(output.size() - std::min(output.size(), shownCharacters));
+	const auto outputSize = output.size();
+	const std::string outputTail = output.substr(output.size() - std::min(outputSize, shownCharacters));
 	throw Diagnostics::Error(output.empty() ? std::string(failure) + " " + result.FailureReason : outputTail);
 }
 
@@ -51,14 +60,19 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 	process.WorkingDirectory = workspace;
 	process.ExecutablePath = FindCMakeExecutable().toStdWString();
 	process.Cancellation = stop;
+	const auto manifestPathText = pack.ManifestPath.generic_wstring();
+	const auto cacheRootText = cacheRoot.generic_wstring();
+	const auto rootPathText = pack.RootPath.generic_wstring();
+	const auto requiredRelativePathText = pack.RequiredRelativePath.generic_wstring();
+	const auto syncScriptText = syncScript.generic_wstring();
 	process.Arguments = {
 		"-DSPARKLE_LOCAL_URL=" + localUrl,
-		"-DSPARKLE_PACK_MANIFEST=" + Strings::ToNarrow(pack.manifestPath.generic_wstring()),
-		"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
-		"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.rootPath.generic_wstring()),
-		"-DSPARKLE_PACK_REQUIRED_RELATIVE=" + Strings::ToNarrow(pack.requiredRelativePath.generic_wstring()),
+		"-DSPARKLE_PACK_MANIFEST=" + Strings::ToNarrow(manifestPathText),
+		"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRootText),
+		"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(rootPathText),
+		"-DSPARKLE_PACK_REQUIRED_RELATIVE=" + Strings::ToNarrow(requiredRelativePathText),
 		"-P",
-		Strings::ToNarrow(syncScript.generic_wstring()),
+		Strings::ToNarrow(syncScriptText),
 	};
 
 	RunStep(process, "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.", "Asset pack acquisition failed.");
@@ -68,7 +82,7 @@ void SyncLevel(const std::filesystem::path& workspace, const std::string& levelI
 {
 	const LauncherLevel level = LoadLauncherLevel(workspace, levelId);
 	// Install supporting packs first. The primary scene makes a level eligible for cooking.
-	for (const AssetPack& pack : level.assetPacks | std::views::reverse)
+	for (const AssetPack& pack : level.AssetPacks | std::views::reverse)
 	{
 		if (pack.bMissing && !stop.stop_requested())
 		{

@@ -28,10 +28,10 @@ enum class MaterialTransparency : std::uint8_t
 // What draw and trace passes decide from on the CPU, one per material row.
 struct RenderMaterial final
 {
-	AlphaMode alphaMode = AlphaMode::Opaque;
-	MaterialTransparency transparency = MaterialTransparency::Opaque;
+	AlphaMode AlphaMode = AlphaMode::Opaque;
+	MaterialTransparency Transparency = MaterialTransparency::Opaque;
 	bool bDoubleSided = false;
-	RhiDescriptorTableHandle rasterTextureTable = {};
+	RhiDescriptorTableHandle RasterTextureTable = {};
 };
 
 class GpuMaterialTable final

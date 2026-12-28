@@ -21,7 +21,9 @@ namespace Files
 	void WriteFileBytes(const std::filesystem::path& path, std::span<const std::byte> bytes, FileWriteMode mode)
 	{
 		BinaryFileWriter writer(path, mode);
-		writer.WriteBytes(bytes.data(), bytes.size());
+		auto* const bytesData = bytes.data();
+		const auto byteCount = bytes.size();
+		writer.WriteBytes(bytesData, byteCount);
 		writer.Close();
 	}
 
@@ -29,7 +31,9 @@ namespace Files
 	{
 		static std::atomic_uint64_t nextWrite{};
 		const std::uint64_t serial = nextWrite.fetch_add(1, std::memory_order_relaxed);
-		const std::string suffix = std::format(".{}.{}.{}.tmp", GetCurrentProcessId(), GetTickCount64(), serial);
+		const auto currentProcessId = GetCurrentProcessId();
+		const auto tickCount = GetTickCount64();
+		const std::string suffix = std::format(".{}.{}.{}.tmp", currentProcessId, tickCount, serial);
 		const std::filesystem::path temporaryPath = BuildTemporaryPath(path, suffix);
 
 		try
@@ -56,7 +60,12 @@ namespace Files
 		if (!MoveFileExW(sourcePath.c_str(), finalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 		{
 			const DWORD error = GetLastError();
-			Windows::ThrowError(std::format("Could not move '{}' over '{}'", Strings::ToNarrow(sourcePath.native()), Strings::ToNarrow(finalPath.native())), error);
+			const auto& nativeSourcePath = sourcePath.native();
+			const std::string sourcePathText = Strings::ToNarrow(nativeSourcePath);
+			const auto& nativeFinalPath = finalPath.native();
+			const std::string finalPathText = Strings::ToNarrow(nativeFinalPath);
+			const std::string operation = std::format("Could not move '{}' over '{}'", sourcePathText, finalPathText);
+			Windows::ThrowError(operation, error);
 		}
 	}
 

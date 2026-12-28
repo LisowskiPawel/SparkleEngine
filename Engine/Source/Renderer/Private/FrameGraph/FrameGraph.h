@@ -75,12 +75,14 @@ public:
 
 	template <typename TShader> void Dispatch(const typename TShader::Parameters* parameters, const ComputeDispatchDesc& groupCount, RhiQueueType queue = RhiQueueType::Graphics)
 	{
-		AddComputePass(GlobalShader<TShader>::GetRegistration(), parameters, groupCount, queue);
+		const auto& registration = GlobalShader<TShader>::GetRegistration();
+		AddComputePass(registration, parameters, groupCount, queue);
 	}
 
 	template <typename TShader> void TraceRays(const RayTracingPipelineInitializer& pipeline, const typename TShader::Parameters* parameters, RenderViewportExtent extent)
 	{
-		AddRayTracingPass(GlobalShader<TShader>::GetRegistration(), pipeline, parameters, extent);
+		const auto& registration = GlobalShader<TShader>::GetRegistration();
+		AddRayTracingPass(registration, pipeline, parameters, extent);
 	}
 
 	// Compiles the declared passes, records them and submits them to the GPU queues.

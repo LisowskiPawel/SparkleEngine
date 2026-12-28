@@ -11,7 +11,8 @@
 
 static FrameGraphBufferHandle ImportGpuSceneBuffer(FrameGraph& graph, const StructuredBufferView& buffer, std::string_view name)
 {
-	const bool bUploaded = buffer.Resource && buffer.SizeInBytes > 0 && buffer.StrideInBytes > 0;
+	const bool bHasStorage = buffer.Resource && buffer.SizeInBytes > 0;
+	const bool bUploaded = bHasStorage && buffer.StrideInBytes > 0;
 	if (!bUploaded)
 	{
 		SPARKLE_DEFINE_LOG_CATEGORY_STATIC(logger, "Renderer.GpuSceneFrameGraphBuffers");
@@ -37,9 +38,9 @@ GpuSceneFrameGraphBuffers ImportGpuSceneBuffers(FrameGraph& graph, const GpuScen
 				.JointMatrices = ImportGpuSceneBuffer(graph, buffers.Geometry.JointMatrices, "JointMatrices"),
 				.PreviousJointMatrices = ImportGpuSceneBuffer(graph, buffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices")},
 		.Materials = ImportGpuSceneBuffer(graph, buffers.Materials, "SceneMaterials"),
-		.RayTracing =
-			{.Vertices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Vertices, "RayTracingHitVertices"),
-				.SkinInfluences = ImportGpuSceneBuffer(graph, buffers.RayTracing.SkinInfluences, "RayTracingHitSkinInfluences"),
-				.Indices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Indices, "RayTracingHitIndices"),
-				.Instances = ImportGpuSceneBuffer(graph, buffers.RayTracing.Instances, "RayTracingHitInstances")}};
+		.RayTracing = {
+			.Vertices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Vertices, "RayTracingHitVertices"),
+			.SkinInfluences = ImportGpuSceneBuffer(graph, buffers.RayTracing.SkinInfluences, "RayTracingHitSkinInfluences"),
+			.Indices = ImportGpuSceneBuffer(graph, buffers.RayTracing.Indices, "RayTracingHitIndices"),
+			.Instances = ImportGpuSceneBuffer(graph, buffers.RayTracing.Instances, "RayTracingHitInstances")}};
 }

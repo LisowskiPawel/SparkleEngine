@@ -10,14 +10,16 @@ namespace GltfCoordinateConverter
 	{
 		DirectX::XMFLOAT4X4 source;
 		cgltf_node_transform_local(&node, &source._11);
-		return ConvertMatrix(DirectX::XMLoadFloat4x4(&source));
+		const auto sourceMatrix = DirectX::XMLoadFloat4x4(&source);
+		return ConvertMatrix(sourceMatrix);
 	}
 
 	DirectX::XMMATRIX ComputeNodeWorldTransform(const cgltf_node& node) noexcept
 	{
 		DirectX::XMFLOAT4X4 source;
 		cgltf_node_transform_world(&node, &source._11);
-		return ConvertMatrix(DirectX::XMLoadFloat4x4(&source));
+		const auto sourceMatrix = DirectX::XMLoadFloat4x4(&source);
+		return ConvertMatrix(sourceMatrix);
 	}
 
 	DirectX::XMMATRIX ConvertMatrix(DirectX::FXMMATRIX sourceRowMatrix) noexcept

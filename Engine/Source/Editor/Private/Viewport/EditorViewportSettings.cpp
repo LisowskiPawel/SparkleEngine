@@ -42,7 +42,8 @@ template <typename TValue> static void ParseSetting(std::string_view text, TValu
 	using Scalar = std::conditional_t<std::is_same_v<TValue, float>, float, int>;
 	Scalar parsed{};
 	const char* end = text.data() + text.size();
-	const std::from_chars_result result = std::from_chars(text.data(), end, parsed);
+	auto* const textBegin = text.data();
+	const std::from_chars_result result = std::from_chars(textBegin, end, parsed);
 	if (result.ec != std::errc{} || result.ptr != end)
 	{
 		return;

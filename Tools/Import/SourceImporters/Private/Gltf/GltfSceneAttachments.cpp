@@ -27,13 +27,15 @@ static CameraDesc ReadCamera(const cgltf_node& node, std::uint32_t nodeIndex)
 	const bool bValidFov = perspective.yfov > 0.0f && std::isfinite(perspective.yfov);
 	const bool bValidClipRange = perspective.znear > 0.0f && perspective.zfar > perspective.znear;
 	const bool bValidProjection = bValidFov && bValidClipRange;
-	if (!bFinitePerspective || !bValidProjection || !std::isfinite(perspective.zfar))
+	const bool bInvalidPerspective = !bFinitePerspective || !bValidProjection;
+	if (bInvalidPerspective || !std::isfinite(perspective.zfar))
 	{
-		throw Diagnostics::Error(std::format("glTF camera {} uses an unsupported projection or perspective parameters.", nodeIndex));
+		const std::string message = std::format("glTF camera {} uses an unsupported projection or perspective parameters.", nodeIndex);
+		throw Diagnostics::Error(message);
 	}
 
 	const auto name = ResolveAttachmentName(node.name, node.camera->name);
-	return {.name = std::string(name), .fovYDegrees = DirectX::XMConvertToDegrees(perspective.yfov), .nearZ = perspective.znear, .farZ = perspective.zfar};
+	return {.Name = std::string(name), .FovYDegrees = DirectX::XMConvertToDegrees(perspective.yfov), .NearZ = perspective.znear, .FarZ = perspective.zfar};
 }
 
 static SceneLightPayload BuildLightPayload(const cgltf_light& source, const DirectX::XMFLOAT3& direction, std::uint32_t nodeIndex)
@@ -41,18 +43,21 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 	switch (source.type)
 	{
 		case cgltf_light_type_directional:
-			return DirectionalLightDesc{.direction = direction, .illuminance = source.intensity};
+			return DirectionalLightDesc{.Direction = direction, .Illuminance = source.intensity};
 		case cgltf_light_type_point:
-			return PointLightDesc{.intensity = source.intensity, .attenuationRange = source.range};
+			return PointLightDesc{.Intensity = source.intensity, .AttenuationRange = source.range};
 		case cgltf_light_type_spot:
 			return SpotLightDesc{
-				.direction = direction,
-				.intensity = source.intensity,
-				.attenuationRange = source.range,
-				.innerAngleRadians = source.spot_inner_cone_angle,
-				.outerAngleRadians = source.spot_outer_cone_angle};
+				.Direction = direction,
+				.Intensity = source.intensity,
+				.AttenuationRange = source.range,
+				.InnerAngleRadians = source.spot_inner_cone_angle,
+				.OuterAngleRadians = source.spot_outer_cone_angle};
 		default:
-			throw Diagnostics::Error(std::format("glTF light {} has an unsupported kind.", nodeIndex));
+		{
+			const std::string message = std::format("glTF light {} has an unsupported kind.", nodeIndex);
+			throw Diagnostics::Error(message);
+		}
 	}
 }
 
@@ -60,14 +65,16 @@ static SceneLightDesc ReadLight(const cgltf_node& node, std::uint32_t nodeIndex,
 {
 	const cgltf_light& source = *node.light;
 	DirectX::XMFLOAT3 direction;
-	const auto worldForward = DirectX::XMVector3TransformNormal(DirectX::XMLoadFloat3(&WorldCoordinates::kForward), worldTransform);
-	DirectX::XMStoreFloat3(&direction, DirectX::XMVector3Normalize(worldForward));
+	const auto forwardVector = DirectX::XMLoadFloat3(&WorldCoordinates::kForward);
+	const auto worldForward = DirectX::XMVector3TransformNormal(forwardVector, worldTransform);
+	const auto normalizedVector = DirectX::XMVector3Normalize(worldForward);
+	DirectX::XMStoreFloat3(&direction, normalizedVector);
 
 	SceneLightDesc light;
-	light.common.name = ResolveAttachmentName(node.name, source.name);
-	light.common.color = DirectX::XMFLOAT3(source.color);
-	DirectX::XMStoreFloat4x4(&light.common.worldTransform, worldTransform);
-	light.payload = BuildLightPayload(source, direction, nodeIndex);
+	light.Common.Name = ResolveAttachmentName(node.name, source.name);
+	light.Common.Color = DirectX::XMFLOAT3(source.color);
+	DirectX::XMStoreFloat4x4(&light.Common.WorldTransform, worldTransform);
+	light.Payload = BuildLightPayload(source, direction, nodeIndex);
 	return light;
 }
 
@@ -79,7 +86,8 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 		{
 			continue;
 		}
-		const auto nodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, &node));
+		const auto sourceNodeIndex = cgltf_node_index(&data, &node);
+		const auto nodeIndex = static_cast<std::uint32_t>(sourceNodeIndex);
 		const auto worldTransform = DirectX::XMMatrixRotationY(DirectX::XM_PI) * GltfCoordinateConverter::ComputeNodeWorldTransform(node);
 		if (node.camera)
 		{
@@ -89,7 +97,7 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 		if (node.light)
 		{
 			auto light = ReadLight(node, nodeIndex, worldTransform);
-			scene.lights.push_back(std::move(light));
+			scene.Lights.push_back(std::move(light));
 		}
 	}
 }

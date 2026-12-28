@@ -20,9 +20,8 @@
 
 static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view path)
 {
-	static constexpr std::array<std::string_view, 9> supportedExtensions = {
+	static constexpr std::array<std::string_view, 8> supportedExtensions = {
 		"KHR_lights_punctual",
-		"KHR_materials_diffuse_transmission",
 		"KHR_materials_emissive_strength",
 		"KHR_materials_ior",
 		"KHR_materials_specular",
@@ -35,7 +34,8 @@ static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view 
 	{
 		if (std::ranges::find(supportedExtensions, extension) == supportedExtensions.end())
 		{
-			throw Diagnostics::Error(std::format("glTF source '{}' requires unsupported extension '{}'.", path, extension));
+			const std::string message = std::format("glTF source '{}' requires unsupported extension '{}'.", path, extension);
+			throw Diagnostics::Error(message);
 		}
 	}
 }
@@ -63,8 +63,10 @@ static void ValidateAccessorRanges(const cgltf_data& data)
 		const bool bPlacementValid = accessor.offset <= maximum && accessor.stride <= maximum;
 		const bool bSparseCountValid = sparse.count != 0 && sparse.count <= accessor.count;
 		const bool bSparsePlacementValid = sparse.indices_byte_offset <= maximum && sparse.values_byte_offset <= maximum;
-		const bool bSparseValid = !accessor.is_sparse || (bSparseCountValid && bSparsePlacementValid);
-		if (!bCountValid || !bPlacementValid || !bSparseValid)
+		const bool bSparseLayoutValid = bSparseCountValid && bSparsePlacementValid;
+		const bool bSparseValid = !accessor.is_sparse || bSparseLayoutValid;
+		const bool bInvalidLayout = !bCountValid || !bPlacementValid;
+		if (bInvalidLayout || !bSparseValid)
 		{
 			throw Diagnostics::Error("glTF accessor has an empty or unsupported element range.");
 		}
@@ -73,9 +75,15 @@ static void ValidateAccessorRanges(const cgltf_data& data)
 
 static void RequireGltfStep(cgltf_result result, std::string_view step, std::string_view path)
 {
+	if (result == cgltf_result_invalid_gltf)
+	{
+		const std::string message = std::format("Cannot {} unsupported or invalid glTF source '{}'.", step, path);
+		throw Diagnostics::Error(message);
+	}
 	if (result != cgltf_result_success)
 	{
-		throw Diagnostics::Error(std::format("Cannot {} glTF source '{}' (cgltf error {}).", step, path, static_cast<int>(result)));
+		const std::string message = std::format("Cannot {} glTF source '{}' (cgltf error {}).", step, path, static_cast<int>(result));
+		throw Diagnostics::Error(message);
 	}
 }
 
@@ -99,13 +107,16 @@ static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const st
 	options.file.read = ObserveGltfRead;
 	options.file.user_data = &sourceFiles;
 	cgltf_data* parsedData = nullptr;
-	const cgltf_result parsed = cgltf_parse_file(&options, path.c_str(), &parsedData);
+	auto* const pathText = path.c_str();
+	const cgltf_result parsed = cgltf_parse_file(&options, pathText, &parsedData);
 	std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(parsedData, &cgltf_free);
 	RequireGltfStep(parsed, "parse", path);
 	ValidateRequiredExtensions(*data, path);
 	ValidateAccessorRanges(*data);
-	RequireGltfStep(cgltf_load_buffers(&options, data.get(), path.c_str()), "load buffers for", path);
-	RequireGltfStep(cgltf_validate(data.get()), "validate", path);
+	const auto loadResult = cgltf_load_buffers(&options, data.get(), path.c_str());
+	RequireGltfStep(loadResult, "load buffers for", path);
+	const auto validationResult = cgltf_validate(data.get());
+	RequireGltfStep(validationResult, "validate", path);
 	RejectMorphTargets(*data);
 	return data;
 }
@@ -129,19 +140,19 @@ bool IsInDisplayedScene(const cgltf_data& data, const cgltf_node& node) noexcept
 ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
 {
 	ImportedScene importedScene;
-	const auto scene = OpenGltfScene(filePath, importedScene.sourceFiles);
+	const auto scene = OpenGltfScene(filePath, importedScene.SourceFiles);
 	const cgltf_data& data = *scene;
 	ImportGltfSceneAttachments(data, importedScene);
 	ImportGltfMaterials(data, filePath.parent_path(), importedScene);
 	ImportGltfGeometry(data, importedScene);
 	if (requiredAnimation)
 	{
-		importedScene.animation = ImportGltfRequiredAnimation(data, *requiredAnimation, importedScene);
+		importedScene.Animation = ImportGltfRequiredAnimation(data, *requiredAnimation, importedScene);
 	}
 
 	// Without a clip a skeleton has no pose, and its meshes could not be drawn.
-	const std::size_t animatedSkeletonCount = importedScene.animation ? 1 : 0;
-	if (importedScene.skeletons.size() > animatedSkeletonCount)
+	const std::size_t animatedSkeletonCount = importedScene.Animation ? 1 : 0;
+	if (importedScene.Skeletons.size() > animatedSkeletonCount)
 	{
 		throw Diagnostics::Error("Every glTF skeleton needs an animation; select the source clip to import.");
 	}

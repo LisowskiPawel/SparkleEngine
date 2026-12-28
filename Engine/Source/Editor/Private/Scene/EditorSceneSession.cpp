@@ -42,11 +42,20 @@ bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const n
 	switch (selection.Type)
 	{
 		case SceneObjectType::Camera:
-			return FindSceneObject(m_world.GetCameras(), selection.Entity) != nullptr;
+		{
+			const auto& cameras = m_world.GetCameras();
+			return FindSceneObject(cameras, selection.Entity) != nullptr;
+		}
 		case SceneObjectType::Light:
-			return FindSceneObject(m_world.GetLights(), selection.Entity) != nullptr;
+		{
+			const auto& lights = m_world.GetLights();
+			return FindSceneObject(lights, selection.Entity) != nullptr;
+		}
 		case SceneObjectType::Mesh:
-			return FindSceneObject(m_world.GetMeshes(), selection.Entity) != nullptr;
+		{
+			const auto& meshes = m_world.GetMeshes();
+			return FindSceneObject(meshes, selection.Entity) != nullptr;
+		}
 		case SceneObjectType::Sky:
 			return m_world.IsValid();
 		default:

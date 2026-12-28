@@ -10,7 +10,9 @@ namespace Filesystem
 	{
 		constexpr DWORD maximumPathCharacters = 32'768;
 		std::wstring path(maximumPathCharacters, L'\0');
-		path.resize(GetModuleFileNameW(nullptr, path.data(), maximumPathCharacters));
+		auto* const pathData = path.data();
+		const auto pathLength = GetModuleFileNameW(nullptr, pathData, maximumPathCharacters);
+		path.resize(pathLength);
 		return path;
 	}
 

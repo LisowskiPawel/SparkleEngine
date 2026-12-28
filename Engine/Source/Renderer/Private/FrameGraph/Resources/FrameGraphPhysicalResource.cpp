@@ -18,27 +18,36 @@ static bool EnsureView(RhiResourceViewHandle& view, bool bRequired, const RhiRes
 
 void FrameGraphPhysicalResource::EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
 {
-	EnsureView(depthStencilView, bDepthStencil, RhiResourceViewDesc::DepthStencil(resource, format), descriptors);
-	EnsureView(renderTargetView, requirements.bRenderTarget, RhiResourceViewDesc::RenderTarget(resource, format), descriptors);
-	EnsureView(unorderedAccessView, requirements.bUnorderedAccess, RhiResourceViewDesc::TextureUnorderedAccess(resource, format), descriptors);
-	bOwnsShaderResourceView |= EnsureView(shaderResourceView, requirements.bShaderRead, RhiResourceViewDesc::TextureShaderResource(resource, format), descriptors);
+	const auto depthStencilDesc = RhiResourceViewDesc::DepthStencil(Resource, format);
+	EnsureView(DepthStencilView, bDepthStencil, depthStencilDesc, descriptors);
+	const auto renderTargetDesc = RhiResourceViewDesc::RenderTarget(Resource, format);
+	EnsureView(RenderTargetView, requirements.bRenderTarget, renderTargetDesc, descriptors);
+	const auto textureUnorderedAccessDesc = RhiResourceViewDesc::TextureUnorderedAccess(Resource, format);
+	EnsureView(UnorderedAccessView, requirements.bUnorderedAccess, textureUnorderedAccessDesc, descriptors);
+	const auto textureShaderResourceDesc = RhiResourceViewDesc::TextureShaderResource(Resource, format);
+	bOwnsShaderResourceView |= EnsureView(ShaderResourceView, requirements.bShaderRead, textureShaderResourceDesc, descriptors);
 }
 
 void FrameGraphPhysicalResource::EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
 {
-	EnsureView(unorderedAccessView, requirements.bUnorderedAccess, RhiResourceViewDesc::BufferUnorderedAccess(resource, sizeInBytes, strideInBytes), descriptors);
-	bOwnsShaderResourceView |= EnsureView(shaderResourceView, requirements.bShaderRead, RhiResourceViewDesc::BufferShaderResource(resource, sizeInBytes, strideInBytes), descriptors);
+	const auto bufferUnorderedAccessDesc = RhiResourceViewDesc::BufferUnorderedAccess(Resource, sizeInBytes, strideInBytes);
+	EnsureView(UnorderedAccessView, requirements.bUnorderedAccess, bufferUnorderedAccessDesc, descriptors);
+	const auto bufferShaderResourceDesc = RhiResourceViewDesc::BufferShaderResource(Resource, sizeInBytes, strideInBytes);
+	bOwnsShaderResourceView |= EnsureView(ShaderResourceView, requirements.bShaderRead, bufferShaderResourceDesc, descriptors);
 }
 
 void FrameGraphPhysicalResource::ReleaseViews(RhiDescriptorService& descriptors) noexcept
 {
-	descriptors.ReleaseResourceView(std::exchange(renderTargetView, {}));
-	descriptors.ReleaseResourceView(std::exchange(depthStencilView, {}));
+	const auto renderTarget = std::exchange(RenderTargetView, {});
+	descriptors.ReleaseResourceView(renderTarget);
+	const auto depthStencil = std::exchange(DepthStencilView, {});
+	descriptors.ReleaseResourceView(depthStencil);
 	if (bOwnsShaderResourceView)
 	{
-		descriptors.ReleaseResourceView(shaderResourceView);
+		descriptors.ReleaseResourceView(ShaderResourceView);
 	}
-	shaderResourceView = {};
+	ShaderResourceView = {};
 	bOwnsShaderResourceView = false;
-	descriptors.ReleaseResourceView(std::exchange(unorderedAccessView, {}));
+	const auto unorderedAccess = std::exchange(UnorderedAccessView, {});
+	descriptors.ReleaseResourceView(unorderedAccess);
 }

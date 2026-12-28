@@ -65,7 +65,8 @@ QWidget* LauncherMainWindow::CreateFooter()
 	m_capture->setToolTip("Attach an installed GPU capture tool when the Editor starts.");
 	for (const ExternalCaptureTool& tool : ExternalCaptureTools)
 	{
-		m_capture->addItem(QString::fromUtf8(tool.Label), static_cast<int>(tool.Provider));
+		const auto toolLabel = QString::fromUtf8(tool.Label);
+		m_capture->addItem(toolLabel, static_cast<int>(tool.Provider));
 	}
 
 	m_gpuCrashDebugging = new QCheckBox("Enabled");
@@ -92,17 +93,20 @@ void LauncherMainWindow::RefreshCaptureSelector()
 	const bool bEditor = m_mode->currentData().toBool();
 	const bool bDevelopmentEditor = bEditor && m_configuration->currentData().toString() != "Shipping";
 	const bool bCaptureAvailable = bDevelopmentEditor && !m_gpuCrashDebugging->isChecked();
-	const bool bD3d12 = m_graphicsApi->currentData().toString() == "d3d12";
-	auto* model = static_cast<QStandardItemModel*>(m_capture->model());
+	const bool bD3D12 = m_graphicsApi->currentData().toString() == "d3d12";
+	const auto captureModel = m_capture->model();
+	auto* model = static_cast<QStandardItemModel*>(captureModel);
 	for (int index = 0; index < m_capture->count(); ++index)
 	{
-		const auto provider = static_cast<ExternalCaptureProvider>(m_capture->itemData(index).toInt());
-		const bool bApiSupported = bD3d12 || provider != ExternalCaptureProvider::Pix;
+		const auto toolValue = m_capture->itemData(index).toInt();
+		const auto provider = static_cast<ExternalCaptureProvider>(toolValue);
+		const bool bApiSupported = bD3D12 || provider != ExternalCaptureProvider::Pix;
 		const bool bCaptureSupported = bCaptureAvailable && bApiSupported;
 		model->item(index)->setEnabled(provider == ExternalCaptureProvider::None || bCaptureSupported);
 	}
 
-	if (!model->item(m_capture->currentIndex())->isEnabled())
+	const auto selectedIndex = m_capture->currentIndex();
+	if (!model->item(selectedIndex)->isEnabled())
 	{
 		m_capture->setCurrentIndex(0);
 	}

@@ -25,7 +25,9 @@ namespace Hash
 
 	uint64_t Fnv1a64(std::string_view str) noexcept
 	{
-		return ContinueFnv1a64(kFnv64OffsetBasis, str.data(), str.size());
+		auto* const strData = str.data();
+		const auto strLength = str.size();
+		return ContinueFnv1a64(kFnv64OffsetBasis, strData, strLength);
 	}
 
 	uint64_t Fnv1a64(const void* data, size_t size) noexcept

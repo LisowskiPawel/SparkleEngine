@@ -3,7 +3,7 @@
 #include "Application/Public/EditorApplicationLaunch.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "EditorShaderCompile.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Workspace/Public/ToolOutputPaths.h"
 
 #include <filesystem>
 #include <system_error>

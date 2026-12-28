@@ -12,6 +12,6 @@ void BindGBufferVertexParameters(GBufferVS::Parameters& parameters, const Render
 	parameters.MeshInstanceSlots = scene.Geometry.MeshInstanceSlots;
 	parameters.JointMatrices = scene.Geometry.JointMatrices;
 	parameters.PreviousJointMatrices = scene.Geometry.PreviousJointMatrices;
-	parameters.ViewCamera = frame.View.cameraUniform;
-	parameters.ViewTemporal = frame.View.temporalUniform;
+	parameters.ViewCamera = frame.View.CameraUniform;
+	parameters.ViewTemporal = frame.View.TemporalUniform;
 }

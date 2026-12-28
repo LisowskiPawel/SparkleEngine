@@ -22,7 +22,8 @@ void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& sou
 	const QPointF cropOrigin((source.width() - cropSize.width()) / 2, (source.height() - cropSize.height()) / 2);
 	painter.save();
 	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-	painter.drawPixmap(target, source, QRectF(cropOrigin, cropSize));
+	const QRectF sourceRect = QRectF(cropOrigin, cropSize);
+	painter.drawPixmap(target, source, sourceRect);
 	painter.restore();
 }
 
@@ -49,7 +50,8 @@ public:
 protected:
 	void resizeEvent(QResizeEvent* event) override
 	{
-		const int heroHeight = std::max(238, qRound(event->size().width() * (320.0 / 1560.0)));
+		const auto bannerHeight = qRound(event->size().width() * (320.0 / 1560.0));
+		const int heroHeight = std::max(238, bannerHeight);
 		if (heroHeight != minimumHeight() || heroHeight != maximumHeight())
 		{
 			setFixedHeight(heroHeight);
@@ -68,9 +70,13 @@ protected:
 		copyShade.setColorAt(0, QColor(0, 0, 0, 132));
 		copyShade.setColorAt(0.52, QColor(0, 0, 0, 72));
 		copyShade.setColorAt(1, Qt::transparent);
-		painter.fillRect(QRectF(0, 0, divider, height()), copyShade);
+		const int panelHeight = height();
+		const QRectF shadedArea(0, 0, divider, panelHeight);
+		painter.fillRect(shadedArea, copyShade);
 		painter.setPen(QColor(118, 185, 0, 105));
-		painter.drawLine(QPointF(divider, 0), QPointF(divider, height()));
+		const QPointF dividerTop(divider, 0);
+		const QPointF dividerBottom(divider, panelHeight);
+		painter.drawLine(dividerTop, dividerBottom);
 
 		QLinearGradient bottomShade(0, 0, 0, height());
 		bottomShade.setColorAt(0.5, QColor(15, 17, 16, 0));

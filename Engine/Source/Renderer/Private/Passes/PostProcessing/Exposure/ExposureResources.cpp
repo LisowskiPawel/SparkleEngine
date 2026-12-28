@@ -7,10 +7,10 @@
 ExposureTextures CreateExposureTextures(FrameGraph& graph, const PooledResourceRef& history)
 {
 	ExposureTextures textures;
-	FrameGraphTextureDesc desc{.name = "Exposure", .extent = {1u, 1u}, .format = PixelFormat::R32G32B32A32_Float};
+	FrameGraphTextureDesc desc{.Name = "Exposure", .Extent = {1u, 1u}, .Format = PixelFormat::R32G32B32A32_Float};
 	textures.Current = graph.CreateTexture(desc);
-	desc.name = "PreviousExposure";
+	desc.Name = "PreviousExposure";
 	textures.bPreviousValid = IsHistoryValid(history, desc);
-	textures.Previous = textures.bPreviousValid ? graph.RegisterExternalTexture(history, desc.name) : graph.CreateTexture(desc);
+	textures.Previous = textures.bPreviousValid ? graph.RegisterExternalTexture(history, desc.Name) : graph.CreateTexture(desc);
 	return textures;
 }

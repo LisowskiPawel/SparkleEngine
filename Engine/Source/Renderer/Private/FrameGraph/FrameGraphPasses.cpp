@@ -16,13 +16,15 @@
 void FrameGraph::AddPass(std::string_view name, FrameGraphPassKind kind, std::vector<PassResourceDeclaration> declarations, ExecuteCallback execute, RhiQueueType queue)
 {
 	assert(queue == RhiQueueType::Graphics || kind == FrameGraphPassKind::Compute);
-	assert(std::ranges::all_of(declarations, [](const PassResourceDeclaration& declaration) { return declaration.handle.IsValid(); }));
+	assert(std::ranges::all_of(declarations, [](const PassResourceDeclaration& declaration) { return declaration.Handle.IsValid(); }));
 
+	const auto passName = FrameGraphPassKindToString(kind);
+	const auto passCount = m_plan.Passes.size();
 	m_plan.Passes.push_back(
 		{.Name = std::string(name),
 			.Kind = kind,
 			.Queue = queue,
-			.EventScopeLabel = std::format("FrameGraph/{}/{}/{}", FrameGraphPassKindToString(kind), m_plan.Passes.size(), name),
+			.EventScopeLabel = std::format("FrameGraph/{}/{}/{}", passName, passCount, name),
 			.Declarations = std::move(declarations),
 			.Execute = std::move(execute)});
 }
@@ -51,7 +53,7 @@ void FrameGraph::ClearColorAttachments(std::string_view name, std::span<const Fr
 		attachments.Colors[attachments.ColorCount++] = {.Handle = target, .Load = FrameGraphAttachmentLoadAction::Clear};
 	}
 
-	const RenderViewportExtent extent = m_resources[targets.front().index].textureDesc.extent;
+	const RenderViewportExtent extent = m_resources[targets.front().Index].TextureDesc.Extent;
 	const RhiRect clearedRect{.Right = static_cast<std::int32_t>(extent.Width), .Bottom = static_cast<std::int32_t>(extent.Height)};
 	AddRasterPass(
 		name,
@@ -100,8 +102,9 @@ void FrameGraph::AddRayTracingPass(const ShaderRegistrationDesc& rayGeneration, 
 {
 	const RayTracingPipelineState& pipeline = m_pipelineStateCache.GetOrCreateRayTracingPipeline(initializer);
 	const RhiRayTracingShaderTable& shaderTable = pipeline.GetShaderTable();
-	const FrameGraphBufferDesc tableDesc{.name = std::format("{}.ShaderTable", rayGeneration.ShaderName), .sizeInBytes = shaderTable.GetSizeInBytes()};
-	const FrameGraphBufferHandle tableBuffer = RegisterExternalBuffer(tableDesc, shaderTable.GetResource(), RhiResourceState::RayTracingShaderTable);
+	const FrameGraphBufferDesc tableDesc{.Name = std::format("{}.ShaderTable", rayGeneration.ShaderName), .SizeInBytes = shaderTable.GetSizeInBytes()};
+	const auto& shaderTableResource = shaderTable.GetResource();
+	const FrameGraphBufferHandle tableBuffer = RegisterExternalBuffer(tableDesc, shaderTableResource, RhiResourceState::RayTracingShaderTable);
 
 	const ShaderParameterView view{rayGeneration.GetParameterStructDescriptor(), parameters};
 	std::vector<PassResourceDeclaration> declarations{{tableBuffer, ResourceUsage::RayTracingShaderTableRead}};
@@ -113,8 +116,10 @@ void FrameGraph::AddRayTracingPass(const ShaderRegistrationDesc& rayGeneration, 
 		[&pipeline, view, extent](PassCommandContext& context)
 		{
 			context.Resources.BindGlobalDescriptorState(context.CommandList);
-			context.CommandList.SetRayTracingPipeline(pipeline.GetPipeline());
-			BindShaderParameters(context.CommandList, context.Resources, pipeline.GetBindingLayout(), std::span(&view, 1), RhiBindPoint::RayTracing);
+			const auto& pipelineHandle = pipeline.GetPipeline();
+			context.CommandList.SetRayTracingPipeline(pipelineHandle);
+			const auto& bindingLayout = pipeline.GetBindingLayout();
+			BindShaderParameters(context.CommandList, context.Resources, bindingLayout, std::span(&view, 1), RhiBindPoint::RayTracing);
 			context.CommandList.TraceRays({.ShaderTable = &pipeline.GetShaderTable(), .Width = extent.Width, .Height = extent.Height, .Depth = 1});
 		});
 }

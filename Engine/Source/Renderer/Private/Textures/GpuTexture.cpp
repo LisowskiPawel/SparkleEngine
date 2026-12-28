@@ -20,7 +20,9 @@ static void Require(bool bCondition, std::string_view step, const std::filesyste
 {
 	if (!bCondition)
 	{
-		Diagnostics::Fatal(g_gpuTextureLogger, __FILE__, __LINE__, std::format("Texture {} failed for '{}'.", step, name.string()));
+		const auto nameText = name.string();
+		const std::string message = std::format("Texture {} failed for '{}'.", step, nameText);
+		Diagnostics::Fatal(g_gpuTextureLogger, __FILE__, __LINE__, message);
 	}
 }
 

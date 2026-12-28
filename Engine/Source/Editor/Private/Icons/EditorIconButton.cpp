@@ -32,7 +32,8 @@ bool EditorIconButton::Draw(const char* label, std::span<const std::uint8_t, 409
 		m_atlas->TexPixelsUseColors = true;
 		for (int row = 0; row < extent; ++row)
 		{
-			std::memcpy(m_atlas->TexData->GetPixelsAt(rect.x, rect.y + row), pixels.data() + row * rowBytes, rowBytes);
+			const auto pixelsAt = m_atlas->TexData->GetPixelsAt(rect.x, rect.y + row);
+			std::memcpy(pixelsAt, pixels.data() + row * rowBytes, rowBytes);
 		}
 	}
 
