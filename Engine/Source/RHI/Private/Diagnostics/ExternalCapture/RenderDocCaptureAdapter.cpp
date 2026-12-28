@@ -1,11 +1,15 @@
+// Lets RenderDoc capture frames on request.
+
 #include "PCH.h"
+#include "Core/Public/Environment/EnvironmentVariables.h"
+#include "Core/Public/Strings/StringUtils.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
 
 #include <Windows.h>
 #include <array>
 
 #if SPARKLE_RHI_WITH_RENDERDOC_CAPTURE
-#include <renderdoc_app.h>
+  #include <renderdoc_app.h>
 
 class RenderDocCaptureAdapter final : public ExternalCaptureAdapter
 {
@@ -56,7 +60,7 @@ public:
 			return {.State = ExternalCaptureState::Failed, .Message = "RenderDoc completed but did not return an artifact path."};
 		}
 
-		return {.State = ExternalCaptureState::Completed, .Artifact = std::filesystem::u8path(path.data()), .Message = "RenderDoc capture saved."};
+		return {.State = ExternalCaptureState::Completed, .Artifact = Strings::ToWide(path.data()), .Message = "RenderDoc capture saved."};
 	}
 
 private:
@@ -67,11 +71,12 @@ private:
 
 std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::string& error)
 {
-	#if SPARKLE_RHI_WITH_RENDERDOC_CAPTURE
+#if SPARKLE_RHI_WITH_RENDERDOC_CAPTURE
 	HMODULE module = GetModuleHandleW(L"renderdoc.dll");
 	if (!module)
 	{
-		if (const auto* programFiles = _wgetenv(L"ProgramFiles"))
+		std::string programFiles;
+		if (Environment::TryGetVariable("ProgramFiles", programFiles))
 		{
 			const auto path = std::filesystem::path(programFiles) / L"RenderDoc/renderdoc.dll";
 			module = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -93,8 +98,8 @@ std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::strin
 	api->SetCaptureKeys(nullptr, 0);
 	api->SetFocusToggleKeys(nullptr, 0);
 	return std::make_unique<RenderDocCaptureAdapter>(*api);
-	#else
+#else
 	error = "RenderDoc application headers were unavailable when this build was configured.";
 	return {};
-	#endif
+#endif
 }

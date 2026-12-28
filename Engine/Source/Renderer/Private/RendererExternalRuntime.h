@@ -27,11 +27,11 @@ public:
 private:
 	Threading::OwnerThread m_owner{"Renderer external runtime"};
 
-	RhiDeviceDesc m_deviceLaunch;
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	RhiDeviceDesc m_deviceDesc;
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<RhiGpuCrash> m_gpuCrash;
-	#endif
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#endif
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	std::unique_ptr<RhiExternalCapture> m_externalCapture;
-	#endif
+#endif
 };

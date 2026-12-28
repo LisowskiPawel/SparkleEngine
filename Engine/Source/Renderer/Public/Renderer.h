@@ -17,9 +17,9 @@ struct RendererGraphicsLaunch;
 struct ViewportRenderRequest;
 struct UiRenderPacket;
 struct ViewportPresentationSnapshot;
-struct CVarControlRequest;
-struct CVarControlResult;
-struct RhiCaptureReadback;
+struct ConsoleVariableControlRequest;
+struct ConsoleVariableControlResult;
+struct RhiTextureReadbackResult;
 struct ExternalCaptureSnapshot;
 
 class SPARKLE_RENDERER_API Renderer final
@@ -41,10 +41,10 @@ public:
 	void EndSimulationFrame(std::uint64_t frameId) noexcept;
 
 	ViewportPresentationSnapshot GetViewportPresentation() const;
-	CVarControlResult ExecuteConsoleVariables(CVarControlRequest request);
+	ConsoleVariableControlResult ExecuteConsoleVariables(ConsoleVariableControlRequest request);
 
 	void ReloadShaders();
-	std::future<RhiCaptureReadback> RequestViewportCapture();
+	std::future<RhiTextureReadbackResult> RequestViewportCapture();
 
 	void OnRender() noexcept;
 	ExternalCaptureSnapshot ObserveExternalCapture() const;

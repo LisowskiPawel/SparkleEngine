@@ -52,7 +52,7 @@ ViewportPresentationSnapshot Renderer::GetViewportPresentation() const
 	return m_state->Thread->GetViewportPresentation();
 }
 
-CVarControlResult Renderer::ExecuteConsoleVariables(CVarControlRequest request)
+ConsoleVariableControlResult Renderer::ExecuteConsoleVariables(ConsoleVariableControlRequest request)
 {
 	return m_state->Thread->ExecuteConsoleVariables(std::move(request));
 }
@@ -82,7 +82,7 @@ void Renderer::EndSimulationFrame(std::uint64_t frameId) noexcept
 	m_state->ExternalRuntime.EndSimulationFrame(frameId);
 }
 
-std::future<RhiCaptureReadback> Renderer::RequestViewportCapture()
+std::future<RhiTextureReadbackResult> Renderer::RequestViewportCapture()
 {
 	return m_state->Thread->RequestViewportCapture();
 }
@@ -94,12 +94,12 @@ void Renderer::OnRender() noexcept
 
 ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceDesc().ExternalCapture;
 	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
-	#else
+#else
 	return {};
-	#endif
+#endif
 }
 
 void Renderer::RequestExternalCapture(std::uint64_t viewportGeneration) noexcept

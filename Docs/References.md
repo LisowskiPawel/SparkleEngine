@@ -21,8 +21,8 @@ patterns and rendering code. It is an Apache-2.0 path tracer and glTF scene edit
 [nvpro_core2](https://github.com/nvpro-samples/nvpro_core2/blob/ae972e7d7d18aa6bfa1955ba2b72266f0147edbe/README.md). The
 links below were studied on 24 December 2026 at `7d31471ad8` and `ae972e7d7d`.
 
-When references disagree on code or design, follow this one. Use the other sources on this page for subjects it does not
-cover, such as D3D12, ReSTIR, frame graphs and separate game and render threads. It does not change what Sparkle builds.
+Use it as the primary implementation precedent for shared architectural and integration decisions. Use the other sources
+on this page for subjects such as D3D12, ReSTIR, frame graphs and separate game and render threads.
 [Goals](Goals.md) and the [scope record](Implementation/PortfolioScopeDecisions.md) decide that, guided by the developer
 technology and principal engineer target. A feature in the reference is not a reason to add it here.
 
@@ -48,6 +48,10 @@ apply. Keep the license notice and attribution with any code that is copied or a
 Methods and comparison implementations for the [rendering scope](Implementation/PortfolioScopeDecisions.md#renderer).
 
 ### Path transport and materials
+
+*Physically Based Rendering: From Theory to Implementation* by Matt Pharr, Wenzel Jakob and Greg Humphreys is Sparkle's
+primary reference for rendering theory and algorithm correctness. Use it to derive and verify light transport, sampling,
+material scattering and numerical robustness. [Fourth edition](https://pbr-book.org/4ed/contents) · [Third edition](https://pbr-book.org/3ed-2018/contents)
 
 Published path tracers and offline-rendering literature below are study sources or possible external comparison controls. They do not require a Reference renderer inside Sparkle; the selected product scope includes only real-time path-traced lighting.
 
@@ -93,6 +97,10 @@ Further reading outside the current plan: [MegaLights](https://advances.realtime
 
 ## Scene sources
 
+- **PBRT Landscape.** Jan-Walter Schliep, Burak Kahraman and Timm Dapper of Laubwerk created the scene for the third-edition
+  cover. The glTF Research Scenes conversion contains 30,034 vegetation instances, about 14.8 million stored triangles
+  and 4.13 billion triangles after placement. Both variants require `EXT_mesh_gpu_instancing`. The conversion documents
+  the five camera views, reference renders, material approximations and asset licenses. [Original PBRT scene](https://github.com/mmp/pbrt-v4-scenes#landscape) · [glTF conversion](https://github.com/ErfanMo77/gltf-research-scenes/blob/v1.4.0/scenes/landscape/README.md) · [Sparkle showcase target](Roadmap.md#pbrt-landscape-showcase)
 - [ORCA Bistro](https://developer.nvidia.com/orca/amazon-lumberyard-bistro): the exterior and Interior Wine source family; authored light and material information.
 - [Cornell Box 2026](https://boksajak.github.io/blog/CornellBox2026) by Jakub Bokšanský, with scene, environment map and reference renders.
 - [McGuire Computer Graphics Archive](https://casual-effects.com/g3d/data10/index.html) for the LPSHead publisher inputs and source notes.

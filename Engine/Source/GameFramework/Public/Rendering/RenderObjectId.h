@@ -1,3 +1,5 @@
+// Identifies one object of the installed level to the renderer.
+
 #pragma once
 
 #include <compare>

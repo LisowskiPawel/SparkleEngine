@@ -1,3 +1,5 @@
+// Everything the game thread hands the renderer for one frame.
+
 #pragma once
 
 #include "GameFramework/Public/Rendering/RenderSceneUpdate.h"

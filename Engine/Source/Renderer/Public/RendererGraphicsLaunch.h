@@ -9,7 +9,7 @@ struct RendererGraphicsLaunch final
 {
 	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
 	bool bGpuCrashDebugging = false;
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	ExternalCaptureProvider CaptureProvider = ExternalCaptureProvider::None;
-	#endif
+#endif
 };
