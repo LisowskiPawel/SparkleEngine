@@ -1,3 +1,5 @@
+# Defines the RHI module: the neutral layer with every graphics backend behind it.
+
 include(CMake/Contracts.cmake)
 include(CMake/BackendOptions.cmake)
 add_subdirectory("${SPARKLE_REPOSITORY_ROOT}/ThirdParty/RHI" "${SPARKLE_DEPENDENCY_BUILD_ROOT}/rhi")
@@ -30,7 +32,7 @@ sparkle_take_module_sources(Diagnostics_sources capture_sources "/Diagnostics/Ex
 sparkle_add_rhi_implementation(SparkleRHICommon OBJECT Private/PCH.h ${sources})
 target_link_libraries(SparkleRHICommon PUBLIC SparkleCore PRIVATE SparklePlatform imgui)
 sparkle_add_rhi_implementation(SparkleRHIDiagnostics STATIC Private/PCH.h ${Diagnostics_sources})
-target_link_libraries(SparkleRHIDiagnostics PRIVATE SparkleCore SparkleAssets)
+target_link_libraries(SparkleRHIDiagnostics PRIVATE SparkleCore)
 
 include(CMake/D3D12.cmake)
 include(CMake/Vulkan.cmake)

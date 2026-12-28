@@ -10,7 +10,7 @@ add_subdirectory(Cooking/SceneCooker)
 add_subdirectory(Cooking/AssetCooker)
 add_subdirectory(Shaders/ShaderCompiler)
 
-add_custom_target(SparkleCookTools DEPENDS AssetCooker TextureCooker ShaderCompiler)
+add_custom_target(SparkleCookTools DEPENDS AssetCooker ShaderCompiler)
 if (SPARKLE_WITH_GPU_CRASH_DEBUGGING)
     add_dependencies(SparkleCookTools ShaderCompilerGpuCrashReceipt)
 endif ()
