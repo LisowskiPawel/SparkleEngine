@@ -13,7 +13,7 @@ The [mesh builder](../../../../AssetConversion/LPSHeadMesh.py) reads the verifie
 mesh.
 The [scene converter](../../../../AssetConversion/LPSHeadGltf.py) packs the mesh with its material before the shared
 [GLB encoder](../../../../AssetConversion/Glb.py) writes the container bytes.
-[Publication](../../../../AssetConversion/Publication.py) replaces the accepted GLB after the new file is flushed and
+[AtomicWrite](../../../../AssetConversion/AtomicWrite.py) replaces the accepted GLB after the new file is flushed and
 closed.
 
 Run from the repository root after syncing the LPS Head pack:

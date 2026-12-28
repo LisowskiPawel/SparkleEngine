@@ -1,9 +1,11 @@
+// Brings the scene's acceleration structure up to date before any pass traces rays against it.
+
 #pragma once
 
-struct RenderFrame;
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
 class RayTracingScene;
-struct RenderFrameGraphResources;
+struct RenderFrame;
 
-void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources);
+void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene, FrameGraphAccelerationStructureHandle sceneTlas);

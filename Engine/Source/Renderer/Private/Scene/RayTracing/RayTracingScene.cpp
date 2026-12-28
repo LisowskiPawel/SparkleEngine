@@ -1,82 +1,215 @@
-#include "PCH.h"
+// The acceleration structures rays are traced against: one top level over the frame's mesh instances and their bottom levels.
 
 #include "Scene/RayTracing/RayTracingScene.h"
 
+#include "Core/Public/Diagnostics/Verify.h"
+#include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "Meshes/GpuMeshCache.h"
-#include "Scene/RayTracing/RayTracingBlasCache.h"
-#include "Scene/RayTracing/RayTracingTlasBuilder.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "Scene/Preparation/PreparedRenderScene.h"
+#include "RHI/Public/RayTracing/RhiRayTracingService.h"
+#include "RHI/Public/Resources/RhiResourceService.h"
+#include "Scene/Frame/RenderSceneFrame.h"
+#include "Scene/RayTracing/RayTracingSceneSettings.h"
+#include "Shaders/RayTracing/RayTracingInstanceMasks.hlsli"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_renderRayTracingSceneLogger, "Renderer.RayTracingScene");
+#include <algorithm>
+#include <array>
+#include <cassert>
 
-static RayTracingTraceMode SelectExecutionFrontend(const RhiCapabilities& capabilities) noexcept
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingSceneLogger, "Renderer.RayTracingScene");
+
+// D3D12 and Vulkan acceleration-structure instances take a row-major 3x4 transform for column vectors.
+// World matrices here multiply row vectors, so the instance transform is their affine transpose.
+static std::array<float, 12> PackInstanceTransform(const DirectX::XMFLOAT4X4& worldMatrix) noexcept
+{
+	return {
+		worldMatrix._11,
+		worldMatrix._21,
+		worldMatrix._31,
+		worldMatrix._41,
+		worldMatrix._12,
+		worldMatrix._22,
+		worldMatrix._32,
+		worldMatrix._42,
+		worldMatrix._13,
+		worldMatrix._23,
+		worldMatrix._33,
+		worldMatrix._43};
+}
+
+static RayTracingTraceMode SelectTraceMode(const RhiCapabilities& capabilities) noexcept
 {
 	const RhiRayTracingCapabilities& rayTracing = capabilities.RayTracing;
-	const auto& descriptorIndexing = capabilities.DescriptorIndexing;
-	const bool bDescriptorIndexing = descriptorIndexing.bNonUniformSampledImages && descriptorIndexing.bSupportsPartiallyBoundDescriptorArrays;
-	const bool bSharedRequirements = rayTracing.bSupportsAccelerationStructure && bDescriptorIndexing;
-	if (bSharedRequirements && rayTracing.bSupportsRayTracingPipeline)
+	const bool bDescriptorIndexing = capabilities.DescriptorIndexing.bNonUniformSampledImages && capabilities.DescriptorIndexing.bSupportsPartiallyBoundDescriptorArrays;
+	const bool bCanTraceMaterials = rayTracing.bSupportsAccelerationStructure && bDescriptorIndexing;
+	if (bCanTraceMaterials && rayTracing.bSupportsRayTracingPipeline)
 	{
 		return RayTracingTraceMode::Pipeline;
 	}
-	if (bSharedRequirements && rayTracing.bSupportsInlineRayQuery)
+	if (bCanTraceMaterials && rayTracing.bSupportsInlineRayQuery)
 	{
 		return RayTracingTraceMode::Inline;
 	}
 	return RayTracingTraceMode::None;
 }
 
-RayTracingScene::RayTracingScene(DynamicRhi& rhi, const GpuMeshCache& meshes) noexcept
+RayTracingScene::RayTracingScene(DynamicRhi& dynamicRhi, const GpuMeshCache& meshes) noexcept :
+	m_dynamicRhi(dynamicRhi),
+	m_traceMode(SelectTraceMode(dynamicRhi.GetCapabilities())),
+	m_blasCache(dynamicRhi, meshes)
 {
-	const RhiCapabilities& capabilities = rhi.GetCapabilities();
-	m_executionFrontend = SelectExecutionFrontend(capabilities);
-	if (!capabilities.RayTracing.bSupportsAccelerationStructure)
-	{
-		return;
-	}
-
-	m_blasCache = std::make_unique<RayTracingBlasCache>(rhi, meshes);
-	m_tlasBuilder = std::make_unique<RayTracingTlasBuilder>(rhi);
 }
 
-RayTracingScene::~RayTracingScene() noexcept = default;
-
-RhiOwnedResourceHandle RayTracingScene::Prepare(const PreparedRenderScene& preparedScene) noexcept
+RayTracingScene::~RayTracingScene() noexcept
 {
-	if (m_tlasBuilder == nullptr)
-	{
-		Diagnostics::Fatal(g_renderRayTracingSceneLogger, __FILE__, __LINE__, "Ray-tracing scene has no TLAS builder.");
-	}
-	const auto instanceCount = static_cast<std::uint32_t>(preparedScene.primitives.size());
-	m_tlasBuilder->Prepare(instanceCount);
-	return m_tlasBuilder->GetResource();
+	Clear();
 }
 
-void RayTracingScene::Build(RhiCommandList& commandList, const PreparedRenderScene& preparedScene, PassExecutionDiagnostics* diagnostics) noexcept
+RhiOwnedResourceHandle RayTracingScene::Prepare(const RenderSceneFrame& frame) noexcept
 {
-	if (m_blasCache == nullptr || m_tlasBuilder == nullptr)
+	if (!m_dynamicRhi.GetCapabilities().RayTracing.bSupportsAccelerationStructure)
 	{
-		Diagnostics::Fatal(g_renderRayTracingSceneLogger, __FILE__, __LINE__, "Ray-tracing scene build has no BLAS cache or TLAS builder.");
+		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "The device cannot build the acceleration structures the renderer traces against.");
 	}
 
-	m_blasCache->BeginFrame();
+	ReserveTlas(static_cast<std::uint32_t>(frame.MeshInstances.size()));
+	if (m_dynamicRhi.GetResourceService().GetAccelerationStructureAddress(m_tlasBuffers.Structure) == 0)
+	{
+		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "TLAS storage has no GPU address.");
+	}
+	return m_tlasBuffers.Structure;
+}
 
-	m_tlasBuilder->Build(commandList, preparedScene, *m_blasCache, diagnostics);
+void RayTracingScene::ReserveTlas(std::uint32_t instanceCount) noexcept
+{
+	const bool bAllowUpdate = CVarRayTracingTlasRefit.Get();
+	const RhiTlasBuildFlags buildFlags = bAllowUpdate ? RhiTlasBuildFlags::AllowUpdate : RhiTlasBuildFlags::None;
+	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetRayTracingService().GetTlasPrebuildInfo(instanceCount, buildFlags);
+	const std::uint64_t scratchBytes = bAllowUpdate ? (std::max) (prebuild.ScratchDataSizeInBytes, prebuild.UpdateScratchDataSizeInBytes) : prebuild.ScratchDataSizeInBytes;
+	if (prebuild.ResultDataMaxSizeInBytes == 0 || scratchBytes == 0)
+	{
+		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "TLAS sizing produced an unusable resource layout.");
+	}
 
-	m_blasCache->EndFrame();
+	if (m_bTlasAllowsUpdate != bAllowUpdate)
+	{
+		m_tlasBuffers.Release(m_dynamicRhi);
+		m_bTlasAllowsUpdate = bAllowUpdate;
+	}
+	const bool bStructureReplaced = m_tlasBuffers.Reserve(m_dynamicRhi, RhiRayTracingAccelerationStructureType::TopLevel, scratchBytes, prebuild.ResultDataMaxSizeInBytes);
+	if (bStructureReplaced)
+	{
+		m_builtInstanceCount.reset();
+	}
+	m_bTlasCanRefit = bAllowUpdate && prebuild.UpdateScratchDataSizeInBytes > 0;
+}
+
+static RhiRayTracingInstanceFlags ResolveInstanceFlags(const RenderMaterial& material) noexcept
+{
+	RhiRayTracingInstanceFlags flags = RhiRayTracingInstanceFlags::None;
+	if (material.bDoubleSided)
+	{
+		flags = flags | RhiRayTracingInstanceFlags::TriangleFacingCullDisable;
+	}
+	if (material.alphaMode == AlphaMode::Mask)
+	{
+		flags = flags | RhiRayTracingInstanceFlags::ForceNonOpaque;
+	}
+	return flags;
+}
+
+static std::uint32_t ResolveInstanceMask(const RenderMaterial& material) noexcept
+{
+	switch (material.transparency)
+	{
+		case MaterialTransparency::SolidGlass:
+			return RayTracingInstanceMaskSolidGlass;
+		case MaterialTransparency::Blended:
+			return RayTracingInstanceMaskBlended;
+		default:
+			return RayTracingInstanceMaskOpaque;
+	}
+}
+
+std::vector<RhiRayTracingInstanceDesc> RayTracingScene::CollectInstances(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept
+{
+	const std::span<const RenderMaterial> materials = frame.MaterialTable->GetMaterials();
+	std::vector<RhiRayTracingInstanceDesc> instances;
+	instances.reserve(frame.MeshInstances.size());
+	std::vector<RhiResourceHandle> builtBlas;
+	for (const MeshInstance& instance : frame.MeshInstances)
+	{
+		const std::uint32_t slot = instance.Object.GetValue();
+		assert(slot <= kRhiRayTracingMaxInstanceId);
+
+		const RayTracingBlas blas = m_blasCache.EnsureBlas(commandList, instance, frame.JointMatrices, diagnostics);
+		commandList.TrackResource(blas.Resource);
+		if (blas.bBuiltThisFrame)
+		{
+			builtBlas.push_back(blas.Resource);
+		}
+
+		const RenderMaterial& material = materials[instance.MaterialSlot];
+		const RayTracingMaterialHitGroup hitGroup = material.alphaMode == AlphaMode::Mask ? RayTracingMaterialHitGroup::AlphaTested : RayTracingMaterialHitGroup::Opaque;
+		const RhiRayTracingInstanceFlags flags = ResolveInstanceFlags(material);
+		instances.push_back(
+			{.Transform = PackInstanceTransform(instance.WorldMatrix),
+				.InstanceID = slot,
+				.InstanceMask = ResolveInstanceMask(material),
+				.InstanceContributionToHitGroupIndex = static_cast<std::uint32_t>(hitGroup),
+				.Flags = static_cast<std::uint32_t>(flags),
+				.AccelerationStructure = blas.GpuAddress});
+	}
+
+	// The top-level build reads every bottom level this frame's commands have just written.
+	for (const RhiResourceHandle blas : builtBlas)
+	{
+		commandList.UnorderedAccessBarrier(blas);
+	}
+	return instances;
+}
+
+void RayTracingScene::UploadInstances(std::span<const RhiRayTracingInstanceDesc> instances) noexcept
+{
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	resources.ReleaseOwnedResource(m_tlasInstanceBuffer);
+	m_tlasInstanceBuffer = resources.CreateTlasInstanceBuffer(instances, L"RayTracingTlasInstances");
+	if (!m_tlasInstanceBuffer)
+	{
+		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "TLAS instance-buffer allocation failed.");
+	}
+}
+
+void RayTracingScene::Build(RhiCommandList& commandList, const RenderSceneFrame& frame, PassExecutionDiagnostics& diagnostics) noexcept
+{
+	m_blasCache.BeginFrame();
+	const std::vector<RhiRayTracingInstanceDesc> instances = CollectInstances(commandList, frame, diagnostics);
+	m_blasCache.EndFrame();
+
+	// Prepare reserved the top level for exactly these instances earlier in the frame.
+	const std::uint32_t instanceCount = static_cast<std::uint32_t>(instances.size());
+	UploadInstances(instances);
+
+	const bool bSameInstanceCount = instanceCount != 0 && m_builtInstanceCount == instanceCount;
+	const bool bRefit = m_bTlasCanRefit && bSameInstanceCount;
+	const RhiTlasBuildMode fullBuildMode = m_bTlasAllowsUpdate ? RhiTlasBuildMode::BuildAllowUpdate : RhiTlasBuildMode::Build;
+
+	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	const RhiResourceHandle instanceBuffer = resources.GetResourceHandle(m_tlasInstanceBuffer);
+	const RhiResourceHandle scratch = resources.GetResourceHandle(m_tlasBuffers.Scratch);
+	const RhiResourceHandle structure = resources.GetResourceHandle(m_tlasBuffers.Structure);
+	const ScopedGpuEvent gpuScope = diagnostics.BeginGpuScope(bRefit ? "TLAS Refit" : "TLAS Build");
+	commandList.BuildTlas(instanceBuffer, instanceCount, scratch, structure, bRefit ? RhiTlasBuildMode::Update : fullBuildMode);
+	m_builtInstanceCount = instanceCount;
 }
 
 void RayTracingScene::Clear() noexcept
 {
-	if (m_tlasBuilder != nullptr)
-	{
-		m_tlasBuilder->Clear();
-	}
-
-	if (m_blasCache != nullptr)
-	{
-		m_blasCache->Clear();
-	}
+	m_blasCache.Clear();
+	m_dynamicRhi.GetResourceService().ReleaseOwnedResource(m_tlasInstanceBuffer);
+	m_tlasInstanceBuffer = {};
+	m_tlasBuffers.Release(m_dynamicRhi);
+	m_bTlasAllowsUpdate = false;
+	m_bTlasCanRefit = false;
+	m_builtInstanceCount.reset();
 }

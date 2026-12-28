@@ -1,3 +1,5 @@
+// What a scene ray reports back: whether it hit, and which triangle where.
+
 #pragma once
 
 // Field order and widths match the native ray pipeline payload.

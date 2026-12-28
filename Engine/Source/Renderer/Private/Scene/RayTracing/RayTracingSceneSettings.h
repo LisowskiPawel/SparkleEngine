@@ -2,6 +2,6 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVar.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 
 extern ConsoleVariable<bool> CVarRayTracingTlasRefit;

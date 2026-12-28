@@ -1,13 +1,15 @@
-#ifndef SPARKLE_RAY_TRACING_SCENE_TRACE_INLINE_HLSLI
-#define SPARKLE_RAY_TRACING_SCENE_TRACE_INLINE_HLSLI
+// Traces a scene ray with an inline ray query, resolving alpha-masked candidates itself.
 
+#pragma once
+
+#include "/Engine/RayTracing/RayTracingInstanceMasks.hlsli"
 #include "/Engine/RayTracing/RayTracingMaterialSampling.hlsli"
 #include "/Engine/RayTracing/RayTracingTraceResult.hlsli"
 
 RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, RayDesc ray, uint rayFlags, uint instanceMask)
 {
 	RayQuery<RAY_FLAG_NONE> query;
-	query.TraceRayInline(sceneTlas, rayFlags | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER, instanceMask, ray);
+	query.TraceRayInline(sceneTlas, rayFlags, instanceMask, ray);
 	while (query.Proceed())
 	{
 		const bool bNonOpaqueCandidate = query.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE;
@@ -21,7 +23,6 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 		const float2 barycentrics = query.CandidateTriangleBarycentrics();
 		const bool bFrontFace = query.CandidateTriangleFrontFace();
 		const bool bCandidateAlphaAccepted = ResolveRayTracingCandidateAlpha(instanceId, primitiveIndex, barycentrics, bFrontFace);
-
 		if (bCandidateAlphaAccepted)
 		{
 			query.CommitNonOpaqueTriangleHit();
@@ -39,8 +40,5 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 		result.PrimitiveIndex = query.CommittedPrimitiveIndex();
 		result.Barycentrics = query.CommittedTriangleBarycentrics();
 	}
-
 	return result;
 }
-
-#endif

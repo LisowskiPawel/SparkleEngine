@@ -1,29 +1,29 @@
+// The native ray-tracing pipeline and shader table of one shader composition in one shader generation.
+
 #pragma once
 
 #include "FrameGraph/Pipeline/RayTracingPipelineInitializer.h"
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
-#include "RHI/Public/Shaders/ResolvedShader.h"
 
 #include <cstdint>
 #include <memory>
 
-class CookedShaderLibrary;
-class GlobalShaderMap;
-class RhiBindingLayout;
 class DynamicRhi;
+class LoadedShaders;
+class RhiBindingLayout;
 
-// Native ray-tracing pipeline and shader table for one composition in one shader generation.
 class RayTracingPipelineState final
 {
 public:
-	RayTracingPipelineState(
-		DynamicRhi& rhi,
-		const GlobalShaderMap& map,
-		const CookedShaderLibrary& library,
-		ShaderTarget target,
-		std::uint64_t generation,
-		const RayTracingPipelineInitializer& composition);
+	RayTracingPipelineState(DynamicRhi& dynamicRhi, const LoadedShaders& shaders, std::uint64_t generation, const RayTracingPipelineInitializer& initializer);
+	~RayTracingPipelineState();
+
+	RayTracingPipelineState(const RayTracingPipelineState&) = delete;
+	RayTracingPipelineState& operator=(const RayTracingPipelineState&) = delete;
+	RayTracingPipelineState(RayTracingPipelineState&&) = delete;
+	RayTracingPipelineState& operator=(RayTracingPipelineState&&) = delete;
+
+	const RayTracingPipelineInitializer& GetInitializer() const noexcept { return m_initializer; }
 
 	const RhiBindingLayout& GetBindingLayout() const noexcept { return *m_bindingLayout; }
 
@@ -32,17 +32,10 @@ public:
 	const RhiRayTracingShaderTable& GetShaderTable() const noexcept { return *m_shaderTable; }
 
 private:
-	void CreatePipeline(
-		DynamicRhi& rhi,
-		const GlobalShaderMap& map,
-		const CookedShaderLibrary& library,
-		ShaderTarget target,
-		std::uint64_t generation,
-		const RayTracingPipelineInitializer& composition);
-	void CreateShaderTable(DynamicRhi& rhi, std::uint64_t generation, const RayTracingPipelineInitializer& composition);
+	void CreatePipeline(DynamicRhi& dynamicRhi, const LoadedShaders& loadedShaders, std::uint64_t generation);
+	void CreateShaderTable(DynamicRhi& dynamicRhi, std::uint64_t generation);
 
-	// The binding layout borrows the parameter layout.
-	ShaderParameterLayout m_parameterLayout;
+	RayTracingPipelineInitializer m_initializer;
 	std::unique_ptr<RhiBindingLayout> m_bindingLayout;
 	std::unique_ptr<RhiRayTracingPipeline> m_pipeline;
 	std::unique_ptr<RhiRayTracingShaderTable> m_shaderTable;

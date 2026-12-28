@@ -1,30 +1,32 @@
-#include "PCH.h"
+// Brings the scene's acceleration structure up to date before any pass traces rays against it.
+
 #include "Passes/RayTracing/RayTracingScenePass.h"
 
-#include "Passes/RenderFrame.h"
-#include "Passes/RenderFrameGraphResources.h"
-#include "FrameGraph/FrameGraph.h"
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Diagnostics/Logger.h"
+#include "Core/Public/Diagnostics/Verify.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
+#include "FrameGraph/FrameGraph.h"
+#include "Passes/RenderFrame.h"
 #include "Scene/RayTracing/RayTracingScene.h"
 
-static constexpr std::string_view RayTracingSceneBuildPassName = "RayTracingSceneBuild";
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingScenePassLogger, "Renderer.RayTracingSceneFrameGraph");
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingSceneFrameGraphLogger, "Renderer.RayTracingSceneFrameGraph");
-
-void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene, RenderFrameGraphResources& resources)
+void AddRayTracingScenePass(FrameGraph& graph, const RenderFrame& frame, RayTracingScene& rayTracingScene, FrameGraphAccelerationStructureHandle sceneTlas)
 {
-	const bool bMissingMaterials = !frame.PreparedScene.primitives.empty() && frame.PreparedScene.materials.empty();
+	if (rayTracingScene.GetTraceMode() == RayTracingTraceMode::None)
+	{
+		throw Diagnostics::Error("The active device supports neither ray-tracing pipelines nor inline ray queries.");
+	}
+	const bool bMissingMaterials = !frame.Scene.MeshInstances.empty() && frame.Scene.MaterialTable->GetMaterials().empty();
 	if (bMissingMaterials)
 	{
-		Diagnostics::Fatal(g_rayTracingSceneFrameGraphLogger, __FILE__, __LINE__, "Traceable scene instances have no matching material records.");
+		Diagnostics::Fatal(g_rayTracingScenePassLogger, __FILE__, __LINE__, "Traceable scene instances have no matching material records.");
 	}
 
-	const auto sceneTlas = graph.ImportAccelerationStructure("SceneTlas", frame.SceneTlas);
-	resources.SceneTlas = sceneTlas;
-
 	graph.AddPass(
-		RayTracingSceneBuildPassName,
-		FrameGraphPassKind::Compute,
-		[sceneTlas](PassResourceBuilder& resourceBuilder) { resourceBuilder.DeclareUsage(sceneTlas, ResourceUsage::AccelerationStructureBuild, "SceneTlas"); },
-		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.Commands.GetRhiCommandList(), frame.PreparedScene, &context.Diagnostics); });
+		"RayTracingSceneBuild",
+		FrameGraphPassKind::AccelerationStructureBuild,
+		{{sceneTlas, ResourceUsage::AccelerationStructureBuild}},
+		[&rayTracingScene, &frame](PassCommandContext& context) { rayTracingScene.Build(context.CommandList, frame.Scene, context.Diagnostics); });
 }
