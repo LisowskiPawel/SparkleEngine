@@ -31,6 +31,7 @@ void PersistentStructuredBuffer::Update(RhiResourceService& resources, std::span
 		Grow(resources, payload, strideInBytes, debugName);
 		return;
 	}
+
 	WriteChangedElements(payload);
 }
 
@@ -69,12 +70,14 @@ void PersistentStructuredBuffer::WriteChangedElements(std::span<const std::byte>
 		{
 			end += stride;
 		}
+
 		const std::span<const std::byte> changed = payload.subspan(begin, end - begin);
 		const bool bWrite = m_buffer.Write(begin, changed);
 		if (!bWrite)
 		{
 			Diagnostics::Fatal(g_persistentStructuredBufferLogger, __FILE__, __LINE__, "Persistent structured-buffer update failed.");
 		}
+
 		auto* const changedData = changed.data();
 		const auto changedSize = changed.size();
 		std::memcpy(m_contents.data() + begin, changedData, changedSize);

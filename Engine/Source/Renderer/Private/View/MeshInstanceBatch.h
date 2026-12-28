@@ -14,6 +14,7 @@ struct MeshInstanceBatch final
 	std::uint32_t MaterialSlot = 0;
 	std::uint32_t FirstInstance = 0;
 	std::uint32_t InstanceCount = 0;
+
 	// False while a skinned instance of the batch has no joint matrices yet; such a batch is not drawn.
 	bool bSkinningReady = true;
 	bool bMirrored = false;

@@ -1,7 +1,11 @@
+// The render thread's scene: the level as the game thread last submitted it, and the GPU scenes drawn and traced from it.
+
 #pragma once
 
-#include "Scene/RenderPrimitive.h"
 #include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
+#include "Meshes/GpuMeshHandle.h"
+#include "Scene/GpuScene/GpuScene.h"
+#include "Scene/RayTracing/RayTracingScene.h"
 
 #include <DirectXMath.h>
 
@@ -11,43 +15,58 @@
 #include <span>
 #include <vector>
 
-class GpuMeshCache;
-class MaterialCache;
-class PassExecutionDiagnostics;
-class GpuScene;
 class DynamicRhi;
-class RayTracingScene;
+class GpuMaterialTable;
+class GpuMeshCache;
 class TextureCache;
-struct PreparedRenderPrimitive;
-struct PreparedRenderScene;
-struct GpuSceneBuffers;
+struct RenderSceneFrame;
+
+struct RenderPrimitive final
+{
+	RenderObjectId Object;
+	RenderObjectStaticData Static;
+	RenderObjectDynamicData Dynamic;
+	GpuMeshHandle GpuMesh;
+
+	// Where the last frame drew this primitive; empty when that frame did not draw it.
+	std::optional<DirectX::XMFLOAT4X4> RenderedWorldMatrix;
+};
 
 class RenderScene final
 {
 public:
-	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, DynamicRhi& rhi);
-	~RenderScene() noexcept;
+	RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache, DynamicRhi& dynamicRhi);
 
-	bool Apply(RenderSceneUpdate&& scene);
-	void PromoteResidentGpuMeshes() noexcept;
-	void BuildMaterials(PreparedRenderScene& preparedScene);
-	const GpuSceneBuffers& UpdateGpuScene(const PreparedRenderScene& preparedScene, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
+	RenderScene(const RenderScene&) = delete;
+	RenderScene& operator=(const RenderScene&) = delete;
 
-	RayTracingScene& GetRayTracingScene() noexcept { return *m_renderRayTracingScene; }
+	// Refuses an update that does not fit the scene it would change.
+	bool Apply(RenderSceneUpdate&& update);
+	void RequestPendingGpuMeshes() noexcept;
+	const std::shared_ptr<const GpuMaterialTable>& UpdateMaterialTable();
+	void RecordRenderedTransforms(const RenderSceneFrame& frame);
 
-	const RayTracingScene& GetRayTracingScene() const noexcept { return *m_renderRayTracingScene; }
-
-	void CommitContinuity(const PreparedRenderScene& preparedScene);
-	void ResetContinuity() noexcept;
-	DirectX::XMFLOAT4X4 ResolvePreviousWorldMatrix(const RenderPrimitive& primitive) const noexcept;
 	std::span<const DirectX::XMFLOAT4X4> FindPreviousJointMatrices(const RenderJointMatrixRange& range) const noexcept;
-	const RenderPrimitive* Find(RenderObjectId primitiveId) const noexcept;
+
+	GpuScene& GetGpuScene() noexcept { return m_gpuScene; }
+
+	RayTracingScene& GetRayTracingScene() noexcept { return m_rayTracingScene; }
+
+	const RayTracingScene& GetRayTracingScene() const noexcept { return m_rayTracingScene; }
 
 	std::span<const RenderPrimitive> GetPrimitives() const noexcept { return m_primitives; }
 
 	const RenderMaterialTable& GetMaterials() const noexcept { return m_materials; }
 
-	const std::optional<SceneSkyDesc>& GetSky() const noexcept { return m_sky; }
+	const std::optional<SceneSkyDesc>& GetDrawnSky() const noexcept { return m_drawnSky; }
+
+	bool IsFirstSkyLoading() const noexcept
+	{
+		const bool bFirstSkyLoading = m_sky && !m_drawnSky;
+		return bFirstSkyLoading;
+	}
+
+	const std::optional<float>& GetRenderedSkyRotation() const noexcept { return m_renderedSkyRotation; }
 
 	std::span<const RenderLightData> GetLights() const noexcept { return m_lights; }
 
@@ -55,44 +74,41 @@ public:
 
 	std::span<const DirectX::XMFLOAT4X4> GetJointMatrices() const noexcept { return m_jointMatrices; }
 
-	std::uint64_t GetGeometryRevision() const noexcept { return m_geometryRevision; }
-
-	std::uint64_t GetRayTracingRevision() const noexcept { return m_rayTracingRevision; }
-
 private:
 	bool ValidateDelta(const RenderSceneDelta& delta) const;
 	bool ValidateDynamic(const RenderSceneDynamicData& dynamic, const RenderSceneDelta& delta) const;
-	void ApplyValidatedDelta(RenderSceneDelta& delta);
-	void ResetSceneStorage();
-	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
-	void ApplyCreates(std::span<RenderObjectCreate> creates);
-	void PublishResources(RenderSceneDelta& delta);
-	void CommitPreviousWorldTransforms(std::span<const PreparedRenderPrimitive> primitives);
 	bool AdmitOrderedObject(RenderObjectId object, const RenderSceneDelta& delta, std::uint32_t& nextObjectIndex) const noexcept;
+	const RenderPrimitive* Find(RenderObjectId object) const noexcept;
 
-	struct PreviousWorldTransform final
-	{
-		RenderObjectId Object;
-		DirectX::XMFLOAT4X4 WorldMatrix = {};
-	};
+	void ApplyStructure(RenderSceneDelta& delta);
+	void ApplyDynamic(RenderSceneDynamicData&& dynamic) noexcept;
+	void ResetScene();
+	void CreatePrimitives(std::span<RenderObjectCreate> creates);
+	void ApplyMaterialsAndSky(RenderSceneDelta& delta);
+	void DrawSkyOnceResident();
+	void SynchronizeTextures();
 
+	GpuMeshCache& m_gpuMeshCache;
+	TextureCache& m_textureCache;
+	DynamicRhi& m_dynamicRhi;
 	std::vector<RenderPrimitive> m_primitives;
-	std::unique_ptr<GpuScene> m_renderGpuScene;
-	std::unique_ptr<RayTracingScene> m_renderRayTracingScene;
-	GpuMeshCache* m_gpuMeshCache = nullptr;
-	TextureCache* m_textureCache = nullptr;
-	std::unique_ptr<MaterialCache> m_materialCache;
 	RenderMaterialTable m_materials;
 	std::optional<SceneSkyDesc> m_sky;
+
+	// The last sky whose textures were all resident. Frames draw it until those of the submitted sky have loaded.
+	std::optional<SceneSkyDesc> m_drawnSky;
+	// The rotation the last frame drew the sky with; empty until a frame has drawn the level.
+	std::optional<float> m_renderedSkyRotation;
 	std::vector<RenderLightData> m_lights;
 	std::vector<RenderJointMatrixRange> m_jointMatrixRanges;
 	std::vector<DirectX::XMFLOAT4X4> m_jointMatrices;
-	std::vector<PreviousWorldTransform> m_previousWorldTransforms;
+
+	// The joint matrices of the last frame that was rendered, which need not be the last one submitted.
 	std::vector<DirectX::XMFLOAT4X4> m_previousJointMatrices;
-	bool m_bCurrentPalettesPrepared = false;
-	std::uint64_t m_sceneGeneration = 0;
-	std::uint64_t m_sequenceNumber = 0;
-	std::uint64_t m_geometryRevision = 0;
-	std::uint64_t m_rayTracingRevision = 0;
-	std::uint64_t m_materialRevision = 0;
+	bool m_bJointMatricesRendered = false;
+
+	// Shared with the frames in flight; dropped when the materials or the textures they bind change.
+	std::shared_ptr<const GpuMaterialTable> m_materialTable;
+	GpuScene m_gpuScene;
+	RayTracingScene m_rayTracingScene;
 };

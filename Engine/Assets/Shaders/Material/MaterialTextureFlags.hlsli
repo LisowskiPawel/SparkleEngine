@@ -9,5 +9,6 @@ namespace MaterialTextureFlags
 #else
 	typedef uint FlagBits;
 #endif
+
 	static const FlagBits RgbNormal = 1u << 16u;
 }

@@ -57,6 +57,7 @@ private:
 	void RejectLevelLoad(std::string diagnostic) noexcept;
 
 	GameWorld& m_gameWorld;
+
 	// Levels stay where they are for the session: the active and the pending level point into this map.
 	LevelsByName m_levels;
 	std::unique_ptr<SceneLoadRun> m_load;

@@ -7,7 +7,7 @@
 #include "Passes/RayTracing/RayTracingMaterialPipeline.h"
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
+#include "Passes/RayTracing/RayTracingScenePass.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "Scene/Materials/MaterialEmissionSettings.h"
 #include "Scene/RayTracing/RayTracingScene.h"
@@ -58,7 +58,7 @@ public:
 IMPLEMENT_GLOBAL_SHADER(RayTracingGBufferInlineCS, "/Engine/Passes/GBuffer/RayTracing/RayTracingGBufferInline.hlsl", "RayTracingGBufferInline", Compute);
 IMPLEMENT_GLOBAL_SHADER(RayTracingGBufferRGS, "/Engine/Passes/GBuffer/RayTracing/RayTracingGBufferPipeline.hlsl", "RayTracingGBufferRayGeneration", RayGeneration);
 
-static void BindRayTracingGBufferParameters(RayTracingGBufferRGS::Parameters& parameters, const RenderFrame& frame, const SceneGraphResources& sceneResources, const GBufferTextures& gbuffer)
+static void BindRayTracingGBufferParameters(FrameGraph& graph, RayTracingGBufferRGS::Parameters& parameters, const RenderFrame& frame, const GBufferTextures& gbuffer)
 {
 	parameters.GBufferBaseColor = gbuffer.BaseColor;
 	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
@@ -70,36 +70,30 @@ static void BindRayTracingGBufferParameters(RayTracingGBufferRGS::Parameters& pa
 	parameters.GBufferMotionVector = gbuffer.MotionVector;
 	parameters.GBufferInstanceIdentity = gbuffer.InstanceIdentity;
 
-	parameters.View = frame.View.uniform;
-	parameters.ViewCamera = frame.View.cameraUniform;
-	parameters.ViewTemporal = frame.View.temporalUniform;
+	parameters.View = frame.View.Uniform;
+	parameters.ViewCamera = frame.View.CameraUniform;
+	parameters.ViewTemporal = frame.View.TemporalUniform;
 
-	const GpuSceneFrameGraphBuffers& scene = sceneResources.Buffers;
-	parameters.SceneTlas = sceneResources.Tlas;
-	parameters.RayTracingHitVertices = scene.RayTracing.Vertices;
-	parameters.RayTracingHitIndices = scene.RayTracing.Indices;
-	parameters.RayTracingHitInstances = scene.RayTracing.Instances;
-	parameters.SkinInfluences = scene.RayTracing.SkinInfluences;
-	parameters.MeshInstances = scene.Geometry.MeshInstances;
-	parameters.JointMatrices = scene.Geometry.JointMatrices;
-	parameters.PreviousJointMatrices = scene.Geometry.PreviousJointMatrices;
-	parameters.SceneMaterials = scene.Materials;
-	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
+	BindRayTracingScene(graph, parameters, frame);
+	parameters.PreviousJointMatrices = graph.RegisterExternalBuffer(frame.Scene.GpuBuffers.Geometry.PreviousJointMatrices, "PreviousJointMatrices");
 	parameters.EmissiveEnabled = CVarEmissiveEnabled.Get() ? 1u : 0u;
 }
 
-void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene, const GBufferTextures& gbuffer)
+void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const GBufferTextures& gbuffer)
 {
 	auto* parameters = graph.AllocParameters<RayTracingGBufferRGS>();
-	BindRayTracingGBufferParameters(*parameters, frame, scene, gbuffer);
+	BindRayTracingGBufferParameters(graph, *parameters, frame, gbuffer);
 
-	const RenderViewportExtent sceneExtent = frame.View.renderExtent;
-	if (rayTracingScene.GetTraceMode() == RayTracingTraceMode::Inline)
+	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
+	const bool bIsInline = rayTracingScene.GetTraceMode() == RayTracingTraceMode::Inline;
+	if (bIsInline)
 	{
 		const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
 		graph.Dispatch<RayTracingGBufferInlineCS>(parameters, groupCount);
 		return;
 	}
-	static const RayTracingPipelineInitializer pipeline = MakeRayTracingMaterialPipeline(GlobalShader<RayTracingGBufferRGS>::GetRegistration());
+
+	static const auto& registration = GlobalShader<RayTracingGBufferRGS>::GetRegistration();
+	static const RayTracingPipelineInitializer pipeline = MakeRayTracingMaterialPipeline(registration);
 	graph.TraceRays<RayTracingGBufferRGS>(pipeline, parameters, sceneExtent);
 }

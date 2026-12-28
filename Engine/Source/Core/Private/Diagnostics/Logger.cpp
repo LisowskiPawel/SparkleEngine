@@ -25,8 +25,10 @@ namespace Logging
 		static const std::shared_ptr<spdlog::sinks::dist_sink_mt> sinks = []
 		{
 			auto output = std::make_shared<spdlog::sinks::dist_sink_mt>();
-			output->add_sink(std::make_shared<spdlog::sinks::stderr_sink_mt>());
-			output->add_sink(std::make_shared<spdlog::sinks::msvc_sink_mt>());
+			const auto stderrSink = std::make_shared<spdlog::sinks::stderr_sink_mt>();
+			output->add_sink(stderrSink);
+			const auto debuggerSink = std::make_shared<spdlog::sinks::msvc_sink_mt>();
+			output->add_sink(debuggerSink);
 			output->set_pattern("[%n] [%l] %s:%# %v");
 			return output;
 		}();
@@ -36,7 +38,8 @@ namespace Logging
 
 	static std::filesystem::path BuildLogFilePath(const std::filesystem::path& directory)
 	{
-		const std::time_t time = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+		const auto currentTime = std::chrono::system_clock::now();
+		const std::time_t time = std::chrono::system_clock::to_time_t(currentTime);
 		std::tm localTime{};
 		localtime_s(&localTime, &time);
 		char timestamp[24]{};
@@ -44,7 +47,8 @@ namespace Logging
 
 		std::filesystem::path filename = Filesystem::GetExecutablePath().stem();
 		filename += std::format("_{}.log", timestamp);
-		return directory / filename;
+		const auto logFilePath = directory / filename;
+		return logFilePath;
 	}
 
 	void ConfigureFileLogging(const std::filesystem::path& directory) noexcept
@@ -70,9 +74,15 @@ namespace Logging
 	{
 		std::string configuredLevel;
 		const bool bConfigured = Environment::TryGetVariable("SPARKLE_LOG_LEVEL", configuredLevel);
-		const spdlog::level::level_enum level = bConfigured ? spdlog::level::from_str(Strings::ToLowerCopy(configuredLevel)) : spdlog::level::info;
+		auto level = spdlog::level::info;
+		if (bConfigured)
+		{
+			const std::string name = Strings::ToLowerCopy(configuredLevel);
+			level = spdlog::level::from_str(name);
+		}
 
-		auto logger = std::make_shared<spdlog::logger>("SparkleCore", LogSinks());
+		const auto& sinks = LogSinks();
+		auto logger = std::make_shared<spdlog::logger>("SparkleCore", sinks);
 		logger->set_level(level);
 		logger->flush_on(spdlog::level::err);
 		spdlog::set_default_logger(logger);
@@ -84,11 +94,13 @@ namespace Logging
 		try
 		{
 			static const LogCategory coreLogger = CreateCoreLogger();
-			return coreLogger->clone(std::string(name));
+			auto logCategory = coreLogger->clone(std::string(name));
+			return logCategory;
 		}
 		catch (...)
 		{
-			return spdlog::default_logger();
+			auto logCategory = spdlog::default_logger();
+			return logCategory;
 		}
 	}
 }

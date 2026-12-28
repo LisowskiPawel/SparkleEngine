@@ -8,6 +8,7 @@ Texture2D DirectSpecular;
 Texture2D DirectSubsurface;
 Texture2D IndirectDiffuse;
 Texture2D IndirectSpecular;
+
 Texture2D GBufferDeviceZ;
 Texture2D GBufferEmissive;
 

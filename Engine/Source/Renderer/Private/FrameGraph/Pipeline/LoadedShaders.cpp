@@ -31,10 +31,12 @@ LoadedShaders::LoadedShaders(const RhiCapabilities& capabilities) :
 	ShaderTypeId previousType = 0;
 	for (const ShaderRegistrationDesc& registration : GlobalShaderRegistry::GetRegistrations())
 	{
-		if (registration.TypeId <= previousType)
+		const bool bTypeIdAtOrBelowLimit = registration.TypeId <= previousType;
+		if (bTypeIdAtOrBelowLimit)
 		{
 			throw Diagnostics::Error("Renderer shader registration catalog contains an invalid or duplicate shader type.");
 		}
+
 		previousType = registration.TypeId;
 		ValidateEntry(registration);
 	}
@@ -43,32 +45,39 @@ LoadedShaders::LoadedShaders(const RhiCapabilities& capabilities) :
 void LoadedShaders::ValidateEntry(const ShaderRegistrationDesc& registration) const
 {
 	const GlobalShaderMapEntry* const entry = m_map.Find(registration.TypeId, m_target);
-	if (entry == nullptr)
+	const bool bMissingEntry = entry == nullptr;
+	if (bMissingEntry)
 	{
-		throw Diagnostics::Error(std::format("Shader '{}' is missing from the active-target global shader map.", registration.ShaderName));
+		const std::string message = std::format("Shader '{}' is missing from the active-target global shader map.", registration.ShaderName);
+		throw Diagnostics::Error(message);
 	}
 
 	const std::vector<ShaderParameterDesc> parameters = BuildShaderParameterLayout(registration);
 	const ShaderParameterSignature expectedSignature = BuildShaderParameterSignature(parameters);
 	const bool bIdentityMatches = m_map.ResolveString(entry->ShaderName) == registration.ShaderName && m_map.ResolveString(entry->EntryPoint) == registration.EntryPoint;
-	const bool bMetadataMatches = entry->Stage == registration.Stage && entry->Features == registration.Features && entry->GetRayTracingMetadata() == registration.RayTracing;
-	if (!bIdentityMatches || !bMetadataMatches || entry->ParameterSignature != expectedSignature)
+	const bool bStageMatches = entry->Stage == registration.Stage && entry->Features == registration.Features;
+	const bool bMetadataMatches = bStageMatches && entry->GetRayTracingMetadata() == registration.RayTracing;
+	const bool bShaderMismatch = !bIdentityMatches || !bMetadataMatches;
+	const bool bIsShaderMismatch = bShaderMismatch || entry->ParameterSignature != expectedSignature;
+	if (bIsShaderMismatch)
 	{
-		throw Diagnostics::Error(
-			std::format(
-				"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
-				registration.ShaderName,
-				entry->ParameterSignature,
-				expectedSignature));
+		const std::string message = std::format(
+			"Shader '{}' map entry does not match its registered contract (parameter signature map={:016X}, runtime={:016X}).",
+			registration.ShaderName,
+			entry->ParameterSignature,
+			expectedSignature);
+		throw Diagnostics::Error(message);
 	}
 }
 
 ResolvedShader LoadedShaders::Resolve(const ShaderRegistrationDesc& registration) const
 {
 	const ResolvedShader shader = ResolvedShader::Resolve(m_map, m_library, registration.TypeId, m_target);
-	if (!shader.IsValid())
+	const bool bShaderValid = shader.IsValid();
+	if (!bShaderValid)
 	{
-		throw Diagnostics::Error(std::format("Shader '{}' did not resolve through the active global shader map.", registration.ShaderName));
+		const std::string message = std::format("Shader '{}' did not resolve through the active global shader map.", registration.ShaderName);
+		throw Diagnostics::Error(message);
 	}
 
 	const bool bDescriptorIndexing = m_capabilities.DescriptorIndexing.bNonUniformSampledImages && m_capabilities.DescriptorIndexing.bSupportsPartiallyBoundDescriptorArrays;
@@ -77,13 +86,17 @@ ResolvedShader LoadedShaders::Resolve(const ShaderRegistrationDesc& registration
 		{ShaderFeatureFlags::UsesInlineRayQuery, m_capabilities.RayTracing.bSupportsInlineRayQuery, "inline ray query"},
 		{ShaderFeatureFlags::UsesDescriptorIndexing, bDescriptorIndexing, "descriptor indexing"},
 		{ShaderFeatureFlags::UsesFloat64, m_capabilities.bSupportsShaderFloat64, "float64 arithmetic"}};
+
 	for (const ShaderCapabilityRequirement& requirement : requirements)
 	{
-		if (HasShaderFeature(shader.Entry->Features, requirement.Feature) && !requirement.bSupported)
+		const bool bUnsupportedFeature = HasShaderFeature(shader.Entry->Features, requirement.Feature) && !requirement.bSupported;
+		if (bUnsupportedFeature)
 		{
 			const char* backend = RhiBackendApiToString(m_capabilities.BackendApi);
-			throw Diagnostics::Error(std::format("Shader '{}' requires {}, but backend '{}' does not support it.", registration.ShaderName, requirement.Name, backend));
+			const std::string message = std::format("Shader '{}' requires {}, but backend '{}' does not support it.", registration.ShaderName, requirement.Name, backend);
+			throw Diagnostics::Error(message);
 		}
 	}
+
 	return shader;
 }

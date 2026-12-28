@@ -33,5 +33,6 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			outputColor = IndirectSpecular[pixelCoord].rgb;
 			break;
 	}
+
 	SceneColor[pixelCoord] = float4(outputColor, 1.0f);
 }

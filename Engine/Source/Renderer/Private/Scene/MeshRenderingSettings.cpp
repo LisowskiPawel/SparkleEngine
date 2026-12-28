@@ -16,11 +16,13 @@ bool IsMeshRenderingEnabled(SceneMeshKind kind) noexcept
 			const bool bMeshRenderingEnabled = CVarStaticMeshes.Get();
 			return bMeshRenderingEnabled;
 		}
+
 		case SceneMeshKind::Skeletal:
 		{
 			const bool bMeshRenderingEnabled = CVarSkinnedMeshes.Get();
 			return bMeshRenderingEnabled;
 		}
 	}
+
 	return false;
 }

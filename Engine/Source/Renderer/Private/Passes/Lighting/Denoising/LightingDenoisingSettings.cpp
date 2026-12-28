@@ -15,14 +15,17 @@ LightingDenoiserKind GetLightingDenoiser(RenderViewMode viewMode) noexcept
 {
 	// Debug views show the signals before denoising.
 	const bool bRequestsReconstruction = viewMode == RenderViewMode::Lit && CVarLightingDenoiser.Get() == LightingDenoiserKind::NvidiaDlssRayReconstruction;
-	if (bRequestsReconstruction && IsDlssRayReconstructionSupported())
+	const bool bUseRayReconstruction = bRequestsReconstruction && IsDlssRayReconstructionSupported();
+	if (bUseRayReconstruction)
 	{
 		return LightingDenoiserKind::NvidiaDlssRayReconstruction;
 	}
+
 	return LightingDenoiserKind::Linear;
 }
 
 const char* GetLightingDenoiserName() noexcept
 {
-	return GetLightingDenoiser() == LightingDenoiserKind::NvidiaDlssRayReconstruction ? "NVIDIA DLSS Ray Reconstruction" : "Linear";
+	const auto lightingDenoiserName = GetLightingDenoiser() == LightingDenoiserKind::NvidiaDlssRayReconstruction ? "NVIDIA DLSS Ray Reconstruction" : "Linear";
+	return lightingDenoiserName;
 }

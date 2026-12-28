@@ -22,15 +22,19 @@ void TraceAndStoreGBuffer(uint2 pixelCoord)
 {
 	const RayDesc ray = ComputePixelRay(pixelCoord);
 	const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, RayTracingInstanceMaskOpaque | RayTracingInstanceMaskSolidGlass);
+
 	GBufferPixel pixel = GBufferPacking::EncodeSky();
 	float deviceZ = 0.0f;
-	if (trace.Hit != 0u)
+	const bool bHasHit = trace.Hit != 0u;
+	if (bHasHit)
 	{
 		const bool bEvaluatePreviousPosition = true;
 		const RayTracingHitSurfaceData hit = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
+
 		const float4 positionClip = mul(float4(hit.PositionWorld, 1.0f), ViewProjMTX);
 		const float4 previousClipPosition = mul(float4(hit.PreviousPositionWorld, 1.0f), PreviousWorldToClipMatrix);
 		const float2 motionVector = MotionVectors::Compute(float2(pixelCoord) + 0.5f, previousClipPosition);
+
 		pixel = GBufferPacking::EncodeSurface(hit.Surface, hit.NormalWorld, hit.TangentWorld, motionVector, hit.GpuSceneSlot);
 		deviceZ = positionClip.z / max(positionClip.w, 1.0e-6f);
 	}

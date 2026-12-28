@@ -54,5 +54,6 @@ RayTracingHitTriangle LoadRayTracingHitTriangle(uint instanceId, uint primitiveI
 		hitTriangle.TexCoord0 += vertex.TexCoord0 * hitTriangle.BarycentricWeights[corner];
 		hitTriangle.Color += vertex.Color * hitTriangle.BarycentricWeights[corner];
 	}
+
 	return hitTriangle;
 }

@@ -30,11 +30,13 @@ RayTracingPipelineInitializer MakeRayTracingMaterialPipeline(const ShaderRegistr
 {
 	const ShaderRegistrationDesc* const closestHit = &GlobalShader<RayTracingMaterialClosestHit>::GetRegistration();
 	const ShaderRegistrationDesc* const anyHit = &GlobalShader<RayTracingMaterialAnyHit>::GetRegistration();
+
 	// The order matches RayTracingMaterialHitGroup, selected during TLAS preparation.
-	return {
+	RayTracingPipelineInitializer rayTracingMaterialPipeline = {
 		.RayGeneration = &rayGeneration,
 		.MissShaders = {&GlobalShader<RayTracingMaterialMiss>::GetRegistration()},
 		.HitGroups = {
 			{.ExportName = "RayTracingMaterialOpaqueHitGroup", .ClosestHit = closestHit},
 			{.ExportName = "RayTracingMaterialAlphaTestedHitGroup", .ClosestHit = closestHit, .AnyHit = anyHit}}};
+	return rayTracingMaterialPipeline;
 }

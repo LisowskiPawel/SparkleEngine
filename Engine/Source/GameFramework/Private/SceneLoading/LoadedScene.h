@@ -17,11 +17,11 @@
 // Meshes, materials and skeletons are in the order of the description's references.
 struct LoadedScene final
 {
-	SceneDesc description;
-	std::vector<std::shared_ptr<const Mesh>> meshes;
-	std::vector<MaterialDesc> materials;
-	std::vector<SkeletonResource> skeletons;
-	std::vector<AnimationClipResource> animations;
+	SceneDesc Description;
+	std::vector<std::shared_ptr<const Mesh>> Meshes;
+	std::vector<MaterialDesc> Materials;
+	std::vector<SkeletonResource> Skeletons;
+	std::vector<AnimationClipResource> Animations;
 };
 
 SceneDesc LoadSceneDescription(const Files::DirectoryReadLock& files, const std::filesystem::path& sceneAsset);

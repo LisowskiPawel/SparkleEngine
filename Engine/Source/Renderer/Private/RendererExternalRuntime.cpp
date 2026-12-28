@@ -20,7 +20,8 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 	{
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
   #if SPARKLE_WITH_EXTERNAL_CAPTURE
-		if (graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None)
+		const bool bCaptureRequested = graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None;
+		if (bCaptureRequested)
 		{
 			throw Diagnostics::Error("Aftermath and active frame capture require separate launches.");
 		}
@@ -39,7 +40,8 @@ RendererExternalRuntime::RendererExternalRuntime(const RendererGraphicsLaunch& g
 	}
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	if (graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None)
+	const bool bIsCaptureRequested = graphicsLaunch.CaptureProvider != ExternalCaptureProvider::None;
+	if (bIsCaptureRequested)
 	{
 		const std::filesystem::path& userStateRoot = Filesystem::GetUserStateRootPath();
 		m_externalCapture = std::make_unique<RhiExternalCapture>(graphicsLaunch.BackendApi, graphicsLaunch.CaptureProvider, userStateRoot);

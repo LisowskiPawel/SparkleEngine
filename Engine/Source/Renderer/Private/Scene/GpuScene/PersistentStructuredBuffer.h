@@ -27,6 +27,7 @@ private:
 	void WriteChangedElements(std::span<const std::byte> payload);
 
 	OwnedStructuredBuffer m_buffer;
+
 	// What the GPU buffer holds, kept to find the elements a frame changed.
 	std::vector<std::byte> m_contents;
 };

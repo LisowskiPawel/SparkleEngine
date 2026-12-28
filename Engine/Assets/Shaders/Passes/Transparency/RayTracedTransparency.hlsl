@@ -5,34 +5,43 @@
 
 RWTexture2D<float4> SceneColor;
 
-[numthreads(8, 8, 1)]
-void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+RayDesc MakeTransparencyRay(uint2 pixelCoord)
+{
+	const float sceneDepth = LoadSceneDepth(pixelCoord);
+	RayDesc ray = ComputePixelRay(pixelCoord);
+	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ);
+	if (!bIsSkyDepth)
+	{
+		const float3 opaquePosition = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
+		ray.TMax = distance(ray.Origin, opaquePosition);
+	}
+
+	return ray;
+}
+
+[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	if (!IsPixelInViewport(pixelCoord))
+	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
+	if (!bIsPixelInViewport)
 	{
 		return;
 	}
 
-	const float sceneDepth = LoadSceneDepth(pixelCoord);
-	RayDesc ray = ComputePixelRay(pixelCoord);
-	if (!SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ))
-	{
-		ray.TMax = distance(ray.Origin, ReconstructGBufferWorldPosition(pixelCoord, sceneDepth));
-	}
-
-	InteriorList inAir = (InteriorList) 0;
+	RayDesc ray = MakeTransparencyRay(pixelCoord);
+	RayMedium medium = Air;
 	float3 radiance = 0.0f.xxx;
 	float3 transmittance = 1.0f.xxx;
 	bool bBlended = false;
-	[loop]
-	for (uint count = 0u; count < TransparentLayers::MaximumCount; ++count)
+
+	[loop] for (uint count = 0u; count < TransparentLayers::MaximumCount; ++count)
 	{
-		const SolidTransport::Segment layer = TransparentLayers::TakeNext(SceneTlas, RayTracingInstanceMaskBlended, ray, inAir);
+		const SolidTransport::Segment layer = TransparentLayers::TakeNext(SceneTlas, RayTracingInstanceMaskBlended, ray, medium);
 		if (!layer.bFound)
 		{
 			break;
 		}
+
 		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Hit.Surface, layer.NormalWorld, layer.Hit.PositionWorld, pixelCoord, layer.Hit.GpuSceneSlot);
 		radiance += transmittance * shading.Radiance;
 		transmittance *= shading.Transmittance;

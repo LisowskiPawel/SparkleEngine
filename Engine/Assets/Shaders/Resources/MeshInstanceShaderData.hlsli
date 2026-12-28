@@ -7,6 +7,7 @@ struct MeshInstanceData
 	row_major float4x4 WorldMatrix;
 	row_major float4x4 PreviousWorldMatrix;
 	row_major float4x4 WorldInverseMatrix;
+
 	uint MaterialSlot;
 	uint Flags;
 	uint JointMatrixOffset;

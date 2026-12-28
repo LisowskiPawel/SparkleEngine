@@ -18,9 +18,13 @@ using MeshHitOffsets = std::unordered_map<const GpuMesh*, RayTracingHitInstance>
 // Instances of one mesh share its vertices and indices.
 static RayTracingHitInstance AppendMeshOnce(const GpuMesh& mesh, MeshHitOffsets& meshOffsets, RayTracingHitGeometry& geometry)
 {
-	if (const auto existing = meshOffsets.find(&mesh); existing != meshOffsets.end())
 	{
-		return existing->second;
+		const auto existing = meshOffsets.find(&mesh);
+		const bool bFoundExisting = existing != meshOffsets.end();
+		if (bFoundExisting)
+		{
+			return existing->second;
+		}
 	}
 
 	const std::span<const VertexData> meshVertices = mesh.GetVertices();
@@ -29,10 +33,13 @@ static RayTracingHitInstance AppendMeshOnce(const GpuMesh& mesh, MeshHitOffsets&
 	constexpr std::size_t maximumElementCount = (std::numeric_limits<std::uint32_t>::max)();
 	const bool bTriangles = meshIndices.size() >= 3u && meshIndices.size() % 3u == 0u;
 	const bool bSkinningValid = !mesh.HasSkinInfluences() || skinInfluences.size() == meshVertices.size();
-	const bool bMeshReady = !meshVertices.empty() && bTriangles && bSkinningValid;
+	const bool bHasGeometry = !meshVertices.empty() && bTriangles;
+	const bool bMeshReady = bHasGeometry && bSkinningValid;
 	const bool bVerticesFit = meshVertices.size() <= maximumElementCount - geometry.Vertices.size();
 	const bool bIndicesFit = meshIndices.size() <= maximumElementCount - geometry.Indices.size();
-	if (!bMeshReady || !bVerticesFit || !bIndicesFit)
+	const bool bInvalidVertices = !bMeshReady || !bVerticesFit;
+	const bool bInvalidMesh = bInvalidVertices || !bIndicesFit;
+	if (bInvalidMesh)
 	{
 		Diagnostics::Fatal(g_rayTracingHitGeometryLogger, __FILE__, __LINE__, "Ray-tracing work references invalid mesh hit data.");
 	}
@@ -40,16 +47,20 @@ static RayTracingHitInstance AppendMeshOnce(const GpuMesh& mesh, MeshHitOffsets&
 	const RayTracingHitInstance offsets{.FirstVertex = static_cast<std::uint32_t>(geometry.Vertices.size()), .FirstIndex = static_cast<std::uint32_t>(geometry.Indices.size())};
 	geometry.Vertices.insert(geometry.Vertices.end(), meshVertices.begin(), meshVertices.end());
 	geometry.Indices.insert(geometry.Indices.end(), meshIndices.begin(), meshIndices.end());
-	if (mesh.HasSkinInfluences())
+
+	const bool bHasSkinInfluences = mesh.HasSkinInfluences();
+	if (bHasSkinInfluences)
 	{
 		// Influences share the vertex index. Shaders read them for skinned instances only, so static meshes get rows
 		// just where a skinned mesh follows them.
 		geometry.SkinInfluences.resize(offsets.FirstVertex);
 		for (const VertexSkinInfluence& influence : skinInfluences)
 		{
-			geometry.SkinInfluences.push_back(ConvertGpuMeshSkinInfluence(influence));
+			const auto skinInfluence = ConvertGpuMeshSkinInfluence(influence);
+			geometry.SkinInfluences.push_back(skinInfluence);
 		}
 	}
+
 	meshOffsets.emplace(&mesh, offsets);
 	return offsets;
 }
@@ -60,7 +71,10 @@ static void AppendInstance(const MeshInstance& instance, const GpuMeshCache& mes
 	const bool bSkeletal = instance.MeshKind == SceneMeshKind::Skeletal;
 	const bool bHasPose = instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 	const bool bHasSkin = mesh != nullptr && mesh->HasSkinInfluences();
-	if (mesh == nullptr || (bSkeletal && (!bHasPose || !bHasSkin)))
+	const bool bHasSkinning = bHasPose && bHasSkin;
+	const bool bMissingSkinning = bSkeletal && !bHasSkinning;
+	const bool bMissingMesh = mesh == nullptr || bMissingSkinning;
+	if (bMissingMesh)
 	{
 		Diagnostics::Fatal(g_rayTracingHitGeometryLogger, __FILE__, __LINE__, "Ray-tracing work references incomplete mesh or skinning data.");
 	}
@@ -71,7 +85,8 @@ static void AppendInstance(const MeshInstance& instance, const GpuMeshCache& mes
 RayTracingHitGeometry BuildRayTracingHitGeometry(std::span<const MeshInstance> meshInstances, const GpuMeshCache& meshes)
 {
 	RayTracingHitGeometry geometry;
-	if (meshInstances.empty())
+	const bool bMeshInstancesEmpty = meshInstances.empty();
+	if (bMeshInstancesEmpty)
 	{
 		// Passes bind the hit buffers of an empty scene too, so each keeps one element.
 		geometry.Vertices.resize(1);
@@ -82,17 +97,22 @@ RayTracingHitGeometry BuildRayTracingHitGeometry(std::span<const MeshInstance> m
 	}
 
 	// Mesh instances are ordered by object slot.
-	geometry.Instances.resize(static_cast<std::size_t>(meshInstances.back().Object.GetValue()) + 1u);
+	const auto objectValue = meshInstances.back().Object.GetValue();
+	geometry.Instances.resize(static_cast<std::size_t>(objectValue) + 1u);
 	MeshHitOffsets meshOffsets;
-	meshOffsets.reserve(meshInstances.size());
+	const auto meshInstanceCount = meshInstances.size();
+	meshOffsets.reserve(meshInstanceCount);
 	for (const MeshInstance& instance : meshInstances)
 	{
 		AppendInstance(instance, meshes, meshOffsets, geometry);
 	}
-	if (geometry.SkinInfluences.empty())
+
+	const bool bSkinInfluencesEmpty = geometry.SkinInfluences.empty();
+	if (bSkinInfluencesEmpty)
 	{
 		// Passes bind the buffer in a scene without skinned meshes too.
 		geometry.SkinInfluences.resize(1);
 	}
+
 	return geometry;
 }

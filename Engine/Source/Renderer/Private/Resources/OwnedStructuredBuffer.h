@@ -22,6 +22,7 @@ class OwnedStructuredBuffer final
 {
 public:
 	OwnedStructuredBuffer() noexcept = default;
+
 	// Holds no table when the GPU memory for it cannot be had.
 	OwnedStructuredBuffer(RhiResourceService& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName);
 	~OwnedStructuredBuffer() noexcept;

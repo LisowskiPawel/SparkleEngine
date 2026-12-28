@@ -15,13 +15,18 @@ GBufferSurface LoadPreviousGBufferSurface(uint2 pixelCoord)
 {
 	const int3 pixel = int3(pixelCoord, 0);
 	const float sceneDepth = PreviousSceneDepth.Load(pixel).r;
-	if (SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ))
+	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ);
+	if (bIsSkyDepth)
 	{
-		return (GBufferSurface) 0;
+		const GBufferSurface previousGBufferSurface = (GBufferSurface) 0;
+		return previousGBufferSurface;
 	}
 
 	const float4 normalRoughness = PreviousGBufferWorldNormal.Load(pixel);
-	const SurfaceMaterial material = DecodeGBufferMaterial(PreviousGBufferBaseColor.Load(pixel), normalRoughness, PreviousGBufferMaterial.Load(pixel), PreviousGBufferSubsurface.Load(pixel));
+	const float4 materialSample = PreviousGBufferMaterial.Load(pixel);
+	const float4 baseColor = PreviousGBufferBaseColor.Load(pixel);
+	const float4 subsurface = PreviousGBufferSubsurface.Load(pixel);
+	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
 
 	// The view transform is rigid, so its transposed rotation undoes it.
 	const float3x3 viewToWorldRotation = transpose((float3x3) PreviousWorldToViewMatrix);
@@ -30,5 +35,6 @@ GBufferSurface LoadPreviousGBufferSurface(uint2 pixelCoord)
 	const float3 rayOriginView = PixelToViewPosition(pixelCoord, 0.0f, PreviousJitterNdc, PreviousViewToClipMatrix);
 	const float3 positionWorld = mul(positionView - worldOriginView, viewToWorldRotation);
 	const float3 rayOriginWorld = mul(rayOriginView - worldOriginView, viewToWorldRotation);
-	return BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	const GBufferSurface resolvedPreviousGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	return resolvedPreviousGBufferSurface;
 }

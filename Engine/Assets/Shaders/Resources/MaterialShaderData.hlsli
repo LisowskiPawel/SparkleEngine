@@ -20,13 +20,16 @@ struct MaterialShaderData
 	float Metallic;
 	float Roughness;
 	float F0;
+
 	float AlphaCutoff;
 	uint AlphaMode;
 	uint TextureFlags;
+
 	float3 SubsurfaceColor;
 	float SubsurfaceStrength;
 	float TransmissionFactor;
 	uint Flags;
+
 	uint TextureIndices[MaterialTextures::TextureSlotCount];
 	MaterialTextureMappingData TextureMappings[MaterialTextures::TextureSlotCount];
 };

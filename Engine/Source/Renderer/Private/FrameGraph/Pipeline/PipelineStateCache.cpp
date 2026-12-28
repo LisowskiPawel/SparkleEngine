@@ -99,6 +99,7 @@ public:
 		{
 			compute = CreateComputePipeline(m_dynamicRhi, m_shaders, shader);
 		}
+
 		PipelineState orCreateCompute = {*compute->BindingLayout, *compute->Pipeline};
 		return orCreateCompute;
 	}
@@ -111,6 +112,7 @@ public:
 		{
 			raster = CreateRasterPipelines(m_dynamicRhi, m_shaders, vertex, pixel);
 		}
+
 		const auto variant = std::ranges::find(raster->Variants, state, &RasterPipelineVariant::State);
 		const RhiPipeline& pipeline = variant != raster->Variants.end() ? *variant->Pipeline : AddRasterVariant(m_dynamicRhi, *raster, state);
 		PipelineState orCreateGraphics = {*raster->BindingLayout, pipeline};
@@ -131,6 +133,7 @@ public:
 		{
 			return **existing;
 		}
+
 		auto pipeline = std::make_unique<RayTracingPipelineState>(m_dynamicRhi, m_shaders, m_number, initializer);
 		auto& orCreateRayTracing = *m_rayTracing.emplace_back(std::move(pipeline));
 		return orCreateRayTracing;
@@ -143,6 +146,7 @@ public:
 			const auto& registration = GlobalShaderRegistry::RequireById(type);
 			GetOrCreateCompute(registration);
 		}
+
 		for (const auto& [types, raster] : other.m_raster)
 		{
 			const ShaderRegistrationDesc& vertex = GlobalShaderRegistry::RequireById(types.first);
@@ -152,6 +156,7 @@ public:
 				GetOrCreateGraphics(vertex, pixel, variant.State);
 			}
 		}
+
 		for (const auto& pipeline : other.m_rayTracing)
 		{
 			const auto& initializer = pipeline->GetInitializer();
@@ -197,11 +202,13 @@ const RayTracingPipelineState& PipelineStateCache::GetOrCreateRayTracingPipeline
 void PipelineStateCache::ReloadShaders()
 {
 	PollRetiredGenerations();
+
 	try
 	{
 		auto& dynamicRhi = m_deviceResources.GetDynamicRhi();
 		auto replacement = std::make_unique<ShaderGeneration>(dynamicRhi, m_activeGeneration->GetNumber() + 1);
 		replacement->CreatePipelinesOf(*m_activeGeneration);
+
 		const RhiSubmissionState lastUse = m_deviceResources.CaptureLastSubmittedState();
 		m_retiredGenerations.push_back({lastUse, std::exchange(m_activeGeneration, std::move(replacement))});
 	}

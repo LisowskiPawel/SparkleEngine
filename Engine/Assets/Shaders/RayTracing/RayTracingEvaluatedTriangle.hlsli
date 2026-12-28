@@ -17,7 +17,8 @@ SkinnedVertexAttributes EvaluateRayTracingVertex(RayTracingHitTriangle hitTriang
 {
 	const RayTracingHitVertex vertex = hitTriangle.Vertices[corner];
 	const SkinnedVertexAttributes bindVertex = {vertex.Position, vertex.Normal, vertex.Tangent.xyz};
-	return ApplySkinning(mesh, hitTriangle.VertexIndices[corner], bindVertex, joints);
+	const SkinnedVertexAttributes rayTracingVertex = ApplySkinning(mesh, hitTriangle.VertexIndices[corner], bindVertex, joints);
+	return rayTracingVertex;
 }
 
 RayTracingEvaluatedTriangle EvaluateRayTracingTriangle(RayTracingHitTriangle hitTriangle, MeshInstanceData mesh, StructuredBuffer<JointMatrixData> joints)
@@ -50,8 +51,14 @@ float3 EvaluateRayTracingShadingNormal(
 	const float3 localTangent = mul(weights, float3x3(evaluatedTriangle.V0.Tangent, evaluatedTriangle.V1.Tangent, evaluatedTriangle.V2.Tangent));
 	const float tangentSign = dot(weights, float3(hitTriangle.Vertices[0].Tangent.w, hitTriangle.Vertices[1].Tangent.w, hitTriangle.Vertices[2].Tangent.w));
 
-	const float3 transformedNormal = normalize(mul((float3x3) mesh.WorldInverseMatrix, localNormal));
+	const float3 worldNormal = mul((float3x3) mesh.WorldInverseMatrix, localNormal);
+	const float3 transformedNormal = normalize(worldNormal);
 	const float3 vertexNormal = AlignToGeometricNormal(transformedNormal, outwardGeometricNormal);
-	tangentWorld = OrthonormalizeTangent(normalize(mul(localTangent, (float3x3) mesh.WorldMatrix)), vertexNormal);
-	return TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, TransformTangentSign(tangentSign, mesh));
+
+	const float3 transformedTangent = mul(localTangent, (float3x3) mesh.WorldMatrix);
+	const float3 unitTangent = normalize(transformedTangent);
+	tangentWorld = OrthonormalizeTangent(unitTangent, vertexNormal);
+	const float worldSign = TransformTangentSign(tangentSign, mesh);
+	const float3 rayTracingShadingNormal = TransformTangentNormalToWorld(normalTangent, vertexNormal, tangentWorld, worldSign);
+	return rayTracingShadingNormal;
 }

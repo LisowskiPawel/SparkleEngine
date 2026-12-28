@@ -2,4 +2,4 @@
 
 #include "Scene/RayTracing/RayTracingSceneSettings.h"
 
-ConsoleVariable<bool> CVarRayTracingTlasRefit("r.RayTracing.Tlas.Refit", true, "Use TLAS refit/update after the initial full build.", ConsoleVariableScope::UserSetting);
+ConsoleVariable<bool> CVarRayTracingTlasRefit("r.Scene.RayTracing.Tlas.Refit", true, "Use TLAS refit/update after the initial full build.", ConsoleVariableScope::UserSetting);

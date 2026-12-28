@@ -19,7 +19,11 @@ struct PooledResourceDesc final
 	RhiTextureResourceDesc Texture = {};
 	RhiBufferResourceDesc Buffer = {};
 
-	bool IsBuffer() const noexcept { return Buffer.SizeInBytes != 0; }
+	bool IsBuffer() const noexcept
+	{
+		const bool bBuffer = Buffer.SizeInBytes != 0;
+		return bBuffer;
+	}
 
 	bool operator==(const PooledResourceDesc&) const noexcept = default;
 };
@@ -37,7 +41,7 @@ public:
 
 	const PooledResourceDesc& GetDesc() const noexcept { return m_desc; }
 
-	RhiResourceHandle GetResource() const noexcept { return m_access.resource; }
+	RhiResourceHandle GetResource() const noexcept { return m_access.Resource; }
 
 	RhiGpuDescriptorHandle GetShaderResourceView() const noexcept;
 	const FrameGraphPhysicalResource& EnsureViews(FrameGraphResourceViewRequirements views);

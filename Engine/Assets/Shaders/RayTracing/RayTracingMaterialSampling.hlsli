@@ -8,7 +8,8 @@
 
 float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint textureSlot, float2 uv)
 {
-	if (!MaterialTextures::HasTexture(material.TextureFlags, textureSlot))
+	const bool bHasTexture = MaterialTextures::HasTexture(material.TextureFlags, textureSlot);
+	if (!bHasTexture)
 	{
 		return 1.0f.xxxx;
 	}
@@ -16,25 +17,29 @@ float4 SampleRayTracingMaterialTexture(MaterialShaderData material, uint texture
 	const uint textureIndex = material.TextureIndices[textureSlot];
 	const MaterialTextureMappingData mapping = material.TextureMappings[textureSlot];
 	const float2 mappedUv = MaterialTextures::TransformUv(uv, mapping);
-	return MaterialTextures::SampleBaseLevelBilinear(textureIndex, mappedUv, mapping.AddressModes);
+	const float4 rayTracingMaterialTexture = MaterialTextures::SampleBaseLevelBilinear(textureIndex, mappedUv, mapping.AddressModes);
+	return rayTracingMaterialTexture;
 }
 
 bool ResolveRayTracingCandidateAlpha(uint instanceId, uint primitiveIndex, float2 barycentrics, bool bFrontFace)
 {
 	const RayTracingHitTriangle hitTriangle = LoadRayTracingHitTriangle(instanceId, primitiveIndex, barycentrics);
 	const MaterialShaderData material = hitTriangle.Material;
-	if (!bFrontFace && (material.Flags & MaterialShaderFlags::DoubleSided) == 0u)
+	const bool bDiscardBackFace = !bFrontFace && (material.Flags & MaterialShaderFlags::DoubleSided) == 0u;
+	if (bDiscardBackFace)
 	{
 		return false;
 	}
 
-	if (material.AlphaMode != MaterialAlpha::Mask)
+	const bool bNotMask = material.AlphaMode != MaterialAlpha::Mask;
+	if (bNotMask)
 	{
 		return true;
 	}
 
 	const float textureAlpha = SampleRayTracingMaterialTexture(material, MaterialTextures::TextureSlotBaseColor, hitTriangle.TexCoord0).a;
-	return material.BaseColor.a * textureAlpha * hitTriangle.Color.a >= material.AlphaCutoff;
+	const bool bRayTracingCandidateAlpha = material.BaseColor.a * textureAlpha * hitTriangle.Color.a >= material.AlphaCutoff;
+	return bRayTracingCandidateAlpha;
 }
 
 MaterialSurfaceSample SampleRayTracingMaterial(RayTracingHitTriangle hitTriangle, bool bEvaluateEmissive)
@@ -43,13 +48,13 @@ MaterialSurfaceSample SampleRayTracingMaterial(RayTracingHitTriangle hitTriangle
 	const MaterialShaderData material = hitTriangle.Material;
 	float4 texels[TextureSlotCount];
 
-	[unroll]
-	for (uint slot = TextureSlotBaseColor; slot < TextureSlotCount; ++slot)
+	[unroll] for (uint slot = TextureSlotBaseColor; slot < TextureSlotCount; ++slot)
 	{
 		const bool bSampleSlot = slot != TextureSlotEmissive || bEvaluateEmissive;
 		texels[slot] = bSampleSlot ? SampleRayTracingMaterialTexture(material, slot, hitTriangle.TexCoord0) : 1.0f.xxxx;
 	}
 
 	const float4 baseColor = texels[TextureSlotBaseColor] * material.BaseColor * hitTriangle.Color;
-	return EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
+	const MaterialSurfaceSample rayTracingMaterial = EvaluateSurface(material, baseColor, texels, bEvaluateEmissive);
+	return rayTracingMaterial;
 }

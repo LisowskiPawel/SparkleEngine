@@ -12,7 +12,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBuildBuffersLogger, "Renderer.Ray
 
 static std::uint64_t AlignBufferSize(std::uint64_t size, std::uint64_t alignment) noexcept
 {
-	return alignment ? MathUtils::AlignUp(size, alignment) : size;
+	const auto alignBufferSize = alignment ? MathUtils::AlignUp(size, alignment) : size;
+	return alignBufferSize;
 }
 
 bool RayTracingBuildBuffers::Reserve(DynamicRhi& dynamicRhi, RhiRayTracingAccelerationStructureType type, std::uint64_t scratchBytes, std::uint64_t structureBytes) noexcept
@@ -29,17 +30,21 @@ bool RayTracingBuildBuffers::Reserve(DynamicRhi& dynamicRhi, RhiRayTracingAccele
 		m_scratchCapacity = AlignBufferSize(scratchBytes, capabilities.ScratchBufferByteAlignment);
 		Scratch = rayTracing.CreateRayTracingScratchBuffer(m_scratchCapacity, bBottomLevel ? L"RayTracingBlasScratch" : L"RayTracingTlasScratch");
 	}
+
 	if (bReplaceStructure)
 	{
 		resources.ReleaseOwnedResource(Structure);
 		m_structureCapacity = AlignBufferSize(structureBytes, capabilities.AccelerationStructureByteAlignment);
 		Structure = rayTracing.CreateRayTracingAccelerationStructureBuffer(m_structureCapacity, type, bBottomLevel ? L"RayTracingBlas" : L"RayTracingTlas");
 	}
-	if (!Scratch || !Structure)
+
+	const bool bMissingResources = !Scratch || !Structure;
+	if (bMissingResources)
 	{
 		const char* message = bBottomLevel ? "BLAS scratch or acceleration-structure allocation failed." : "TLAS scratch or acceleration-structure allocation failed.";
 		Diagnostics::Fatal(g_rayTracingBuildBuffersLogger, __FILE__, __LINE__, message);
 	}
+
 	return bReplaceStructure;
 }
 

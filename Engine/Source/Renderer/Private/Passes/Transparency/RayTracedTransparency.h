@@ -7,11 +7,5 @@
 class FrameGraph;
 struct GBufferTextures;
 struct RenderFrame;
-struct SceneGraphResources;
 
-void AddRayTracedTransparencyPass(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const SceneGraphResources& scene,
-	const GBufferTextures& gbuffer,
-	FrameGraphTextureHandle sceneColor);
+void AddRayTracedTransparencyPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor);

@@ -14,15 +14,32 @@ bool IsLightRenderingEnabled(SceneLightKind kind) noexcept
 	switch (kind)
 	{
 		case SceneLightKind::Directional:
-			return CVarDirectionalLights.Get();
+		{
+			const bool bLightRenderingEnabled = CVarDirectionalLights.Get();
+			return bLightRenderingEnabled;
+		}
+
 		case SceneLightKind::Point:
-			return CVarPointLights.Get();
+		{
+			const bool bLightRenderingEnabled = CVarPointLights.Get();
+			return bLightRenderingEnabled;
+		}
+
 		case SceneLightKind::Spot:
-			return CVarSpotLights.Get();
+		{
+			const bool bLightRenderingEnabled = CVarSpotLights.Get();
+			return bLightRenderingEnabled;
+		}
+
 		case SceneLightKind::Rect:
-			return CVarRectLights.Get();
+		{
+			const bool bLightRenderingEnabled = CVarRectLights.Get();
+			return bLightRenderingEnabled;
+		}
+
 		case SceneLightKind::Unknown:
 			return false;
 	}
+
 	return false;
 }

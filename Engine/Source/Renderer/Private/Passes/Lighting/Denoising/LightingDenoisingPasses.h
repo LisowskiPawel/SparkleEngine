@@ -19,5 +19,6 @@ LitSceneColor AddLightingDenoisingPasses(
 	FrameGraphTextureHandle opaqueSceneColor,
 	const GBufferTextures& gbuffer,
 	const IndirectLightingTextures& indirect);
+
 // Frees what the denoiser keeps outside the view's history. The GPU must be done with it.
 void ReleaseLightingDenoiser(LightingDenoiserKind denoiser) noexcept;

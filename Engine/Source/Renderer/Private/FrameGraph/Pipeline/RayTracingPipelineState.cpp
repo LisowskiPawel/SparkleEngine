@@ -17,10 +17,12 @@
 RayTracingPipelineState::RayTracingPipelineState(DynamicRhi& dynamicRhi, const LoadedShaders& shaders, std::uint64_t generation, const RayTracingPipelineInitializer& initializer) :
 	m_initializer(initializer)
 {
-	if (!dynamicRhi.GetCapabilities().RayTracing.bSupportsRayTracingPipeline)
+	const bool bGetCapabilities = static_cast<bool>(dynamicRhi.GetCapabilities().RayTracing.bSupportsRayTracingPipeline);
+	if (!bGetCapabilities)
 	{
 		throw Diagnostics::Error("The active backend does not support ray-tracing pipelines.");
 	}
+
 	CreatePipeline(dynamicRhi, shaders, generation);
 	CreateShaderTable(dynamicRhi, generation);
 }
@@ -33,30 +35,36 @@ static std::vector<const ShaderRegistrationDesc*> CollectShaders(const RayTracin
 	std::vector<const ShaderRegistrationDesc*> shaders{initializer.RayGeneration};
 	const auto addShader = [&shaders](const ShaderRegistrationDesc* shader)
 	{
-		if (shader != nullptr && std::ranges::find(shaders, shader) == shaders.end())
+		const bool bNewShader = shader != nullptr && std::ranges::find(shaders, shader) == shaders.end();
+		if (bNewShader)
 		{
 			shaders.push_back(shader);
 		}
 	};
 	std::ranges::for_each(initializer.MissShaders, addShader);
+
 	for (const RayTracingHitGroupInitializer& group : initializer.HitGroups)
 	{
 		addShader(group.ClosestHit);
 		addShader(group.AnyHit);
 	}
+
 	return shaders;
 }
 
 void RayTracingPipelineState::CreatePipeline(DynamicRhi& dynamicRhi, const LoadedShaders& loadedShaders, std::uint64_t generation)
 {
 	const std::vector<const ShaderRegistrationDesc*> registrations = CollectShaders(m_initializer);
+
 	// Export descriptors borrow these shader addresses through native pipeline creation.
 	std::vector<ResolvedShader> shaders;
-	shaders.reserve(registrations.size());
+	const auto registrationCount = registrations.size();
+	shaders.reserve(registrationCount);
 	std::vector<RhiRayTracingShaderExportDesc> exports;
 	for (const ShaderRegistrationDesc* registration : registrations)
 	{
-		shaders.push_back(loadedShaders.Resolve(*registration));
+		auto resolved = loadedShaders.Resolve(*registration);
+		shaders.push_back(std::move(resolved));
 		exports.push_back({.Shader = &shaders.back(), .ExportName = registration->EntryPoint});
 	}
 
@@ -90,6 +98,7 @@ void RayTracingPipelineState::CreateShaderTable(DynamicRhi& dynamicRhi, std::uin
 	{
 		missExports.push_back(miss->EntryPoint);
 	}
+
 	std::vector<std::string_view> hitGroupExports;
 	for (const RayTracingHitGroupInitializer& group : m_initializer.HitGroups)
 	{

@@ -26,13 +26,16 @@ std::unique_ptr<Renderer> Renderer::Create(Window& window, const RendererGraphic
 {
 	auto state = std::make_unique<RendererFacadeState>(graphicsLaunch);
 	window.PollEvents();
-	if (window.ShouldClose())
+	const bool bShouldClose = window.ShouldClose();
+	if (bShouldClose)
 	{
 		return {};
 	}
 
-	state->Thread.emplace(window, state->ExternalRuntime.GetDeviceDesc(), tasks, bUiRenderPackets);
-	return std::unique_ptr<Renderer>(new Renderer(std::move(state)));
+	const auto& deviceDesc = state->ExternalRuntime.GetDeviceDesc();
+	state->Thread.emplace(window, deviceDesc, tasks, bUiRenderPackets);
+	auto result = std::unique_ptr<Renderer>(new Renderer(std::move(state)));
+	return result;
 }
 
 Renderer::Renderer(std::unique_ptr<RendererFacadeState> state) noexcept :
@@ -49,12 +52,14 @@ void Renderer::SubmitViewportRenderRequest(ViewportRenderRequest request) noexce
 
 ViewportPresentationSnapshot Renderer::GetViewportPresentation() const
 {
-	return m_state->Thread->GetViewportPresentation();
+	auto viewportPresentation = m_state->Thread->GetViewportPresentation();
+	return viewportPresentation;
 }
 
 ConsoleVariableControlResult Renderer::ExecuteConsoleVariables(ConsoleVariableControlRequest request)
 {
-	return m_state->Thread->ExecuteConsoleVariables(std::move(request));
+	auto executeConsoleVariables = m_state->Thread->ExecuteConsoleVariables(std::move(request));
+	return executeConsoleVariables;
 }
 
 void Renderer::ReloadShaders()
@@ -84,7 +89,8 @@ void Renderer::EndSimulationFrame(std::uint64_t frameId) noexcept
 
 std::future<RhiTextureReadbackResult> Renderer::RequestViewportCapture()
 {
-	return m_state->Thread->RequestViewportCapture();
+	auto requestViewportCapture = m_state->Thread->RequestViewportCapture();
+	return requestViewportCapture;
 }
 
 void Renderer::OnRender() noexcept
@@ -96,7 +102,8 @@ ExternalCaptureSnapshot Renderer::ObserveExternalCapture() const
 {
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const RhiExternalCapture* capture = m_state->ExternalRuntime.GetDeviceDesc().ExternalCapture;
-	return capture ? capture->Observe() : ExternalCaptureSnapshot{};
+	const auto observeExternalCapture = capture ? capture->Observe() : ExternalCaptureSnapshot{};
+	return observeExternalCapture;
 #else
 	return {};
 #endif

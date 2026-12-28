@@ -10,6 +10,7 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 {
 	RayQuery<RAY_FLAG_NONE> query;
 	query.TraceRayInline(sceneTlas, rayFlags, instanceMask, ray);
+
 	while (query.Proceed())
 	{
 		const bool bNonOpaqueCandidate = query.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE;
@@ -22,6 +23,7 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 		const uint primitiveIndex = query.CandidatePrimitiveIndex();
 		const float2 barycentrics = query.CandidateTriangleBarycentrics();
 		const bool bFrontFace = query.CandidateTriangleFrontFace();
+
 		const bool bCandidateAlphaAccepted = ResolveRayTracingCandidateAlpha(instanceId, primitiveIndex, barycentrics, bFrontFace);
 		if (bCandidateAlphaAccepted)
 		{
@@ -31,7 +33,9 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 
 	RayTracingTraceResult result = (RayTracingTraceResult) 0;
 	result.RayT = ray.TMax;
-	if (query.CommittedStatus() == COMMITTED_TRIANGLE_HIT)
+
+	const bool bHitTriangle = query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+	if (bHitTriangle)
 	{
 		result.Hit = 1u;
 		result.FrontFace = query.CommittedTriangleFrontFace() ? 1u : 0u;
@@ -40,5 +44,6 @@ RayTracingTraceResult TraceSceneRay(RaytracingAccelerationStructure sceneTlas, R
 		result.PrimitiveIndex = query.CommittedPrimitiveIndex();
 		result.Barycentrics = query.CommittedTriangleBarycentrics();
 	}
+
 	return result;
 }

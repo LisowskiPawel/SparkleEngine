@@ -24,6 +24,7 @@ static FrustumPlanes ExtractFrustumPlanes(const DirectX::XMFLOAT4X4& m) noexcept
 		DirectX::XMFLOAT4(m._14 - m._12, m._24 - m._22, m._34 - m._32, m._44 - m._42),
 		DirectX::XMFLOAT4(m._13, m._23, m._33, m._43),
 		DirectX::XMFLOAT4(m._14 - m._13, m._24 - m._23, m._34 - m._33, m._44 - m._43)};
+
 	for (DirectX::XMFLOAT4& plane : planes)
 	{
 		const DirectX::XMVECTOR planeVector = DirectX::XMLoadFloat4(&plane);
@@ -36,6 +37,7 @@ static FrustumPlanes ExtractFrustumPlanes(const DirectX::XMFLOAT4X4& m) noexcept
 			DirectX::XMStoreFloat4(&plane, normalizedPlane);
 		}
 	}
+
 	return planes;
 }
 
@@ -67,6 +69,7 @@ static bool IntersectsFrustum(const FrustumPlanes& frustum, const MeshInstance& 
 			return false;
 		}
 	}
+
 	return true;
 }
 
@@ -77,6 +80,7 @@ static MeshInstanceViewRelevance ResolveDrawnRelevance(const RenderMaterial& mat
 	{
 		return MeshInstanceViewRelevance::Blended;
 	}
+
 	const auto drawnRelevance = material.AlphaMode == AlphaMode::Mask ? MeshInstanceViewRelevance::AlphaTested : MeshInstanceViewRelevance::Opaque;
 	return drawnRelevance;
 }
@@ -106,6 +110,7 @@ void EvaluateMeshInstanceVisibility(const TaskLanes& tasks, const DirectX::XMFLO
 					relevance[index] = MeshInstanceViewRelevance::Rejected;
 					continue;
 				}
+
 				relevance[index] = ResolveDrawnRelevance(materials[instances[index].MaterialSlot]);
 			}
 		});

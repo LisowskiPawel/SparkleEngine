@@ -6,6 +6,5 @@ class FrameGraph;
 class RayTracingScene;
 struct GBufferTextures;
 struct RenderFrame;
-struct SceneGraphResources;
 
-void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene, const GBufferTextures& gbuffer);
+void AddRayTracingGBufferMeshPass(FrameGraph& graph, const RenderFrame& frame, const RayTracingScene& rayTracingScene, const GBufferTextures& gbuffer);

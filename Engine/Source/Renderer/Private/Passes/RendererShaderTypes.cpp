@@ -4,5 +4,6 @@
 
 std::span<const ShaderRegistrationDesc> GetRendererShaderTypes() noexcept
 {
-	return GlobalShaderRegistry::GetRegistrations();
+	auto rendererShaderTypes = GlobalShaderRegistry::GetRegistrations();
+	return rendererShaderTypes;
 }

@@ -40,6 +40,7 @@ static MeshInstanceBatch AppendBatchInstances(std::span<const MeshInstance> inst
 		const MeshInstance& instance = instances[instanceIndex];
 		const auto objectValue = instance.Object.GetValue();
 		instanceSlots.push_back(objectValue);
+
 		const bool bHasJointMatrices = instance.JointMatrixOffset != kInvalidMeshInstanceJointMatrixOffset;
 		const bool bHasRequiredJoints = first.MeshKind != SceneMeshKind::Skeletal || bHasJointMatrices;
 		bSkinningReady = bSkinningReady && bHasRequiredJoints;
@@ -83,6 +84,7 @@ void MeshInstanceBatchBuilder::BuildBlendedBatches(std::span<const MeshInstance>
 			depthOrder.emplace_back(viewDepth, index);
 		}
 	}
+
 	std::ranges::stable_sort(depthOrder, std::greater{}, &std::pair<float, std::size_t>::first);
 
 	MeshInstanceBatchList& batches = view.MeshBatches;
@@ -115,12 +117,14 @@ void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& 
 		auto result = MeshInstanceBatchKey{m_relevance[index], instance.Mesh, instance.MaterialSlot, instance.SkeletonAssetId, instance.MeshKind, instance.bMirrored};
 		return result;
 	};
+
 	// The stable sort keeps the instances of a batch in object order, so a scene always produces the same draws.
 	std::ranges::stable_sort(m_opaqueInstances, std::less{}, keyOf);
 
 	MeshInstanceBatchList& batches = view.MeshBatches;
 	batches.RasterInstanceSlots.clear();
 	batches.Batches.clear();
+
 	const bool bAutoBatch = CVarRendererMeshAutoBatching.Get();
 	for (std::size_t begin = 0; begin < m_opaqueInstances.size();)
 	{
@@ -132,6 +136,7 @@ void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& 
 			{
 				break;
 			}
+
 			++end;
 		}
 
@@ -140,5 +145,6 @@ void MeshInstanceBatchBuilder::Build(const RenderSceneFrame& scene, RenderView& 
 		batches.Batches.push_back(batch);
 		begin = end;
 	}
+
 	BuildBlendedBatches(instances, view);
 }

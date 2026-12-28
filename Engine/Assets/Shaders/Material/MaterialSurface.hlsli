@@ -32,6 +32,7 @@ namespace MaterialTextures
 			const float remaining = saturate(1.0f - lengthSquared);
 			normalZ = sqrt(remaining);
 		}
+
 		const float3 decodeTangentNormal = SafeNormalize(float3(decodedNormalXY * normalScale, normalZ));
 		return decodeTangentNormal;
 	}
@@ -64,6 +65,7 @@ namespace MaterialTextures
 		surface.Material.SubsurfaceStrength = texels[TextureSlotSubsurfaceStrength].r * material.SubsurfaceStrength;
 		surface.Material.Transmission = texels[TextureSlotTransmission].r * material.TransmissionFactor;
 		surface.Material.bRefractive = (material.Flags & MaterialShaderFlags::Refractive) != 0u;
+
 		surface.Emissive = bEvaluateEmissive ? EvaluateEmission(material, texels[TextureSlotEmissive].rgb) : 0.0f.xxx;
 		surface.NormalTangent = bNormalMapped ? DecodeTangentNormal(texels[TextureSlotNormal].rgb, normalScale, material.TextureFlags) : float3(0.0f, 0.0f, 1.0f);
 		surface.AmbientOcclusion = lerp(1.0f, texels[TextureSlotOcclusion].r, occlusionStrength);

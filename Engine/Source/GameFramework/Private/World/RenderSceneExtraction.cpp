@@ -6,8 +6,9 @@
 
 static RenderViewCameraData BuildViewCamera(const CameraDesc& camera) noexcept
 {
-	const CameraNavigationState pose{camera.position, camera.yawRadians, camera.pitchRadians};
-	return {.Position = camera.position, .Direction = CameraNavigation::BuildDirection(pose), .FovYDegrees = camera.fovYDegrees, .NearZ = camera.nearZ, .FarZ = camera.farZ};
+	const CameraNavigationState pose{camera.Position, camera.YawRadians, camera.PitchRadians};
+	RenderViewCameraData viewCamera = {.Position = camera.Position, .Direction = CameraNavigation::BuildDirection(pose), .FovYDegrees = camera.FovYDegrees, .NearZ = camera.NearZ, .FarZ = camera.FarZ};
+	return viewCamera;
 }
 
 void GameWorldState::ExtractRenderFrame(RenderFrameSubmission& submission)
@@ -21,11 +22,13 @@ void GameWorldState::ExtractRenderFrame(RenderFrameSubmission& submission)
 	ExtractMeshes(scene);
 
 	const bool bSkyEdited = std::exchange(m_bSkyDirty, false);
-	if (delta.bResetScene || bSkyEdited)
+	const bool bUpdateSky = delta.bResetScene || bSkyEdited;
+	if (bUpdateSky)
 	{
 		delta.bSkyChanged = true;
 		delta.Sky = m_scene->Sky;
 	}
+
 	if (delta.bResetScene)
 	{
 		delta.Materials = std::move(m_materials);
@@ -37,7 +40,8 @@ void GameWorldState::ExtractRenderFrame(RenderFrameSubmission& submission)
 void GameWorldState::ExtractLights(std::uint32_t sceneIdentity, RenderSceneDynamicData& dynamic) const
 {
 	const std::span<const WorldLightReadData> lights = m_scene->Lights.GetComponents();
-	dynamic.Lights.reserve(lights.size());
+	const auto lightCount = lights.size();
+	dynamic.Lights.reserve(lightCount);
 	for (std::size_t index = 0; index < lights.size(); ++index)
 	{
 		const auto slot = static_cast<std::uint32_t>(m_meshBindings.size() + index);
@@ -53,9 +57,11 @@ void GameWorldState::ExtractMeshes(RenderSceneUpdate& scene)
 	const auto sceneIdentity = static_cast<std::uint32_t>(delta.SceneGeneration);
 	if (delta.bResetScene)
 	{
-		delta.Creates.reserve(meshes.size());
+		const auto meshCount = meshes.size();
+		delta.Creates.reserve(meshCount);
 		scene.Dynamic.Objects.reserve(meshes.size());
 	}
+
 	for (std::uint32_t index = 0; index < meshes.size(); ++index)
 	{
 		const WorldMeshReadData& mesh = meshes[index];
@@ -70,10 +76,13 @@ void GameWorldState::ExtractMeshes(RenderSceneUpdate& scene)
 				.MeshKind = mesh.Kind};
 			delta.Creates.push_back({object, data});
 		}
-		if (delta.bResetScene || m_meshChanged[index])
+
+		const bool bUpdateMesh = delta.bResetScene || m_meshChanged[index];
+		if (bUpdateMesh)
 		{
 			RenderObjectDynamicData& dynamic = scene.Dynamic.Objects.emplace_back(RenderObjectDynamicData{.Object = object, .bVisible = mesh.bVisible});
-			DirectX::XMStoreFloat4x4(&dynamic.WorldMatrix, mesh.LocalTransform.GetWorldMatrix());
+			const auto& worldMatrix = mesh.LocalTransform.GetWorldMatrix();
+			DirectX::XMStoreFloat4x4(&dynamic.WorldMatrix, worldMatrix);
 			m_meshChanged[index] = false;
 		}
 	}

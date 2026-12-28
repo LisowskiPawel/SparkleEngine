@@ -12,8 +12,8 @@ namespace Microfacet
 	// (Filament, "Physically Based Rendering in Filament" 4.4.1). A mirror has no density.
 	float Distribution(float3 normal, float3 halfVector, float alpha)
 	{
-		const bool bMissingAlpha = alpha == 0.0f;
-		if (bMissingAlpha)
+		const bool bSmoothSurface = alpha == 0.0f;
+		if (bSmoothSurface)
 		{
 			return 0.0f;
 		}
@@ -64,6 +64,7 @@ namespace Microfacet
 		const float diskHeightSquared = max(0.0f, 1.0f - diskX * diskX);
 		const float diskHeight = sqrt(diskHeightSquared);
 		const float diskY = lerp(diskHeight, radius * sin(phi), blend);
+
 		const float projectedZSquared = max(0.0f, 1.0f - diskX * diskX - diskY * diskY);
 		const float projectedZ = sqrt(projectedZSquared);
 		const float3 visibleNormal = diskX * basis1 + diskY * basis2 + projectedZ * stretchedView;

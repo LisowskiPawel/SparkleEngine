@@ -16,10 +16,15 @@ namespace Files
 	public:
 		explicit MappedFile(const std::filesystem::path& path, std::size_t maximumBytes = (std::numeric_limits<std::size_t>::max)());
 		~MappedFile() noexcept;
+
 		MappedFile(const MappedFile&) = delete;
 		MappedFile& operator=(const MappedFile&) = delete;
 
-		std::span<const std::uint8_t> GetBytes() const noexcept { return {static_cast<const std::uint8_t*>(m_data), m_size}; }
+		std::span<const std::uint8_t> GetBytes() const noexcept
+		{
+			std::span<const std::uint8_t> bytes = {static_cast<const std::uint8_t*>(m_data), m_size};
+			return bytes;
+		}
 
 	private:
 		void* m_file = nullptr;

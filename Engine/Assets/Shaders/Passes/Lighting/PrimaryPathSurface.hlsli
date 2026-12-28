@@ -14,5 +14,28 @@ PathSurface MakePathSurface(GBufferSurface surface)
 	pathSurface.NormalWorld = surface.NormalWorld;
 	pathSurface.ViewDirectionWorld = surface.ViewDirectionWorld;
 	pathSurface.Material = surface.Material;
+
+	pathSurface.IncidentMedium = Air;
+	pathSurface.TransmittedMedium = Air;
 	return pathSurface;
+}
+
+namespace PathLighting
+{
+	// The viewer stands in air.
+	PathSurface MakeStartingSurface(GBufferSurface primarySurface)
+	{
+		PathSurface surface = MakePathSurface(primarySurface);
+		// Use the same position bound for camera hits and transparent layers.
+		surface.PositionError = GBufferPositionError(primarySurface.PositionWorld, primarySurface.NormalWorld);
+
+		if (surface.Material.bRefractive)
+		{
+			surface.TransmittedMedium.Enter(primarySurface.MaterialSlot);
+			const float transmittedIor = surface.TransmittedMedium.IndexOfRefraction();
+			surface.Material.RelativeIor = rcp(transmittedIor);
+		}
+
+		return surface;
+	}
 }

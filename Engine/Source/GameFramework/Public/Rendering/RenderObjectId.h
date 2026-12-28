@@ -14,9 +14,17 @@ public:
 	static constexpr Value InvalidValue = std::numeric_limits<Value>::max();
 	constexpr RenderObjectId() noexcept = default;
 
-	static constexpr RenderObjectId FromParts(Value value, std::uint32_t generation) noexcept { return {value, generation}; }
+	static constexpr RenderObjectId FromParts(Value value, std::uint32_t generation) noexcept
+	{
+		RenderObjectId fromParts = {value, generation};
+		return fromParts;
+	}
 
-	constexpr bool IsValid() const noexcept { return m_value != InvalidValue && m_generation != 0; }
+	constexpr bool IsValid() const noexcept
+	{
+		const bool bValid = m_value != InvalidValue && m_generation != 0;
+		return bValid;
+	}
 
 	constexpr Value GetValue() const noexcept { return m_value; }
 

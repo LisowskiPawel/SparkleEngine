@@ -31,22 +31,26 @@ void SettingsPanel::DrawRenderingSettings(ConsoleVariableControlRequest& edits) 
 
 	bool bFoundSection = false;
 	ImGui::PushID(m_sectionFilter.empty() ? "AllSettings" : "FilteredSettings");
+
 	for (const RenderingSection& section : sections)
 	{
 		const bool bHeadingMatches = Strings::ContainsIgnoreCase(section.Heading, m_sectionFilter);
-		if (!bHeadingMatches && !Strings::ContainsIgnoreCase(section.Keywords, m_sectionFilter))
+		const bool bSkipSection = !bHeadingMatches && !Strings::ContainsIgnoreCase(section.Keywords, m_sectionFilter);
+		if (bSkipSection)
 		{
 			continue;
 		}
 
 		bFoundSection = true;
 		constexpr ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth;
-		if (ImGui::TreeNodeEx(section.Heading, flags))
+		const bool bNodeOpen = ImGui::TreeNodeEx(section.Heading, flags);
+		if (bNodeOpen)
 		{
 			section.Draw(edits);
 			ImGui::TreePop();
 		}
 	}
+
 	ImGui::PopID();
 
 	if (!bFoundSection)

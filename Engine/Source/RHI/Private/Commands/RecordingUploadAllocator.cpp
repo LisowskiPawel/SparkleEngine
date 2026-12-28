@@ -32,13 +32,16 @@ void RecordingUploadAllocator::Reset() noexcept
 RecordingUploadAllocator::Upload RecordingUploadAllocator::AllocateAndCopy(std::span<const std::byte> bytes) noexcept
 {
 	// Every range is a whole number of alignment units, so the used byte count is always an aligned offset.
-	const std::uint64_t alignedSize = MathUtils::AlignUp(bytes.size(), m_alignmentInBytes);
+	const auto byteCount = bytes.size();
+	const std::uint64_t alignedSize = MathUtils::AlignUp(byteCount, m_alignmentInBytes);
 	while (m_pageIndex < m_pages.size() && alignedSize > m_pages[m_pageIndex]->CpuMemory.size() - m_usedBytes)
 	{
 		++m_pageIndex;
 		m_usedBytes = 0;
 	}
-	if (m_pageIndex == m_pages.size())
+
+	const bool bPageIndexMatches = m_pageIndex == m_pages.size();
+	if (bPageIndexMatches)
 	{
 		const std::uint64_t capacityInBytes = (std::max) (kPageCapacityInBytes, alignedSize);
 		AddPage(capacityInBytes);
@@ -46,19 +49,24 @@ RecordingUploadAllocator::Upload RecordingUploadAllocator::AllocateAndCopy(std::
 
 	const Upload upload{.Page = *m_pages[m_pageIndex], .OffsetInBytes = m_usedBytes};
 	m_usedBytes += alignedSize;
-	if (!m_memoryAllocator.WriteBuffer(upload.Page, upload.OffsetInBytes, bytes))
+
+	const bool bWriteBuffer = m_memoryAllocator.WriteBuffer(upload.Page, upload.OffsetInBytes, bytes);
+	if (!bWriteBuffer)
 	{
 		Diagnostics::Fatal(g_recordingUploadLogger, __FILE__, __LINE__, "Failed to write a command-recording upload page.");
 	}
+
 	return upload;
 }
 
 void RecordingUploadAllocator::AddPage(std::uint64_t capacityInBytes) noexcept
 {
 	std::unique_ptr<GpuAllocationRecord> page = m_memoryAllocator.CreateHostBuffer(GpuHostBufferKind::RecordingUpload, capacityInBytes, m_debugName);
-	if (page == nullptr)
+	const bool bMissingPage = page == nullptr;
+	if (bMissingPage)
 	{
 		Diagnostics::Fatal(g_recordingUploadLogger, __FILE__, __LINE__, "Failed to allocate a command-recording upload page.");
 	}
+
 	m_pages.push_back(std::move(page));
 }

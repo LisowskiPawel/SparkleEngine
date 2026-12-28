@@ -40,6 +40,7 @@ namespace LightSampling
 		const float3 surfaceToLight = samplePositionWorld - positionWorld;
 		const float distanceToLight = length(surfaceToLight);
 		const float3 directionWorld = surfaceToLight / max(distanceToLight, 1.0e-4f);
+
 		const float cosLight = -dot(emitterNormalWorld, directionWorld);
 		const float pdfW = pdfA * distanceToLight * distanceToLight / max(cosLight, 1.0e-4f);
 		const bool bFacingSurface = cosLight > 1.0e-4f && pdfW > 1.0e-4f;
@@ -52,6 +53,7 @@ namespace LightSampling
 	float3 PhotometricRgbToRadiometric(float3 color, float quantity)
 	{
 		const float luminance = CommonColor::LuminanceRec709(color);
-		return luminance > 0.0f ? quantity * color / (LUMINOUS_EFFICACY * luminance) : 0.0f.xxx;
+		const float3 photometricRgbToRadiometric = luminance > 0.0f ? quantity * color / (LUMINOUS_EFFICACY * luminance) : 0.0f.xxx;
+		return photometricRgbToRadiometric;
 	}
 }

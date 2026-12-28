@@ -9,7 +9,8 @@
 
 bool LightingDenoiserIntegratesJitter(RenderViewMode viewMode) noexcept
 {
-	return GetLightingDenoiser(viewMode) == LightingDenoiserKind::NvidiaDlssRayReconstruction;
+	const bool bLightingDenoiserIntegratesJitter = GetLightingDenoiser(viewMode) == LightingDenoiserKind::NvidiaDlssRayReconstruction;
+	return bLightingDenoiserIntegratesJitter;
 }
 
 LitSceneColor AddLightingDenoisingPasses(
@@ -25,14 +26,19 @@ LitSceneColor AddLightingDenoisingPasses(
 		case LightingDenoiserKind::Linear:
 			return noisyColor;
 		case LightingDenoiserKind::NvidiaDlssRayReconstruction:
-			return AddDlssRayReconstructionPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirect);
+		{
+			auto addLightingDenoisingPasses = AddDlssRayReconstructionPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirect);
+			return addLightingDenoisingPasses;
+		}
 	}
+
 	throw Diagnostics::Error("The denoising stage was asked for an unknown denoiser.");
 }
 
 void ReleaseLightingDenoiser(LightingDenoiserKind denoiser) noexcept
 {
-	if (denoiser == LightingDenoiserKind::NvidiaDlssRayReconstruction)
+	const bool bIsNvidiaDlssRayReconstruction = denoiser == LightingDenoiserKind::NvidiaDlssRayReconstruction;
+	if (bIsNvidiaDlssRayReconstruction)
 	{
 		ReleaseDlssRayReconstruction();
 	}

@@ -31,12 +31,14 @@ public:
 		NGFX_ArtifactFileCount_Params files{.version = NGFX_ArtifactFileCount_Params_VER};
 		const bool bCounted = NGFX_GraphicsCapture_GetCaptureFileCount(&files) == NGFX_Result_Success;
 		m_captureIndex = files.count;
+
 		const bool bStartFailed = !bCounted || Start() != NGFX_Result_Success;
 		if (bStartFailed)
 		{
 			error = "Nsight Graphics could not begin capture.";
 			return false;
 		}
+
 		return true;
 	}
 
@@ -56,12 +58,14 @@ public:
 			.timeoutMs = 120'000,
 			.filePath = path.data(),
 			.filePathCapacity = static_cast<std::uint32_t>(path.size())};
+
 		const bool bNGFXGraphicsCaptureWaitForCaptureFilePathDiffers = NGFX_GraphicsCapture_WaitForCaptureFilePath(&file) != NGFX_Result_Success;
 		if (bNGFXGraphicsCaptureWaitForCaptureFilePathDiffers)
 		{
 			ExternalCaptureNativeResult resolvedEnd2 = {.State = ExternalCaptureState::Quarantined, .Message = "Nsight Graphics did not write its capture within two minutes."};
 			return resolvedEnd2;
 		}
+
 		ExternalCaptureNativeResult resolvedEnd3 = {.State = ExternalCaptureState::Completed, .Artifact = path.data(), .Message = "Nsight Graphics capture saved."};
 		return resolvedEnd3;
 	}
@@ -76,6 +80,7 @@ private:
 			auto initialize = NGFX_GraphicsCapture_InitializeActivity_D3D12(&parameters);
 			return initialize;
 		}
+
 		NGFX_GraphicsCapture_InitializeActivity_Vulkan_Params parameters{.version = NGFX_GraphicsCapture_InitializeActivity_Vulkan_Params_VER};
 		auto initialize = NGFX_GraphicsCapture_InitializeActivity_Vulkan(&parameters);
 		return initialize;
@@ -90,6 +95,7 @@ private:
 			auto start = NGFX_GraphicsCapture_StartCapture_D3D12(&parameters);
 			return start;
 		}
+
 		NGFX_GraphicsCapture_StartCapture_Vulkan_Params parameters{.version = NGFX_GraphicsCapture_StartCapture_Vulkan_Params_VER};
 		auto start = NGFX_GraphicsCapture_StartCapture_Vulkan(&parameters);
 		return start;
@@ -104,6 +110,7 @@ private:
 			auto stop = NGFX_GraphicsCapture_StopCapture_D3D12(&parameters);
 			return stop;
 		}
+
 		NGFX_GraphicsCapture_StopCapture_Vulkan_Params parameters{.version = NGFX_GraphicsCapture_StopCapture_Vulkan_Params_VER};
 		auto stop = NGFX_GraphicsCapture_StopCapture_Vulkan(&parameters);
 		return stop;
@@ -147,6 +154,7 @@ static NGFX_Result InjectNsight(RhiBackendApi api, const std::filesystem::path& 
 		NGFX_GraphicsCapture_Inject_Vulkan_Params parameters{.version = NGFX_GraphicsCapture_Inject_Vulkan_Params_VER, .installationPath = installations[0].installationPath, .settings = &settings};
 		result = NGFX_GraphicsCapture_Inject_Vulkan(&parameters);
 	}
+
 	NGFX_FreeInstallations(installations.data(), count);
 	return result;
 }

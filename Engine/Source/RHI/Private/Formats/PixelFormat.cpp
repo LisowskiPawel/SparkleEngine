@@ -61,12 +61,14 @@ namespace PixelFormatLayout
 		{
 			table[static_cast<std::size_t>(format.Format)] = format;
 		}
+
 		return table;
 	}();
 
 	static constexpr const PixelFormatInfo& DescribePixelFormat(std::uint32_t value) noexcept
 	{
-		return value < PixelFormats.size() ? PixelFormats[value] : PixelFormats.front();
+		auto& describePixelFormat = value < PixelFormats.size() ? PixelFormats[value] : PixelFormats.front();
+		return describePixelFormat;
 	}
 }
 
@@ -74,40 +76,47 @@ using namespace PixelFormatLayout;
 
 const char* PixelFormatName(PixelFormat format) noexcept
 {
-	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Name;
+	const char* pixelFormatName = DescribePixelFormat(static_cast<std::uint32_t>(format)).Name;
+	return pixelFormatName;
 }
 
 bool IsColorAttachmentPixelFormat(PixelFormat format) noexcept
 {
 	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
-	return info.Aspect == PixelAspect::Color && info.BlockExtent == 1;
+	const bool bColorAttachmentPixelFormat = info.Aspect == PixelAspect::Color && info.BlockExtent == 1;
+	return bColorAttachmentPixelFormat;
 }
 
 bool PixelFormatHasColorAspect(PixelFormat format) noexcept
 {
-	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Color;
+	const bool bPixelFormatHasColorAspect = DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Color;
+	return bPixelFormatHasColorAspect;
 }
 
 bool IsDepthStencilPixelFormat(PixelFormat format) noexcept
 {
-	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Depth;
+	const bool bDepthStencilPixelFormat = DescribePixelFormat(static_cast<std::uint32_t>(format)).Aspect == PixelAspect::Depth;
+	return bDepthStencilPixelFormat;
 }
 
 bool IsSrgbPixelFormat(PixelFormat format) noexcept
 {
-	return DescribePixelFormat(static_cast<std::uint32_t>(format)).Linear != PixelFormat::Unknown;
+	const bool bSrgbPixelFormat = DescribePixelFormat(static_cast<std::uint32_t>(format)).Linear != PixelFormat::Unknown;
+	return bSrgbPixelFormat;
 }
 
 PixelFormat PixelFormatToLinear(PixelFormat format) noexcept
 {
 	const auto linear = DescribePixelFormat(static_cast<std::uint32_t>(format)).Linear;
-	return linear == PixelFormat::Unknown ? format : linear;
+	const auto pixelFormatToLinear = linear == PixelFormat::Unknown ? format : linear;
+	return pixelFormatToLinear;
 }
 
 std::uint32_t PixelFormatBytesPerTexel(PixelFormat format) noexcept
 {
 	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
-	return info.BlockExtent == 1 ? info.BytesPerBlock : 0;
+	const auto pixelFormatBytesPerTexel = info.BlockExtent == 1 ? info.BytesPerBlock : 0;
+	return pixelFormatBytesPerTexel;
 }
 
 std::uint64_t PixelFormatRowBytes(PixelFormat format, std::uint32_t width) noexcept
@@ -115,10 +124,12 @@ std::uint64_t PixelFormatRowBytes(PixelFormat format, std::uint32_t width) noexc
 	const auto& info = DescribePixelFormat(static_cast<std::uint32_t>(format));
 	const std::uint64_t texels = width;
 	const auto blocks = info.BlockExtent == 1 ? texels : (texels + BlockCompressedExtent - 1) / BlockCompressedExtent;
-	return blocks * info.BytesPerBlock;
+	const auto pixelFormatRowBytes = blocks * info.BytesPerBlock;
+	return pixelFormatRowBytes;
 }
 
 PixelFormat PixelFormatFromSerializedTextureFormat(std::uint32_t value) noexcept
 {
-	return DescribePixelFormat(value).Format;
+	auto pixelFormatFromSerializedTextureFormat = DescribePixelFormat(value).Format;
+	return pixelFormatFromSerializedTextureFormat;
 }

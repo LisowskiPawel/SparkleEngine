@@ -18,28 +18,33 @@ static RhiDiagnosticLabelColor GetPassColor(FrameGraphPassKind kind) noexcept
 			RhiDiagnosticLabelColor passColor = {.Red = 76, .Green = 148, .Blue = 255};
 			return passColor;
 		}
+
 		case FrameGraphPassKind::Compute:
 		{
 			RhiDiagnosticLabelColor passColor = {.Red = 255, .Green = 162, .Blue = 76};
 			return passColor;
 		}
+
 		case FrameGraphPassKind::RayTracing:
 		case FrameGraphPassKind::AccelerationStructureBuild:
 		{
 			RhiDiagnosticLabelColor passColor = {.Red = 238, .Green = 112, .Blue = 214};
 			return passColor;
 		}
+
 		case FrameGraphPassKind::Transfer:
 		{
 			RhiDiagnosticLabelColor passColor = {.Red = 115, .Green = 204, .Blue = 122};
 			return passColor;
 		}
+
 		case FrameGraphPassKind::ExternalProvider:
 		{
 			RhiDiagnosticLabelColor passColor = {.Red = 186, .Green = 128, .Blue = 255};
 			return passColor;
 		}
 	}
+
 	return {};
 }
 

@@ -21,33 +21,45 @@ public:
 
 	bool Begin(const ExternalCaptureNativeTarget& target, const std::filesystem::path& path, std::string& error) override
 	{
-		if (m_api.IsFrameCapturing())
+		const bool bIsFrameCapturing = m_api.IsFrameCapturing();
+		if (bIsFrameCapturing)
 		{
 			error = "RenderDoc is already capturing through a native control.";
 			return false;
 		}
+
 		m_firstCapture = m_api.GetNumCaptures();
+
 		const auto utf8 = path.u8string();
 		m_api.SetCaptureFilePathTemplate(reinterpret_cast<const char*>(utf8.c_str()));
 		m_api.StartFrameCapture(target.Root, target.Window);
 
-		if (!m_api.IsFrameCapturing())
+		const bool bFrameCapturingNow = m_api.IsFrameCapturing();
+		if (!bFrameCapturingNow)
 		{
 			error = "RenderDoc did not start capture for the bound API root and host window.";
 			return false;
 		}
+
 		return true;
 	}
 
 	ExternalCaptureNativeResult End(const ExternalCaptureNativeTarget& target) override
 	{
-		if (m_api.EndFrameCapture(target.Root, target.Window) != 1)
+		const bool bEndFrameCaptureDiffers = m_api.EndFrameCapture(target.Root, target.Window) != 1;
+		if (bEndFrameCaptureDiffers)
 		{
-			return {.State = m_api.IsFrameCapturing() ? ExternalCaptureState::Quarantined : ExternalCaptureState::Failed, .Message = "RenderDoc failed to end capture."};
+			ExternalCaptureNativeResult resolvedEnd = {
+				.State = m_api.IsFrameCapturing() ? ExternalCaptureState::Quarantined : ExternalCaptureState::Failed,
+				.Message = "RenderDoc failed to end capture."};
+			return resolvedEnd;
 		}
-		if (m_api.GetNumCaptures() != m_firstCapture + 1)
+
+		const bool bGetNumCapturesDiffers = m_api.GetNumCaptures() != m_firstCapture + 1;
+		if (bGetNumCapturesDiffers)
 		{
-			return {.State = ExternalCaptureState::Quarantined, .Message = "RenderDoc artifact count is ambiguous; restart before another request."};
+			ExternalCaptureNativeResult resolvedEnd2 = {.State = ExternalCaptureState::Quarantined, .Message = "RenderDoc artifact count is ambiguous; restart before another request."};
+			return resolvedEnd2;
 		}
 
 		std::array<char, 4096> path{};
@@ -55,12 +67,16 @@ public:
 		const bool bSizeRead = m_api.GetCapture(m_firstCapture, nullptr, &length, nullptr);
 		const bool bPathFits = length != 0 && length <= path.size();
 		const bool bCanReadPath = bSizeRead && bPathFits;
-		if (!bCanReadPath || !m_api.GetCapture(m_firstCapture, path.data(), &length, nullptr))
+		const bool bCaptureUnavailable = !bCanReadPath || !m_api.GetCapture(m_firstCapture, path.data(), &length, nullptr);
+		if (bCaptureUnavailable)
 		{
-			return {.State = ExternalCaptureState::Failed, .Message = "RenderDoc completed but did not return an artifact path."};
+			ExternalCaptureNativeResult resolvedEnd3 = {.State = ExternalCaptureState::Failed, .Message = "RenderDoc completed but did not return an artifact path."};
+			return resolvedEnd3;
 		}
 
-		return {.State = ExternalCaptureState::Completed, .Artifact = Strings::ToWide(path.data()), .Message = "RenderDoc capture saved."};
+		auto* const pathData = path.data();
+		ExternalCaptureNativeResult resolvedEnd4 = {.State = ExternalCaptureState::Completed, .Artifact = Strings::ToWide(pathData), .Message = "RenderDoc capture saved."};
+		return resolvedEnd4;
 	}
 
 private:
@@ -73,16 +89,20 @@ std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::strin
 {
 #if SPARKLE_RHI_WITH_RENDERDOC_CAPTURE
 	HMODULE module = GetModuleHandleW(L"renderdoc.dll");
-	if (!module)
+	const bool bHasModule = static_cast<bool>(module);
+	if (!bHasModule)
 	{
 		std::string programFiles;
-		if (Environment::TryGetVariable("ProgramFiles", programFiles))
+		const bool bTryGetVariable = Environment::TryGetVariable("ProgramFiles", programFiles);
+		if (bTryGetVariable)
 		{
 			const auto path = std::filesystem::path(programFiles) / L"RenderDoc/renderdoc.dll";
-			module = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+			auto* const pathText = path.c_str();
+			module = LoadLibraryExW(pathText, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 		}
 	}
-	if (!module)
+	const bool bModulePresent = static_cast<bool>(module);
+	if (!bModulePresent)
 	{
 		error = "RenderDoc is not installed at its standard location or could not be loaded.";
 		return {};
@@ -90,14 +110,17 @@ std::unique_ptr<ExternalCaptureAdapter> CreateRenderDocCaptureAdapter(std::strin
 	// Hooked modules stay loaded through process exit. Never FreeLibrary on recovery.
 	const auto getApi = reinterpret_cast<pRENDERDOC_GetAPI>(GetProcAddress(module, "RENDERDOC_GetAPI"));
 	RENDERDOC_API_1_6_0* api = nullptr;
-	if (!getApi || getApi(eRENDERDOC_API_Version_1_6_0, reinterpret_cast<void**>(&api)) != 1 || !api)
+	const bool bApiUnavailable = !getApi || getApi(eRENDERDOC_API_Version_1_6_0, reinterpret_cast<void**>(&api)) != 1;
+	const bool bMissingApi = bApiUnavailable || !api;
+	if (bMissingApi)
 	{
 		error = "Loaded RenderDoc does not expose the required application API. Restart with a compatible installation.";
 		return {};
 	}
 	api->SetCaptureKeys(nullptr, 0);
 	api->SetFocusToggleKeys(nullptr, 0);
-	return std::make_unique<RenderDocCaptureAdapter>(*api);
+	auto renderDocCaptureAdapter = std::make_unique<RenderDocCaptureAdapter>(*api);
+	return renderDocCaptureAdapter;
 #else
 	error = "RenderDoc application headers were unavailable when this build was configured.";
 	return {};

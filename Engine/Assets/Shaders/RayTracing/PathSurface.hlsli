@@ -24,8 +24,8 @@ struct PathSurface
 
 	RayMedium MediumForDirection(float3 directionWorld)
 	{
-		const bool bDotBelowLimit = dot(directionWorld, GeometricNormalWorld) < 0.0f;
-		if (bDotBelowLimit)
+		const bool bCrossesSurface = dot(directionWorld, GeometricNormalWorld) < 0.0f;
+		if (bCrossesSurface)
 		{
 			return TransmittedMedium;
 		}

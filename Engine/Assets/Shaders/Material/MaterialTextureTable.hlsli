@@ -21,6 +21,7 @@ namespace MaterialTextures
 			const int computedResolvedAddressTexel = clamp(texel, 0, size - 1);
 			return computedResolvedAddressTexel;
 		}
+
 		const bool bMirrorRepeat = mode == AddressMirroredRepeat;
 		if (bMirrorRepeat)
 		{
@@ -40,10 +41,12 @@ namespace MaterialTextures
 		uint width;
 		uint height;
 		MaterialTextureTable[NonUniformResourceIndex(textureIndex)].GetDimensions(width, height);
+
 		const float2 texelPosition = uv * float2(width, height) - 0.5f;
 		const float2 firstTexel = floor(texelPosition);
 		const int2 first = int2(firstTexel);
 		const float2 weight = frac(texelPosition);
+
 		const uint addressU = addressModes & 3u;
 		const uint addressV = (addressModes >> 2u) & 3u;
 		const int firstU = AddressTexel(first.x, width, addressU);
@@ -55,6 +58,7 @@ namespace MaterialTextures
 		const float4 texel10 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(nextU, firstV, 0));
 		const float4 texel01 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(firstU, nextV, 0));
 		const float4 texel11 = MaterialTextureTable[NonUniformResourceIndex(textureIndex)].Load(int3(nextU, nextV, 0));
+
 		const float4 row0 = lerp(texel00, texel10, weight.x);
 		const float4 row1 = lerp(texel01, texel11, weight.x);
 		const float4 baseLevelBilinear = lerp(row0, row1, weight.y);

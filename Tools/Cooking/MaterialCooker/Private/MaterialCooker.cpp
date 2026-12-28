@@ -17,77 +17,138 @@
 
 struct TextureSourceLocation final
 {
-	std::string_view rootName;
-	std::string_view cookedDirectory;
-	std::filesystem::path relativePath;
+	std::string_view RootName;
+	std::string_view CookedDirectory;
+	std::filesystem::path RelativePath;
 };
 
 static TextureColorSpace ResolveColorSpace(TextureGroup textureGroup, std::wstring_view extension)
 {
 	const bool bDiffuseOrEmissive = textureGroup == TextureGroup::Diffuse || textureGroup == TextureGroup::Emissive;
 	const bool bColorTexture = bDiffuseOrEmissive || textureGroup == TextureGroup::SubsurfaceColor;
-	const bool bLinearHdr = extension == L".exr";
-	return bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
+	const bool bExrOrHdr = extension == L".exr" || extension == L".hdr";
+	const bool bLinearHdr = bExrOrHdr || extension == L".hdri";
+	const auto colorSpace = bColorTexture && !bLinearHdr ? TextureColorSpace::Srgb : TextureColorSpace::Linear;
+	return colorSpace;
 }
 
 static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& sourcePath)
 {
-	if (auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, Filesystem::GetProjectPath()))
+	const auto& projectRoot = Filesystem::GetProjectPath();
 	{
-		return {"project", "Project", std::move(*relativePath)};
+		auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, projectRoot);
+		const bool bHasRelativePath = static_cast<bool>(relativePath);
+		if (bHasRelativePath)
+		{
+			TextureSourceLocation sourceLocation = {"project", "Project", std::move(*relativePath)};
+			return sourceLocation;
+		}
 	}
-	if (auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, Filesystem::GetEnginePath()))
+
+	const auto& engineRoot = Filesystem::GetEnginePath();
 	{
-		return {"engine", "Engine", std::move(*relativePath)};
+		auto relativePath = Paths::TryMakeRelativeUnderRoot(sourcePath, engineRoot);
+		const bool bRelativePathPresent = static_cast<bool>(relativePath);
+		if (bRelativePathPresent)
+		{
+			TextureSourceLocation resolvedSourceLocation = {"engine", "Engine", std::move(*relativePath)};
+			return resolvedSourceLocation;
+		}
 	}
-	if (sourcePath.parent_path() == EmbeddedImageDirectory())
+
+	const bool bIsEmbeddedImage = IsEmbeddedImage(sourcePath);
+	if (bIsEmbeddedImage)
 	{
-		return {"embedded", "Embedded", sourcePath.filename()};
+		TextureSourceLocation resolvedSourceLocation2 = {"embedded", "Embedded", sourcePath.filename()};
+		return resolvedSourceLocation2;
 	}
-	throw Diagnostics::Error(std::format("Invalid source texture location: '{}'.", sourcePath.string()));
+
+	const auto sourcePathText = sourcePath.string();
+	const std::string message = std::format("Invalid source texture location: '{}'.", sourcePathText);
+	throw Diagnostics::Error(message);
 }
 
-static TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource)
+static TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource, TextureGroup group, TextureChannelMask mask)
 {
 	TextureCookRequest request;
-	request.sourcePath = textureSource.sourcePath;
-	const std::wstring extension = Paths::GetLowercaseExtension(textureSource.sourcePath);
-	request.policy.colorSpace = ResolveColorSpace(textureSource.textureGroup, extension);
-	request.policy.mipPolicy = extension == L".dds" ? TextureMipPolicy::PreserveExisting : TextureMipPolicy::Generate;
-	request.policy.colorProcessingPolicy = request.policy.IsSrgb() ? TextureColorProcessingPolicy::SrgbLinearize : TextureColorProcessingPolicy::Linear;
-	request.policy.textureGroup = textureSource.textureGroup;
-	request.policy.channelMask = textureSource.channelMask;
+	request.SourcePath = textureSource.SourcePath;
+	const std::wstring extension = Paths::GetLowercaseExtension(textureSource.SourcePath);
+	request.Policy.colorSpace = ResolveColorSpace(group, extension);
+	request.Policy.textureGroup = group;
+	request.Policy.channelMask = mask;
 
-	const auto [rootName, cookedDirectory, relativePath] = ResolveSourceLocation(request.sourcePath);
-	const std::string policy = DescribeTextureCookPolicy(request.policy);
-	const std::uint64_t identity = Hash::Fnv1a64(std::format("{}:{}{}", rootName, policy, relativePath.generic_string()));
-	request.outputPath = Filesystem::GetCookedTextureRootPath() / cookedDirectory / relativePath;
-	request.outputPath.replace_extension(std::format(".{}.stex", Formatting::FormatHexUInt64(identity)));
+	const auto [rootName, cookedDirectory, relativePath] = ResolveSourceLocation(request.SourcePath);
+	const std::string policy = DescribeTextureCookPolicy(request.Policy);
+	const auto relativePathText = relativePath.generic_string();
+	const std::string textureKey = std::format("{}:{}{}", rootName, policy, relativePathText);
+	const std::uint64_t identity = Hash::Fnv1a64(textureKey);
+
+	request.OutputPath = Filesystem::GetCookedTextureRootPath() / cookedDirectory / relativePath;
+	const auto hex = Formatting::FormatHexUInt64(identity);
+	const auto textureExtension = std::format(".{}.stex", hex);
+	request.OutputPath.replace_extension(textureExtension);
+
 	return request;
 }
 
-static MaterialTextureReference BuildTextureReference(const ImportedTextureSource& texture)
+// Both cook stages must agree on the output path and UV mapping of every material input.
+static void ForEachMaterialTexture(const ImportedMaterial& material, auto&& emit)
 {
-	const TextureCookRequest request = BuildTextureCookRequest(texture);
-	const std::filesystem::path cookedPath = request.outputPath.lexically_relative(Filesystem::GetCookedAssetRootPath());
-	return {.texturePath = cookedPath.generic_string(), .textureGroup = request.policy.textureGroup, .mapping = texture.mapping};
+	using enum TextureChannelMask;
+
+	const auto* metallicRoughness = material.FindTexture(PackedTexture::MetallicRoughness);
+	for (const ImportedTextureSource& texture : material.TextureSources)
+	{
+		const auto bind = [&](TextureGroup group, TextureChannelMask mask)
+		{
+			auto request = BuildTextureCookRequest(texture, group, mask);
+			emit(std::move(request), texture.Mapping);
+		};
+
+		{
+			const auto* group = std::get_if<TextureGroup>(&texture.Slot);
+			const bool bHasGroup = static_cast<bool>(group);
+			if (bHasGroup)
+			{
+				// A glTF occlusion view can share the metallic-roughness image with its own strength and transform.
+				const bool bMayShareOcclusion = *group == TextureGroup::AmbientOcclusion && metallicRoughness;
+				const bool bSharedOcclusion = bMayShareOcclusion && metallicRoughness->SourcePath == texture.SourcePath;
+				bind(*group, bSharedOcclusion ? Red : Rgba);
+				continue;
+			}
+		}
+
+		const bool bIsOcclusionRoughnessMetallic = std::get<PackedTexture>(texture.Slot) == PackedTexture::OcclusionRoughnessMetallic;
+		if (bIsOcclusionRoughnessMetallic)
+		{
+			bind(TextureGroup::AmbientOcclusion, Red);
+		}
+
+		bind(TextureGroup::Roughness, Green);
+		bind(TextureGroup::Metallic, Blue);
+	}
 }
 
 std::vector<MaterialDesc> MaterialCooker::BuildMaterials(std::span<const ImportedMaterial> materials)
 {
 	std::vector<MaterialDesc> descriptions;
-	descriptions.reserve(materials.size());
+	const auto materialCount = materials.size();
+	descriptions.reserve(materialCount);
 	for (const ImportedMaterial& imported : materials)
 	{
 		MaterialDesc& material = descriptions.emplace_back();
-		material.properties = imported.properties;
-		material.textureReferences.reserve(imported.textureSources.size());
-		for (const ImportedTextureSource& texture : imported.textureSources)
-		{
-			MaterialTextureReference reference = BuildTextureReference(texture);
-			material.textureReferences.push_back(std::move(reference));
-		}
+		material.Properties = imported.Properties;
+
+		ForEachMaterialTexture(
+			imported,
+			[&](const TextureCookRequest& request, const TextureCoordinateMapping& mapping)
+			{
+				const auto cookedAssetRootPath = Filesystem::GetCookedAssetRootPath();
+				const auto path = request.OutputPath.lexically_relative(cookedAssetRootPath);
+				material.TextureReferences.push_back({.TexturePath = path.generic_string(), .TextureGroup = request.Policy.textureGroup, .Mapping = mapping});
+			});
 	}
+
 	return descriptions;
 }
 
@@ -96,11 +157,8 @@ std::vector<TextureCookRequest> MaterialCooker::CollectTextureCookRequests(std::
 	std::vector<TextureCookRequest> requests;
 	for (const ImportedMaterial& material : materials)
 	{
-		for (const ImportedTextureSource& textureSource : material.textureSources)
-		{
-			TextureCookRequest request = BuildTextureCookRequest(textureSource);
-			requests.push_back(std::move(request));
-		}
+		ForEachMaterialTexture(material, [&](TextureCookRequest request, const TextureCoordinateMapping&) { requests.push_back(std::move(request)); });
 	}
+
 	return requests;
 }

@@ -26,6 +26,7 @@ RhiResourceState GetRequiredState(ResourceUsage usage) noexcept
 		case ResourceUsage::CopyDest:
 			return RhiResourceState::CopyDest;
 	}
+
 	assert(false);
 	return RhiResourceState::Common;
 }

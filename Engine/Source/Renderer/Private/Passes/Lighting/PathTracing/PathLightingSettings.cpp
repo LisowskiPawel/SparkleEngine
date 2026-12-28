@@ -22,10 +22,13 @@ std::uint64_t AppendPathLightingHistoryInvalidationHash(std::uint64_t hash) noex
 {
 	const bool bIndirectDiffuse = CVarIndirectDiffuse.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bIndirectDiffuse);
+
 	const bool bIndirectSpecular = CVarIndirectSpecular.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bIndirectSpecular);
+
 	const bool bIndirectShadows = CVarIndirectShadows.Get();
 	hash = Hash::ContinueFnv1a64Value(hash, bIndirectShadows);
+
 	const std::uint32_t bounceCount = CVarPathBounceCount.Get();
 	const std::uint64_t appendPathLightingHistoryInvalidationHash = Hash::ContinueFnv1a64Value(hash, bounceCount);
 	return appendPathLightingHistoryInvalidationHash;
