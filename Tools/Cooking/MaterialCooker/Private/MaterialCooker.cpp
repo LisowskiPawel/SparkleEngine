@@ -8,7 +8,7 @@
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/FnvHash.h"
 #include "Core/Public/Paths/PathUtils.h"
-#include "SourceImporters/Public/ImportedScene.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 #include "TextureCooker/Public/TextureCooker.h"
 
 #include <algorithm>
@@ -41,7 +41,11 @@ static TextureSourceLocation ResolveSourceLocation(const std::filesystem::path& 
 	{
 		return {"engine", "Engine", std::move(*relativePath)};
 	}
-	throw Diagnostics::Error(std::format("Source texture must be under the project or engine root: '{}'.", sourcePath.string()));
+	if (sourcePath.parent_path() == EmbeddedImageDirectory())
+	{
+		return {"embedded", "Embedded", sourcePath.filename()};
+	}
+	throw Diagnostics::Error(std::format("Invalid source texture location: '{}'.", sourcePath.string()));
 }
 
 static TextureCookRequest BuildTextureCookRequest(const ImportedTextureSource& textureSource)

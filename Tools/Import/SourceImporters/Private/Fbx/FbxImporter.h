@@ -1,4 +1,4 @@
-// Imports an FBX source scene; each stage reads one part of the parsed file into the imported scene.
+// Imports an FBX or OBJ source scene; each stage reads one part of the parsed file into the imported scene.
 
 #pragma once
 
@@ -16,7 +16,7 @@ struct FbxSceneNode final
 	DirectX::XMFLOAT4X4 WorldTransform;
 };
 
-ImportedScene ImportFbxScene(const std::filesystem::path& filePath);
+ImportedScene ImportAssimpScene(const std::filesystem::path& filePath);
 
 void ImportFbxMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene);
 std::vector<FbxSceneNode> ImportFbxGeometry(const aiScene& scene, ImportedScene& importedScene);
