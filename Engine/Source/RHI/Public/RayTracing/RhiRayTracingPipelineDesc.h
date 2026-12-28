@@ -65,6 +65,7 @@ public:
 	std::uint64_t GetGeneration() const noexcept { return m_generation; }
 
 	const RecordContract* FindRecordContract(std::string_view exportName) const noexcept;
+
 	// The bytes that name a shader or hit group in a shader table; empty when the pipeline has no such export.
 	virtual std::span<const std::byte> FindShaderIdentifier(std::string_view exportName) const noexcept = 0;
 

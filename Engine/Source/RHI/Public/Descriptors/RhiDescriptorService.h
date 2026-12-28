@@ -29,10 +29,13 @@ public:
 	RhiDescriptorService& operator=(RhiDescriptorService&&) = delete;
 
 	std::unique_ptr<RhiBindingSet> CreateBindingSet(std::span<const RhiResourceViewHandle> views);
+
 	// Sets what descriptors need on a command list before its first binding; nothing on a backend without descriptor heaps.
 	virtual void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept;
+
 	// A description that no backend can express, or a full service, gives a null handle.
 	RhiResourceViewHandle CreateResourceView(const RhiResourceViewDesc& desc);
+
 	// The view outlives the frames in flight that may use it.
 	void ReleaseResourceView(RhiResourceViewHandle view) noexcept;
 	virtual RhiCpuDescriptorHandle GetResourceViewCpuHandle(RhiResourceViewHandle view) const noexcept = 0;
@@ -60,6 +63,7 @@ private:
 	virtual void DestroyNativeView(std::uint32_t slot) noexcept = 0;
 	virtual bool CreateNativeTable(std::uint32_t slot, std::span<const std::uint32_t> viewSlots) = 0;
 	virtual void DestroyNativeTable(std::uint32_t slot) noexcept = 0;
+
 	// For a backend whose recording threads resolve descriptors: gives them the ones that exist now.
 	virtual void RefreshRecordingSnapshot() noexcept;
 	virtual NativeTextureViewInfo ResolveNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept = 0;

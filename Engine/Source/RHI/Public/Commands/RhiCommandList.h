@@ -89,10 +89,12 @@ public:
 
 	void TrackResource(RhiResourceHandle resource);
 	virtual NativeGraphicsCommandListHandle GetNativeHandle() const noexcept = 0;
+
 	virtual bool SupportsDiagnosticScopes() const noexcept = 0;
 	virtual void BeginDiagnosticScope(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
 	virtual void EndDiagnosticScope() noexcept = 0;
 	virtual void InsertDiagnosticMarker(std::string_view label, RhiDiagnosticLabelColor color = {}) noexcept = 0;
+
 	virtual void SetPipeline(const RhiPipeline& pipeline) noexcept = 0;
 	virtual void SetBindingLayout(RhiBindPoint bindPoint, const RhiBindingLayout& bindingLayout) noexcept = 0;
 	void SetRayTracingPipeline(const RhiRayTracingPipeline& pipeline) noexcept;
@@ -103,8 +105,10 @@ public:
 	virtual void BindAccelerationStructure(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiResourceHandle resource) noexcept = 0;
 	virtual void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiDescriptorTableHandle tableBinding) noexcept = 0;
 	virtual void BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t bindingIndex, RhiGpuDescriptorHandle baseDescriptor) noexcept = 0;
+
 	void BindVertexBuffer(const RhiVertexBufferView& view) noexcept;
 	void BindIndexBuffer(const RhiIndexBufferView& view) noexcept;
+
 	virtual void BeginRasterPass(std::span<const RhiRasterColorAttachment> colors, const RhiRasterDepthStencilAttachment& depthStencil = {}) noexcept = 0;
 	virtual void EndRasterPass() noexcept = 0;
 	virtual void SetViewport(const RhiViewport& viewport) noexcept = 0;
@@ -143,11 +147,14 @@ private:
 	virtual bool RecordConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const GpuAllocationRecord& page, std::uint64_t offsetInBytes, std::uint32_t sizeInBytes) noexcept = 0;
 	virtual void RecordVertexBuffer(const RhiVertexBufferView& view) noexcept = 0;
 	virtual void RecordIndexBuffer(const RhiIndexBufferView& view) noexcept = 0;
+
 	virtual void RecordTraceRays(const RhiTraceRaysDesc& desc) noexcept = 0;
 	virtual void RecordBlasBuild(const RhiRayTracingGeometryDesc& geometry, RhiResourceHandle scratch, RhiResourceHandle destination) noexcept = 0;
 	virtual void RecordTlasBuild(RhiResourceHandle instances, std::uint32_t instanceCount, RhiResourceHandle scratch, RhiResourceHandle destination, RhiTlasBuildMode buildMode) noexcept = 0;
+
 	virtual void RecordCopy(RhiResourceHandle destination, RhiResourceHandle source) noexcept = 0;
 	virtual void RecordTextureToBufferCopy(RhiResourceHandle destinationBuffer, RhiResourceHandle sourceTexture, const RhiTextureBufferLayout& layout) noexcept = 0;
+
 	virtual void RecordTransition(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept = 0;
 	virtual void RecordUnorderedAccessBarrier(RhiResourceHandle resource) noexcept = 0;
 

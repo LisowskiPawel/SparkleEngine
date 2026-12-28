@@ -21,6 +21,7 @@ static bool HasVertexBinding(const RhiVertexInputDeclaration& declaration, std::
 			return true;
 		}
 	}
+
 	return false;
 }
 
@@ -42,6 +43,7 @@ void RhiValidation::ValidateGraphicsPipelineDesc(const RhiGraphicsPipelineDesc& 
 {
 	Require(desc.BindingLayout != nullptr, "Graphics pipeline requires a binding layout.");
 	RequireShaderStage(desc.VertexShader, ShaderStage::Vertex, "Graphics pipeline requires a valid vertex shader stage.");
+
 	const bool bHasPixelShader = desc.PixelShader != nullptr;
 	if (bHasPixelShader)
 	{
@@ -108,6 +110,7 @@ void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDe
 		const ShaderStage stage = shaderExport.Shader->Entry->Stage;
 		const bool bSupportedExport = stage >= ShaderStage::RayGeneration && stage <= ShaderStage::AnyHit;
 		Require(bSupportedExport, "Ray-tracing pipeline contains an unsupported export stage.");
+
 		const bool bExportInserted = exportStages.emplace(shaderExport.ExportName, stage).second;
 		Require(bExportInserted, "Ray-tracing pipeline contains a duplicate shader export.");
 
@@ -124,6 +127,7 @@ void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDe
 			++rayGenerationCount;
 		}
 	}
+
 	Require(rayGenerationCount == 1, "Ray-tracing pipeline requires exactly one ray-generation export.");
 
 	std::unordered_set<std::string_view> hitGroupNames;
@@ -142,6 +146,7 @@ void RhiValidation::ValidateRayTracingPipelineDesc(const RhiRayTracingPipelineDe
 
 		const bool bValidClosestHitExport = hasStage(group.ClosestHitExport, ShaderStage::ClosestHit);
 		Require(bValidClosestHitExport, "Ray-tracing hit group requires a valid closest-hit export.");
+
 		const bool bValidAnyHitExport = group.AnyHitExport.empty() || hasStage(group.AnyHitExport, ShaderStage::AnyHit);
 		Require(bValidAnyHitExport, "Ray-tracing hit group references an invalid any-hit export.");
 	}

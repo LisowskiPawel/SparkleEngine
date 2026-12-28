@@ -36,7 +36,8 @@ namespace DirectReservoir
 		const uint candidateCount = DirectLightSampling::GetCandidateCount();
 		uint rng = RestirReservoirs::BuildSeed(pixelCoord, 0xC0FFEEu);
 
-		[loop] for (uint candidateIndex = 0u; candidateIndex < candidateCount; ++candidateIndex)
+		[loop]
+		for (uint candidateIndex = 0u; candidateIndex < candidateCount; ++candidateIndex)
 		{
 			const float candidateSample = CommonRandom::Random01(rng);
 			const DirectLightSampling::Candidate candidate = DirectLightSampling::SampleCandidate(candidateIndex, candidateSample);

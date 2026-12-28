@@ -2,15 +2,15 @@
 
 #pragma once
 
-#include "ToolSupport/Public/ProjectScene.h"
+#include "SceneRecipe/Public/ProjectScene.h"
 
 #include <map>
 #include <vector>
 
 struct ShowcaseCookPlan final
 {
-	std::map<std::filesystem::path, std::filesystem::path> skySources;
-	std::vector<ProjectScene> scenes;
+	std::map<std::filesystem::path, std::filesystem::path> SkySources;
+	std::vector<ProjectScene> Scenes;
 };
 
 ShowcaseCookPlan BuildShowcaseCookPlan();

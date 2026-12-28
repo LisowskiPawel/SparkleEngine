@@ -46,6 +46,7 @@ public:
 	{
 		std::lock_guard lock(Mutex);
 		ExpireRequest();
+
 		const bool bSkipCapture = Snapshot.State != ExternalCaptureState::Queued || !bArmed;
 		if (bSkipCapture)
 		{
@@ -98,6 +99,7 @@ void RhiExternalCapture::Bind(void* root, void* window) noexcept
 {
 	std::lock_guard lock(m_state->Mutex);
 	m_state->Target = {root, window};
+
 	const bool bBound = root != nullptr && window != nullptr;
 	const bool bAdapterBound = m_state->Adapter && bBound;
 	if (bAdapterBound)
@@ -155,6 +157,7 @@ void RhiExternalCapture::Arm(std::uint64_t requestId, std::uint64_t availableCon
 	{
 		return;
 	}
+
 	const bool bInvalidContext = availableContextToken == 0 || availableContextToken != state.ContextToken;
 	if (bInvalidContext)
 	{
@@ -162,6 +165,7 @@ void RhiExternalCapture::Arm(std::uint64_t requestId, std::uint64_t availableCon
 		state.Snapshot.Message = "The requested viewport generation is stale. Wait for its current output and retry.";
 		return;
 	}
+
 	state.bArmed = true;
 }
 
@@ -229,6 +233,7 @@ void RhiExternalCapture::InvalidateTarget(std::uint64_t currentContextToken) noe
 	{
 		return;
 	}
+
 	const bool bIsQueued = state.Snapshot.State == ExternalCaptureState::Queued;
 	if (bIsQueued)
 	{

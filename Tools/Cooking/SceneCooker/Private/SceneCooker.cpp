@@ -62,19 +62,23 @@ CookedSceneBuild BuildCookedScene(ImportedScene&& importedScene, std::string_vie
 
 	RequirePlaceable(importedScene.MeshInstances);
 	AppendMeshReferences(importedScene.MeshPrimitives, sourceId, build.Scene);
+
 	build.Materials = MaterialCooker::BuildMaterials(importedScene.Materials);
 	const auto materialCount = build.Materials.size();
 	AppendMaterialReferences(materialCount, sourceId, build.Scene);
 
 	BuildCookedSkeletons(importedScene, sourceId, build);
 	BuildCookedAnimations(importedScene, sourceId, build);
+
 	for (auto& instance : importedScene.MeshInstances)
 	{
 		instance.SourceInstanceId = build.SourceInstanceId;
 	}
+
 	build.Scene.Instances = std::move(importedScene.MeshInstances);
 	build.Scene.Cameras = std::move(importedScene.Cameras);
 	build.Scene.Lights = std::move(importedScene.Lights);
 	build.MeshPrimitives = std::move(importedScene.MeshPrimitives);
+
 	return build;
 }

@@ -193,7 +193,8 @@ namespace RestirReservoirs
 		reservoir.SampleCount = canonical.SampleCount;
 		float canonicalMisWeight = techniqueShare;
 
-		[loop] for (uint neighborIndex = 0u; neighborIndex < neighborCount; ++neighborIndex)
+		[loop]
+		for (uint neighborIndex = 0u; neighborIndex < neighborCount; ++neighborIndex)
 		{
 			const int2 neighborCoord = SelectSpatialNeighbor(pixelCoord, rng);
 			GBufferSurface neighborSurface;

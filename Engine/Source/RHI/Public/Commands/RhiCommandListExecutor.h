@@ -23,8 +23,10 @@ public:
 	virtual RhiCommandList& GetCurrentGraphicsCommandList() noexcept = 0;
 	virtual RhiCommandList& BeginCurrentGraphicsCommandList() noexcept = 0;
 	virtual RhiCommandRecordingLease AcquireCommandRecordingLease(RhiQueueType queueType, RhiCommandRecordingOwner owner = RhiCommandRecordingOwner::Coordinator) noexcept = 0;
+
 	virtual RhiSubmissionToken SubmitCurrentGraphicsCommandList() noexcept = 0;
 	virtual RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits = {}) noexcept = 0;
+
 	virtual void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept = 0;
 	virtual bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept = 0;
 	virtual RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept = 0;

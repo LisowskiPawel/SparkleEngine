@@ -36,23 +36,28 @@ public:
 
 	virtual DynamicRhi& GetDynamicRhi() noexcept = 0;
 	virtual const DynamicRhi& GetDynamicRhi() const noexcept = 0;
+
 	// Gives recording threads every resource and descriptor that exists now.
 	void PrepareCommandRecording() noexcept final;
 	RhiCommandList& GetCurrentGraphicsCommandList() noexcept final;
 	RhiCommandList& BeginCurrentGraphicsCommandList() noexcept final;
 	RhiCommandRecordingLease AcquireCommandRecordingLease(RhiQueueType queueType, RhiCommandRecordingOwner owner = RhiCommandRecordingOwner::Coordinator) noexcept final;
+
 	RhiSubmissionToken SubmitCurrentGraphicsCommandList() noexcept final;
 	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits = {}) noexcept final;
+
 	// The next submission to waitQueue starts on the GPU only after executionToken has finished.
 	void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept final;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept final;
 	RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept final;
+
 	// Returns once the GPU has finished everything submitted so far.
 	void WaitForIdle() noexcept;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;
 	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
 	void SubmitFrame(std::uint64_t frameId) noexcept;
+
 	// Which of the frames in flight is being recorded; per-frame storage is indexed by it.
 	std::uint32_t GetCurrentFrameIndex() const noexcept;
 	void AdvanceFrameInFlight() noexcept;
@@ -60,6 +65,7 @@ public:
 protected:
 	explicit RhiDeviceResources(const RhiDeviceDesc& desc) noexcept;
 	void AssertOwner(std::source_location location = std::source_location::current()) const noexcept;
+
 	// Release the lease while the backend command slots still exist.
 	void DiscardCurrentGraphicsRecording() noexcept;
 
@@ -72,6 +78,7 @@ private:
 	virtual SwapChain& GetSwapChain() noexcept = 0;
 
 	void BeginFrameRecording(std::uint64_t frameId) noexcept;
+
 	// Submits the frame's last graphics commands behind everything the other queues were given.
 	void SubmitFrameCommandList() noexcept;
 	void NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
@@ -80,6 +87,7 @@ private:
 	Threading::OwnerThread m_owner{"RhiDeviceResources"};
 	RhiInterposerHooks m_interposerHooks;
 	RhiCommandRecordingLease m_currentGraphicsRecording;
+
 	// Waits requested through QueueWait, held until the waiting queue's next submission.
 	std::array<RhiSubmissionState, RhiQueueTypeCount> m_pendingQueueWaits;
 	std::uint32_t m_currentFrameIndex = 0;

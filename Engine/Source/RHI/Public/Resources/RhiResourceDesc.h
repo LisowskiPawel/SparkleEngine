@@ -95,19 +95,29 @@ struct RhiOptimizedClearValue
 
 	constexpr bool operator==(const RhiOptimizedClearValue& other) const noexcept
 	{
-		if (ValueType != other.ValueType || Format != other.Format)
+		const bool bDifferentType = ValueType != other.ValueType || Format != other.Format;
+		if (bDifferentType)
 		{
 			return false;
 		}
+
 		switch (ValueType)
 		{
 			case RhiClearValueType::None:
 				return true;
 			case RhiClearValueType::Color:
-				return Color == other.Color;
+			{
+				const bool bMatches = Color == other.Color;
+				return bMatches;
+			}
+
 			case RhiClearValueType::DepthStencil:
-				return Depth == other.Depth;
+			{
+				const bool bMatches = Depth == other.Depth;
+				return bMatches;
+			}
 		}
+
 		return false;
 	}
 };
@@ -124,6 +134,7 @@ struct RhiTextureResourceDesc
 	bool bAllowRenderTarget = false;
 	bool bAllowDepthStencil = false;
 	bool bAllowUnorderedAccess = false;
+
 	// The color or depth that a render target is cleared to, which lets the hardware clear it faster.
 	RhiOptimizedClearValue ClearValue = {};
 	bool operator==(const RhiTextureResourceDesc&) const = default;

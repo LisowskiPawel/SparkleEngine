@@ -33,6 +33,7 @@ public:
 	RhiOwnedResourceHandle CreateTlasInstanceBuffer(std::span<const RhiRayTracingInstanceDesc> instances, std::wstring_view debugName);
 
 	bool WriteBufferResource(RhiOwnedResourceHandle resource, std::size_t destinationOffsetInBytes, const void* data, std::size_t sizeInBytes) noexcept;
+
 	// The native resource is destroyed once the GPU has finished every submission that used it.
 	void ReleaseOwnedResource(RhiOwnedResourceHandle resource) noexcept;
 	RhiResourceHandle GetResourceHandle(RhiOwnedResourceHandle resource) const noexcept;

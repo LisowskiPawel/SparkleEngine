@@ -30,6 +30,7 @@ bool RhiUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourc
 	{
 		return false;
 	}
+
 	const bool bInvalidSize = data.empty() || data.size() > GetBufferCapacity(*buffer);
 	if (bInvalidSize)
 	{
@@ -47,6 +48,7 @@ bool RhiUploadService::UploadBuffer(RhiCommandList& commandList, RhiOwnedResourc
 	const RhiResourceState submittedState = GetSubmittedState(commandList, finalState);
 	RecordBufferUpload(commandList, *buffer, *staging, data.size(), submittedState);
 	RetireStaging(commandList, *buffer, std::move(staging));
+
 	return true;
 }
 
@@ -124,8 +126,10 @@ bool RhiTextureUploadDesc::IsValid() const noexcept
 		{
 			return false;
 		}
+
 		remaining -= mip.SlicePitch;
 	}
+
 	const bool bValid = remaining == 0;
 	return bValid;
 }

@@ -34,16 +34,29 @@ struct RhiTextureUploadDesc
 	std::uint16_t MipCount = 0;
 	RhiTextureDimension Dimension = RhiTextureDimension::Texture2D;
 	PixelFormat Format = PixelFormat::Unknown;
+
 	// Subresources are in array-layer order, with all mips of one layer contiguous.
 	std::vector<RhiTextureMipUploadData> Subresources;
 	std::vector<std::uint8_t> Bytes;
 	std::size_t PayloadOffset = 0;
 
-	std::uint32_t GetSubresourceCount() const noexcept { return static_cast<std::uint32_t>(Subresources.size()); }
+	std::uint32_t GetSubresourceCount() const noexcept
+	{
+		const std::uint32_t subresourceCount = static_cast<std::uint32_t>(Subresources.size());
+		return subresourceCount;
+	}
 
-	std::span<const std::uint8_t> GetPayload() const noexcept { return std::span(Bytes).subspan(PayloadOffset); }
+	std::span<const std::uint8_t> GetPayload() const noexcept
+	{
+		auto payload = std::span(Bytes).subspan(PayloadOffset);
+		return payload;
+	}
 
-	bool IsCube() const noexcept { return Dimension == RhiTextureDimension::TextureCube; }
+	bool IsCube() const noexcept
+	{
+		const bool bCube = Dimension == RhiTextureDimension::TextureCube;
+		return bCube;
+	}
 
 	SPARKLE_RHI_API bool IsValid() const noexcept;
 };
@@ -77,8 +90,10 @@ private:
 		const GpuAllocationRecord& staging,
 		std::uint64_t sizeInBytes,
 		RhiResourceState finalState) noexcept = 0;
+
 	// Zero when the destination is not a texture that can take the upload.
 	virtual std::uint64_t GetTextureStagingSize(const GpuAllocationRecord& destination, const RhiTextureUploadDesc& textureUpload) const noexcept = 0;
+
 	// Also lays the texels out in the staging buffer the way the native copy requires.
 	virtual bool RecordTextureUpload(
 		RhiCommandList& commandList,

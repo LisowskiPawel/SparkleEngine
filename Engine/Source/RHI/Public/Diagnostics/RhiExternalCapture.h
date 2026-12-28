@@ -54,8 +54,10 @@ public:
 	std::uint64_t Reserve(std::uint64_t contextToken);
 	void Reject(std::uint64_t requestId, const char* reason) noexcept;
 	void Arm(std::uint64_t requestId, std::uint64_t availableContextToken) noexcept;
+
 	void BeginFrame() noexcept;
 	void EndFrame() noexcept;
+
 	// A zero token invalidates every target, including on swap chain changes.
 	void InvalidateTarget(std::uint64_t currentContextToken = 0) noexcept;
 	void Shutdown() noexcept;

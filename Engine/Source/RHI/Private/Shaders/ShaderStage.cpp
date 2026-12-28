@@ -33,12 +33,14 @@ namespace ShaderStageFormatting
 
 ShaderStageMask operator|(ShaderStageMask lhs, ShaderStageMask rhs) noexcept
 {
-	return static_cast<ShaderStageMask>(static_cast<std::uint16_t>(lhs) | static_cast<std::uint16_t>(rhs));
+	auto shaderStageMask = static_cast<ShaderStageMask>(static_cast<std::uint16_t>(lhs) | static_cast<std::uint16_t>(rhs));
+	return shaderStageMask;
 }
 
 ShaderStageMask operator&(ShaderStageMask lhs, ShaderStageMask rhs) noexcept
 {
-	return static_cast<ShaderStageMask>(static_cast<std::uint16_t>(lhs) & static_cast<std::uint16_t>(rhs));
+	auto shaderStageMask = static_cast<ShaderStageMask>(static_cast<std::uint16_t>(lhs) & static_cast<std::uint16_t>(rhs));
+	return shaderStageMask;
 }
 
 ShaderStageMask& operator|=(ShaderStageMask& lhs, ShaderStageMask rhs) noexcept
@@ -49,22 +51,26 @@ ShaderStageMask& operator|=(ShaderStageMask& lhs, ShaderStageMask rhs) noexcept
 
 bool HasAnyShaderStageMask(ShaderStageMask value, ShaderStageMask flags) noexcept
 {
-	return static_cast<std::uint16_t>(value & flags) != 0;
+	const bool bAnyShaderStageMask = static_cast<std::uint16_t>(value & flags) != 0;
+	return bAnyShaderStageMask;
 }
 
 ShaderStageMask ToShaderStageMask(ShaderStage stage) noexcept
 {
 	const auto index = static_cast<std::size_t>(stage);
-	return index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Mask : ShaderStageMask::None;
+	const auto shaderStageMask = index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Mask : ShaderStageMask::None;
+	return shaderStageMask;
 }
 
 bool IsRayTracingShaderStage(ShaderStage stage) noexcept
 {
-	return stage >= ShaderStage::RayGeneration && stage <= ShaderStage::Callable;
+	const bool bRayTracingShaderStage = stage >= ShaderStage::RayGeneration && stage <= ShaderStage::Callable;
+	return bRayTracingShaderStage;
 }
 
 const char* GetShaderStagePrefix(ShaderStage stage) noexcept
 {
 	const auto index = static_cast<std::size_t>(stage);
-	return index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Prefix : "lib";
+	const auto shaderStagePrefix = index < std::size(ShaderStageFormatting::Stages) ? ShaderStageFormatting::Stages[index].Prefix : "lib";
+	return shaderStagePrefix;
 }

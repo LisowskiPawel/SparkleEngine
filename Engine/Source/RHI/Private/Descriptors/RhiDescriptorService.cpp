@@ -31,6 +31,7 @@ std::unique_ptr<RhiBindingSet> RhiDescriptorService::CreateBindingSet(std::span<
 	{
 		return {};
 	}
+
 	const auto table = CreateDescriptorTable(views);
 	auto bindingSet = table ? std::unique_ptr<RhiBindingSet>(new RhiBindingSet(*this, table)) : nullptr;
 	return bindingSet;
@@ -62,6 +63,7 @@ RhiDescriptorTableHandle RhiDescriptorService::CreateDescriptorTable(std::span<c
 		{
 			return {};
 		}
+
 		viewSlots.push_back(viewSlot);
 	}
 
@@ -82,10 +84,12 @@ void RhiDescriptorService::BeginFrame(std::uint32_t frameIndex) noexcept
 	{
 		DestroyNativeTable(slot);
 	}
+
 	for (const std::uint32_t slot : m_resourceViewSlots.GetRetired(frameIndex))
 	{
 		DestroyNativeView(slot);
 	}
+
 	m_descriptorTableSlots.BeginFrame(frameIndex);
 	m_resourceViewSlots.BeginFrame(frameIndex);
 }

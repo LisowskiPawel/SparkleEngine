@@ -23,6 +23,7 @@ static bool IsReadbackFormat(PixelFormat format) noexcept
 		PixelFormat::R8G8B8A8_UNorm_Srgb,
 		PixelFormat::B8G8R8A8_UNorm,
 		PixelFormat::B8G8R8A8_UNorm_Srgb};
+
 	const bool bReadbackFormat = std::ranges::find(readable, format) != std::end(readable);
 	return bReadbackFormat;
 }
@@ -67,8 +68,10 @@ bool RhiTextureReadback::TryTake(RhiTextureReadbackResult& readback) noexcept
 	{
 		std::memcpy(m_output.Pixels.data() + row * m_output.RowPitch, source.data() + row * m_bufferRowPitch, m_output.RowPitch);
 	}
+
 	m_output.bSucceeded = true;
 	readback = std::move(m_output);
+
 	return true;
 }
 
@@ -109,6 +112,7 @@ std::unique_ptr<RhiTextureReadback> RhiReadbackService::BeginTextureReadback(con
 	{
 		return {};
 	}
+
 	return readback;
 }
 
@@ -120,6 +124,7 @@ RhiSubmissionToken RhiReadbackService::SubmitTextureCopy(const RhiTextureReadbac
 	commandList.TransitionResource(request.Resource, request.SourceState, RhiResourceState::CopySource);
 	commandList.CopyTextureToBuffer(readback.m_buffer->Handle, request.Resource, layout);
 	commandList.TransitionResource(request.Resource, RhiResourceState::CopySource, request.SourceState);
+
 	auto submitTextureCopy = m_commandListExecutor.SubmitCommandRecordingBatch(std::span(&lease, 1));
 	return submitTextureCopy;
 }

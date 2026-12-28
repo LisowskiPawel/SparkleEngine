@@ -9,12 +9,20 @@ struct RhiResourceHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };
 
 struct RhiOwnedResourceHandle
 {
 	void* Value = nullptr;
 
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != nullptr;
+		return bValid;
+	}
 };

@@ -20,18 +20,24 @@ float3 TransformSkinnedNormal(const float3 normal, const float4x4 skinningMatrix
 	const float3 cofactor1 = cross(linearTransform[2], linearTransform[0]);
 	const float3 cofactor2 = cross(linearTransform[0], linearTransform[1]);
 	const float3x3 cofactorMatrix = float3x3(cofactor0, cofactor1, cofactor2);
+
 	const float determinant = dot(linearTransform[0], cofactorMatrix[0]);
-	if (abs(determinant) <= 1.0e-8f)
+	const bool bSingularTransform = abs(determinant) <= 1.0e-8f;
+	if (bSingularTransform)
 	{
-		return normalize(mul(normal, linearTransform));
+		const float3 transformedNormal = mul(normal, linearTransform);
+		const float3 transformSkinnedNormal = normalize(transformedNormal);
+		return transformSkinnedNormal;
 	}
 
-	return normalize(mul(normal, cofactorMatrix) * (determinant < 0.0f ? -1.0f : 1.0f));
+	const float3 transformSkinnedNormal = normalize(mul(normal, cofactorMatrix) * (determinant < 0.0f ? -1.0f : 1.0f));
+	return transformSkinnedNormal;
 }
 
 bool IsSkinnedMeshInstance(const MeshInstanceData meshInstance)
 {
-	return (meshInstance.Flags & MeshInstanceFlag_Skinned) != 0u && meshInstance.JointMatrixOffset != InvalidMeshInstanceJointMatrixOffset;
+	const bool bSkinnedMeshInstance = (meshInstance.Flags & MeshInstanceFlag_Skinned) != 0u && meshInstance.JointMatrixOffset != InvalidMeshInstanceJointMatrixOffset;
+	return bSkinnedMeshInstance;
 }
 
 float4x4 LoadSkinningMatrix(const MeshInstanceData meshInstance, const uint vertexIndex, StructuredBuffer<JointMatrixData> joints)
@@ -47,17 +53,21 @@ float4x4 LoadSkinningMatrix(const MeshInstanceData meshInstance, const uint vert
 		skinningMatrix += joints[joints0[index]].Matrix * influence.JointWeights0[index];
 		skinningMatrix += joints[joints1[index]].Matrix * influence.JointWeights1[index];
 	}
+
 	return skinningMatrix;
 }
 
 SkinnedVertexAttributes ApplySkinning(const MeshInstanceData meshInstance, const uint vertexIndex, SkinnedVertexAttributes attributes, StructuredBuffer<JointMatrixData> joints)
 {
-	if (IsSkinnedMeshInstance(meshInstance))
+	const bool bIsSkinnedMeshInstance = IsSkinnedMeshInstance(meshInstance);
+	if (bIsSkinnedMeshInstance)
 	{
 		const float4x4 skinningMatrix = LoadSkinningMatrix(meshInstance, vertexIndex, joints);
 		attributes.Position = mul(float4(attributes.Position, 1.0f), skinningMatrix).xyz;
 		attributes.Normal = TransformSkinnedNormal(attributes.Normal, skinningMatrix);
-		attributes.Tangent = normalize(mul(attributes.Tangent, (float3x3) skinningMatrix));
+		const float3 transformedTangent = mul(attributes.Tangent, (float3x3) skinningMatrix);
+		attributes.Tangent = normalize(transformedTangent);
 	}
+
 	return attributes;
 }

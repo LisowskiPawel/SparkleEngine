@@ -24,6 +24,7 @@ bool RhiValidation::IsTextureResourceDescUsable(const RhiCapabilities& capabilit
 	{
 		return false;
 	}
+
 	const bool bSupportsColor = !desc.bAllowRenderTarget || formatSupport->bSupportsRenderTarget;
 	const bool bSupportsDepth = !desc.bAllowDepthStencil || formatSupport->bSupportsDepthStencil;
 	const bool bSupportsAttachments = bSupportsColor && bSupportsDepth;
@@ -46,6 +47,7 @@ bool RhiValidation::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) no
 			const bool bResourceViewDescUsable = bHasTexture && bHasSubresources;
 			return bResourceViewDescUsable;
 		}
+
 		case RhiResourceViewKind::BufferShaderResource:
 		case RhiResourceViewKind::BufferUnorderedAccess:
 		{
@@ -55,6 +57,7 @@ bool RhiValidation::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) no
 				return false;
 			}
 		}
+
 			{
 				const bool bMissingStrideInBytes = desc.Buffer.StrideInBytes == 0;
 				if (bMissingStrideInBytes)
@@ -63,6 +66,7 @@ bool RhiValidation::IsResourceViewDescUsable(const RhiResourceViewDesc& desc) no
 					return bRawRangeAligned;
 				}
 			}
+
 			{
 				const bool bStructuredRangeAligned = desc.Buffer.OffsetInBytes % desc.Buffer.StrideInBytes == 0 && desc.Buffer.SizeInBytes % desc.Buffer.StrideInBytes == 0;
 				return bStructuredRangeAligned;

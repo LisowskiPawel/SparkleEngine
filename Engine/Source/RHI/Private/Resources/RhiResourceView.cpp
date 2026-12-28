@@ -4,36 +4,42 @@
 
 RhiResourceViewDesc RhiResourceViewDesc::TextureShaderResource(RhiResourceHandle resource, PixelFormat format, RhiTextureViewRange range, RhiTextureDimension dimension) noexcept
 {
-	return RhiResourceViewDesc{.Kind = RhiResourceViewKind::TextureShaderResource, .Resource = resource, .Format = format, .Texture = range, .TextureDimension = dimension};
+	auto textureShaderResource = RhiResourceViewDesc{.Kind = RhiResourceViewKind::TextureShaderResource, .Resource = resource, .Format = format, .Texture = range, .TextureDimension = dimension};
+	return textureShaderResource;
 }
 
 RhiResourceViewDesc RhiResourceViewDesc::TextureUnorderedAccess(RhiResourceHandle resource, PixelFormat format) noexcept
 {
-	return RhiResourceViewDesc{.Kind = RhiResourceViewKind::TextureUnorderedAccess, .Resource = resource, .Format = format};
+	auto textureUnorderedAccess = RhiResourceViewDesc{.Kind = RhiResourceViewKind::TextureUnorderedAccess, .Resource = resource, .Format = format};
+	return textureUnorderedAccess;
 }
 
 RhiResourceViewDesc RhiResourceViewDesc::RenderTarget(RhiResourceHandle resource, PixelFormat format) noexcept
 {
-	return RhiResourceViewDesc{.Kind = RhiResourceViewKind::RenderTarget, .Resource = resource, .Format = format};
+	auto renderTarget = RhiResourceViewDesc{.Kind = RhiResourceViewKind::RenderTarget, .Resource = resource, .Format = format};
+	return renderTarget;
 }
 
 RhiResourceViewDesc RhiResourceViewDesc::DepthStencil(RhiResourceHandle resource, PixelFormat format) noexcept
 {
-	return RhiResourceViewDesc{.Kind = RhiResourceViewKind::DepthStencil, .Resource = resource, .Format = format};
+	auto depthStencil = RhiResourceViewDesc{.Kind = RhiResourceViewKind::DepthStencil, .Resource = resource, .Format = format};
+	return depthStencil;
 }
 
 RhiResourceViewDesc RhiResourceViewDesc::BufferShaderResource(RhiResourceHandle resource, std::uint64_t sizeInBytes, std::uint32_t strideInBytes, std::uint64_t offsetInBytes) noexcept
 {
-	return RhiResourceViewDesc{
+	auto bufferShaderResource = RhiResourceViewDesc{
 		.Kind = RhiResourceViewKind::BufferShaderResource,
 		.Resource = resource,
 		.Buffer = RhiBufferViewRange{.OffsetInBytes = offsetInBytes, .SizeInBytes = sizeInBytes, .StrideInBytes = strideInBytes}};
+	return bufferShaderResource;
 }
 
 RhiResourceViewDesc RhiResourceViewDesc::BufferUnorderedAccess(RhiResourceHandle resource, std::uint64_t sizeInBytes, std::uint32_t strideInBytes, std::uint64_t offsetInBytes) noexcept
 {
-	return RhiResourceViewDesc{
+	auto bufferUnorderedAccess = RhiResourceViewDesc{
 		.Kind = RhiResourceViewKind::BufferUnorderedAccess,
 		.Resource = resource,
 		.Buffer = RhiBufferViewRange{.OffsetInBytes = offsetInBytes, .SizeInBytes = sizeInBytes, .StrideInBytes = strideInBytes}};
+	return bufferUnorderedAccess;
 }

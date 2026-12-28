@@ -41,12 +41,15 @@ void RhiPresentationService::BeginPresentRenderPass(RhiCommandList& commandList,
 	{
 		Diagnostics::Fatal(g_presentationLogger, __FILE__, __LINE__, "Present rendering began while another present render pass was active.");
 	}
+
 	const bool bNotGraphics = commandList.GetQueueType() != RhiQueueType::Graphics;
 	if (bNotGraphics)
 	{
 		Diagnostics::Fatal(g_presentationLogger, __FILE__, __LINE__, "Present rendering requires a graphics command list.");
 	}
+
 	m_recordingList = &commandList;
+
 	// The pass draws to the whole back buffer. Both are set before the pass begins because Vulkan takes its render area from the scissor.
 	const RhiViewport viewport = GetBackBufferViewport();
 	const RhiRect scissorRect{.Left = 0, .Top = 0, .Right = static_cast<std::int32_t>(viewport.Width), .Bottom = static_cast<std::int32_t>(viewport.Height)};
@@ -56,6 +59,7 @@ void RhiPresentationService::BeginPresentRenderPass(RhiCommandList& commandList,
 	const RhiResourceHandle backBuffer = GetBackBufferResource();
 	commandList.TransitionResource(backBuffer, RhiResourceState::Present, RhiResourceState::RenderTarget);
 	m_descriptorService.BindGlobalDescriptorState(commandList);
+
 	const RhiRasterColorAttachment color{.View = GetBackBufferRenderTargetView(), .Format = kRhiSdrColorFormat, .Clear = clearColor};
 	commandList.BeginRasterPass(std::span(&color, 1));
 }
@@ -67,6 +71,7 @@ void RhiPresentationService::EndPresentRenderPass() noexcept
 	{
 		Diagnostics::Fatal(g_presentationLogger, __FILE__, __LINE__, "Present rendering ended without a matching begin.");
 	}
+
 	const RhiResourceHandle backBuffer = GetBackBufferResource();
 	m_recordingList->EndRasterPass();
 	m_recordingList->TransitionResource(backBuffer, RhiResourceState::RenderTarget, RhiResourceState::Present);

@@ -4,12 +4,14 @@
 
 bool IsRhiQueueTypeValid(RhiQueueType queue) noexcept
 {
-	return static_cast<std::size_t>(queue) < RhiQueueTypeCount;
+	const bool bRhiQueueTypeValid = static_cast<std::size_t>(queue) < RhiQueueTypeCount;
+	return bRhiQueueTypeValid;
 }
 
 std::size_t RhiQueueTypeToIndex(RhiQueueType queue) noexcept
 {
-	return static_cast<std::size_t>(queue);
+	const std::size_t rhiQueueTypeToIndex = static_cast<std::size_t>(queue);
+	return rhiQueueTypeToIndex;
 }
 
 const char* RhiQueueTypeToString(RhiQueueType queue) noexcept
@@ -30,7 +32,8 @@ const char* RhiQueueTypeToString(RhiQueueType queue) noexcept
 
 bool RhiSubmissionToken::IsValid() const noexcept
 {
-	return IsRhiQueueTypeValid(Queue) && Value != 0;
+	const bool bValid = IsRhiQueueTypeValid(Queue) && Value != 0;
+	return bValid;
 }
 
 void RhiSubmissionState::Clear() noexcept
@@ -40,7 +43,8 @@ void RhiSubmissionState::Clear() noexcept
 
 void RhiSubmissionState::MarkUsed(RhiSubmissionToken token) noexcept
 {
-	if (token.IsValid())
+	const bool bTokenValid = token.IsValid();
+	if (bTokenValid)
 	{
 		std::uint64_t& value = Values[RhiQueueTypeToIndex(token.Queue)];
 		value = value < token.Value ? token.Value : value;
@@ -49,24 +53,28 @@ void RhiSubmissionState::MarkUsed(RhiSubmissionToken token) noexcept
 
 RhiSubmissionToken RhiSubmissionState::GetToken(RhiQueueType queue) const noexcept
 {
-	return IsRhiQueueTypeValid(queue) ? RhiSubmissionToken{.Queue = queue, .Value = Values[RhiQueueTypeToIndex(queue)]} : RhiSubmissionToken{};
+	const auto token = IsRhiQueueTypeValid(queue) ? RhiSubmissionToken{.Queue = queue, .Value = Values[RhiQueueTypeToIndex(queue)]} : RhiSubmissionToken{};
+	return token;
 }
 
 bool RhiSubmissionState::IsComplete(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept
 {
 	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		if (completedValues[queueIndex] < Values[queueIndex])
+		const bool bCompletedValuesBelowLimit = completedValues[queueIndex] < Values[queueIndex];
+		if (bCompletedValuesBelowLimit)
 		{
 			return false;
 		}
 	}
+
 	return true;
 }
 
 void RhiQueueCapabilities::Set(RhiQueueType queue, bool bSupported, bool bIndependent) noexcept
 {
-	if (!IsRhiQueueTypeValid(queue))
+	const bool bIsRhiQueueTypeValid = IsRhiQueueTypeValid(queue);
+	if (!bIsRhiQueueTypeValid)
 	{
 		return;
 	}
@@ -76,16 +84,19 @@ void RhiQueueCapabilities::Set(RhiQueueType queue, bool bSupported, bool bIndepe
 
 RhiQueueCapability RhiQueueCapabilities::Get(RhiQueueType queue) const noexcept
 {
-	return IsRhiQueueTypeValid(queue) ? Entries[RhiQueueTypeToIndex(queue)] : RhiQueueCapability{};
+	const auto rhiQueueCapability = IsRhiQueueTypeValid(queue) ? Entries[RhiQueueTypeToIndex(queue)] : RhiQueueCapability{};
+	return rhiQueueCapability;
 }
 
 bool RhiQueueCapabilities::Supports(RhiQueueType queue) const noexcept
 {
-	return Get(queue).bSupported;
+	const bool bSupports = Get(queue).bSupported;
+	return bSupports;
 }
 
 bool RhiQueueCapabilities::SupportsIndependent(RhiQueueType queue) const noexcept
 {
 	const RhiQueueCapability capability = Get(queue);
-	return capability.bSupported && capability.bIndependent;
+	const bool bIsIndependent = capability.bSupported && capability.bIndependent;
+	return bIsIndependent;
 }

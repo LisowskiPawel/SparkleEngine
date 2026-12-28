@@ -44,6 +44,7 @@ enum class ShaderStageMask : std::uint16_t
 SPARKLE_RHI_API ShaderStageMask operator|(ShaderStageMask lhs, ShaderStageMask rhs) noexcept;
 SPARKLE_RHI_API ShaderStageMask operator&(ShaderStageMask lhs, ShaderStageMask rhs) noexcept;
 SPARKLE_RHI_API ShaderStageMask& operator|=(ShaderStageMask& lhs, ShaderStageMask rhs) noexcept;
+
 SPARKLE_RHI_API bool HasAnyShaderStageMask(ShaderStageMask value, ShaderStageMask flags) noexcept;
 SPARKLE_RHI_API ShaderStageMask ToShaderStageMask(ShaderStage stage) noexcept;
 SPARKLE_RHI_API const char* GetShaderStagePrefix(ShaderStage stage) noexcept;

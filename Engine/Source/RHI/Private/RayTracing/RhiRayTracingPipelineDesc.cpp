@@ -39,6 +39,7 @@ RhiRayTracingPipeline::RhiRayTracingPipeline(const RhiRayTracingPipelineDesc& de
 
 		m_recordContracts.push_back(RecordContract{.ExportName = std::string(shaderExport.ExportName), .Stage = entry.Stage});
 	}
+
 	for (const RhiRayTracingHitGroupDesc& hitGroup : desc.HitGroups)
 	{
 		m_recordContracts.push_back({.ExportName = std::string(hitGroup.ExportName)});
@@ -57,6 +58,7 @@ const RhiRayTracingPipeline::RecordContract* RhiRayTracingPipeline::FindRecordCo
 			return &contract;
 		}
 	}
+
 	return nullptr;
 }
 
@@ -93,11 +95,13 @@ static RhiRayTracingShaderTableRegion AppendRegion(
 			const std::string message = std::format("Shader-table export '{}' has no identifier in this pipeline generation.", exportName);
 			throw Diagnostics::Error(message);
 		}
+
 		auto* const identifierData = identifier.data();
 		const auto identifierSize = identifier.size();
 		std::memcpy(record, identifierData, identifierSize);
 		record += stride;
 	}
+
 	RhiRayTracingShaderTableRegion appendRegion = {.OffsetInBytes = offset, .SizeInBytes = size, .StrideInBytes = stride};
 	return appendRegion;
 }
@@ -146,12 +150,14 @@ void RhiValidation::ValidateTraceRaysDesc(const RhiTraceRaysDesc& desc, RhiQueue
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays requires a graphics queue and shader table.");
 	}
+
 	const bool bEmptyPlane = desc.Width == 0 || desc.Height == 0;
 	const bool bEmptyTexture = bEmptyPlane || desc.Depth == 0;
 	if (bEmptyTexture)
 	{
 		Diagnostics::Fatal(g_rayTracingLogger, __FILE__, __LINE__, "TraceRays dimensions must be nonzero.");
 	}
+
 	const bool bBoundPipelineDiffers = boundPipeline != &desc.ShaderTable->GetPipeline();
 	if (bBoundPipelineDiffers)
 	{

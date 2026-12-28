@@ -4,34 +4,43 @@
 
 bool RhiDepthState::IsValid() const noexcept
 {
-	return bDepthEnable || !bDepthWriteEnable;
+	const bool bValid = bDepthEnable || !bDepthWriteEnable;
+	return bValid;
 }
 
 bool RhiVertexInputDeclaration::operator==(const RhiVertexInputDeclaration& other) const noexcept
 {
-	if (BindingCount != other.BindingCount || ElementCount != other.ElementCount)
+	const bool bDifferentCounts = BindingCount != other.BindingCount || ElementCount != other.ElementCount;
+	if (bDifferentCounts)
 	{
 		return false;
 	}
-	if (BindingCount > Bindings.size() || ElementCount > Elements.size())
+
+	const bool bInvalidCounts = BindingCount > Bindings.size() || ElementCount > Elements.size();
+	if (bInvalidCounts)
 	{
-		return Bindings == other.Bindings && Elements == other.Elements;
+		const bool bMatches = Bindings == other.Bindings && Elements == other.Elements;
+		return bMatches;
 	}
 
 	for (std::uint32_t index = 0; index < BindingCount; ++index)
 	{
-		if (Bindings[index] != other.Bindings[index])
+		const bool bBindingsDiffers = Bindings[index] != other.Bindings[index];
+		if (bBindingsDiffers)
 		{
 			return false;
 		}
 	}
+
 	for (std::uint32_t index = 0; index < ElementCount; ++index)
 	{
-		if (Elements[index] != other.Elements[index])
+		const bool bElementsDiffers = Elements[index] != other.Elements[index];
+		if (bElementsDiffers)
 		{
 			return false;
 		}
 	}
+
 	return true;
 }
 
@@ -39,7 +48,8 @@ bool RhiGraphicsPipelineDesc::IsValidSampleCount(std::uint8_t sampleCount) noexc
 {
 	const bool bSmallCount = sampleCount == 1 || sampleCount == 2;
 	const bool bLargeCount = sampleCount == 4 || sampleCount == 8;
-	return bSmallCount || bLargeCount;
+	const bool bValidSampleCount = bSmallCount || bLargeCount;
+	return bValidSampleCount;
 }
 
 RhiPipeline::RhiPipeline() noexcept = default;

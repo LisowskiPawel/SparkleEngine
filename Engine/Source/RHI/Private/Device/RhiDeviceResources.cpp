@@ -73,11 +73,13 @@ static std::unique_ptr<RhiDeviceResources> CreateBackendDeviceResources(Window& 
 			auto backendDeviceResources = CreateD3D12DeviceResources(window, launch);
 			return backendDeviceResources;
 		}
+
 		case RhiBackendApi::Vulkan:
 		{
 			auto backendDeviceResources = CreateVulkanDeviceResources(window, launch);
 			return backendDeviceResources;
 		}
+
 		case RhiBackendApi::Unknown:
 		default:
 			FailUnsupportedBackend(backendApi);
@@ -107,6 +109,7 @@ std::unique_ptr<RhiDeviceResources> RhiDeviceResources::Create(Window& window, c
 		launch.ExternalCapture->Bind(captureRoot, windowHandle);
 	}
 #endif
+
 	const RhiCapabilities& capabilities = services->GetDynamicRhi().GetCapabilities();
 	LogCreatedDevice(launch.BackendApi, capabilities);
 	return services;
@@ -166,6 +169,7 @@ RhiSubmissionState RhiDeviceResources::TakeQueueWaits(RhiQueueType queueType, co
 		const RhiSubmissionToken producerToken = waits.GetToken(static_cast<RhiQueueType>(producerIndex));
 		queueWaits.MarkUsed(producerToken);
 	}
+
 	return queueWaits;
 }
 
@@ -201,6 +205,7 @@ void RhiDeviceResources::SubmitFrameCommandList() noexcept
 		const RhiSubmissionToken lastSubmission = GetLastSubmittedToken(queueType);
 		QueueWait(RhiQueueType::Graphics, lastSubmission);
 	}
+
 	SubmitCurrentGraphicsCommandList();
 }
 
@@ -233,6 +238,7 @@ void RhiDeviceResources::DiscardCurrentGraphicsRecording() noexcept
 void RhiDeviceResources::WaitForIdle() noexcept
 {
 	AssertOwner();
+
 	for (CommandQueue* const queue : GetDevice().GetCommandQueues())
 	{
 		queue->WaitForIdle();
@@ -242,6 +248,7 @@ void RhiDeviceResources::WaitForIdle() noexcept
 void RhiDeviceResources::SettleForShutdown() noexcept
 {
 	AssertOwner();
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
 	if (bHasExternalCapture)
@@ -249,8 +256,10 @@ void RhiDeviceResources::SettleForShutdown() noexcept
 		m_externalCapture->Shutdown();
 	}
 #endif
+
 	WaitForIdle();
 	GetMemoryAllocator().FlushPendingReleases();
+
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	// Settle the crash session while the native device is still alive.
 	{
@@ -267,6 +276,7 @@ void RhiDeviceResources::SettleForShutdown() noexcept
 void RhiDeviceResources::ResizeSwapChain() noexcept
 {
 	AssertOwner();
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
 	if (bHasExternalCapture)
@@ -274,12 +284,14 @@ void RhiDeviceResources::ResizeSwapChain() noexcept
 		m_externalCapture->InvalidateTarget();
 	}
 #endif
+
 	GetSwapChain().Resize();
 }
 
 bool RhiDeviceResources::BeginFrame(std::uint64_t frameId) noexcept
 {
 	AssertOwner();
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
 	if (bHasExternalCapture)
@@ -287,13 +299,16 @@ bool RhiDeviceResources::BeginFrame(std::uint64_t frameId) noexcept
 		m_externalCapture->BeginFrame();
 	}
 #endif
+
 	DiscardCurrentGraphicsRecording();
 	BeginFrameRecording(frameId);
+
 	auto& currentGraphicsCommandList = GetCurrentGraphicsCommandList();
 	const bool bGetSwapChain = static_cast<bool>(GetSwapChain().AcquireBackBuffer(currentGraphicsCommandList, m_currentFrameIndex));
 	if (!bGetSwapChain)
 	{
 		DiscardCurrentGraphicsRecording();
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 		const bool bExternalCapturePresent = static_cast<bool>(m_externalCapture);
 		if (bExternalCapturePresent)
@@ -302,6 +317,7 @@ bool RhiDeviceResources::BeginFrame(std::uint64_t frameId) noexcept
 			m_externalCapture->EndFrame();
 		}
 #endif
+
 		return false;
 	}
 
@@ -313,6 +329,7 @@ void RhiDeviceResources::BeginFrameRecording(std::uint64_t frameId) noexcept
 	GetSwapChain().WaitForPresentationSlot();
 	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::RenderSubmitStart, frameId);
 	GetMemoryAllocator().SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
+
 	// Waits until the GPU has finished the last frame that used this slot, so everything below can reuse its memory.
 	GetCommandRecordingContext().BeginFrame(m_currentFrameIndex);
 	GetDynamicRhi().GetDescriptorService().BeginFrame(m_currentFrameIndex);
@@ -337,6 +354,7 @@ void RhiDeviceResources::SubmitFrame(std::uint64_t frameId) noexcept
 	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::PresentStart, frameId);
 	swapChain.Present();
 	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::PresentEnd, frameId);
+
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
 	const bool bHasExternalCapture = static_cast<bool>(m_externalCapture);
 	if (bHasExternalCapture)

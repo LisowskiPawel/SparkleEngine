@@ -13,7 +13,11 @@ struct RhiResourceViewHandle
 {
 	std::uint32_t Value = 0;
 
-	constexpr explicit operator bool() const noexcept { return Value != 0; }
+	constexpr explicit operator bool() const noexcept
+	{
+		const bool bValid = Value != 0;
+		return bValid;
+	}
 
 	constexpr bool operator==(const RhiResourceViewHandle&) const noexcept = default;
 };

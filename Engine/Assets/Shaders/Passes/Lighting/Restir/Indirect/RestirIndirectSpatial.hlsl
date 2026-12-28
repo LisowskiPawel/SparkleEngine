@@ -8,7 +8,8 @@ Texture2D<float4> TemporalReservoirWeightTexture;
 RWTexture2D<float4> CurrentReservoirSampleTexture;
 RWTexture2D<float4> CurrentReservoirWeightTexture;
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);

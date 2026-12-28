@@ -15,7 +15,8 @@ public:
 	void Release(RhiSubmissionToken submission = {}) noexcept
 	{
 		// Workers can release snapshots without a submission. Queue owners record submitted use.
-		if (submission.Value != 0)
+		const bool bHasSubmissionValue = submission.Value != 0;
+		if (bHasSubmissionValue)
 		{
 			m_lastUse.MarkUsed(submission);
 		}
@@ -27,7 +28,8 @@ public:
 
 	bool CanRetire(const std::array<std::uint64_t, RhiQueueTypeCount>& completedValues) const noexcept
 	{
-		return m_recordingReferences.load(std::memory_order_acquire) == 0 && m_lastUse.IsComplete(completedValues);
+		const bool bRetire = m_recordingReferences.load(std::memory_order_acquire) == 0 && m_lastUse.IsComplete(completedValues);
+		return bRetire;
 	}
 
 private:

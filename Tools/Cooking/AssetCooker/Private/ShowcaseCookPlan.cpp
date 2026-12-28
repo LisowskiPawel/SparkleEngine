@@ -12,31 +12,45 @@
 ShowcaseCookPlan BuildShowcaseCookPlan()
 {
 	ShowcaseCookPlan plan;
-	for (const auto& path : LevelParsing::ListLevelDocuments(Filesystem::GetProjectPath()))
+	const auto projectPath = Filesystem::GetProjectPath();
+	for (const auto& path : LevelParsing::ListLevelDocuments(projectPath))
 	{
 		const auto description = LevelParsing::ReadLevelDescription(path);
-		if (description.sceneAsset.empty())
+		const bool bSceneAssetEmpty = description.SceneAsset.empty();
+		if (bSceneAssetEmpty)
 		{
 			continue;
 		}
-		if (description.sceneAsset != path.stem() || description.name != path.stem().string())
+
+		const bool bInvalidSceneIdentity = description.SceneAsset != path.stem() || description.Name != path.stem().string();
+		if (bInvalidSceneIdentity)
 		{
-			throw Diagnostics::Error(std::format("Name and SceneAsset must match the level ID in '{}'.", path.string()));
+			const auto pathText = path.string();
+			const std::string message = std::format("Name and SceneAsset must match the level ID in '{}'.", pathText);
+			throw Diagnostics::Error(message);
 		}
+
 		ProjectScene scene = ReadProjectScene(path);
-		if (scene.sourcePath.empty())
+		const bool bSourcePathEmpty = scene.SourcePath.empty();
+		if (bSourcePathEmpty)
 		{
-			throw Diagnostics::Error("Missing scene recipe: " + scene.recipePath.string());
+			throw Diagnostics::Error("Missing scene recipe: " + scene.RecipePath.string());
 		}
-		if (!std::filesystem::is_regular_file(scene.sourcePath))
+
+		const bool bIsRegularFile = std::filesystem::is_regular_file(scene.SourcePath);
+		if (!bIsRegularFile)
 		{
 			continue;
 		}
-		if (description.sky && !description.sky->image.texturePath.empty())
+
+		const bool bHasSkyTexture = description.Sky && !description.Sky->Image.TexturePath.empty();
+		if (bHasSkyTexture)
 		{
-			plan.skySources.try_emplace(description.sky->image.texturePath, path.parent_path() / "Assets");
+			plan.SkySources.try_emplace(description.Sky->Image.TexturePath, path.parent_path() / "Assets");
 		}
-		plan.scenes.push_back(std::move(scene));
+
+		plan.Scenes.push_back(std::move(scene));
 	}
+
 	return plan;
 }

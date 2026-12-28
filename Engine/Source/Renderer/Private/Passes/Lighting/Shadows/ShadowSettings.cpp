@@ -2,12 +2,13 @@
 
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
 
-#include "Passes/Lighting/Restir/Direct/DirectLightingSettings.h"
+#include "Passes/Lighting/DirectLightingSettings.h"
 
 ConsoleVariable<bool> CVarDirectShadows("r.Lighting.Shadows.Direct", true, "Evaluate primary direct-light shadow visibility.");
-ConsoleVariable<float> CVarRayTracedShadowMaxDistance("r.RayTracedShadows.MaxDistance", 100000.0f, "Maximum ray distance for directional ray traced shadows.");
+ConsoleVariable<float> CVarRayTracedShadowMaxDistance("r.Lighting.Shadows.MaxRayDistance", 100000.0f, "Maximum ray distance for directional ray traced shadows.");
 
 bool IsDirectShadowsActive() noexcept
 {
-	return CVarDirectShadows.Get() && IsDirectLightingEnabled();
+	const bool bDirectShadowsActive = CVarDirectShadows.Get() && IsDirectLightingEnabled();
+	return bDirectShadowsActive;
 }

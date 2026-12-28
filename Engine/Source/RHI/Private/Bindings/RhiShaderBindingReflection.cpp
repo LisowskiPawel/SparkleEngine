@@ -29,38 +29,45 @@ static bool ResourceKindMatches(CookedShaderResourceKind kind, ShaderParameterSe
 			const bool bIsPushConstantBlock = kind == CookedShaderResourceKind::ConstantBuffer || kind == CookedShaderResourceKind::PushConstantBlock;
 			return bIsPushConstantBlock;
 		}
+
 		case ShaderParameterSemanticKind::ReadTexture:
 		{
 			const bool bIsTexture = kind == CookedShaderResourceKind::Texture;
 			return bIsTexture;
 		}
+
 		case ShaderParameterSemanticKind::ReadBuffer:
 		{
 			const bool bStructuredOrByteAddress = kind == CookedShaderResourceKind::StructuredBuffer || kind == CookedShaderResourceKind::ByteAddressBuffer;
 			const bool bResourceKindMatches = bStructuredOrByteAddress || kind == CookedShaderResourceKind::TypedBuffer;
 			return bResourceKindMatches;
 		}
+
 		case ShaderParameterSemanticKind::AccelerationStructure:
 		{
 			const bool bIsAccelerationStructure = kind == CookedShaderResourceKind::AccelerationStructure;
 			return bIsAccelerationStructure;
 		}
+
 		case ShaderParameterSemanticKind::RWTexture:
 		{
 			const bool bIsRWTexture = kind == CookedShaderResourceKind::RWTexture;
 			return bIsRWTexture;
 		}
+
 		case ShaderParameterSemanticKind::RWBuffer:
 		{
 			const bool bStructuredOrByteAddress = kind == CookedShaderResourceKind::RWStructuredBuffer || kind == CookedShaderResourceKind::RWByteAddressBuffer;
 			const bool bIsResourceKindMatches = bStructuredOrByteAddress || kind == CookedShaderResourceKind::RWTypedBuffer;
 			return bIsResourceKindMatches;
 		}
+
 		case ShaderParameterSemanticKind::SamplerSet:
 		{
 			const bool bIsSampler = kind == CookedShaderResourceKind::Sampler;
 			return bIsSampler;
 		}
+
 		default:
 			return false;
 	}
@@ -144,6 +151,7 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 		{
 			continue;
 		}
+
 		locations.clear();
 		for (const ResolvedShader& shader : desc.Shaders)
 		{
@@ -152,8 +160,10 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 			{
 				Fail("Binding reflection received an unresolved shader reference.");
 			}
+
 			CollectBindingLocations(shader, parameter.Name, parameter.Kind, locations);
 		}
+
 		const bool bInvalidLocationCount = locations.empty() || locations.size() > maximumLocationsPerParameter;
 		if (bInvalidLocationCount)
 		{
@@ -161,6 +171,7 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 			const std::string message = std::format("Shader parameter '{}' resolves to {} descriptor locations, expected one to {}.", parameter.Name, locationCount, maximumLocationsPerParameter);
 			Fail(message);
 		}
+
 		const bool bUniform = parameter.Kind == ShaderParameterSemanticKind::UniformData;
 		assert(!bUniform || parameter.ValueSizeInBytes > 0);
 		const auto descriptorCount = bUniform || *type == RhiBindingType::AccelerationStructure ? 1u : parameter.ArrayCount;
@@ -170,6 +181,7 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 			const std::string message = std::format("Shader parameter '{}' must declare a single immutable sampler.", parameter.Name);
 			Fail(message);
 		}
+
 		for (const RhiReflectedBindingLocation& location : locations)
 		{
 			bindings.push_back(
@@ -183,5 +195,6 @@ std::vector<RhiBindingLayoutItem> CompileReflectedBindings(const RhiBindingLayou
 					.Sampler = parameter.Sampler});
 		}
 	}
+
 	return bindings;
 }

@@ -24,7 +24,6 @@ bool TryParseRhiBackendApi(std::string_view value, RhiBackendApi& outApi) noexce
 {
 	const bool bShortD3D12Alias = Strings::EqualsIgnoreCase(value, "d3d12") || Strings::EqualsIgnoreCase(value, "dx12");
 	const bool bIsD3D12Alias = bShortD3D12Alias || Strings::EqualsIgnoreCase(value, "direct3d12");
-
 	if (bIsD3D12Alias)
 	{
 		outApi = RhiBackendApi::D3D12;

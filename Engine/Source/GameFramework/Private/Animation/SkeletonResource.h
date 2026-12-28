@@ -13,9 +13,9 @@
 
 struct SkeletonResource final
 {
-	Assets::AssetId assetId = Assets::InvalidAssetId;
-	std::vector<Assets::SkeletonJoint> joints;
-	ozz::animation::Skeleton evaluation;
+	Assets::AssetId AssetId = Assets::InvalidAssetId;
+	std::vector<Assets::SkeletonJoint> Joints;
+	ozz::animation::Skeleton Evaluation;
 };
 
 SkeletonResource LoadSkeleton(std::span<const std::uint8_t> bytes, Assets::AssetId assetId);

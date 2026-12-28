@@ -35,7 +35,8 @@ struct RhiSamplerAddressModes
 
 constexpr RhiSamplerAddressModes MakeRhiSamplerAddressModes(RhiSamplerAddressMode addressMode) noexcept
 {
-	return RhiSamplerAddressModes{addressMode, addressMode, addressMode};
+	auto rhiSamplerAddressModes = RhiSamplerAddressModes{addressMode, addressMode, addressMode};
+	return rhiSamplerAddressModes;
 }
 
 enum class RhiSamplerAnisotropy : std::uint8_t

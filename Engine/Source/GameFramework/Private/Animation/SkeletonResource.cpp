@@ -15,25 +15,30 @@ SkeletonResource LoadSkeleton(std::span<const std::uint8_t> bytes, Assets::Asset
 {
 	Assets::SkeletonAsset asset = Assets::ReadSkeleton(bytes);
 	ozz::io::MemoryStream stream;
-	FillOzzStream(stream, asset.ozzArchive);
+	FillOzzStream(stream, asset.OzzArchive);
 	ozz::io::IArchive archive(&stream);
 
-	SkeletonResource skeleton{.assetId = assetId, .joints = std::move(asset.joints)};
+	SkeletonResource skeleton{.AssetId = assetId, .Joints = std::move(asset.Joints)};
 	const bool bSkeleton = archive.TestTag<ozz::animation::Skeleton>();
 	if (bSkeleton)
 	{
-		archive >> skeleton.evaluation;
+		archive >> skeleton.Evaluation;
 	}
 
 	// Ozz leaves the skeleton empty when the archive is of a version it cannot read.
-	const auto evaluationJointCount = static_cast<std::uint32_t>(skeleton.evaluation.num_joints());
+	const auto skeletonJointCount = skeleton.Evaluation.num_joints();
+	const auto evaluationJointCount = static_cast<std::uint32_t>(skeletonJointCount);
 	const auto isMapped = [&](const Assets::SkeletonJoint& joint)
 	{
-		return joint.evaluationJointIndex < evaluationJointCount;
+		const bool bMatches = joint.EvaluationJointIndex < evaluationJointCount;
+		return bMatches;
 	};
-	if (!std::ranges::all_of(skeleton.joints, isMapped))
+
+	const bool bAllMatch = std::ranges::all_of(skeleton.Joints, isMapped);
+	if (!bAllMatch)
 	{
 		throw Diagnostics::Error("The skin joints do not fit the skeleton; recook the asset.");
 	}
+
 	return skeleton;
 }

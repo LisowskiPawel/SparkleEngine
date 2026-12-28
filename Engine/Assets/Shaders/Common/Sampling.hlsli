@@ -20,6 +20,7 @@ namespace CommonSampling
 	{
 		const float cosTheta = lerp(1.0f, cosHalfAngle, sample.x);
 		const float3 localDirection = SphericalDirection(cosTheta, TWO_PI * sample.y);
+
 		const float3x3 basis = BuildOrthonormalBasis(axis);
 		const float3 direction = mul(localDirection, basis);
 		const float3 coneDirection = normalize(direction);
@@ -33,6 +34,7 @@ namespace CommonSampling
 		const float cosPhi = cos(phi);
 		const float sinPhi = sin(phi);
 		const float3 localPoint = float3(cosPhi, sinPhi, 0.0f) * (radius * sqrt(sample.x));
+
 		const float3x3 basis = BuildOrthonormalBasis(normal);
 		const float3 diskPoint = center + mul(localPoint, basis);
 		return diskPoint;
@@ -44,6 +46,7 @@ namespace CommonSampling
 		const float cosThetaSquared = saturate(1.0f - sample.y);
 		const float cosTheta = sqrt(cosThetaSquared);
 		const float3 localDirection = SphericalDirection(cosTheta, TWO_PI * sample.x);
+
 		const float3x3 basis = BuildOrthonormalBasis(normal);
 		const float3 direction = mul(localDirection, basis);
 		const float3 cosineHemisphereDirection = normalize(direction);

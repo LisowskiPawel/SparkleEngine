@@ -65,6 +65,7 @@ RhiOwnedResourceHandle RhiResourceService::CreateHostUploadBuffer(const RhiBuffe
 	{
 		return {};
 	}
+
 	const bool bWriteBufferResource = WriteBufferResource(resource, 0, data, static_cast<std::size_t>(desc.SizeInBytes));
 	if (!bWriteBufferResource)
 	{
