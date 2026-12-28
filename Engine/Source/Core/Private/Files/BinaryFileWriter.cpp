@@ -15,8 +15,11 @@ namespace Files
 {
 	[[noreturn]] static void ThrowOutputError(const std::filesystem::path& path, std::string_view operation, const std::error_code& error = {errno, std::generic_category()})
 	{
-		const std::string name = Strings::ToNarrow(path.native());
-		throw Diagnostics::Error(std::format("Could not {} '{}': {}", operation, name, error.message()));
+		const auto& nativePath = path.native();
+		const std::string name = Strings::ToNarrow(nativePath);
+		const auto reason = error.message();
+		const std::string errorMessage = std::format("Could not {} '{}': {}", operation, name, reason);
+		throw Diagnostics::Error(errorMessage);
 	}
 
 	BinaryFileWriter::BinaryFileWriter(const std::filesystem::path& path, FileWriteMode mode) :
@@ -35,7 +38,9 @@ namespace Files
 			}
 		}
 
-		m_output.reset(_wfsopen(path.c_str(), bReplace ? L"wbN" : L"wbxN", _SH_DENYWR));
+		auto* const pathText = path.c_str();
+		const auto outputFile = _wfsopen(pathText, bReplace ? L"wbN" : L"wbxN", _SH_DENYWR);
+		m_output.reset(outputFile);
 		if (!m_output)
 		{
 			ThrowOutputError(path, "open output");
@@ -66,15 +71,20 @@ namespace Files
 
 		if (m_mode == FileWriteMode::CreateDurable)
 		{
-			const bool bFlushed = std::fflush(m_output.get()) == 0;
-			const bool bCommitted = bFlushed && _commit(_fileno(m_output.get())) == 0;
-			if (!bCommitted)
+			const auto outputHandle = m_output.get();
+			if (std::fflush(outputHandle) != 0)
+			{
+				ThrowOutputError(m_path, "commit output");
+			}
+			const int descriptor = _fileno(outputHandle);
+			if (_commit(descriptor) != 0)
 			{
 				ThrowOutputError(m_path, "commit output");
 			}
 		}
 
-		if (std::fclose(m_output.release()) != 0)
+		const auto file = m_output.release();
+		if (std::fclose(file) != 0)
 		{
 			ThrowOutputError(m_path, "close output");
 		}

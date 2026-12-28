@@ -9,7 +9,7 @@
 #include "D3D12/Diagnostics/D3D12Result.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 #include "Platform/Public/Window/Window.h"
-#include "Presentation/RhiPresentationSettings.h"
+#include "Presentation/VSyncSettings.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 
 #include <format>
@@ -37,7 +37,8 @@ D3D12SwapChain::D3D12SwapChain(D3D12Device& device, Window& window, D3D12Descrip
 	Create();
 
 	IDXGISwapChain3& swapChain = GetPresentationInterface();
-	D3D12Result::RequireSuccess(swapChain.SetMaximumFrameLatency(m_maximumFramesInFlight), "IDXGISwapChain2::SetMaximumFrameLatency", g_d3d12SwapChainLogger);
+	const auto result = swapChain.SetMaximumFrameLatency(m_maximumFramesInFlight);
+	D3D12Result::RequireSuccess(result, "IDXGISwapChain2::SetMaximumFrameLatency", g_d3d12SwapChainLogger);
 	m_waitableObject = swapChain.GetFrameLatencyWaitableObject();
 	if (m_waitableObject == nullptr)
 	{
@@ -68,13 +69,16 @@ UINT D3D12SwapChain::ComputeSwapChainFlags() const noexcept
 static void LeaveFullscreenToWindow(IDXGISwapChain3& swapChain, HWND window)
 {
 	ComPtr<IDXGIFactory> factory;
-	D3D12Result::RequireSuccess(swapChain.GetParent(IID_PPV_ARGS(&factory)), "IDXGISwapChain::GetParent", g_d3d12SwapChainLogger);
-	D3D12Result::RequireSuccess(factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER), "IDXGIFactory::MakeWindowAssociation", g_d3d12SwapChainLogger);
+	const auto result = swapChain.GetParent(IID_PPV_ARGS(&factory));
+	D3D12Result::RequireSuccess(result, "IDXGISwapChain::GetParent", g_d3d12SwapChainLogger);
+	const auto makeWindowAssociationResult = factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
+	D3D12Result::RequireSuccess(makeWindowAssociationResult, "IDXGIFactory::MakeWindowAssociation", g_d3d12SwapChainLogger);
 }
 
 void D3D12SwapChain::Create()
 {
-	const auto windowHandle = static_cast<HWND>(GetWin32WindowHandle(m_window));
+	const auto win32WindowHandle = GetWin32WindowHandle(m_window);
+	const auto windowHandle = static_cast<HWND>(win32WindowHandle);
 	const DXGI_SWAP_CHAIN_DESC1 desc{
 		.Width = m_window.GetWidth(),
 		.Height = m_window.GetHeight(),
@@ -93,7 +97,8 @@ void D3D12SwapChain::Create()
 		ComPtr<IDXGISwapChain1> swapChain;
 		const HRESULT createResult = m_device.GetDxgiFactory()->CreateSwapChainForHwnd(graphicsQueue, windowHandle, &desc, nullptr, nullptr, &swapChain);
 		D3D12Result::RequireSuccess(createResult, "IDXGIFactory2::CreateSwapChainForHwnd", g_d3d12SwapChainLogger);
-		D3D12Result::RequireSuccess(swapChain.As(&m_swapChain), "IDXGISwapChain1::QueryInterface", g_d3d12SwapChainLogger);
+		const auto result = swapChain.As(&m_swapChain);
+		D3D12Result::RequireSuccess(result, "IDXGISwapChain1::QueryInterface", g_d3d12SwapChainLogger);
 	}
 	LeaveFullscreenToWindow(*m_swapChain.Get(), windowHandle);
 	m_device.NotifyInterposerPresentationReady(bInterposed);
@@ -103,14 +108,17 @@ bool D3D12SwapChain::TryCreateInterposed(const DXGI_SWAP_CHAIN_DESC1& desc)
 {
 	ComPtr<IDXGIFactory7> externalFactory;
 	IDXGIFactory7* const nativeFactory = m_device.GetDxgiFactory().Get();
-	if (!m_device.TryUpgradeInterposerInterface(RhiInterposerInterfaceKind::PresentationFactory, nativeFactory, IID_PPV_ARGS(&externalFactory)))
+	const bool bUpgradedFactory = m_device.TryUpgradeInterposerInterface(RhiInterposerInterfaceKind::PresentationFactory, nativeFactory, IID_PPV_ARGS(&externalFactory));
+	if (!bUpgradedFactory)
 	{
 		return false;
 	}
 
-	const auto windowHandle = static_cast<HWND>(GetWin32WindowHandle(m_window));
+	const auto win32WindowHandle = GetWin32WindowHandle(m_window);
+	const auto windowHandle = static_cast<HWND>(win32WindowHandle);
 	ComPtr<IDXGISwapChain1> externalSwapChain;
-	const HRESULT createResult = externalFactory->CreateSwapChainForHwnd(m_device.GetPresentationCommandQueue(), windowHandle, &desc, nullptr, nullptr, &externalSwapChain);
+	auto* const presentationCommandQueue = m_device.GetPresentationCommandQueue();
+	const HRESULT createResult = externalFactory->CreateSwapChainForHwnd(presentationCommandQueue, windowHandle, &desc, nullptr, nullptr, &externalSwapChain);
 	const bool bUpgraded = SUCCEEDED(createResult) && SUCCEEDED(externalSwapChain.As(&m_externalSwapChain));
 	const bool bResolved = bUpgraded
 		&& m_device.TryResolveNativeInterface(RhiInterposerInterfaceKind::PresentationSurface, m_externalSwapChain.Get(), IID_PPV_ARGS(m_swapChain.ReleaseAndGetAddressOf()));
@@ -129,7 +137,10 @@ void D3D12SwapChain::ResizeNative() noexcept
 	}
 
 	const DXGI_FORMAT format = D3D12TypeConversions::ToDxgiFormat(kRhiSdrColorFormat);
-	const HRESULT result = GetPresentationInterface().ResizeBuffers(m_backBufferCount, m_window.GetWidth(), m_window.GetHeight(), format, ComputeSwapChainFlags());
+	const auto width = m_window.GetWidth();
+	const auto height = m_window.GetHeight();
+	const auto swapChainFlags = ComputeSwapChainFlags();
+	const HRESULT result = GetPresentationInterface().ResizeBuffers(m_backBufferCount, width, height, format, swapChainFlags);
 	D3D12Result::RequireSuccess(result, "IDXGISwapChain::ResizeBuffers", g_d3d12SwapChainLogger);
 	LoadBackBuffers();
 }
@@ -141,9 +152,12 @@ void D3D12SwapChain::LoadBackBuffers()
 	for (UINT index = 0; index < m_backBufferCount; ++index)
 	{
 		BackBuffer& backBuffer = m_backBuffers[index];
-		D3D12Result::RequireSuccess(swapChain.GetBuffer(index, IID_PPV_ARGS(&backBuffer.Resource)), "IDXGISwapChain::GetBuffer", g_d3d12SwapChainLogger);
+		const auto result = swapChain.GetBuffer(index, IID_PPV_ARGS(&backBuffer.Resource));
+		D3D12Result::RequireSuccess(result, "IDXGISwapChain::GetBuffer", g_d3d12SwapChainLogger);
 		backBuffer.Resource->SetName(L"RHI_BackBuffer");
-		m_device.GetNativeDevice()->CreateRenderTargetView(backBuffer.Resource.Get(), &viewDesc, backBuffer.RenderTargetView.GetCPU());
+		const auto cpu = backBuffer.RenderTargetView.GetCPU();
+		const auto resourceHandle = backBuffer.Resource.Get();
+		m_device.GetNativeDevice()->CreateRenderTargetView(resourceHandle, &viewDesc, cpu);
 	}
 	m_currentBackBufferIndex = swapChain.GetCurrentBackBufferIndex();
 }

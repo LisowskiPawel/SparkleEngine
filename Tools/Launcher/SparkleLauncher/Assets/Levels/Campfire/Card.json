@@ -1,6 +1,6 @@
 {
   "displayName": "Campfire",
-  "description": "Inspect the light of a campfire in a clearing under the Milky Way.",
+  "description": "Cooking unsupported. The Stars material has four emissive values. glTF requires three.",
   "packs": [
     "Campfire"
   ]

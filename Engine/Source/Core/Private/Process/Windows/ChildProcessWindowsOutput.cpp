@@ -13,12 +13,16 @@ namespace Process
 	{
 		static std::atomic_uint64_t nextPipeIdentity{1};
 		const std::uint64_t identity = nextPipeIdentity.fetch_add(1, std::memory_order_relaxed);
-		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(identity);
-		reader = Windows::OwnHandle(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr));
+		const auto currentProcessId = GetCurrentProcessId();
+		const std::wstring name = L"\\\\.\\pipe\\Sparkle.ChildProcess." + std::to_wstring(currentProcessId) + L"." + std::to_wstring(identity);
+		auto* const nameText = name.c_str();
+		const auto pipeHandle = CreateNamedPipeW(nameText, PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED, PIPE_REJECT_REMOTE_CLIENTS, 1, 64 * 1024, 64 * 1024, 0, nullptr);
+		reader = Windows::OwnHandle(pipeHandle);
 		Windows::Require(reader != nullptr, "Failed to create the child output pipe");
 
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		writer = Windows::OwnHandle(CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		const auto writeHandle = CreateFileW(name.c_str(), GENERIC_WRITE, 0, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		writer = Windows::OwnHandle(writeHandle);
 		Windows::Require(writer != nullptr, "Failed to open the child output pipe");
 	}
 
@@ -27,7 +31,8 @@ namespace Process
 		// This reader owns the only outstanding operation on the pipe handle.
 		OVERLAPPED read{};
 		DWORD count = 0;
-		if (ReadFile(pipe, buffer.data(), static_cast<DWORD>(buffer.size()), &count, &read))
+		auto* const bufferData = buffer.data();
+		if (ReadFile(pipe, bufferData, static_cast<DWORD>(buffer.size()), &count, &read))
 		{
 			return count;
 		}
@@ -89,9 +94,11 @@ namespace Process
 		Windows::Handle reader;
 		Windows::Handle writer;
 		CreateChildOutputPipe(reader, writer);
-		LaunchOwnedWindowsProcess(request, request.Environment, writer.get(), child, result);
+		const auto writerHandle = writer.get();
+		LaunchOwnedWindowsProcess(request, request.Environment, writerHandle, child, result);
 		writer.reset();
-		DrainChildOutput(request, reader.get(), child, result);
+		const auto readerHandle = reader.get();
+		DrainChildOutput(request, readerHandle, child, result);
 
 		const HANDLE waits[]{child.Process.get(), cancel};
 		const DWORD state = WaitForMultipleObjects(2, waits, FALSE, INFINITE);

@@ -26,12 +26,14 @@ static D3D12_SHADER_VISIBILITY ToD3D12Visibility(ShaderStageMask visibilityMask)
 		visibilityMask,
 		ShaderStageMask::Geometry | ShaderStageMask::Hull | ShaderStageMask::Domain | ShaderStageMask::Compute | ShaderStageMask::AllRayTracing);
 
-	if (bHasVertex && !bHasPixel && !bHasOther)
+	const bool bVertexWithoutPixel = bHasVertex && !bHasPixel;
+	if (bVertexWithoutPixel && !bHasOther)
 	{
 		return D3D12_SHADER_VISIBILITY_VERTEX;
 	}
 
-	if (bHasPixel && !bHasVertex && !bHasOther)
+	const bool bPixelWithoutVertex = bHasPixel && !bHasVertex;
+	if (bPixelWithoutVertex && !bHasOther)
 	{
 		return D3D12_SHADER_VISIBILITY_PIXEL;
 	}
@@ -130,7 +132,8 @@ static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std:
 {
 	// Native parameters borrow descriptor ranges through serialization.
 	std::vector<CD3DX12_DESCRIPTOR_RANGE> ranges;
-	ranges.reserve(bindings.size());
+	const auto bindingCount = bindings.size();
+	ranges.reserve(bindingCount);
 	std::vector<CD3DX12_ROOT_PARAMETER> parameters;
 	std::vector<D3D12_STATIC_SAMPLER_DESC> samplers;
 	parameters.reserve(bindings.size());
@@ -138,11 +141,13 @@ static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std:
 	{
 		if (binding.Type == RhiBindingType::ImmutableSampler)
 		{
-			samplers.push_back(CreateStaticSampler(binding));
+			const auto sampler = CreateStaticSampler(binding);
+			samplers.push_back(sampler);
 			continue;
 		}
 		binding.BindingIndex = static_cast<std::uint32_t>(parameters.size());
-		WriteRootParameter(parameters.emplace_back(), ranges, binding);
+		auto& parameter = parameters.emplace_back();
+		WriteRootParameter(parameter, ranges, binding);
 	}
 
 	const auto flags = desc.bAllowInputAssemblerInputLayout ? D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT : D3D12_ROOT_SIGNATURE_FLAG_NONE;
@@ -152,7 +157,9 @@ static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std:
 	D3D12Result::RequireSuccess(serializeResult, "D3D12SerializeRootSignature", g_d3d12BindingLayoutLogger);
 
 	ComPtr<ID3D12RootSignature> rootSignature;
-	const HRESULT createResult = device.GetNativeDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(rootSignature.GetAddressOf()));
+	const auto bufferSize = signature->GetBufferSize();
+	const auto bytecode = signature->GetBufferPointer();
+	const HRESULT createResult = device.GetNativeDevice()->CreateRootSignature(0, bytecode, bufferSize, IID_PPV_ARGS(rootSignature.GetAddressOf()));
 	D3D12Result::RequireSuccess(createResult, "ID3D12Device::CreateRootSignature", g_d3d12BindingLayoutLogger);
 	rootSignature->SetName(desc.DebugName);
 	return rootSignature;

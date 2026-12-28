@@ -21,7 +21,9 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 	const auto header = reader.Read<CookedShaderLibraryHeader>();
 	if (header.Magic != kCookedShaderLibraryMagic)
 	{
-		throw Diagnostics::Error(std::format("Invalid cooked shader library header in '{}'.", path.string()));
+		const auto pathText = path.string();
+		const std::string message = std::format("Invalid cooked shader library header in '{}'.", pathText);
+		throw Diagnostics::Error(message);
 	}
 
 	if (header.CookHash == 0)
@@ -31,7 +33,9 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 
 	if (MeasureCookedShaderLibrary(header) != file.GetBytes().size())
 	{
-		throw Diagnostics::Error(std::format("Cooked shader library '{}' does not match its declared byte count.", path.string()));
+		const auto pathText = path.string();
+		const std::string message = std::format("Cooked shader library '{}' does not match its declared byte count.", pathText);
+		throw Diagnostics::Error(message);
 	}
 
 	library.m_cookHash = header.CookHash;
@@ -46,7 +50,8 @@ void CookedShaderLibrary::ValidateCodeRecords() const
 	ShaderCodeHash previousHash = 0;
 	for (const CookedShaderCodeRecord& record : m_records)
 	{
-		if (record.CodeHash == 0 || (previousHash != 0 && record.CodeHash <= previousHash))
+		const bool bOutOfOrder = previousHash != 0 && record.CodeHash <= previousHash;
+		if (record.CodeHash == 0 || bOutOfOrder)
 		{
 			throw Diagnostics::Error("Cooked shader library index is not strictly ordered by unique code hash.");
 		}
@@ -58,7 +63,9 @@ void CookedShaderLibrary::ValidateCodeRecords() const
 		const std::uint8_t* code = m_codeBlob.data() + record.Code.OffsetInBytes;
 		if (Hash::Fnv1a64(code, record.Code.SizeInBytes) != record.CodeHash)
 		{
-			throw Diagnostics::Error(std::format("Cooked shader library code hash {} does not match its bytes.", Formatting::FormatHexUInt64(record.CodeHash)));
+			const auto hex = Formatting::FormatHexUInt64(record.CodeHash);
+			const std::string message = std::format("Cooked shader library code hash {} does not match its bytes.", hex);
+			throw Diagnostics::Error(message);
 		}
 		previousHash = record.CodeHash;
 	}

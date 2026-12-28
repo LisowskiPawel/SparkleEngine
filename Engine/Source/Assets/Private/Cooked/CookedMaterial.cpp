@@ -13,7 +13,7 @@
 
 namespace Assets
 {
-	static constexpr std::uint32_t kMaterialMagic = 0x4C54414Du; // MATL
+	static constexpr std::uint32_t kMaterialMagic = 0x3254414Du; // MAT2
 	static constexpr std::size_t kTextureReferenceRecordBytes = 2 * sizeof(std::uint32_t) + sizeof(TextureCoordinateMapping);
 
 	static_assert(sizeof(TextureCoordinateMapping) == 36);
@@ -21,25 +21,22 @@ namespace Assets
 	static MaterialProperties ReadProperties(Files::BinarySpanReader& reader)
 	{
 		MaterialProperties properties;
-		properties.alphaMode = reader.Read<AlphaMode>();
-		properties.baseColor = reader.Read<DirectX::XMFLOAT4>();
-		properties.metallic = reader.Read<float>();
-		properties.roughness = reader.Read<float>();
-		properties.f0 = reader.Read<float>();
-		properties.subsurfaceColor = reader.Read<DirectX::XMFLOAT3>();
-		properties.subsurfaceStrength = reader.Read<float>();
-		properties.transmission = reader.Read<float>();
-		properties.diffuseTransmission = reader.Read<float>();
+		properties.AlphaMode = reader.Read<AlphaMode>();
+		properties.BaseColor = reader.Read<DirectX::XMFLOAT4>();
+		properties.Metallic = reader.Read<float>();
+		properties.Roughness = reader.Read<float>();
+		properties.F0 = reader.Read<float>();
+		properties.SubsurfaceColor = reader.Read<DirectX::XMFLOAT3>();
+		properties.SubsurfaceStrength = reader.Read<float>();
+		properties.TransmissionFactor = reader.Read<float>();
 		properties.bThinWalled = reader.Read<std::uint32_t>() != 0;
-		properties.attenuationColor = reader.Read<DirectX::XMFLOAT3>();
-		properties.attenuationDistance = reader.Read<float>();
-		properties.nestedPriority = reader.Read<std::uint32_t>();
-		properties.alphaCutoff = reader.Read<float>();
-		properties.emissiveColor = reader.Read<DirectX::XMFLOAT3>();
+		properties.AlphaCutoff = reader.Read<float>();
+		properties.EmissiveColor = reader.Read<DirectX::XMFLOAT3>();
 		properties.bDoubleSided = reader.Read<std::uint32_t>() != 0;
-		if (properties.alphaMode > AlphaMode::Blend)
+		if (properties.AlphaMode > AlphaMode::Blend)
 		{
-			throw Diagnostics::Error(std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(properties.alphaMode)));
+			const std::string message = std::format("Cooked material contains unknown alpha mode {}", static_cast<std::uint32_t>(properties.AlphaMode));
+			throw Diagnostics::Error(message);
 		}
 
 		return properties;
@@ -47,45 +44,42 @@ namespace Assets
 
 	static void WriteProperties(Files::BinaryFileWriter& output, const MaterialProperties& properties)
 	{
-		output.WriteValue(properties.alphaMode);
-		output.WriteValue(properties.baseColor);
-		output.WriteValue(properties.metallic);
-		output.WriteValue(properties.roughness);
-		output.WriteValue(properties.f0);
-		output.WriteValue(properties.subsurfaceColor);
-		output.WriteValue(properties.subsurfaceStrength);
-		output.WriteValue(properties.transmission);
-		output.WriteValue(properties.diffuseTransmission);
+		output.WriteValue(properties.AlphaMode);
+		output.WriteValue(properties.BaseColor);
+		output.WriteValue(properties.Metallic);
+		output.WriteValue(properties.Roughness);
+		output.WriteValue(properties.F0);
+		output.WriteValue(properties.SubsurfaceColor);
+		output.WriteValue(properties.SubsurfaceStrength);
+		output.WriteValue(properties.TransmissionFactor);
 		output.WriteValue(std::uint32_t{properties.bThinWalled});
-		output.WriteValue(properties.attenuationColor);
-		output.WriteValue(properties.attenuationDistance);
-		output.WriteValue(properties.nestedPriority);
-		output.WriteValue(properties.alphaCutoff);
-		output.WriteValue(properties.emissiveColor);
+		output.WriteValue(properties.AlphaCutoff);
+		output.WriteValue(properties.EmissiveColor);
 		output.WriteValue(std::uint32_t{properties.bDoubleSided});
 	}
 
 	// A later reference replaces an earlier one of the same group; groups a material cannot sample are dropped.
 	static void AddTextureReference(MaterialDesc& material, MaterialTextureReference&& reference)
 	{
-		const TextureGroup group = reference.textureGroup;
-		if (reference.texturePath.empty())
+		const TextureGroup group = reference.TextureGroup;
+		if (reference.TexturePath.empty())
 		{
-			throw Diagnostics::Error(std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(group)));
+			const std::string message = std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(group));
+			throw Diagnostics::Error(message);
 		}
 		if (group < TextureGroup::Diffuse || group > TextureGroup::Transmission)
 		{
 			return;
 		}
 
-		const auto existing = std::ranges::find(material.textureReferences, group, &MaterialTextureReference::textureGroup);
-		if (existing != material.textureReferences.end())
+		const auto existing = std::ranges::find(material.TextureReferences, group, &MaterialTextureReference::TextureGroup);
+		if (existing != material.TextureReferences.end())
 		{
 			*existing = std::move(reference);
 		}
 		else
 		{
-			material.textureReferences.push_back(std::move(reference));
+			material.TextureReferences.push_back(std::move(reference));
 		}
 	}
 
@@ -94,11 +88,11 @@ namespace Assets
 		Files::BinarySpanReader reader(bytes);
 		RequireMagic(reader, kMaterialMagic, "material");
 		const auto count = reader.Read<std::uint32_t>();
-		MaterialDesc material{.properties = ReadProperties(reader)};
+		MaterialDesc material{.Properties = ReadProperties(reader)};
 
 		const std::span<const std::uint8_t> recordBytes = reader.ReadArrayBytes(count, kTextureReferenceRecordBytes);
 		Files::BinarySpanReader records(recordBytes);
-		material.textureReferences.reserve(count);
+		material.TextureReferences.reserve(count);
 		for (std::uint32_t index = 0; index < count; ++index)
 		{
 			const auto pathByteCount = records.Read<std::uint32_t>();
@@ -106,10 +100,11 @@ namespace Assets
 			const auto mapping = records.Read<TextureCoordinateMapping>();
 			if (group > static_cast<std::uint32_t>(TextureGroup::HdrColor))
 			{
-				throw Diagnostics::Error(std::format("Cooked material contains unknown texture group {}", group));
+				const std::string message = std::format("Cooked material contains unknown texture group {}", group);
+				throw Diagnostics::Error(message);
 			}
 
-			MaterialTextureReference reference{.texturePath = reader.ReadString(pathByteCount), .textureGroup = static_cast<TextureGroup>(group), .mapping = mapping};
+			MaterialTextureReference reference{.TexturePath = reader.ReadString(pathByteCount), .TextureGroup = static_cast<TextureGroup>(group), .Mapping = mapping};
 			AddTextureReference(material, std::move(reference));
 		}
 
@@ -125,17 +120,21 @@ namespace Assets
 	{
 		Files::BinaryFileWriter output(path);
 		output.WriteValue(kMaterialMagic);
-		output.WriteValue(GetCount(material.textureReferences.size(), "material"));
-		WriteProperties(output, material.properties);
-		for (const MaterialTextureReference& reference : material.textureReferences)
+		const auto textureReferenceCount = GetCount(material.TextureReferences.size(), "material");
+		output.WriteValue(textureReferenceCount);
+		WriteProperties(output, material.Properties);
+		for (const MaterialTextureReference& reference : material.TextureReferences)
 		{
-			output.WriteValue(GetCount(reference.texturePath.size(), "material texture path"));
-			output.WriteValue(static_cast<std::uint32_t>(reference.textureGroup));
-			output.WriteValue(reference.mapping);
+			const auto texturePathCount = GetCount(reference.TexturePath.size(), "material texture path");
+			output.WriteValue(texturePathCount);
+			output.WriteValue(static_cast<std::uint32_t>(reference.TextureGroup));
+			output.WriteValue(reference.Mapping);
 		}
-		for (const MaterialTextureReference& reference : material.textureReferences)
+		for (const MaterialTextureReference& reference : material.TextureReferences)
 		{
-			output.WriteBytes(reference.texturePath.data(), reference.texturePath.size());
+			auto* const texturePathData = reference.TexturePath.data();
+			const auto texturePathLength = reference.TexturePath.size();
+			output.WriteBytes(texturePathData, texturePathLength);
 		}
 		output.Close();
 	}

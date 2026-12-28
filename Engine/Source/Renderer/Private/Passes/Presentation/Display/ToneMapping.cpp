@@ -22,13 +22,14 @@ IMPLEMENT_GLOBAL_SHADER(ToneMappingCS, "/Engine/Passes/Presentation/Display/Tone
 
 FrameGraphTextureHandle AddToneMappingPass(FrameGraph& graph, RenderViewportExtent outputExtent, FrameGraphTextureHandle sceneColor, FrameGraphTextureHandle exposure)
 {
-	const FrameGraphTextureHandle toneMappedColor = graph.CreateTexture({.name = "ToneMappedSceneColor", .extent = outputExtent, .format = PixelFormat::R32G32B32A32_Float});
+	const FrameGraphTextureHandle toneMappedColor = graph.CreateTexture({.Name = "ToneMappedSceneColor", .Extent = outputExtent, .Format = PixelFormat::R32G32B32A32_Float});
 
 	auto* parameters = graph.AllocParameters<ToneMappingCS>();
 	parameters->SceneColor = sceneColor;
 	parameters->ExposureTexture = exposure;
 	parameters->ToneMappedColor = toneMappedColor;
-	parameters->ToneMapper = static_cast<std::uint32_t>(CVarToneMapper.Get());
+	const auto toneMapper = GetToneMapper();
+	parameters->ToneMapper = static_cast<std::uint32_t>(toneMapper);
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(outputExtent, 8u, 8u);
 	graph.Dispatch<ToneMappingCS>(parameters, groupCount);

@@ -61,7 +61,8 @@ void LoadConsoleVariableConfig(const std::filesystem::path& path)
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		throw Diagnostics::Error(std::string(error.what()) + " in " + Strings::ToNarrow(path.native()));
+		const auto& nativePath = path.native();
+		throw Diagnostics::Error(std::string(error.what()) + " in " + Strings::ToNarrow(nativePath));
 	}
 }
 

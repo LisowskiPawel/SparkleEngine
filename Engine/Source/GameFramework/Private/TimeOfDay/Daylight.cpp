@@ -83,7 +83,8 @@ Daylight ComputeDaylight(float solarHour) noexcept
 	const float sunlight = ComputeDirectIlluminance(kSunIlluminance, sun.ElevationRadians);
 	const float moonlight = ComputeDirectIlluminance(kFullMoonIlluminance, moon.ElevationRadians);
 	const float clearSky = ComputeClearSkyIlluminance(kSunIlluminance, sun.ElevationRadians);
-	const float daySky = std::max(clearSky, ComputePartlyCloudySkyIlluminance(sun.ElevationRadians));
+	const auto skyIlluminance = ComputePartlyCloudySkyIlluminance(sun.ElevationRadians);
+	const float daySky = std::max(clearSky, skyIlluminance);
 	const float nightSky = ComputeClearSkyIlluminance(kFullMoonIlluminance, moon.ElevationRadians) + kStarIlluminance;
 
 	const SkyPosition& light = sunlight > moonlight ? sun : moon;

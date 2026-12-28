@@ -9,7 +9,7 @@
 
 FrameGraphTextureHandle CreateDirectShadowSignal(FrameGraph& graph, RenderViewportExtent sceneExtent)
 {
-	const FrameGraphTextureHandle signal = graph.CreateTexture({.name = "ShadowVisibilitySignalRaw", .extent = sceneExtent, .format = PixelFormat::R16G16B16A16_Float});
+	const FrameGraphTextureHandle signal = graph.CreateTexture({.Name = "ShadowVisibilitySignalRaw", .Extent = sceneExtent, .Format = PixelFormat::R16G16B16A16_Float});
 
 	// The trace writes every pixel, so only a signal no trace will fill needs defined contents.
 	if (!IsDirectShadowsActive())

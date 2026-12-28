@@ -9,23 +9,23 @@
 
 static FrameGraphTextureDesc DescribeGBufferColor(const char* name, RenderViewportExtent sceneExtent, PixelFormat format, std::array<float, 4> clearColor)
 {
-	return {.name = name, .extent = sceneExtent, .format = format, .clearColor = clearColor};
+	return {.Name = name, .Extent = sceneExtent, .Format = format, .ClearColor = clearColor};
 }
 
 // Rasterization depth-tests against device Z; ray tracing writes it as an ordinary color value.
 static FrameGraphTextureHandle CreateGBufferDeviceZ(FrameGraph& graph, RenderViewportExtent sceneExtent)
 {
-	const bool bDepthTested = CVarGBufferAlgorithm.Get() == GBufferAlgorithm::Rasterized;
+	const bool bDepthTested = GetGBufferAlgorithm() == GBufferAlgorithm::Rasterized;
 	const PixelFormat format = bDepthTested ? PixelFormat::D32_Float : PixelFormat::R32_Float;
-	return graph.CreateTexture({.name = "GBufferDeviceZ", .extent = sceneExtent, .format = format, .bDepthStencil = bDepthTested});
+	return graph.CreateTexture({.Name = "GBufferDeviceZ", .Extent = sceneExtent, .Format = format, .bDepthStencil = bDepthTested});
 }
 
 static FrameGraphTextureHandle RegisterPreviousTexture(FrameGraph& graph, const PooledResourceRef& history, FrameGraphTextureDesc desc, bool& bValid)
 {
-	desc.name = "Previous" + desc.name;
+	desc.Name = "Previous" + desc.Name;
 	if (IsHistoryValid(history, desc))
 	{
-		return graph.RegisterExternalTexture(history, desc.name);
+		return graph.RegisterExternalTexture(history, desc.Name);
 	}
 	bValid = false;
 	return graph.CreateTexture(desc);
@@ -42,12 +42,16 @@ GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sc
 	GBufferTextures gbuffer;
 	gbuffer.BaseColor = graph.CreateTexture(baseColor);
 	gbuffer.WorldNormal = graph.CreateTexture(worldNormal);
-	gbuffer.WorldTangent = graph.CreateTexture(DescribeGBufferColor("GBufferWorldTangent", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
+	const auto worldTangentDesc = DescribeGBufferColor("GBufferWorldTangent", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	gbuffer.WorldTangent = graph.CreateTexture(worldTangentDesc);
 	gbuffer.Material = graph.CreateTexture(material);
-	gbuffer.Emissive = graph.CreateTexture(DescribeGBufferColor("GBufferEmissive", sceneExtent, PixelFormat::R32G32B32A32_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
+	const auto emissiveDesc = DescribeGBufferColor("GBufferEmissive", sceneExtent, PixelFormat::R32G32B32A32_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	gbuffer.Emissive = graph.CreateTexture(emissiveDesc);
 	gbuffer.Subsurface = graph.CreateTexture(subsurface);
-	gbuffer.MotionVector = graph.CreateTexture(DescribeGBufferColor("GBufferMotionVector", sceneExtent, PixelFormat::R16G16_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
-	gbuffer.InstanceIdentity = graph.CreateTexture(DescribeGBufferColor("GBufferInstanceIdentity", sceneExtent, PixelFormat::R32_UInt, {0.0f, 0.0f, 0.0f, 0.0f}));
+	const auto motionVectorDesc = DescribeGBufferColor("GBufferMotionVector", sceneExtent, PixelFormat::R16G16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	gbuffer.MotionVector = graph.CreateTexture(motionVectorDesc);
+	const auto instanceIdentityDesc = DescribeGBufferColor("GBufferInstanceIdentity", sceneExtent, PixelFormat::R32_UInt, {0.0f, 0.0f, 0.0f, 0.0f});
+	gbuffer.InstanceIdentity = graph.CreateTexture(instanceIdentityDesc);
 	gbuffer.DeviceZ = CreateGBufferDeviceZ(graph, sceneExtent);
 	gbuffer.SceneDepth = graph.CreateTexture(sceneDepth);
 

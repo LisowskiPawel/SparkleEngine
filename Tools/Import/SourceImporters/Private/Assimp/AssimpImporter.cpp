@@ -3,8 +3,8 @@
 #include "Assimp/AssimpImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
-#include "Core/Public/Strings/StringUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <assimp/DefaultIOSystem.h>
 #include <assimp/Importer.hpp>
@@ -35,7 +35,8 @@ public:
 		auto* stream = m_disk.Open(path, mode);
 		if (stream)
 		{
-			m_files.emplace_back(Strings::ToWide(path));
+			const std::wstring pathWide = Strings::ToWide(path);
+			m_files.emplace_back(pathWide);
 		}
 		return stream;
 	}
@@ -49,18 +50,22 @@ static const aiScene& ReadAssimpFile(Assimp::Importer& importer, const std::file
 {
 	importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false);
 	importer.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_ANIMATIONS, false);
-	constexpr unsigned int importFlags = aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace | aiProcess_SortByPType | aiProcess_ValidateDataStructure
-		| aiProcess_GlobalScale | aiProcess_ConvertToLeftHanded;
+	// CalcTangentSpace reads the source topology and skips meshes that already have tangents.
+	constexpr unsigned int importFlags = aiProcess_CalcTangentSpace | aiProcess_ValidateDataStructure | aiProcess_GlobalScale | aiProcess_ConvertToLeftHanded;
 	// Assimp reads its paths as UTF-8.
-	const std::string path = Strings::ToNarrow(filePath.native());
+	const auto& nativeFilePath = filePath.native();
+	const std::string path = Strings::ToNarrow(nativeFilePath);
 	const aiScene* scene = importer.ReadFile(path, importFlags);
 	if (!scene || !scene->mRootNode)
 	{
-		throw Diagnostics::Error(std::format("Cannot parse Assimp source '{}' ({}).", path, importer.GetErrorString()));
+		const auto errorString = importer.GetErrorString();
+		const std::string errorMessage = std::format("Cannot parse Assimp source '{}' ({}).", path, errorString);
+		throw Diagnostics::Error(errorMessage);
 	}
 	if (scene->mNumTextures != 0)
 	{
-		throw Diagnostics::Error(std::format("Assimp source '{}' contains embedded textures. Export the images as external files and update the material references.", path));
+		const std::string message = std::format("Assimp source '{}' contains embedded textures. Export the images as external files and update the material references.", path);
+		throw Diagnostics::Error(message);
 	}
 	return *scene;
 }
@@ -75,17 +80,17 @@ static float ReadMetersPerUnit(const Assimp::Importer& importer)
 	return sourceMetersPerUnit;
 }
 
-ImportedScene ImportAssimpScene(const std::filesystem::path& filePath)
+ImportedScene ImportAssimpScene(const std::filesystem::path& filePath, const SceneImportSettings& settings)
 {
 	ImportedScene importedScene;
 	Assimp::Importer importer;
-	importer.SetIOHandler(new SceneFiles(importedScene.sourceFiles));
+	importer.SetIOHandler(new SceneFiles(importedScene.SourceFiles));
 	const aiScene& scene = ReadAssimpFile(importer, filePath);
 	const bool bObj = Paths::GetLowercaseExtension(filePath) == L".obj";
 	const float sourceMetersPerUnit = bObj ? 1.0f : ReadMetersPerUnit(importer);
 
-	ImportAssimpMaterials(scene, filePath.parent_path(), importedScene);
-	const std::vector<AssimpSceneNode> nodes = ImportAssimpGeometry(scene, importedScene);
+	ImportAssimpMaterials(scene, filePath.parent_path(), settings.bSpecularTextureIsOrm, importedScene);
+	const std::vector<AssimpSceneNode> nodes = ImportAssimpGeometry(scene, settings.bNormalMapYDown, importedScene);
 	ImportAssimpSceneAttachments(scene, nodes, sourceMetersPerUnit, importedScene);
 	return importedScene;
 }

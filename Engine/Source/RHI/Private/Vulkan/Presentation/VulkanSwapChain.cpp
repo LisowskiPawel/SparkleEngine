@@ -7,7 +7,7 @@
 
 #include "Platform/Public/Window/Win32WindowInterop.h"
 #include "Platform/Public/Window/Window.h"
-#include "Presentation/RhiPresentationSettings.h"
+#include "Presentation/VSyncSettings.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/Commands/VulkanCommandList.h"
@@ -37,7 +37,8 @@ VulkanSwapChain::VulkanSwapChain(VulkanDevice& device, Window& window, VulkanGpu
 	RequireSdrSurfaceFormat();
 	for (std::uint32_t frameIndex = 0; frameIndex < m_maximumFramesInFlight; ++frameIndex)
 	{
-		m_imageAvailableSemaphores.push_back(CreatePresentationSemaphore());
+		auto semaphore = CreatePresentationSemaphore();
+		m_imageAvailableSemaphores.push_back(std::move(semaphore));
 	}
 	if (!TryCreate())
 	{
@@ -49,12 +50,15 @@ VulkanSwapChain::VulkanSwapChain(VulkanDevice& device, Window& window, VulkanGpu
 VulkanSwapChain::~VulkanSwapChain() noexcept
 {
 	ReleaseBackBuffers();
-	vkDestroySwapchainKHR(m_device.GetNativeDevice(), m_swapChain, nullptr);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	vkDestroySwapchainKHR(nativeDevice, m_swapChain, nullptr);
 	for (const VkSemaphore semaphore : m_imageAvailableSemaphores)
 	{
-		vkDestroySemaphore(m_device.GetNativeDevice(), semaphore, nullptr);
+		const auto nativeDevice = m_device.GetNativeDevice();
+		vkDestroySemaphore(nativeDevice, semaphore, nullptr);
 	}
-	vkDestroySurfaceKHR(m_device.GetInstance(), m_surface, nullptr);
+	const auto instance = m_device.GetInstance();
+	vkDestroySurfaceKHR(instance, m_surface, nullptr);
 }
 
 bool VulkanSwapChain::AcquireBackBuffer(RhiCommandList& commandList, std::uint32_t frameIndex) noexcept
@@ -88,8 +92,10 @@ bool VulkanSwapChain::AcquireBackBuffer(RhiCommandList& commandList, std::uint32
 VkResult VulkanSwapChain::AcquireNextImage(std::uint32_t frameIndex) noexcept
 {
 	const VkSemaphore imageAvailable = m_imageAvailableSemaphores[frameIndex];
-	const VkResult result = vkAcquireNextImageKHR(m_device.GetNativeDevice(), m_swapChain, std::numeric_limits<std::uint64_t>::max(), imageAvailable, VK_NULL_HANDLE, &m_currentBackBufferIndex);
-	if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkAcquireNextImageKHR(nativeDevice, m_swapChain, std::numeric_limits<std::uint64_t>::max(), imageAvailable, VK_NULL_HANDLE, &m_currentBackBufferIndex);
+	const bool bImageAcquired = result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
+	if (bImageAcquired || result == VK_ERROR_OUT_OF_DATE_KHR)
 	{
 		return result;
 	}
@@ -123,7 +129,7 @@ void VulkanSwapChain::Present() noexcept
 	}
 
 	// The presentation mode is fixed when a swap chain is created, so a VSync change needs a new one.
-	if (bStale || m_bVsyncEnabled != CVarVSync.Get())
+	if (bStale || m_bVSyncEnabled != CVarVSync.Get())
 	{
 		Resize();
 	}
@@ -152,16 +158,18 @@ RhiViewport VulkanSwapChain::GetViewport() const noexcept
 
 void VulkanSwapChain::CreateSurface()
 {
-	const auto windowHandle = static_cast<HWND>(GetWin32WindowHandle(m_window));
-	const VkWin32SurfaceCreateInfoKHR createInfo{
-		.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
-		.hinstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(windowHandle, GWLP_HINSTANCE)),
-		.hwnd = windowHandle};
-	VulkanResult::RequireSuccess(vkCreateWin32SurfaceKHR(m_device.GetInstance(), &createInfo, nullptr, &m_surface), "vkCreateWin32SurfaceKHR", g_vulkanSwapChainLogger);
+	const auto win32WindowHandle = GetWin32WindowHandle(m_window);
+	const auto windowHandle = static_cast<HWND>(win32WindowHandle);
+	const auto windowStyle = GetWindowLongPtrW(windowHandle, GWLP_HINSTANCE);
+	const VkWin32SurfaceCreateInfoKHR createInfo{.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, .hinstance = reinterpret_cast<HINSTANCE>(windowStyle), .hwnd = windowHandle};
+	const auto instance = m_device.GetInstance();
+	const VkResult createWin32SurfaceKHRResult = vkCreateWin32SurfaceKHR(instance, &createInfo, nullptr, &m_surface);
+	VulkanResult::RequireSuccess(createWin32SurfaceKHRResult, "vkCreateWin32SurfaceKHR", g_vulkanSwapChainLogger);
 
 	VkBool32 bSupportsPresent = VK_FALSE;
 	const std::uint32_t graphicsFamily = m_device.GetQueueFamilyIndex(RhiQueueType::Graphics);
-	const VkResult result = vkGetPhysicalDeviceSurfaceSupportKHR(m_device.GetPhysicalDevice(), graphicsFamily, m_surface, &bSupportsPresent);
+	const auto physicalDevice = m_device.GetPhysicalDevice();
+	const VkResult result = vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, graphicsFamily, m_surface, &bSupportsPresent);
 	VulkanResult::RequireSuccess(result, "vkGetPhysicalDeviceSurfaceSupportKHR", g_vulkanSwapChainLogger);
 	if (bSupportsPresent != VK_TRUE)
 	{
@@ -172,7 +180,8 @@ void VulkanSwapChain::CreateSurface()
 bool VulkanSwapChain::TryCreate()
 {
 	VkSurfaceCapabilitiesKHR capabilities{};
-	const VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_device.GetPhysicalDevice(), m_surface, &capabilities);
+	const auto physicalDevice = m_device.GetPhysicalDevice();
+	const VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, m_surface, &capabilities);
 	VulkanResult::RequireSuccess(result, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR", g_vulkanSwapChainLogger);
 	const VkExtent2D extent = SelectExtent(capabilities);
 	if (extent.width == 0 || extent.height == 0)
@@ -183,7 +192,7 @@ bool VulkanSwapChain::TryCreate()
 
 	RequireImageCount(capabilities);
 	m_extent = extent;
-	m_bVsyncEnabled = CVarVSync.Get();
+	m_bVSyncEnabled = CVarVSync.Get();
 	const auto queueFamilies = m_device.GetResourceQueueFamilies();
 	const VkSwapchainCreateInfoKHR createInfo{
 		.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -199,7 +208,7 @@ bool VulkanSwapChain::TryCreate()
 		.pQueueFamilyIndices = queueFamilies.data(),
 		.preTransform = capabilities.currentTransform,
 		.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-		.presentMode = SelectPresentMode(m_bVsyncEnabled),
+		.presentMode = SelectPresentMode(m_bVSyncEnabled),
 		.clipped = VK_TRUE,
 		.oldSwapchain = m_swapChain};
 	ReplaceNativeSwapChain(createInfo);
@@ -211,12 +220,14 @@ void VulkanSwapChain::ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& cre
 {
 	ReleaseBackBuffers();
 	VkSwapchainKHR newSwapChain = VK_NULL_HANDLE;
-	const VkResult result = vkCreateSwapchainKHR(m_device.GetNativeDevice(), &createInfo, nullptr, &newSwapChain);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkCreateSwapchainKHR(nativeDevice, &createInfo, nullptr, &newSwapChain);
 	VulkanResult::RequireSuccess(result, "vkCreateSwapchainKHR", g_vulkanSwapChainLogger);
 
 	if (createInfo.oldSwapchain != VK_NULL_HANDLE)
 	{
-		vkDestroySwapchainKHR(m_device.GetNativeDevice(), createInfo.oldSwapchain, nullptr);
+		const auto nativeDevice = m_device.GetNativeDevice();
+		vkDestroySwapchainKHR(nativeDevice, createInfo.oldSwapchain, nullptr);
 	}
 	m_swapChain = newSwapChain;
 }
@@ -224,10 +235,12 @@ void VulkanSwapChain::ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& cre
 void VulkanSwapChain::LoadBackBuffers()
 {
 	std::uint32_t imageCount = 0;
-	VkResult result = vkGetSwapchainImagesKHR(m_device.GetNativeDevice(), m_swapChain, &imageCount, nullptr);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	VkResult result = vkGetSwapchainImagesKHR(nativeDevice, m_swapChain, &imageCount, nullptr);
 	VulkanResult::RequireSuccess(result, "vkGetSwapchainImagesKHR", g_vulkanSwapChainLogger);
 	std::vector<VkImage> images(imageCount);
-	result = vkGetSwapchainImagesKHR(m_device.GetNativeDevice(), m_swapChain, &imageCount, images.data());
+	auto* const imagesData = images.data();
+	result = vkGetSwapchainImagesKHR(nativeDevice, m_swapChain, &imageCount, imagesData);
 	VulkanResult::RequireSuccess(result, "vkGetSwapchainImagesKHR", g_vulkanSwapChainLogger);
 
 	for (const VkImage image : images)
@@ -249,8 +262,9 @@ void VulkanSwapChain::ReleaseBackBuffers() noexcept
 {
 	for (BackBuffer& backBuffer : m_backBuffers)
 	{
-		vkDestroyImageView(m_device.GetNativeDevice(), backBuffer.ImageView, nullptr);
-		vkDestroySemaphore(m_device.GetNativeDevice(), backBuffer.RenderFinished, nullptr);
+		const auto nativeDevice = m_device.GetNativeDevice();
+		vkDestroyImageView(nativeDevice, backBuffer.ImageView, nullptr);
+		vkDestroySemaphore(nativeDevice, backBuffer.RenderFinished, nullptr);
 		m_memoryAllocator.QueueDestroyResource(std::move(backBuffer.Record));
 	}
 	m_backBuffers.clear();
@@ -260,48 +274,55 @@ VkSemaphore VulkanSwapChain::CreatePresentationSemaphore() const
 {
 	const VkSemaphoreCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 	VkSemaphore semaphore = VK_NULL_HANDLE;
-	VulkanResult::RequireSuccess(vkCreateSemaphore(m_device.GetNativeDevice(), &createInfo, nullptr, &semaphore), "vkCreateSemaphore", g_vulkanSwapChainLogger);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkCreateSemaphore(nativeDevice, &createInfo, nullptr, &semaphore);
+	VulkanResult::RequireSuccess(result, "vkCreateSemaphore", g_vulkanSwapChainLogger);
 	return semaphore;
 }
 
 void VulkanSwapChain::RequireSdrSurfaceFormat() const
 {
 	std::uint32_t formatCount = 0;
-	VkResult result = vkGetPhysicalDeviceSurfaceFormatsKHR(m_device.GetPhysicalDevice(), m_surface, &formatCount, nullptr);
+	const auto physicalDevice = m_device.GetPhysicalDevice();
+	VkResult result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, m_surface, &formatCount, nullptr);
 	if (!VulkanResult::Succeeded(result) || formatCount == 0)
 	{
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, "No Vulkan surface formats are available.");
 	}
 
 	std::vector<VkSurfaceFormatKHR> formats(formatCount);
-	result = vkGetPhysicalDeviceSurfaceFormatsKHR(m_device.GetPhysicalDevice(), m_surface, &formatCount, formats.data());
+	auto* const formatsData = formats.data();
+	result = vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, m_surface, &formatCount, formatsData);
 	VulkanResult::RequireSuccess(result, "vkGetPhysicalDeviceSurfaceFormatsKHR", g_vulkanSwapChainLogger);
 
 	const VkFormat sdrFormat = VulkanTypeConversions::ToVkFormat(kRhiSdrColorFormat);
 	const bool bSupportsSdr = std::ranges::any_of(formats, [sdrFormat](const VkSurfaceFormatKHR& format) noexcept { return format.format == sdrFormat && format.colorSpace == SdrColorSpace; });
 	if (!bSupportsSdr)
 	{
-		const auto failureMessage = std::format("Requested Vulkan present format '{}' is not supported by the surface.", PixelFormatName(kRhiSdrColorFormat));
+		const auto formatName = PixelFormatName(kRhiSdrColorFormat);
+		const auto failureMessage = std::format("Requested Vulkan present format '{}' is not supported by the surface.", formatName);
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, failureMessage);
 	}
 }
 
-VkPresentModeKHR VulkanSwapChain::SelectPresentMode(bool bVsyncEnabled) const
+VkPresentModeKHR VulkanSwapChain::SelectPresentMode(bool bVSyncEnabled) const
 {
-	if (bVsyncEnabled)
+	if (bVSyncEnabled)
 	{
 		return VK_PRESENT_MODE_FIFO_KHR;
 	}
 
 	std::uint32_t presentModeCount = 0;
-	VkResult result = vkGetPhysicalDeviceSurfacePresentModesKHR(m_device.GetPhysicalDevice(), m_surface, &presentModeCount, nullptr);
+	const auto physicalDevice = m_device.GetPhysicalDevice();
+	VkResult result = vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, m_surface, &presentModeCount, nullptr);
 	if (!VulkanResult::Succeeded(result) || presentModeCount == 0)
 	{
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, "VSync is disabled, but Vulkan present modes could not be queried.");
 	}
 
 	std::vector<VkPresentModeKHR> presentModes(presentModeCount);
-	result = vkGetPhysicalDeviceSurfacePresentModesKHR(m_device.GetPhysicalDevice(), m_surface, &presentModeCount, presentModes.data());
+	auto* const presentModesData = presentModes.data();
+	result = vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, m_surface, &presentModeCount, presentModesData);
 	VulkanResult::RequireSuccess(result, "vkGetPhysicalDeviceSurfacePresentModesKHR", g_vulkanSwapChainLogger);
 
 	if (std::find(presentModes.begin(), presentModes.end(), VK_PRESENT_MODE_IMMEDIATE_KHR) != presentModes.end())
@@ -320,7 +341,9 @@ VkExtent2D VulkanSwapChain::SelectExtent(const VkSurfaceCapabilitiesKHR& capabil
 
 	const VkExtent2D minimum = capabilities.minImageExtent;
 	const VkExtent2D maximum = capabilities.maxImageExtent;
-	return {.width = std::clamp(m_window.GetWidth(), minimum.width, maximum.width), .height = std::clamp(m_window.GetHeight(), minimum.height, maximum.height)};
+	const auto windowWidth = m_window.GetWidth();
+	const auto windowHeight = m_window.GetHeight();
+	return {.width = std::clamp(windowWidth, minimum.width, maximum.width), .height = std::clamp(windowHeight, minimum.height, maximum.height)};
 }
 
 void VulkanSwapChain::RequireImageCount(const VkSurfaceCapabilitiesKHR& capabilities) const
@@ -343,6 +366,8 @@ VkImageView VulkanSwapChain::CreateImageView(VkImage image) const
 		.format = VulkanTypeConversions::ToVkFormat(kRhiSdrColorFormat),
 		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .levelCount = 1, .layerCount = 1}};
 	VkImageView imageView = VK_NULL_HANDLE;
-	VulkanResult::RequireSuccess(vkCreateImageView(m_device.GetNativeDevice(), &createInfo, nullptr, &imageView), "vkCreateImageView", g_vulkanSwapChainLogger);
+	const auto nativeDevice = m_device.GetNativeDevice();
+	const VkResult result = vkCreateImageView(nativeDevice, &createInfo, nullptr, &imageView);
+	VulkanResult::RequireSuccess(result, "vkCreateImageView", g_vulkanSwapChainLogger);
 	return imageView;
 }

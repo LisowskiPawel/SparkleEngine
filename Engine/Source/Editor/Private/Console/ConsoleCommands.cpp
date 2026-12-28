@@ -22,7 +22,8 @@ static std::pair<std::string_view, std::string_view> SplitFirstToken(std::string
 	text = Strings::TrimAsciiWhitespace(text);
 	const auto end = std::ranges::find_if(text, Strings::IsAsciiWhitespace);
 	const std::string_view token(text.begin(), end);
-	return {token, Strings::TrimAsciiWhitespace(text.substr(token.size()))};
+	const auto tokenLength = token.size();
+	return {token, Strings::TrimAsciiWhitespace(text.substr(tokenLength))};
 }
 
 static ConsoleOutputRecord ExecuteVariables(const ConsoleCommandActions& actions, ConsoleVariableControlRequest request)
@@ -69,12 +70,20 @@ static std::optional<ConsoleOutputRecord> SetVariable(const ConsoleCommandAction
 static std::optional<ConsoleOutputRecord> CompileShaders(const ConsoleCommandActions& actions, std::string_view option)
 {
 	const bool bGenerateSymbols = option == "symbols";
-	return bGenerateSymbols || option.empty() ? std::optional(actions.RequestShaderCompile(bGenerateSymbols)) : std::nullopt;
+	if (!bGenerateSymbols && !option.empty())
+	{
+		return std::nullopt;
+	}
+	return actions.RequestShaderCompile(bGenerateSymbols);
 }
 
 static std::optional<ConsoleOutputRecord> ReloadShaders(const ConsoleCommandActions& actions, std::string_view argument)
 {
-	return argument.empty() ? std::optional(actions.ReloadShaders()) : std::nullopt;
+	if (!argument.empty())
+	{
+		return std::nullopt;
+	}
+	return actions.ReloadShaders();
 }
 
 static std::optional<ConsoleOutputRecord> PrintHelp(const ConsoleCommandActions& actions, std::string_view filter);
@@ -112,8 +121,14 @@ ConsoleOutputRecord ExecuteConsoleLine(const ConsoleCommandActions& actions, std
 	const auto command = std::ranges::find_if(commands, [name](const ConsoleCommand& entry) { return Strings::EqualsIgnoreCase(entry.Name, name); });
 	if (command == std::end(commands))
 	{
-		return ConsoleOutputRecord::Error(std::format("unknown command: {}", name));
+		const std::string message = std::format("unknown command: {}", name);
+		return ConsoleOutputRecord::Error(message);
 	}
 	const std::optional<ConsoleOutputRecord> result = command->Execute(actions, argument);
-	return result ? *result : ConsoleOutputRecord::Error(std::format("Usage: {}", command->Syntax));
+	if (result)
+	{
+		return *result;
+	}
+	const std::string usage = std::format("Usage: {}", command->Syntax);
+	return ConsoleOutputRecord::Error(usage);
 }

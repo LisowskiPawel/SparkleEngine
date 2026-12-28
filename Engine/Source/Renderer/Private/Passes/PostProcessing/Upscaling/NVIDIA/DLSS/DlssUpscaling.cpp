@@ -4,11 +4,11 @@
 #include "Passes/PostProcessing/Upscaling/NVIDIA/DLSS/DlssUpscaling.h"
 
 #include "FrameGraph/FrameGraph.h"
-#include "Integrations/NVIDIA/Streamline/StreamlineDlssOptions.h"
 #include "Integrations/NVIDIA/Streamline/StreamlineFeaturePass.h"
 #include "Integrations/NVIDIA/Streamline/StreamlineFeatureSupport.h"
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/Lighting/LitSceneColor.h"
+#include "Passes/PostProcessing/Upscaling/NVIDIA/DLSS/DlssSettings.h"
 #include "Passes/RenderFrame.h"
 
 #include <sl.h>
@@ -19,9 +19,10 @@ bool IsDlssSupported() noexcept
 	return IsStreamlineFeatureSupported(sl::kFeatureDLSS);
 }
 
-RenderViewportExtent ResolveDlssRenderExtent(UpscalerQualityMode qualityMode, RenderViewportExtent outputExtent)
+RenderViewportExtent ResolveDlssRenderExtent(RenderViewportExtent outputExtent)
 {
-	const sl::DLSSOptions options = BuildStreamlineDlssOptions(qualityMode, outputExtent);
+	// NVIDIA Streamline ProgrammingGuideDLSS.md, section 3.0. The driver selects the input size for this preset.
+	const sl::DLSSOptions options = GetDlssOptions(outputExtent);
 	sl::DLSSOptimalSettings settings{};
 	const sl::Result result = slDLSSGetOptimalSettings(options, settings);
 	RequireStreamlineSuccess(result, "the DLSS output extent");
@@ -30,11 +31,11 @@ RenderViewportExtent ResolveDlssRenderExtent(UpscalerQualityMode qualityMode, Re
 
 FrameGraphTextureHandle AddDlssUpscalingPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor, const GBufferTextures& gbuffer, FrameGraphTextureHandle exposure)
 {
-	const RenderViewportExtent renderExtent = frame.View.renderExtent;
-	const RenderViewportExtent outputExtent = frame.View.outputExtent;
-	const FrameGraphTextureHandle upscaledColor = graph.CreateTexture({.name = "DlssUpscaledSceneColor", .extent = outputExtent, .format = PixelFormat::R16G16B16A16_Float});
+	const RenderViewportExtent renderExtent = frame.View.RenderExtent;
+	const RenderViewportExtent outputExtent = frame.View.OutputExtent;
+	const FrameGraphTextureHandle upscaledColor = graph.CreateTexture({.Name = "DlssUpscaledSceneColor", .Extent = outputExtent, .Format = PixelFormat::R16G16B16A16_Float});
 
-	const sl::DLSSOptions options = BuildStreamlineDlssOptions(frame.View.upscalerQualityMode, outputExtent);
+	const sl::DLSSOptions options = GetDlssOptions(outputExtent);
 	SetStreamlineDlssOptions(options);
 
 	StreamlineFeaturePassDesc pass{

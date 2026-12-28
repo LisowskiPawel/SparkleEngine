@@ -1,4 +1,4 @@
-// Settings that control how finished frames reach the screen.
+// Swap chain buffer counts and the number of frames that can be in flight.
 
 #pragma once
 
@@ -8,7 +8,6 @@
 
 struct RhiDeviceDesc;
 
-extern ConsoleVariable<bool> CVarVSync;
 extern ConsoleVariable<std::uint32_t> CVarBackBufferCount;
 extern ConsoleVariable<std::uint32_t> CVarMaximumFramesInFlight;
 

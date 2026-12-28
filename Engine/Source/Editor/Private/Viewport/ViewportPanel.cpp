@@ -1,21 +1,19 @@
 // The editor viewport: where the user flies through the level and sees what the renderer produced.
 
 #include "Viewport/ViewportPanel.h"
-#include "Icons/EditorGlyphs.h"
 
-#include "Core/Public/Console/ConsoleVariable.h"
 #include "GameFramework/Public/World/WorldReadView.h"
+#include "Icons/EditorGlyphs.h"
 #include "Platform/Public/Input/InputSystem.h"
 #include "Renderer/Public/Renderer.h"
 #include "Renderer/Public/UI/UiTextureHandle.h"
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
+#include "Viewport/ViewportCaptureSettings.h"
 
 #include <algorithm>
 
 #include <imgui.h>
 #include "EditorIconAssets.h"
-
-static ConsoleVariable<int> CVarEditorCaptureFrame("editor.CaptureFrame", 0, "Editor frame at which the attached GPU capture tool captures without a click; 0=off.");
 
 ViewportPanel::ViewportPanel(InputSystem& inputSystem, const ConsoleVariableControlExecutor& variables, Renderer& renderer) :
 	m_inputSystem(inputSystem),
@@ -30,10 +28,10 @@ void ViewportPanel::MoveToLevelCamera(const WorldReadView& world) noexcept
 	if (const WorldCameraReadData* active = world.GetActiveCamera())
 	{
 		const CameraDesc& camera = active->Description;
-		m_navigation = {camera.position, camera.yawRadians, camera.pitchRadians};
-		m_camera.FovYDegrees = camera.fovYDegrees;
-		m_camera.NearZ = camera.nearZ;
-		m_camera.FarZ = camera.farZ;
+		m_navigation = {camera.Position, camera.YawRadians, camera.PitchRadians};
+		m_camera.FovYDegrees = camera.FovYDegrees;
+		m_camera.NearZ = camera.NearZ;
+		m_camera.FarZ = camera.FarZ;
 	}
 }
 

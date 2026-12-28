@@ -48,7 +48,9 @@ void D3D12Device::CreateFactory()
 	ComPtr<IDXGIFactory7> createdFactory;
 	const HRESULT factoryResult = CreateDXGIFactory2(dxgiFactoryFlags, IID_PPV_ARGS(createdFactory.ReleaseAndGetAddressOf()));
 	D3D12Result::RequireSuccess(factoryResult, "CreateDXGIFactory2", g_d3d12RhiLogger);
-	if (!TryResolveNativeInterface(RhiInterposerInterfaceKind::PresentationFactory, createdFactory.Get(), IID_PPV_ARGS(&m_dxgiFactory)))
+	const auto createdFactoryHandle = createdFactory.Get();
+	const bool bResolvedFactory = TryResolveNativeInterface(RhiInterposerInterfaceKind::PresentationFactory, createdFactoryHandle, IID_PPV_ARGS(&m_dxgiFactory));
+	if (!bResolvedFactory)
 	{
 		m_dxgiFactory = std::move(createdFactory);
 	}
@@ -57,12 +59,14 @@ void D3D12Device::CreateFactory()
 static bool SupportsRequiredDevice(IDXGIAdapter1& adapter) noexcept
 {
 	DXGI_ADAPTER_DESC1 desc{};
-	if (FAILED(adapter.GetDesc1(&desc)) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
+	const auto result = adapter.GetDesc1(&desc);
+	if (FAILED(result) || (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
 	{
 		return false;
 	}
 
-	return SUCCEEDED(D3D12CreateDevice(&adapter, RequiredFeatureLevel, _uuidof(ID3D12Device), nullptr));
+	const auto deviceCreationResult = D3D12CreateDevice(&adapter, RequiredFeatureLevel, _uuidof(ID3D12Device), nullptr);
+	return SUCCEEDED(deviceCreationResult);
 }
 
 void D3D12Device::SelectAdapter() noexcept
@@ -73,7 +77,8 @@ void D3D12Device::SelectAdapter() noexcept
 	for (UINT adapterIndex = 0;; ++adapterIndex)
 	{
 		ComPtr<IDXGIAdapter1> candidate;
-		if (m_dxgiFactory->EnumAdapterByGpuPreference(adapterIndex, preference, IID_PPV_ARGS(candidate.ReleaseAndGetAddressOf())) != S_OK)
+		const HRESULT enumerationResult = m_dxgiFactory->EnumAdapterByGpuPreference(adapterIndex, preference, IID_PPV_ARGS(candidate.ReleaseAndGetAddressOf()));
+		if (enumerationResult != S_OK)
 		{
 			Diagnostics::Fatal(g_d3d12RhiLogger, __FILE__, __LINE__, "No hardware adapter supports the D3D12 feature level the engine requires.");
 		}
@@ -91,9 +96,12 @@ void D3D12Device::CreateDevice()
 	SelectAdapter();
 
 	ComPtr<ID3D12Device10> createdDevice;
-	const HRESULT deviceResult = D3D12CreateDevice(m_adapter.Get(), RequiredFeatureLevel, IID_PPV_ARGS(createdDevice.ReleaseAndGetAddressOf()));
+	const auto adapterHandle = m_adapter.Get();
+	const HRESULT deviceResult = D3D12CreateDevice(adapterHandle, RequiredFeatureLevel, IID_PPV_ARGS(createdDevice.ReleaseAndGetAddressOf()));
 	D3D12Result::RequireSuccess(deviceResult, "D3D12CreateDevice", g_d3d12RhiLogger);
-	if (!TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsDevice, createdDevice.Get(), IID_PPV_ARGS(&m_device)))
+	const auto createdDeviceHandle = createdDevice.Get();
+	const bool bResolvedDevice = TryResolveNativeInterface(RhiInterposerInterfaceKind::GraphicsDevice, createdDeviceHandle, IID_PPV_ARGS(&m_device));
+	if (!bResolvedDevice)
 	{
 		m_device = std::move(createdDevice);
 	}
@@ -135,6 +143,8 @@ void D3D12Device::LogCrashDiagnostics() noexcept
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 void D3D12Device::ObserveGpuCrash(HRESULT result) noexcept
 {
-	D3D12GpuCrash::ObserveLoss(m_device.Get(), result, m_debugLayer.get());
+	const auto deviceHandle = m_device.Get();
+	const auto debugLayerPointer = m_debugLayer.get();
+	D3D12GpuCrash::ObserveLoss(deviceHandle, result, debugLayerPointer);
 }
 #endif

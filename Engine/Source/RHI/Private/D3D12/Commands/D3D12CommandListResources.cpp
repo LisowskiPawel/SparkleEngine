@@ -7,7 +7,9 @@
 
 void D3D12CommandList::RecordCopy(RhiResourceHandle destination, RhiResourceHandle source) noexcept
 {
-	m_commandList->CopyResource(D3D12TypeConversions::ToResource(destination), D3D12TypeConversions::ToResource(source));
+	const auto destinationResource = D3D12TypeConversions::ToResource(destination);
+	const auto sourceResource = D3D12TypeConversions::ToResource(source);
+	m_commandList->CopyResource(destinationResource, sourceResource);
 }
 
 void D3D12CommandList::RecordTextureToBufferCopy(RhiResourceHandle destinationBuffer, RhiResourceHandle sourceTexture, const RhiTextureBufferLayout& layout) noexcept
@@ -26,14 +28,16 @@ void D3D12CommandList::RecordTransition(RhiResourceHandle resource, RhiResourceS
 	const D3D12_RESOURCE_STATES nativeAfter = ResolveResourceState(after);
 	if (nativeBefore != nativeAfter)
 	{
-		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(D3D12TypeConversions::ToResource(resource), nativeBefore, nativeAfter);
+		const auto nativeResource = D3D12TypeConversions::ToResource(resource);
+		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(nativeResource, nativeBefore, nativeAfter);
 		m_commandList->ResourceBarrier(1, &barrier);
 	}
 }
 
 void D3D12CommandList::RecordUnorderedAccessBarrier(RhiResourceHandle resource) noexcept
 {
-	const auto barrier = CD3DX12_RESOURCE_BARRIER::UAV(D3D12TypeConversions::ToResource(resource));
+	const auto nativeResource = D3D12TypeConversions::ToResource(resource);
+	const auto barrier = CD3DX12_RESOURCE_BARRIER::UAV(nativeResource);
 	m_commandList->ResourceBarrier(1, &barrier);
 }
 

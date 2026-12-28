@@ -4,6 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "FrameGraph/Execution/FrameGraphExecutionSettings.h"
+#include "FrameGraph/Execution/PassDiagnosticSettings.h"
 #include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "FrameGraph/Execution/PassExecutionDiagnostics.h"
@@ -28,7 +29,8 @@ FrameGraphExecutor::FrameGraphExecutor(const FrameGraphPassResources& resources,
 void FrameGraphExecutor::Execute()
 {
 	m_commandListExecutor.PrepareCommandRecording();
-	RecordBarriers(m_commandListExecutor.GetCurrentGraphicsCommandList(), "FrameBegin", m_plan.InitialBarriers);
+	auto& currentGraphicsCommandList = m_commandListExecutor.GetCurrentGraphicsCommandList();
+	RecordBarriers(currentGraphicsCommandList, "FrameBegin", m_plan.InitialBarriers);
 	// Every queue starts after the frame-begin barriers and the uploads recorded before the graph.
 	m_initializationToken = m_commandListExecutor.SubmitCurrentGraphicsCommandList();
 
@@ -65,16 +67,19 @@ bool FrameGraphExecutor::RecordsInParallel(const FrameGraphSubmissionBatch& batc
 {
 	const enki::TaskScheduler* const scheduler = m_tasks.GetFrameCritical();
 	const bool bHasWorkers = scheduler != nullptr && scheduler->GetConfig().numTaskThreadsToCreate >= 2;
-	return bHasWorkers && batch.Chunks.size() > 1 && CVarRendererParallelFrameGraphRecording.Get();
+	const bool bCanDistributeChunks = bHasWorkers && batch.Chunks.size() > 1;
+	return bCanDistributeChunks && CVarRendererParallelFrameGraphRecording.Get();
 }
 
 std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordSerially(const FrameGraphSubmissionBatch& batch) const
 {
 	std::vector<RhiCommandRecordingLease> leases;
-	RhiCommandRecordingLease& lease = leases.emplace_back(m_commandListExecutor.AcquireCommandRecordingLease(batch.Queue));
+	auto recordingLease = m_commandListExecutor.AcquireCommandRecordingLease(batch.Queue);
+	RhiCommandRecordingLease& lease = leases.emplace_back(std::move(recordingLease));
 	for (const FrameGraphRecordingChunk& chunk : batch.Chunks)
 	{
-		RecordChunk(chunk, lease.GetCommandList());
+		auto& commandList = lease.GetCommandList();
+		RecordChunk(chunk, commandList);
 	}
 	lease.Close();
 	return leases;
@@ -91,7 +96,8 @@ struct FrameGraphExecutor::ChunkTask final : enki::IPinnedTask
 	{
 		try
 		{
-			Executor->RecordChunk(*Chunk, Lease->GetCommandList());
+			auto& commandList = Lease->GetCommandList();
+			Executor->RecordChunk(*Chunk, commandList);
 			Lease->Close();
 		}
 		catch (...)
@@ -107,7 +113,8 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 	for (const FrameGraphRecordingChunk& chunk : batch.Chunks)
 	{
 		const RhiCommandRecordingOwner owner = chunk.bOnWorker ? RhiCommandRecordingOwner::Worker : RhiCommandRecordingOwner::Coordinator;
-		leases.push_back(m_commandListExecutor.AcquireCommandRecordingLease(batch.Queue, owner));
+		auto recordingLease = m_commandListExecutor.AcquireCommandRecordingLease(batch.Queue, owner);
+		leases.push_back(std::move(recordingLease));
 	}
 
 	enki::TaskScheduler& scheduler = *m_tasks.GetFrameCritical();
@@ -129,7 +136,8 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 		{
 			// Render-thread passes may change services the workers read.
 			WaitForWorkers(tasks);
-			RecordChunk(chunk, leases[index].GetCommandList());
+			auto& commandList = leases[index].GetCommandList();
+			RecordChunk(chunk, commandList);
 			leases[index].Close();
 		}
 	}
@@ -157,7 +165,9 @@ void FrameGraphExecutor::RecordChunk(const FrameGraphRecordingChunk& chunk, RhiC
 	std::string label;
 	if (CVarRendererDiagnosticMarkerVerbosity.Get() != RendererDiagnosticMarkerVerbosity::Off)
 	{
-		label = std::format("GPU Frame/{}/Passes {}-{}", RhiQueueTypeToString(commandList.GetQueueType()), chunk.FirstPass, chunk.FirstPass + chunk.PassCount - 1);
+		const auto queueType = commandList.GetQueueType();
+		const auto queueName = RhiQueueTypeToString(queueType);
+		label = std::format("GPU Frame/{}/Passes {}-{}", queueName, chunk.FirstPass, chunk.FirstPass + chunk.PassCount - 1);
 	}
 	const ScopedGpuEvent chunkScope(commandList, label, {.Red = 180, .Green = 200, .Blue = 220});
 	for (const FrameGraphPass& pass : std::span(m_plan.Passes).subspan(chunk.FirstPass, chunk.PassCount))
@@ -171,7 +181,7 @@ void FrameGraphExecutor::RecordPass(const FrameGraphPass& pass, RhiCommandList& 
 	// Declared resources stay alive until the GPU has run the command list, even when their owner lets go earlier.
 	for (const PassResourceDeclaration& declaration : pass.Declarations)
 	{
-		commandList.TrackResource(m_resources.GetResource(declaration.handle).access.resource);
+		commandList.TrackResource(m_resources.GetResource(declaration.Handle).Access.Resource);
 	}
 	RecordBarriers(commandList, pass.Name, pass.BarriersBefore);
 
@@ -189,23 +199,24 @@ void FrameGraphExecutor::RecordBarriers(RhiCommandList& commandList, std::string
 {
 	if (!barriers.empty() && PassExecutionDiagnostics::EmitsDetailedMarkers(commandList))
 	{
-		commandList.InsertDiagnosticMarker(std::format("Renderer.FrameGraph.{}.ResourceBarriers", passName), {.Red = 120, .Green = 160, .Blue = 220});
+		const std::string markerName = std::format("Renderer.FrameGraph.{}.ResourceBarriers", passName);
+		commandList.InsertDiagnosticMarker(markerName, {.Red = 120, .Green = 160, .Blue = 220});
 	}
 	for (const FrameGraphBarrier& barrier : barriers)
 	{
 		const FrameGraphResource& resource = m_resources.GetResource(barrier.Handle);
-		if (!resource.access.resource)
+		if (!resource.Access.Resource)
 		{
-			const auto message = std::format("Frame graph barrier in pass '{}' has no native resource for '{}'.", passName, resource.debugName);
+			const auto message = std::format("Frame graph barrier in pass '{}' has no native resource for '{}'.", passName, resource.DebugName);
 			Diagnostics::Fatal(g_frameGraphExecutorLogger, __FILE__, __LINE__, message);
 		}
 		if (barrier.Before == barrier.After)
 		{
-			commandList.UnorderedAccessBarrier(resource.access.resource);
+			commandList.UnorderedAccessBarrier(resource.Access.Resource);
 		}
 		else
 		{
-			commandList.TransitionResource(resource.access.resource, barrier.Before, barrier.After);
+			commandList.TransitionResource(resource.Access.Resource, barrier.Before, barrier.After);
 		}
 	}
 }

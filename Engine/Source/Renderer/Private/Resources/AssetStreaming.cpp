@@ -49,11 +49,14 @@ bool StreamedAsset::IsPreparationSettled() const noexcept
 	}
 	catch (const std::exception& error)
 	{
-		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, std::format("{} failed to load: {}", description, error.what()));
+		const char* reason = error.what();
+		const std::string message = std::format("{} failed to load: {}", description, reason);
+		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 	}
 	catch (...)
 	{
-		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, std::format("{} failed to load.", description));
+		const std::string message = std::format("{} failed to load.", description);
+		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 	}
 }
 
@@ -85,7 +88,9 @@ StreamedAsset& AssetStreaming::Admit(std::unique_ptr<StreamedAsset> asset)
 {
 	if (asset->m_reservedBytes > m_budget.MaximumPreparedBytes)
 	{
-		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, std::format("{} exceeds the memory budget for prepared assets.", asset->Describe()));
+		const auto description = asset->Describe();
+		const std::string message = std::format("{} exceeds the memory budget for prepared assets.", description);
+		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 	}
 	return *m_assets.emplace_back(std::move(asset));
 }
@@ -120,12 +125,15 @@ void AssetStreaming::FinishPreparations() noexcept
 		}
 		if (asset->m_failure)
 		{
-			ReportFailedPreparation(asset->Describe(), asset->m_failure);
+			const auto description = asset->Describe();
+			ReportFailedPreparation(description, asset->m_failure);
 		}
 		asset->m_uploadBytes = asset->GetUploadBytes();
 		if (asset->m_uploadBytes > m_budget.MaximumPendingUploadBytes)
 		{
-			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, std::format("{} exceeds the budget for pending uploads.", asset->Describe()));
+			const auto description = asset->Describe();
+			const std::string message = std::format("{} exceeds the budget for pending uploads.", description);
+			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 		}
 	}
 
@@ -163,9 +171,10 @@ void AssetStreaming::RequireResidentCapacity() const noexcept
 		requiredBytes += asset->m_uploadBytes;
 		if (requiredBytes > m_budget.MaximumResidentBytes)
 		{
+			const auto description = asset->Describe();
 			const std::string message = std::format(
 				"{} does not fit on the GPU: with it the scene needs {} bytes of this kind of asset, exceeding their {}-byte budget. Reduce the size of the scene's assets.",
-				asset->Describe(),
+				description,
 				requiredBytes,
 				m_budget.MaximumResidentBytes);
 			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
@@ -210,15 +219,17 @@ void AssetStreaming::StartPreparation(StreamedAsset& asset)
 {
 	asset.m_stage = Stage::Preparing;
 	const std::uint32_t workerIndex = m_startedPreparationCount++;
-	asset.m_preparation.emplace(m_tasks.GetBackground(), [&asset] { asset.RunStep(&StreamedAsset::Prepare); });
+	auto* const background = m_tasks.GetBackground();
+	asset.m_preparation.emplace(background, [&asset] { asset.RunStep(&StreamedAsset::Prepare); });
 	if (!asset.HasSourceFile())
 	{
 		asset.m_preparation->Start(workerIndex);
 		return;
 	}
 
+	auto* const blockingIo = m_tasks.GetBlockingIo();
 	asset.m_read.emplace(
-		m_tasks.GetBlockingIo(),
+		blockingIo,
 		[&asset, workerIndex]
 		{
 			asset.RunStep(&StreamedAsset::ReadSource);
@@ -268,7 +279,9 @@ void AssetStreaming::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 		}
 		if (!token)
 		{
-			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, std::format("The upload of {} was submitted without a completion token.", asset->Describe()));
+			const auto description = asset->Describe();
+			const std::string message = std::format("The upload of {} was submitted without a completion token.", description);
+			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 		}
 		asset->m_uploadSubmission = token;
 	}

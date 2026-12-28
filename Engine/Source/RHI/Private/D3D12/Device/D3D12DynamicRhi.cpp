@@ -26,7 +26,8 @@ D3D12DynamicRhi::D3D12DynamicRhi(
 	RhiCommandListExecutor& commandListExecutor) noexcept :
 	m_device(device)
 {
-	m_capabilities = BuildD3D12Capabilities(device, swapChain.GetMaximumFramesInFlight());
+	const auto maximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
+	m_capabilities = BuildD3D12Capabilities(device, maximumFramesInFlight);
 
 	auto descriptorService = std::make_unique<D3D12DescriptorService>(device, descriptorHeaps, m_capabilities);
 	m_imguiRendererBackend = std::make_unique<D3D12ImGuiRendererBackend>(device, swapChain, *descriptorService);

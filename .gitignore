@@ -18,6 +18,9 @@
 /Projects/Showcase/Levels/*/Assets/
 /Projects/Showcase/Levels/*/Assets.sparkle-*
 
+# Local preview artwork stays out of the Launcher bundle.
+/Tools/Launcher/SparkleLauncher/Assets/Levels/*/Thumbnail.local.*
+
 # Older checkouts may still contain local downloads and selection state.
 /Projects/Showcase/Assets/
 /Projects/Showcase/SelectedLevels.json

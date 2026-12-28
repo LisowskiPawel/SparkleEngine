@@ -10,7 +10,9 @@
 
 static ConsoleVariableControlValue ReadVariable(const ConsoleVariableBase& variable)
 {
-	return {.Name = std::string(variable.GetName()), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(variable.GetDescription())};
+	const auto name = variable.GetName();
+	const auto description = variable.GetDescription();
+	return {.Name = std::string(name), .Value = variable.GetValueAsString(), .Type = variable.GetValueTypeName(), .Description = std::string(description)};
 }
 
 static ConsoleVariableControlResult ListVariables(std::string_view filter)
@@ -18,10 +20,13 @@ static ConsoleVariableControlResult ListVariables(std::string_view filter)
 	ConsoleVariableControlResult result;
 	for (const ConsoleVariableBase* variable : ConsoleVariableBase::GetRegistered())
 	{
-		const bool bNameMatches = Strings::ContainsIgnoreCase(variable->GetName(), filter);
-		if (bNameMatches || Strings::ContainsIgnoreCase(variable->GetDescription(), filter))
+		const auto name = variable->GetName();
+		const bool bNameMatches = Strings::ContainsIgnoreCase(name, filter);
+		const auto description = variable->GetDescription();
+		if (bNameMatches || Strings::ContainsIgnoreCase(description, filter))
 		{
-			result.Values.push_back(ReadVariable(*variable));
+			auto variableValue = ReadVariable(*variable);
+			result.Values.push_back(std::move(variableValue));
 		}
 	}
 
@@ -38,7 +43,8 @@ ConsoleVariableControlResult ExecuteConsoleVariableControl(const ConsoleVariable
 	// A batch applies only after every entry is accepted.
 	const bool bSet = request.Operation == ConsoleVariableControlOperation::Set;
 	std::vector<ConsoleVariableBase*> variables;
-	variables.reserve(request.Entries.size());
+	const auto entryCount = request.Entries.size();
+	variables.reserve(entryCount);
 	for (const ConsoleVariableControlEntry& entry : request.Entries)
 	{
 		ConsoleVariableBase* variable = ConsoleVariableBase::Find(entry.Name);
@@ -55,7 +61,8 @@ ConsoleVariableControlResult ExecuteConsoleVariableControl(const ConsoleVariable
 	}
 
 	ConsoleVariableControlResult result;
-	result.Values.reserve(variables.size());
+	const auto variableCount = variables.size();
+	result.Values.reserve(variableCount);
 	for (std::size_t index = 0; index < variables.size(); ++index)
 	{
 		if (bSet)
@@ -63,7 +70,8 @@ ConsoleVariableControlResult ExecuteConsoleVariableControl(const ConsoleVariable
 			variables[index]->AssignValue(request.Entries[index].Value);
 		}
 
-		result.Values.push_back(ReadVariable(*variables[index]));
+		auto variableValue = ReadVariable(*variables[index]);
+		result.Values.push_back(std::move(variableValue));
 	}
 
 	return result;

@@ -71,14 +71,16 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateBuffer(
 {
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(residencyClass);
 	const D3D12_RESOURCE_STATES initialState = GetInitialBufferState(allocationDesc.HeapType);
-	return CreateResource(std::make_unique<D3D12GpuAllocationRecord>(), desc, allocationDesc, initialState, nullptr, debugName);
+	auto record = std::make_unique<D3D12GpuAllocationRecord>();
+	return CreateResource(std::move(record), desc, allocationDesc, initialState, nullptr, debugName);
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateAccelerationStructure(std::uint64_t sizeInBytes, std::wstring_view debugName) noexcept
 {
 	const auto desc = CD3DX12_RESOURCE_DESC::Buffer(sizeInBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(RhiMemoryResidencyClass::DeviceLocal);
-	return CreateResource(std::make_unique<D3D12GpuAllocationRecord>(), desc, allocationDesc, D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE, nullptr, debugName);
+	auto record = std::make_unique<D3D12GpuAllocationRecord>();
+	return CreateResource(std::move(record), desc, allocationDesc, D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE, nullptr, debugName);
 }
 
 std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateTexture(
@@ -89,7 +91,8 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateTexture
 	std::wstring_view debugName) noexcept
 {
 	const D3D12MA::ALLOCATION_DESC allocationDesc = ToAllocationDesc(residencyClass);
-	return CreateResource(std::make_unique<D3D12GpuAllocationRecord>(), desc, allocationDesc, initialState, optimizedClearValue, debugName);
+	auto record = std::make_unique<D3D12GpuAllocationRecord>();
+	return CreateResource(std::move(record), desc, allocationDesc, initialState, optimizedClearValue, debugName);
 }
 
 std::unique_ptr<GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateHostBuffer(GpuHostBufferKind kind, std::uint64_t sizeInBytes, std::wstring_view debugName) noexcept
@@ -117,7 +120,8 @@ bool D3D12GpuMemoryAllocator::InvalidateMappedRange(const GpuAllocationRecord& b
 {
 	// A nested Map makes GPU writes visible on adapters whose readback heaps are not coherent.
 	ID3D12Resource& resource = *static_cast<const D3D12GpuAllocationRecord&>(buffer).Resource.Get();
-	if (FAILED(resource.Map(0, nullptr, nullptr)))
+	const auto result = resource.Map(0, nullptr, nullptr);
+	if (FAILED(result))
 	{
 		return false;
 	}
@@ -152,13 +156,14 @@ std::unique_ptr<D3D12GpuAllocationRecord> D3D12GpuMemoryAllocator::CreateResourc
 	}
 	if (FAILED(result))
 	{
+		const std::string debugNameText = Strings::ToNarrow(debugName);
 		SPDLOG_LOGGER_WARN(
 			g_d3d12MemoryLogger,
 			"D3D12 allocation failed: hr=0x{:08X} bytes={} heapType={} name='{}'",
 			static_cast<std::uint32_t>(result),
 			static_cast<std::uint64_t>(desc.Width),
 			static_cast<int>(allocationDesc.HeapType),
-			Strings::ToNarrow(debugName));
+			debugNameText);
 		m_device.LogCrashDiagnostics();
 		return {};
 	}

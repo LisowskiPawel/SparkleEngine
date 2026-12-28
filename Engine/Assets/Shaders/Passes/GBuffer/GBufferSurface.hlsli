@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "/Engine/BRDF/DielectricInterface.hlsli"
 #include "/Engine/Geometry/ScreenSpace.hlsli"
 #include "/Engine/Geometry/TangentFrame.hlsli"
 #include "/Engine/Material/SurfaceMaterial.hlsli"
@@ -45,18 +44,16 @@ float3 ReconstructGBufferWorldPosition(uint2 pixelCoord, float sceneDepth)
 SurfaceMaterial DecodeGBufferMaterial(float4 baseColor, float4 normalRoughness, float4 materialSample, float4 subsurface)
 {
 	SurfaceMaterial material;
-	material.BaseColor = saturate(baseColor.rgb);
-	material.Metallic = saturate(materialSample.r);
-	material.Roughness = saturate(normalRoughness.a);
-	material.DielectricF0 = saturate(materialSample.b);
-	material.SubsurfaceColor = saturate(subsurface.rgb);
-	material.SubsurfaceStrength = saturate(subsurface.a);
-	material.DiffuseTransmission = saturate(materialSample.a);
+	material.BaseColor = baseColor.rgb;
+	material.Metallic = materialSample.r;
+	material.Roughness = normalRoughness.a;
+	material.SetDielectricF0(materialSample.b);
+	material.SubsurfaceColor = subsurface.rgb;
+	material.SubsurfaceStrength = subsurface.a;
 	// The G-buffer stores no blended surface and no thin glass, so what transmits is the outside of a solid.
 	material.Opacity = 1.0f;
-	material.Transmission = saturate(baseColor.a);
+	material.Transmission = baseColor.a;
 	material.bRefractive = material.Transmission > 0.0f;
-	material.Eta = rcp(DielectricInterface::IndexOfRefraction(material.DielectricF0));
 	return material;
 }
 
@@ -68,7 +65,8 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld,
 	surface.PositionWorld = positionWorld;
 	surface.ViewDistance = length(surfaceToViewer);
 	surface.ViewDirectionWorld = surfaceToViewer / surface.ViewDistance;
-	surface.NormalWorld = FaceShadingNormalToViewer(SafeNormalize(normalWorld), surface.ViewDirectionWorld);
+	const float3 unitNormal = SafeNormalize(normalWorld);
+	surface.NormalWorld = FaceShadingNormalToViewer(unitNormal, surface.ViewDirectionWorld);
 	surface.bValid = true;
 	return surface;
 }
@@ -79,7 +77,10 @@ GBufferSurface BuildGBufferSurface(SurfaceMaterial material, float3 normalWorld,
 // rasterizer also moves vertices to a grid of 1/256 pixel (Direct3D 11.3 functional specification, section 3.4.1).
 float GBufferPositionError(float3 positionWorld, float3 normalWorld)
 {
-	const float depthError = 0x1.0p-16f * max(1.0f, dot(abs(normalWorld), abs(positionWorld)));
+	const float3 normalMagnitude = abs(normalWorld);
+	const float3 positionMagnitude = abs(positionWorld);
+	const float projectedMagnitude = dot(normalMagnitude, positionMagnitude);
+	const float depthError = 0x1.0p-16f * max(1.0f, projectedMagnitude);
 	return depthError + ComputePixelSizeWorld(positionWorld) / 256.0f;
 }
 
@@ -93,7 +94,11 @@ GBufferSurface LoadGBufferSurface(uint2 pixelCoord)
 
 	const int3 pixel = int3(pixelCoord, 0);
 	const float4 normalRoughness = GBufferWorldNormal.Load(pixel);
-	const SurfaceMaterial material = DecodeGBufferMaterial(GBufferBaseColor.Load(pixel), normalRoughness, GBufferMaterial.Load(pixel), GBufferSubsurface.Load(pixel));
+	const float4 materialSample = GBufferMaterial.Load(pixel);
+	const float4 baseColor = GBufferBaseColor.Load(pixel);
+	const float4 subsurface = GBufferSubsurface.Load(pixel);
+	const SurfaceMaterial material = DecodeGBufferMaterial(baseColor, normalRoughness, materialSample, subsurface);
 	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
-	return BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, ComputePixelRayOriginWorld(pixelCoord));
+	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
+	return BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
 }

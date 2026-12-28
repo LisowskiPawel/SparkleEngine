@@ -49,7 +49,8 @@ void AftermathCrashDumps::LoadStagedRuntime()
 		throw Diagnostics::Error("Aftermath DLL does not match the pinned input receipt.");
 	}
 
-	m_library = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+	auto* const pathText = path.c_str();
+	m_library = LoadLibraryExW(pathText, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
 	std::array<wchar_t, 32'768> loadedPath{};
 	const DWORD count = m_library ? GetModuleFileNameW(m_library, loadedPath.data(), static_cast<DWORD>(loadedPath.size())) : 0;
 	const bool bLoadedPathValid = count != 0 && count < loadedPath.size();
@@ -113,7 +114,8 @@ bool AftermathCrashDumps::WaitForDump(std::chrono::steady_clock::time_point dead
 		{
 			return true;
 		}
-		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		const auto pollingInterval = std::chrono::milliseconds(10);
+		std::this_thread::sleep_for(pollingInterval);
 	}
 	return false;
 }
@@ -128,7 +130,8 @@ FARPROC AftermathCrashDumps::RequireExport(const char* name) const
 	const auto function = GetProcAddress(m_library, name);
 	if (function == nullptr)
 	{
-		throw Diagnostics::Error(std::format("Aftermath is missing required export {}.", name));
+		const std::string message = std::format("Aftermath is missing required export {}.", name);
+		throw Diagnostics::Error(message);
 	}
 	return function;
 }

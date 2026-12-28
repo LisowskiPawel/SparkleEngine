@@ -19,7 +19,8 @@ void AnimationPlayback::Prepare(
 {
 	// Each clip's skeleton index refers to this skeleton order.
 	m_skeletons = std::move(skeletons);
-	m_poses.reserve(clips.size());
+	const auto clipCount = clips.size();
+	m_poses.reserve(clipCount);
 	for (AnimationClipResource& clip : clips)
 	{
 		m_poses.push_back({.Clip = std::move(clip)});
@@ -36,8 +37,8 @@ void AnimationPlayback::Prepare(
 			m_poses,
 			[&](const Pose& candidate)
 			{
-				const bool bMatchesSkeleton = m_skeletons[candidate.Clip.skeletonIndex].assetId == mesh.SkeletonAssetId;
-				return bMatchesSkeleton && candidate.Clip.sourceInstanceId == mesh.SourceInstanceId;
+				const bool bMatchesSkeleton = m_skeletons[candidate.Clip.SkeletonIndex].AssetId == mesh.SkeletonAssetId;
+				return bMatchesSkeleton && candidate.Clip.SourceInstanceId == mesh.SourceInstanceId;
 			});
 		if (pose == m_poses.end())
 		{
@@ -50,23 +51,25 @@ void AnimationPlayback::Prepare(
 		m_jointMatrixRanges.push_back(
 			{.Object = RenderObjectId::FromParts(meshIndex, sceneIdentity),
 				.JointMatrixOffset = pose->JointMatrixOffset,
-				.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.skeletonIndex].joints.size())});
+				.JointMatrixCount = static_cast<std::uint32_t>(m_skeletons[pose->Clip.SkeletonIndex].Joints.size())});
 	}
 	std::erase_if(m_poses, [](const Pose& pose) { return pose.JointMatrixOffset == kUnboundJointOffset; });
 }
 
 void AnimationPlayback::BindPoseOutput(Pose& pose)
 {
-	const SkeletonResource& skeleton = m_skeletons[pose.Clip.skeletonIndex];
-	const std::size_t jointCount = skeleton.joints.size();
+	const SkeletonResource& skeleton = m_skeletons[pose.Clip.SkeletonIndex];
+	const std::size_t jointCount = skeleton.Joints.size();
 	const std::size_t offset = m_jointMatrices.size();
 	if (jointCount > kUnboundJointOffset - offset)
 	{
 		throw Diagnostics::Error("Scene joint matrices exceed the render submission range.");
 	}
-	pose.Context = std::make_unique<ozz::animation::SamplingJob::Context>(skeleton.evaluation.num_joints());
-	pose.LocalTransforms.resize(skeleton.evaluation.num_soa_joints());
-	pose.ModelSpaceTransforms.resize(skeleton.evaluation.num_joints());
+	const auto evaluationJointCount = skeleton.Evaluation.num_joints();
+	pose.Context = std::make_unique<ozz::animation::SamplingJob::Context>(evaluationJointCount);
+	const auto soaJointCount = skeleton.Evaluation.num_soa_joints();
+	pose.LocalTransforms.resize(soaJointCount);
+	pose.ModelSpaceTransforms.resize(evaluationJointCount);
 	m_jointMatrices.resize(offset + jointCount);
 	pose.JointMatrixOffset = static_cast<std::uint32_t>(offset);
 }
@@ -74,14 +77,14 @@ void AnimationPlayback::BindPoseOutput(Pose& pose)
 bool AnimationPlayback::EvaluatePose(Pose& pose) noexcept
 {
 	const AnimationClipResource& clip = pose.Clip;
-	const SkeletonResource& skeleton = m_skeletons[clip.skeletonIndex];
+	const SkeletonResource& skeleton = m_skeletons[clip.SkeletonIndex];
 	ozz::animation::SamplingJob sampling;
-	sampling.animation = &clip.animation;
+	sampling.animation = &clip.Animation;
 	sampling.context = pose.Context.get();
-	sampling.ratio = clip.durationSeconds > 0.0f ? pose.TimeSeconds / clip.durationSeconds : 0.0f;
+	sampling.ratio = clip.DurationSeconds > 0.0f ? pose.TimeSeconds / clip.DurationSeconds : 0.0f;
 	sampling.output = ozz::make_span(pose.LocalTransforms);
 	ozz::animation::LocalToModelJob hierarchy;
-	hierarchy.skeleton = &skeleton.evaluation;
+	hierarchy.skeleton = &skeleton.Evaluation;
 	hierarchy.input = ozz::make_span(pose.LocalTransforms);
 	hierarchy.output = ozz::make_span(pose.ModelSpaceTransforms);
 	if (!sampling.Run() || !hierarchy.Run())
@@ -90,17 +93,17 @@ bool AnimationPlayback::EvaluatePose(Pose& pose) noexcept
 	}
 
 	// Each pose owns its own range of the matrix buffer, so workers never write the same element.
-	const std::span<DirectX::XMFLOAT4X4> matrices = std::span(m_jointMatrices).subspan(pose.JointMatrixOffset, skeleton.joints.size());
+	const std::span<DirectX::XMFLOAT4X4> matrices = std::span(m_jointMatrices).subspan(pose.JointMatrixOffset, skeleton.Joints.size());
 	for (std::size_t index = 0; index < matrices.size(); ++index)
 	{
-		const Assets::SkeletonJoint& joint = skeleton.joints[index];
-		const ozz::math::Float4x4& model = pose.ModelSpaceTransforms[joint.evaluationJointIndex];
+		const Assets::SkeletonJoint& joint = skeleton.Joints[index];
+		const ozz::math::Float4x4& model = pose.ModelSpaceTransforms[joint.EvaluationJointIndex];
 		DirectX::XMFLOAT4X4 rowModel;
 		for (int row = 0; row < 4; ++row)
 		{
 			ozz::math::StorePtrU(model.cols[row], rowModel.m[row]);
 		}
-		const DirectX::XMMATRIX inverseBind = DirectX::XMLoadFloat4x4(&joint.inverseBindMatrix);
+		const DirectX::XMMATRIX inverseBind = DirectX::XMLoadFloat4x4(&joint.InverseBindMatrix);
 		const DirectX::XMMATRIX modelTransform = DirectX::XMLoadFloat4x4(&rowModel);
 		const DirectX::XMMATRIX skinning = DirectX::XMMatrixMultiply(inverseBind, modelTransform);
 		DirectX::XMStoreFloat4x4(&matrices[index], skinning);
@@ -112,7 +115,7 @@ bool AnimationPlayback::Evaluate(std::uint32_t begin, std::uint32_t end, float d
 {
 	for (Pose& pose : std::span(m_poses).subspan(begin, end - begin))
 	{
-		const float duration = pose.Clip.durationSeconds;
+		const float duration = pose.Clip.DurationSeconds;
 		if (duration > 0.0f)
 		{
 			pose.TimeSeconds = std::fmod(pose.TimeSeconds + deltaSeconds, duration);

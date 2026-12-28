@@ -1,8 +1,9 @@
-// The lighting denoiser setting.
+// The lighting denoiser the device can run.
 
 #pragma once
 
-#include "Core/Public/Console/ConsoleVariable.h"
-#include "Renderer/Public/Settings/EngineRenderingDenoisingTypes.h"
+#include "Renderer/Public/Passes/Lighting/Denoising/LightingDenoiserKind.h"
+#include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
-extern ConsoleVariable<LightingDenoiserKind> CVarLightingDenoiser;
+LightingDenoiserKind GetLightingDenoiser(RenderViewMode viewMode = RenderViewMode::Lit) noexcept;
+const char* GetLightingDenoiserName() noexcept;

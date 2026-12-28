@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
+#include "Renderer/Public/Viewport/ViewportExposure.h"
 #include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
 #include <cstdint>
@@ -15,21 +15,6 @@ struct RenderViewportExtent final
 	bool IsValid() const noexcept { return Width > 0 && Height > 0; }
 
 	bool operator==(const RenderViewportExtent&) const noexcept = default;
-};
-
-struct ViewportExposureOverrides final
-{
-	EngineExposureSettings Values;
-	bool bOverrideMode = false;
-	bool bOverrideManualEv100 = false;
-	bool bOverrideCompensation = false;
-	bool bOverrideTargetLuminance = false;
-	bool bOverrideMinimumEv100 = false;
-	bool bOverrideMaximumEv100 = false;
-	bool bOverrideAdaptationSpeedUp = false;
-	bool bOverrideAdaptationSpeedDown = false;
-
-	bool operator==(const ViewportExposureOverrides&) const noexcept = default;
 };
 
 struct ViewportRenderRequest final

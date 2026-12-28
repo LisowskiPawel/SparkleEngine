@@ -15,9 +15,10 @@ namespace Assets
 		RequireMagic(reader, kAnimationMagic, "animation");
 
 		AnimationAsset animation;
-		animation.durationSeconds = reader.Read<float>();
-		animation.targetSkeletonAssetId = reader.Read<AssetId>();
-		animation.ozzArchive = reader.ReadBytes(reader.GetRemainingByteCount());
+		animation.DurationSeconds = reader.Read<float>();
+		animation.TargetSkeletonAssetId = reader.Read<AssetId>();
+		const auto remainingByteCount = reader.GetRemainingByteCount();
+		animation.OzzArchive = reader.ReadBytes(remainingByteCount);
 		return animation;
 	}
 
@@ -25,9 +26,11 @@ namespace Assets
 	{
 		Files::BinaryFileWriter output(path);
 		output.WriteValue(kAnimationMagic);
-		output.WriteValue(animation.durationSeconds);
-		output.WriteValue(animation.targetSkeletonAssetId);
-		output.WriteBytes(animation.ozzArchive.data(), animation.ozzArchive.size());
+		output.WriteValue(animation.DurationSeconds);
+		output.WriteValue(animation.TargetSkeletonAssetId);
+		auto* const ozzArchiveData = animation.OzzArchive.data();
+		const auto ozzArchiveSize = animation.OzzArchive.size();
+		output.WriteBytes(ozzArchiveData, ozzArchiveSize);
 		output.Close();
 	}
 }

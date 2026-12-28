@@ -2,8 +2,15 @@
 
 #include "Passes/Presentation/Display/ToneMappingSettings.h"
 
-ConsoleVariable<EngineToneMapper> CVarToneMapper(
-	"r.ToneMapper",
+#include "Core/Public/Console/ConsoleVariable.h"
+
+static ConsoleVariable<EngineToneMapper> CVarToneMapper(
+	"r.ToneMapping.Operator",
 	EngineToneMapper::AcesApprox,
 	"Display tone mapper. 0=Reinhard, 1=ACES approximate, 2=ACES fitted filmic.",
 	ConsoleVariableScope::UserSetting);
+
+EngineToneMapper GetToneMapper() noexcept
+{
+	return CVarToneMapper.Get();
+}

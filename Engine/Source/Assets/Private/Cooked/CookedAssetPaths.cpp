@@ -14,7 +14,11 @@
 static bool IsRelativeAssetPath(const std::filesystem::path& path)
 {
 	const bool bRelativeName = path.has_filename() && !path.has_root_path();
-	return bRelativeName && std::ranges::none_of(path, [](const auto& part) { return part == L"." || part == L".."; });
+	const auto isTraversal = [](const auto& part)
+	{
+		return part == L"." || part == L"..";
+	};
+	return bRelativeName && std::ranges::none_of(path, isTraversal);
 }
 
 namespace Filesystem

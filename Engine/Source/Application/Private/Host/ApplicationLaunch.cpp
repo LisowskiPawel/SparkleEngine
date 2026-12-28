@@ -31,7 +31,8 @@ static void ReportFailure(const char* title, const std::exception& failure) noex
 	SPDLOG_LOGGER_CRITICAL(LogApplicationLaunch, "{}. {}", title, failure.what());
 	if (!AreDialogsSuppressed())
 	{
-		MessageBoxA(nullptr, failure.what(), title, MB_OK | MB_ICONERROR);
+		const char* reason = failure.what();
+		MessageBoxA(nullptr, reason, title, MB_OK | MB_ICONERROR);
 	}
 }
 

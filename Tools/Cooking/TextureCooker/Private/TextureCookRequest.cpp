@@ -11,13 +11,6 @@
 #include <format>
 
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureColorSpace, {{TextureColorSpace::Linear, "linear"}, {TextureColorSpace::Srgb, "srgb"}})
-NLOHMANN_JSON_SERIALIZE_ENUM(TextureMipPolicy, {{TextureMipPolicy::Generate, "generate"}, {TextureMipPolicy::PreserveExisting, "preserve-existing"}})
-NLOHMANN_JSON_SERIALIZE_ENUM(
-	TextureColorProcessingPolicy,
-	{
-		{TextureColorProcessingPolicy::Linear, "linear"},
-		{TextureColorProcessingPolicy::SrgbLinearize, "srgb-linearize"},
-	})
 NLOHMANN_JSON_SERIALIZE_ENUM(
 	TextureGroup,
 	{
@@ -43,8 +36,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
 		{TextureChannelMask::Blue, "blue"},
 		{TextureChannelMask::Alpha, "alpha"},
 	})
-NLOHMANN_JSON_SERIALIZE_ENUM(TextureHdrEncoding, {{TextureHdrEncoding::Rgba32Float, "rgba32f"}, {TextureHdrEncoding::Bc6h, "bc6h"}})
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookPolicy, colorSpace, mipPolicy, colorProcessingPolicy, textureGroup, dimension, channelMask, hdrEncoding)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookPolicy, colorSpace, textureGroup, dimension, channelMask)
 
 // A group shares one policy. File order survives a cache round trip.
 struct TextureFile final
@@ -77,11 +69,11 @@ void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std
 	std::vector<TextureGroupRequests> groups;
 	for (const TextureCookRequest& request : requests)
 	{
-		if (groups.empty() || groups.back().policy != request.policy)
+		if (groups.empty() || groups.back().policy != request.Policy)
 		{
-			groups.push_back({.policy = request.policy});
+			groups.push_back({.policy = request.Policy});
 		}
-		groups.back().files.emplace_back(request.sourcePath, request.outputPath);
+		groups.back().files.emplace_back(request.SourcePath, request.OutputPath);
 	}
 	Files::WriteFileTextAtomic(outputPath, nlohmann::ordered_json(groups).dump(1, '\t') + '\n');
 }
@@ -111,6 +103,10 @@ std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::p
 	}
 	catch (const std::exception& error)
 	{
-		throw Diagnostics::Error(std::format("Texture request file '{}': {}", Strings::ToNarrow(inputPath.native()), error.what()));
+		const auto& nativeInputPath = inputPath.native();
+		const std::string inputPathText = Strings::ToNarrow(nativeInputPath);
+		const char* reason = error.what();
+		const std::string message = std::format("Texture request file '{}': {}", inputPathText, reason);
+		throw Diagnostics::Error(message);
 	}
 }

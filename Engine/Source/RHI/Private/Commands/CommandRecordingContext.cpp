@@ -15,7 +15,7 @@ CommandRecordingSlot::CommandRecordingSlot(std::size_t ordinal, GpuMemoryAllocat
 	m_frameSlot(static_cast<std::uint32_t>(ordinal / CommandRecordingContext::SlotsPerFrame)),
 	m_contextIndex(static_cast<std::uint32_t>(ordinal % RhiRecordingLeasesPerFrameQueue)),
 	m_queueType(static_cast<RhiQueueType>(ordinal % CommandRecordingContext::SlotsPerFrame / RhiRecordingLeasesPerFrameQueue)),
-	m_uploads(memoryAllocator, constantBufferAlignment, Strings::ToWide(MakeDebugName("Recording Upload")))
+	m_uploads(memoryAllocator, constantBufferAlignment, MakeWideDebugName("Recording Upload"))
 {
 }
 
@@ -77,12 +77,21 @@ void CommandRecordingSlot::Reset() noexcept
 
 std::string CommandRecordingSlot::MakeDebugName(std::string_view object) const
 {
-	return std::format("Sparkle {} {} Frame {} Context {}", RhiQueueTypeToString(m_queueType), object, m_frameSlot, m_contextIndex);
+	const auto queueName = RhiQueueTypeToString(m_queueType);
+	return std::format("Sparkle {} {} Frame {} Context {}", queueName, object, m_frameSlot, m_contextIndex);
+}
+
+std::wstring CommandRecordingSlot::MakeWideDebugName(std::string_view object) const
+{
+	const std::string name = MakeDebugName(object);
+	return Strings::ToWide(name);
 }
 
 [[noreturn]] void CommandRecordingSlot::Fail(std::string_view operation) const noexcept
 {
-	Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, std::format("{} cannot {}.", MakeDebugName("Command List"), operation));
+	const auto debugName = MakeDebugName("Command List");
+	const std::string message = std::format("{} cannot {}.", debugName, operation);
+	Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, message);
 }
 
 CommandRecordingContext::CommandRecordingContext(const CommandQueues& queues, std::uint32_t maximumFramesInFlight) :
@@ -180,7 +189,8 @@ void CommandRecordingContext::RequireSubmitted(const RhiSubmissionState& waits) 
 {
 	for (const CommandQueue* const producer : m_queues)
 	{
-		const RhiSubmissionToken token = waits.GetToken(producer->GetQueueType());
+		const auto queueType = producer->GetQueueType();
+		const RhiSubmissionToken token = waits.GetToken(queueType);
 		if (token.IsValid() && !producer->HasSubmitted(token.Value))
 		{
 			Diagnostics::Fatal(g_commandRecordingLogger, __FILE__, __LINE__, "A submission waits for a queue value that was never submitted.");
@@ -192,7 +202,8 @@ void CommandRecordingContext::WaitForFrame(RhiSubmissionState& frame) noexcept
 {
 	for (CommandQueue* const queue : m_queues)
 	{
-		const RhiSubmissionToken token = frame.GetToken(queue->GetQueueType());
+		const auto queueType = queue->GetQueueType();
+		const RhiSubmissionToken token = frame.GetToken(queueType);
 		queue->WaitForSubmission(token.Value);
 	}
 	frame.Clear();

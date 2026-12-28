@@ -2,6 +2,6 @@
 
 #pragma once
 
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Renderer/Public/Viewport/ViewportExposure.h"
 
 EngineExposureSettings ResolveExposureSettings(const ViewportExposureOverrides& overrides) noexcept;

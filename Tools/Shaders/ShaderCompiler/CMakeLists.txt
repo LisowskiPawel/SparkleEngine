@@ -6,7 +6,7 @@ sparkle_take_module_sources(sources cli_sources "/Private/Cli/.*[.]cpp$")
 add_library(ShaderCompilerCli OBJECT ${cli_sources})
 sparkle_configure_host_tool_target(ShaderCompilerCli)
 target_include_directories(ShaderCompilerCli PRIVATE Private)
-target_link_libraries(ShaderCompilerCli PRIVATE CLI11::CLI11 SparkleCore SparkleAssets SparkleRHI ToolSupport)
+target_link_libraries(ShaderCompilerCli PRIVATE CLI11::CLI11 SparkleCore SparkleAssets SparkleRHI Workspace CookExecution)
 target_precompile_headers(ShaderCompilerCli PRIVATE <CLI/CLI.hpp>)
 sparkle_bound_cli_inlining(ShaderCompilerCli)
 
@@ -15,7 +15,7 @@ sparkle_configure_cook_executable(ShaderCompiler)
 include(CMake/ShaderCompilerSdks.cmake)
 target_compile_definitions(ShaderCompiler PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_precompile_headers(ShaderCompiler PRIVATE <cstdint> <cstdlib> <functional> <memory> <string> <vector>)
-target_link_libraries(ShaderCompiler PRIVATE ShaderCompilerCli nlohmann_json::nlohmann_json ToolSupport CookTaskRange
+target_link_libraries(ShaderCompiler PRIVATE ShaderCompilerCli nlohmann_json::nlohmann_json CookExecution
         SparkleCore SparkleAssets SparkleRHI SparkleRenderer Dxc::Dxc spirv_reflect SPIRVTools::SPIRVTools)
 
 sparkle_stage_rhi_linked_runtime(ShaderCompiler)

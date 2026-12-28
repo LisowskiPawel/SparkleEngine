@@ -35,7 +35,8 @@ namespace AnalyticLights
 	// KHR_lights_punctual, "Inner and Outer Cone Angles".
 	float ComputeSpotAngularAttenuation(float3 lightToSurface, float3 spotDirection, float innerAngleCosine, float outerAngleCosine)
 	{
-		const float coneCosine = dot(normalize(lightToSurface), spotDirection);
+		const float3 lightDirection = normalize(lightToSurface);
+		const float coneCosine = dot(lightDirection, spotDirection);
 		const float angularTransition = max(innerAngleCosine - outerAngleCosine, 0.0001f);
 		const float angularAttenuation = saturate((coneCosine - outerAngleCosine) / angularTransition);
 		return angularAttenuation * angularAttenuation;
@@ -87,7 +88,8 @@ namespace AnalyticLights
 		const float cosHalfAngle = sqrt(1.0f - sinHalfAngle2);
 		const float3 directionWorld = CommonSampling::SampleConeDirection(surfaceToCenter, cosHalfAngle, sample);
 		const float axisDistance = dot(directionWorld, surfaceToCenter);
-		const float chordHalfLength = sqrt(max(radius2 - (centerDistance2 - axisDistance * axisDistance), 0.0f));
+		const float chordHalfLengthSquared = max(radius2 - (centerDistance2 - axisDistance * axisDistance), 0.0f);
+		const float chordHalfLength = sqrt(chordHalfLengthSquared);
 		const float distanceToLight = axisDistance - chordHalfLength;
 		// The solid angle the samples cover already carries the inverse square.
 		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
@@ -119,7 +121,8 @@ namespace AnalyticLights
 
 		const float diskArea = PI * light.Radius * light.Radius;
 		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
-		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, lightDirectionWorld, intensity * attenuation / diskArea, rcp(diskArea), light.CastShadow);
+		const float diskPdf = rcp(diskArea);
+		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, lightDirectionWorld, intensity * attenuation / diskArea, diskPdf, light.CastShadow);
 	}
 
 	LightSampling::DirectLightSample SampleRectLight(float3 positionWorld, uint lightIndex, float2 sample)
@@ -131,6 +134,7 @@ namespace AnalyticLights
 		const float2 offset = (sample - 0.5f) * float2(light.Width, light.Height);
 		const float3 samplePositionWorld = light.Position + tangentWorld * offset.x + bitangentWorld * offset.y;
 		const float3 emittedRadiance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Luminance);
-		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, rcp(light.Width * light.Height), light.CastShadow);
+		const float rectanglePdf = rcp(light.Width * light.Height);
+		return LightSampling::AreaDirectLightSample(positionWorld, samplePositionWorld, normalWorld, emittedRadiance, rectanglePdf, light.CastShadow);
 	}
 }

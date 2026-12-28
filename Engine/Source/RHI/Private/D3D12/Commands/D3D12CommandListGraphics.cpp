@@ -36,13 +36,15 @@ void D3D12CommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment>
 		targets[index] = D3D12TypeConversions::ToCpuDescriptor(colors[index].View);
 	}
 	const auto depthView = D3D12TypeConversions::ToCpuDescriptor(depthStencil.View);
-	m_commandList->OMSetRenderTargets(static_cast<UINT>(colors.size()), targets.data(), FALSE, depthStencil.View ? &depthView : nullptr);
+	auto* const targetsData = targets.data();
+	m_commandList->OMSetRenderTargets(static_cast<UINT>(colors.size()), targetsData, FALSE, depthStencil.View ? &depthView : nullptr);
 
 	for (std::size_t index = 0; index < colors.size(); ++index)
 	{
 		if (const auto& clear = colors[index].Clear)
 		{
-			m_commandList->ClearRenderTargetView(targets[index], clear->data(), 0, nullptr);
+			auto* const clearData = clear->data();
+			m_commandList->ClearRenderTargetView(targets[index], clearData, 0, nullptr);
 		}
 	}
 	if (depthStencil.ClearDepth)

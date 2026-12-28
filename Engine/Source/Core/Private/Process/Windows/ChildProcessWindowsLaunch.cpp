@@ -34,11 +34,13 @@ namespace Process
 	static std::wstring BuildWindowsChildCommandLine(const ChildProcessRequest& request)
 	{
 		std::wstring commandLine;
-		AppendQuotedArgument(commandLine, request.ExecutablePath.native());
+		const auto& nativeExecutablePath = request.ExecutablePath.native();
+		AppendQuotedArgument(commandLine, nativeExecutablePath);
 		for (const std::string& argument : request.Arguments)
 		{
 			commandLine += L' ';
-			AppendQuotedArgument(commandLine, Strings::ToWide(argument));
+			const std::wstring argumentWide = Strings::ToWide(argument);
+			AppendQuotedArgument(commandLine, argumentWide);
 		}
 
 		if (commandLine.find(L'\0') != std::wstring::npos)
@@ -56,7 +58,9 @@ namespace Process
 
 		const auto compareNames = [](const std::wstring& left, const std::wstring& right) noexcept
 		{
-			return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+			auto* const leftText = left.c_str();
+			auto* const rightText = right.c_str();
+			return CompareStringOrdinal(leftText, -1, rightText, -1, TRUE) == CSTR_LESS_THAN;
 		};
 		std::map<std::wstring, std::wstring, decltype(compareNames)> entries(compareNames);
 		for (const wchar_t* current = inherited.get(); *current != L'\0';)
@@ -96,7 +100,8 @@ namespace Process
 
 	static void InitializeChildJob(WindowsOwnedProcess& child)
 	{
-		child.Job.reset(CreateJobObjectW(nullptr, nullptr));
+		const auto jobHandle = CreateJobObjectW(nullptr, nullptr);
+		child.Job.reset(jobHandle);
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
 		limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
 		const bool bJobConfigured = child.Job && SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits));
@@ -106,7 +111,8 @@ namespace Process
 	Windows::Handle OpenInheritableNullDevice(DWORD access)
 	{
 		SECURITY_ATTRIBUTES inheritable{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-		Windows::Handle device = Windows::OwnHandle(CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		const auto nullHandle = CreateFileW(L"NUL", access, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		Windows::Handle device = Windows::OwnHandle(nullHandle);
 		Windows::Require(device != nullptr, "Failed to open the child null device");
 		return device;
 	}
@@ -143,7 +149,9 @@ namespace Process
 		PROCESS_INFORMATION native{};
 		const DWORD flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
 		const wchar_t* directory = request.WorkingDirectory.empty() ? nullptr : request.WorkingDirectory.c_str();
-		const bool bLaunched = CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, TRUE, flags, environment.data(), directory, &startup.StartupInfo, &native) != FALSE;
+		auto* const commandLineData = commandLine.data();
+		auto* const environmentData = environment.data();
+		const bool bLaunched = CreateProcessW(nullptr, commandLineData, nullptr, nullptr, TRUE, flags, environmentData, directory, &startup.StartupInfo, &native) != FALSE;
 		if (!bLaunched)
 		{
 			const DWORD error = GetLastError();

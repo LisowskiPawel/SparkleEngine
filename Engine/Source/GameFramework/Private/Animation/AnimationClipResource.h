@@ -11,10 +11,10 @@
 
 struct AnimationClipResource final
 {
-	std::size_t skeletonIndex = 0;
-	std::uint64_t sourceInstanceId = 0;
-	float durationSeconds = 0.0f;
-	ozz::animation::Animation animation;
+	std::size_t SkeletonIndex = 0;
+	std::uint64_t SourceInstanceId = 0;
+	float DurationSeconds = 0.0f;
+	ozz::animation::Animation Animation;
 };
 
 // The clip binds to the skeleton it targets, which must be among those given.

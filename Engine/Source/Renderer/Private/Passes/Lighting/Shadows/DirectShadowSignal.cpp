@@ -72,9 +72,9 @@ static void BindDirectShadowSignalParameters(
 	parameters.SceneDepth = gbuffer.SceneDepth;
 	parameters.GBufferWorldNormal = gbuffer.WorldNormal;
 
-	parameters.View = frame.View.uniform;
-	parameters.ViewCamera = frame.View.cameraUniform;
-	parameters.ViewTemporal = frame.View.temporalUniform;
+	parameters.View = frame.View.Uniform;
+	parameters.ViewCamera = frame.View.CameraUniform;
+	parameters.ViewTemporal = frame.View.TemporalUniform;
 
 	BindSceneLights(parameters, frame, sceneResources);
 
@@ -103,7 +103,7 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer)
 {
-	const RenderViewportExtent sceneExtent = frame.View.renderExtent;
+	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	const FrameGraphTextureHandle signal = CreateDirectShadowSignal(graph, sceneExtent);
 	if (!IsDirectShadowsActive())
 	{
@@ -119,7 +119,8 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 		graph.Dispatch<DirectShadowSignalCS>(parameters, groupCount);
 		return signal;
 	}
-	static const RayTracingPipelineInitializer pipeline = MakeRayTracingMaterialPipeline(GlobalShader<DirectShadowSignalRGS>::GetRegistration());
+	static const auto& registration = GlobalShader<DirectShadowSignalRGS>::GetRegistration();
+	static const RayTracingPipelineInitializer pipeline = MakeRayTracingMaterialPipeline(registration);
 	graph.TraceRays<DirectShadowSignalRGS>(pipeline, parameters, sceneExtent);
 	return signal;
 }

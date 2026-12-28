@@ -37,7 +37,8 @@ bool D3D12ImGuiRendererBackend::InitializeNative()
 	ImGui_ImplDX12_InitInfo initInfo;
 	initInfo.Device = m_device.GetNativeDevice().Get();
 	initInfo.CommandQueue = m_device.GetCommandQueue(RhiQueueType::Graphics).GetNativeQueue().Get();
-	initInfo.NumFramesInFlight = static_cast<int>(m_swapChain.GetMaximumFramesInFlight());
+	const auto maximumFramesInFlight = m_swapChain.GetMaximumFramesInFlight();
+	initInfo.NumFramesInFlight = static_cast<int>(maximumFramesInFlight);
 	initInfo.RTVFormat = D3D12TypeConversions::ToDxgiFormat(kRhiSdrColorFormat);
 	initInfo.SrvDescriptorHeap = m_descriptorService.GetShaderResourceDescriptorHeap();
 	initInfo.SrvDescriptorAllocFn = &AllocateDescriptor;

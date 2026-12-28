@@ -82,13 +82,18 @@ bool D3D12DescriptorService::CreateNativeView(std::uint32_t slot, const RhiResou
 	}
 
 	ID3D12Device& nativeDevice = *m_device.GetNativeDevice().Get();
-	WriteD3D12ResourceView(nativeDevice, desc, record.GetCpuHandle());
+	const auto cpuHandle = record.GetCpuHandle();
+	WriteD3D12ResourceView(nativeDevice, desc, cpuHandle);
 	if (bShaderVisible)
 	{
-		nativeDevice.CopyDescriptorsSimple(1, record.NativeHandle.GetCPU(), record.CopySource.GetCPU(), heapType);
+		const auto cpu = record.NativeHandle.GetCPU();
+		const auto copySourceCpu = record.CopySource.GetCPU();
+		nativeDevice.CopyDescriptorsSimple(1, cpu, copySourceCpu, heapType);
 	}
 
-	m_resourceViews.resize(std::max<std::size_t>(m_resourceViews.size(), slot + 1u));
+	const auto resourceViewCount = m_resourceViews.size();
+	const auto viewCount = std::max<std::size_t>(resourceViewCount, slot + 1u);
+	m_resourceViews.resize(viewCount);
 	m_resourceViews[slot] = record;
 	return true;
 }
@@ -114,10 +119,13 @@ bool D3D12DescriptorService::CreateNativeTable(std::uint32_t slot, std::span<con
 	for (std::uint32_t index = 0; index < descriptorCount; ++index)
 	{
 		const D3D12_CPU_DESCRIPTOR_HANDLE source = m_resourceViews[viewSlots[index]].CopySource.GetCPU();
-		m_device.GetNativeDevice()->CopyDescriptorsSimple(1, table.GetCPU(index), source, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		const auto cpu = table.GetCPU(index);
+		m_device.GetNativeDevice()->CopyDescriptorsSimple(1, cpu, source, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	}
 
-	m_descriptorTables.resize(std::max<std::size_t>(m_descriptorTables.size(), slot + 1u));
+	const auto descriptorTableCount = m_descriptorTables.size();
+	const auto tableCount = std::max<std::size_t>(descriptorTableCount, slot + 1u);
+	m_descriptorTables.resize(tableCount);
 	m_descriptorTables[slot] = {.DescriptorCount = descriptorCount, .NativeHandle = table};
 	return true;
 }
@@ -149,5 +157,6 @@ RhiGpuDescriptorHandle D3D12DescriptorService::GetResourceViewGpuHandle(RhiResou
 
 NativeTextureViewInfo D3D12DescriptorService::ResolveNativeTextureViewInfo(RhiResourceViewHandle, RhiResourceHandle resource, RhiResourceState state) const noexcept
 {
-	return NativeTextureViewInfo{.Resource = NativeResourceHandle{resource.Value}, .NativeState = static_cast<std::uint32_t>(D3D12TypeConversions::ToResourceStates(state))};
+	const auto resourceStates = D3D12TypeConversions::ToResourceStates(state);
+	return NativeTextureViewInfo{.Resource = NativeResourceHandle{resource.Value}, .NativeState = static_cast<std::uint32_t>(resourceStates)};
 }

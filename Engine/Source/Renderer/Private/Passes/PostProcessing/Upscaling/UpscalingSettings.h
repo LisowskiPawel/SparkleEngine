@@ -1,9 +1,11 @@
-// The upscaler settings: which upscaler is asked for and at what quality.
+// The requested quality and the upscaler available for a view.
 
 #pragma once
 
-#include "Core/Public/Console/ConsoleVariable.h"
-#include "Renderer/Public/Settings/EngineRenderingUpscalingTypes.h"
+#include "Renderer/Public/Passes/PostProcessing/Upscaling/UpscalerKind.h"
+#include "Renderer/Public/Passes/PostProcessing/Upscaling/UpscalerQualityMode.h"
+#include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
-extern ConsoleVariable<UpscalerKind> CVarUpscaler;
-extern ConsoleVariable<UpscalerQualityMode> CVarUpscalerQualityMode;
+UpscalerQualityMode GetUpscalerQualityMode() noexcept;
+UpscalerKind GetUpscaler(RenderViewMode viewMode = RenderViewMode::Lit);
+const char* GetUpscalerName();

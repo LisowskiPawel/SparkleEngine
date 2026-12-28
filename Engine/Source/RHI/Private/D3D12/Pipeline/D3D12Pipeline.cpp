@@ -125,14 +125,16 @@ static D3D12_SHADER_BYTECODE ResolveD3D12ShaderStage(const ResolvedShader* resol
 	const ResolvedShader& shader = *resolvedShader;
 	if (shader.Entry->BinaryFormat != ShaderBinaryFormat::Dxil)
 	{
-		const auto failureMessage = std::format("Pipeline '{}' received non-DXIL code for shader stage '{}'", pipelineName, GetShaderStagePrefix(shader.Entry->Stage));
+		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
+		const auto failureMessage = std::format("Pipeline '{}' received non-DXIL code for shader stage '{}'", pipelineName, shaderStagePrefix);
 		Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, failureMessage);
 	}
 
 	const ShaderBytecode bytecode = shader.GetBytecode();
 	if (!bytecode.IsValid())
 	{
-		const auto failureMessage = std::format("Pipeline '{}' has invalid cooked shader bytecode for stage '{}'", pipelineName, GetShaderStagePrefix(shader.Entry->Stage));
+		const auto shaderStagePrefix = GetShaderStagePrefix(shader.Entry->Stage);
+		const auto failureMessage = std::format("Pipeline '{}' has invalid cooked shader bytecode for stage '{}'", pipelineName, shaderStagePrefix);
 		Diagnostics::Fatal(g_pipelineLogger, __FILE__, __LINE__, failureMessage);
 	}
 

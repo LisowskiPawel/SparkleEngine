@@ -15,10 +15,16 @@ void D3D12Result::RequireSuccess(HRESULT result, std::string_view operation, con
 	}
 
 	std::array<char, 512> systemText{};
-	FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(result), 0, systemText.data(), static_cast<DWORD>(systemText.size()), nullptr);
+	auto* const systemTextData = systemText.data();
+	FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, static_cast<DWORD>(result), 0, systemTextData, static_cast<DWORD>(systemText.size()), nullptr);
 	std::string_view systemMessage(systemText.data());
-	while (!systemMessage.empty() && (systemMessage.back() == '\r' || systemMessage.back() == '\n'))
+	while (!systemMessage.empty())
 	{
+		const char last = systemMessage.back();
+		if (last != '\r' && last != '\n')
+		{
+			break;
+		}
 		systemMessage.remove_suffix(1);
 	}
 	const std::string failureMessage = std::format("{} failed with HRESULT 0x{:08X}: {}", operation, static_cast<std::uint32_t>(result), systemMessage);

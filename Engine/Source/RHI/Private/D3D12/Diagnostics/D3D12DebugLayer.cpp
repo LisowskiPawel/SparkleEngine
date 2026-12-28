@@ -87,7 +87,8 @@ void D3D12DebugLayer::EnableDred() noexcept
 	settings->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
 	settings->SetWatsonDumpEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
 	ComPtr<ID3D12DeviceRemovedExtendedDataSettings1> contextSettings;
-	if (SUCCEEDED(settings.As(&contextSettings)))
+	const auto asResult = settings.As(&contextSettings);
+	if (SUCCEEDED(asResult))
 	{
 		contextSettings->SetBreadcrumbContextEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
 	}

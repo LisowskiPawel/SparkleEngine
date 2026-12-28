@@ -28,9 +28,15 @@ CameraInputIntent CameraInput::Collect() noexcept
 	};
 
 	CameraInputIntent intent = std::exchange(m_pending, {});
-	intent.ForwardAxis = static_cast<float>(held(Key::W, Key::Up)) - static_cast<float>(held(Key::S, Key::Down));
-	intent.RightAxis = static_cast<float>(held(Key::D, Key::Right)) - static_cast<float>(held(Key::A, Key::Left));
-	intent.UpAxis = static_cast<float>(held(Key::E, Key::Space)) - static_cast<float>(held(Key::Q, Key::C));
+	const bool bForward = held(Key::W, Key::Up);
+	const bool bBackward = held(Key::S, Key::Down);
+	intent.ForwardAxis = static_cast<float>(bForward) - static_cast<float>(bBackward);
+	const bool bRight = held(Key::D, Key::Right);
+	const bool bLeft = held(Key::A, Key::Left);
+	intent.RightAxis = static_cast<float>(bRight) - static_cast<float>(bLeft);
+	const bool bUp = held(Key::E, Key::Space);
+	const bool bDown = held(Key::Q, Key::C);
+	intent.UpAxis = static_cast<float>(bUp) - static_cast<float>(bDown);
 	intent.bSprint = held(Key::LeftShift, Key::RightShift);
 	return intent;
 }

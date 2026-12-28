@@ -16,7 +16,12 @@ namespace Files
 
 	static std::filesystem::path ResolveRoot(const std::filesystem::path& root)
 	{
-		std::filesystem::path resolved = root.empty() ? root : std::filesystem::weakly_canonical(std::filesystem::absolute(root));
+		std::filesystem::path resolved = root;
+		if (!root.empty())
+		{
+			const auto absolute = std::filesystem::absolute(root);
+			resolved = std::filesystem::weakly_canonical(absolute);
+		}
 		if (resolved == resolved.root_path())
 		{
 			throw Diagnostics::Error("A locked directory must be a named output directory.");
@@ -36,7 +41,8 @@ namespace Files
 		const std::filesystem::path lockPath = root / ".directory-lock";
 		const DWORD fileAccess = bWriting ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ;
 		const DWORD disposition = bWriting ? OPEN_ALWAYS : OPEN_EXISTING;
-		const HANDLE file = CreateFileW(lockPath.c_str(), fileAccess, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
+		auto* const lockPathText = lockPath.c_str();
+		const HANDLE file = CreateFileW(lockPathText, fileAccess, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
 		OVERLAPPED offset{};
 		const DWORD lockFlags = bWriting ? LOCKFILE_FAIL_IMMEDIATELY | LOCKFILE_EXCLUSIVE_LOCK : LOCKFILE_FAIL_IMMEDIATELY;
 		if (file != INVALID_HANDLE_VALUE && LockFileEx(file, lockFlags, 0, 1, 0, &offset))
@@ -49,7 +55,10 @@ namespace Files
 			CloseHandle(file);
 		}
 
-		throw Diagnostics::Error(std::format("Directory '{}' is unavailable or in use; retry after its reader or writer settles.", Strings::ToNarrow(root.native())));
+		const auto& nativeRoot = root.native();
+		const std::string rootText = Strings::ToNarrow(nativeRoot);
+		const std::string message = std::format("Directory '{}' is unavailable or in use; retry after its reader or writer settles.", rootText);
+		throw Diagnostics::Error(message);
 	}
 
 	void DirectoryLockRelease::operator()(void* lock) const noexcept
@@ -63,7 +72,10 @@ namespace Files
 	{
 		if (std::filesystem::exists(m_root / IncompleteMarker))
 		{
-			throw Diagnostics::Error(std::format("Interrupted write at '{}'. Clean this generated output and cook again.", Strings::ToNarrow(m_root.native())));
+			const auto& nativeRoot = m_root.native();
+			const std::string rootText = Strings::ToNarrow(nativeRoot);
+			const std::string message = std::format("Interrupted write at '{}'. Clean this generated output and cook again.", rootText);
+			throw Diagnostics::Error(message);
 		}
 	}
 

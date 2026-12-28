@@ -13,9 +13,9 @@
 
 GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene)
 {
-	const GBufferTextures gbuffer = CreateGBufferTextures(graph, frame.View.renderExtent, frame.History->GBuffer);
+	const GBufferTextures gbuffer = CreateGBufferTextures(graph, frame.View.RenderExtent, frame.History->GBuffer);
 
-	switch (CVarGBufferAlgorithm.Get())
+	switch (GetGBufferAlgorithm())
 	{
 		case GBufferAlgorithm::Rasterized:
 			AddRasterizedGBufferMeshPass(graph, frame, gpuMeshCache, scene, gbuffer);

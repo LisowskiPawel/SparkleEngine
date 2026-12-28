@@ -36,10 +36,12 @@ public:
 private:
 	void ReserveSubobjects(const RhiRayTracingPipelineDesc& desc)
 	{
-		m_exportNames.reserve(desc.ShaderExports.size());
+		const auto shaderExportCount = desc.ShaderExports.size();
+		m_exportNames.reserve(shaderExportCount);
 		m_exportDescs.reserve(desc.ShaderExports.size());
 		m_libraryDescs.reserve(desc.ShaderExports.size());
-		m_hitGroupNames.reserve(desc.HitGroups.size());
+		const auto hitGroupCount = desc.HitGroups.size();
+		m_hitGroupNames.reserve(hitGroupCount);
 		m_closestHitNames.reserve(desc.HitGroups.size());
 		m_anyHitNames.reserve(desc.HitGroups.size());
 		m_hitGroupDescs.reserve(desc.HitGroups.size());
@@ -55,7 +57,8 @@ private:
 			{
 				throw Diagnostics::Error("D3D12 ray-tracing pipeline requires valid DXIL library code.");
 			}
-			m_exportNames.push_back(Strings::ToWide(shaderExport.ExportName));
+			const std::wstring shaderExportWide = Strings::ToWide(shaderExport.ExportName);
+			m_exportNames.push_back(shaderExportWide);
 			m_exportDescs.push_back(D3D12_EXPORT_DESC{.Name = m_exportNames.back().c_str(), .ExportToRename = nullptr, .Flags = D3D12_EXPORT_FLAG_NONE});
 
 			m_libraryDescs.push_back(
@@ -69,9 +72,12 @@ private:
 	{
 		for (const RhiRayTracingHitGroupDesc& hitGroup : desc.HitGroups)
 		{
-			m_hitGroupNames.push_back(Strings::ToWide(hitGroup.ExportName));
-			m_closestHitNames.push_back(Strings::ToWide(hitGroup.ClosestHitExport));
-			m_anyHitNames.push_back(Strings::ToWide(hitGroup.AnyHitExport));
+			const std::wstring hitGroupWide = Strings::ToWide(hitGroup.ExportName);
+			m_hitGroupNames.push_back(hitGroupWide);
+			auto closestHitName = Strings::ToWide(hitGroup.ClosestHitExport);
+			m_closestHitNames.push_back(std::move(closestHitName));
+			auto anyHitName = Strings::ToWide(hitGroup.AnyHitExport);
+			m_anyHitNames.push_back(std::move(anyHitName));
 
 			m_hitGroupDescs.push_back(
 				D3D12_HIT_GROUP_DESC{
@@ -117,7 +123,8 @@ static void CreateD3D12RayTracingPipeline(D3D12Device& device, const RhiRayTraci
 	const bool bPropertiesAvailable = bPropertiesResolved && properties;
 	if (!bPropertiesAvailable)
 	{
-		throw Diagnostics::Error(std::format("D3D12 ray-tracing state-object creation failed: 0x{:08X}.", static_cast<unsigned>(result)));
+		const std::string message = std::format("D3D12 ray-tracing state-object creation failed: 0x{:08X}.", static_cast<unsigned>(result));
+		throw Diagnostics::Error(message);
 	}
 }
 
@@ -134,6 +141,7 @@ D3D12RayTracingPipeline::D3D12RayTracingPipeline(D3D12Device& device, const RhiR
 std::span<const std::byte> D3D12RayTracingPipeline::FindShaderIdentifier(std::string_view exportName) const noexcept
 {
 	const std::wstring wideName = Strings::ToWide(exportName);
-	const void* const identifier = m_properties->GetShaderIdentifier(wideName.c_str());
+	auto* const wideNameText = wideName.c_str();
+	const void* const identifier = m_properties->GetShaderIdentifier(wideNameText);
 	return {static_cast<const std::byte*>(identifier), identifier != nullptr ? std::size_t{D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES} : 0};
 }

@@ -40,7 +40,8 @@ D3D12CommandQueue::D3D12CommandQueue(D3D12Device& device, RhiQueueType queueType
 		Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, "Failed to create command queue fence event");
 	}
 
-	const auto queueTypeName = Strings::ToWide(RhiQueueTypeToString(queueType));
+	const auto queueTypeText = RhiQueueTypeToString(queueType);
+	const auto queueTypeName = Strings::ToWide(queueTypeText);
 	const std::wstring queueName = std::format(L"Sparkle {} Command Queue", queueTypeName);
 	const std::wstring fenceName = std::format(L"Sparkle {} Command Queue Fence", queueTypeName);
 	m_queue->SetName(queueName.c_str());
@@ -92,18 +93,22 @@ void D3D12CommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListHa
 	}
 
 	std::vector<ID3D12CommandList*> nativeLists;
-	nativeLists.reserve(commandLists.size());
+	const auto commandListCount = commandLists.size();
+	nativeLists.reserve(commandListCount);
 	for (const NativeGraphicsCommandListHandle commandList : commandLists)
 	{
-		nativeLists.push_back(D3D12TypeConversions::ToGraphicsCommandList(commandList));
+		const auto graphicsList = D3D12TypeConversions::ToGraphicsCommandList(commandList);
+		nativeLists.push_back(graphicsList);
 	}
-	m_queue->ExecuteCommandLists(static_cast<UINT>(nativeLists.size()), nativeLists.data());
+	auto* const nativeListsData = nativeLists.data();
+	m_queue->ExecuteCommandLists(static_cast<UINT>(nativeLists.size()), nativeListsData);
 	Signal(submissionValue);
 }
 
 void D3D12CommandQueue::Signal(std::uint64_t submissionValue) noexcept
 {
-	const HRESULT signalResult = m_queue->Signal(m_fence.Get(), submissionValue);
+	const auto fenceHandle = m_fence.Get();
+	const HRESULT signalResult = m_queue->Signal(fenceHandle, submissionValue);
 	RequireSuccess(signalResult, "ID3D12CommandQueue::Signal");
 }
 
@@ -120,12 +125,10 @@ void D3D12CommandQueue::WaitForNativeSubmission(std::uint64_t submissionValue) n
 #endif
 		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - waitStart);
 
-		const auto failureMessage = std::format(
-			"D3D12 {} queue CPU wait failed for submission {} after {} ms (wait result 0x{:08X}).",
-			RhiQueueTypeToString(GetQueueType()),
-			submissionValue,
-			elapsed.count(),
-			waitResult);
+		const auto queueType = GetQueueType();
+		const auto queueName = RhiQueueTypeToString(queueType);
+		const auto elapsedCount = elapsed.count();
+		const auto failureMessage = std::format("D3D12 {} queue CPU wait failed for submission {} after {} ms (wait result 0x{:08X}).", queueName, submissionValue, elapsedCount, waitResult);
 
 		Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, failureMessage);
 	}

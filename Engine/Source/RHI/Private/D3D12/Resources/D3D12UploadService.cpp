@@ -45,7 +45,8 @@ void D3D12UploadService::RecordBufferUpload(
 {
 	ID3D12GraphicsCommandList& nativeList = *GetNativeList(commandList);
 	ID3D12Resource* const buffer = GetNativeResource(destination);
-	nativeList.CopyBufferRegion(buffer, 0, GetNativeResource(staging), 0, sizeInBytes);
+	const auto& nativeResource = GetNativeResource(staging);
+	nativeList.CopyBufferRegion(buffer, 0, nativeResource, 0, sizeInBytes);
 	RecordFinalState(nativeList, buffer, finalState);
 }
 
@@ -53,7 +54,12 @@ std::uint64_t D3D12UploadService::GetTextureStagingSize(const GpuAllocationRecor
 {
 	ID3D12Resource* const texture = GetNativeResource(destination);
 	const bool bBuffer = texture->GetDesc().Dimension == D3D12_RESOURCE_DIMENSION_BUFFER;
-	return bBuffer ? 0 : GetRequiredIntermediateSize(texture, 0, textureUpload.GetSubresourceCount());
+	if (bBuffer)
+	{
+		return 0;
+	}
+	const auto subresourceCount = textureUpload.GetSubresourceCount();
+	return GetRequiredIntermediateSize(texture, 0, subresourceCount);
 }
 
 bool D3D12UploadService::RecordTextureUpload(
@@ -64,7 +70,8 @@ bool D3D12UploadService::RecordTextureUpload(
 	RhiResourceState finalState)
 {
 	std::vector<D3D12_SUBRESOURCE_DATA> subresources;
-	subresources.reserve(textureUpload.GetSubresourceCount());
+	const auto subresourceCount = textureUpload.GetSubresourceCount();
+	subresources.reserve(subresourceCount);
 	std::span<const std::uint8_t> texels = textureUpload.GetPayload();
 	for (const RhiTextureMipUploadData& mip : textureUpload.Subresources)
 	{
@@ -74,7 +81,11 @@ bool D3D12UploadService::RecordTextureUpload(
 
 	ID3D12GraphicsCommandList& nativeList = *GetNativeList(commandList);
 	ID3D12Resource* const texture = GetNativeResource(destination);
-	if (UpdateSubresources(&nativeList, texture, GetNativeResource(staging), 0, 0, textureUpload.GetSubresourceCount(), subresources.data()) == 0)
+	const auto& nativeResource = GetNativeResource(staging);
+	const auto textureUploadSubresourceCount = textureUpload.GetSubresourceCount();
+	auto* const subresourcesData = subresources.data();
+	const auto uploadedBytes = UpdateSubresources(&nativeList, texture, nativeResource, 0, 0, textureUploadSubresourceCount, subresourcesData);
+	if (uploadedBytes == 0)
 	{
 		return false;
 	}

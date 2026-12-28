@@ -45,7 +45,8 @@ void D3D12GpuCrash::Initialize(ID3D12Device* device)
 
 	try
 	{
-		const auto& exports = GetAftermathExports(session->Aftermath());
+		const auto& aftermath = session->Aftermath();
+		const auto& exports = GetAftermathExports(aftermath);
 		constexpr std::uint32_t flags = GFSDK_Aftermath_FeatureFlags_EnableMarkers | GFSDK_Aftermath_FeatureFlags_EnableResourceTracking | GFSDK_Aftermath_FeatureFlags_GenerateShaderDebugInfo
 			| GFSDK_Aftermath_FeatureFlags_EnableShaderErrorReporting;
 		if (exports.Initialize(GFSDK_Aftermath_Version_API, flags, device) != GFSDK_Aftermath_Result_Success)
@@ -55,7 +56,8 @@ void D3D12GpuCrash::Initialize(ID3D12Device* device)
 	}
 	catch (const std::exception& error)
 	{
-		Diagnostics::Fatal(LogD3D12GpuCrash, __FILE__, __LINE__, error.what());
+		const char* reason = error.what();
+		Diagnostics::Fatal(LogD3D12GpuCrash, __FILE__, __LINE__, reason);
 	}
 }
 
@@ -63,7 +65,8 @@ void D3D12GpuCrash::Resource(ID3D12Resource* resource) noexcept
 {
 	if (auto* session = GpuCrashSession::Current(); session != nullptr && resource != nullptr)
 	{
-		const auto update = GetAftermathExports(session->Aftermath()).UpdateResource;
+		const auto& aftermath = session->Aftermath();
+		const auto update = GetAftermathExports(aftermath).UpdateResource;
 		if (update(resource) != GFSDK_Aftermath_Result_Success)
 		{
 			session->Incomplete();
@@ -93,7 +96,13 @@ void D3D12GpuCrash::ObserveLoss(ID3D12Device* device, HRESULT result, const D3D1
 	auto* session = GpuCrashSession::Current();
 	const bool bActiveDevice = session != nullptr && device != nullptr;
 	const bool bLossCandidate = bActiveDevice && FAILED(result);
-	const bool bDeviceRemoved = bLossCandidate && FAILED(device->GetDeviceRemovedReason());
+	if (!bLossCandidate)
+	{
+		return;
+	}
+
+	const HRESULT removalReason = device->GetDeviceRemovedReason();
+	const bool bDeviceRemoved = FAILED(removalReason);
 	if (!bDeviceRemoved || !session->BeginLoss())
 	{
 		return;
@@ -125,7 +134,8 @@ D3D12GpuCrashContext::D3D12GpuCrashContext(GpuCrashSession& session, ID3D12Graph
 	m_contextId(D3D12GpuCrash::NextContext.fetch_add(1)),
 	m_queue(queue)
 {
-	const auto& exports = D3D12GpuCrash::GetAftermathExports(session.Aftermath());
+	const auto& aftermath = session.Aftermath();
+	const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
 	if (exports.CreateContext(commands, &m_context) != GFSDK_Aftermath_Result_Success)
 	{
 		Diagnostics::Fatal(LogD3D12GpuCrash, __FILE__, __LINE__, "Aftermath command-list context creation failed.");
@@ -134,7 +144,8 @@ D3D12GpuCrashContext::D3D12GpuCrashContext(GpuCrashSession& session, ID3D12Graph
 
 D3D12GpuCrashContext::~D3D12GpuCrashContext()
 {
-	const auto& exports = D3D12GpuCrash::GetAftermathExports(m_session.Aftermath());
+	const auto& aftermath = m_session.Aftermath();
+	const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
 	if (m_context != nullptr && exports.ReleaseContext(m_context) != GFSDK_Aftermath_Result_Success)
 	{
 		m_session.Incomplete();
@@ -149,13 +160,15 @@ void D3D12GpuCrashContext::Emit(const void* token) noexcept
 		{
 			const auto scope = m_session.Markers().Resolve(token);
 			std::array<char, 128> text{};
-			const auto written = std::format_to_n(text.data(), text.size() - 1, "q={} c={} r={} {}", static_cast<unsigned>(m_queue), m_contextId, m_recordingId, scope);
+			auto* const textData = text.data();
+			const auto written = std::format_to_n(textData, text.size() - 1, "q={} c={} r={} {}", static_cast<unsigned>(m_queue), m_contextId, m_recordingId, scope);
 			if (written.size >= text.size())
 			{
 				m_session.Incomplete();
 			}
 			const auto size = std::min<std::size_t>(written.size, text.size() - 1);
-			const auto& exports = D3D12GpuCrash::GetAftermathExports(m_session.Aftermath());
+			const auto& aftermath = m_session.Aftermath();
+			const auto& exports = D3D12GpuCrash::GetAftermathExports(aftermath);
 			if (exports.SetMarker(m_context, text.data(), static_cast<std::uint32_t>(size)) != GFSDK_Aftermath_Result_Success)
 			{
 				m_session.Incomplete();
@@ -170,17 +183,20 @@ void D3D12GpuCrashContext::Emit(const void* token) noexcept
 
 void D3D12GpuCrashContext::Begin(std::string_view label) noexcept
 {
-	Emit(m_scopes.Begin(label));
+	const auto marker = m_scopes.Begin(label);
+	Emit(marker);
 }
 
 void D3D12GpuCrashContext::End() noexcept
 {
-	Emit(m_scopes.End());
+	const auto marker = m_scopes.End();
+	Emit(marker);
 }
 
 void D3D12GpuCrashContext::Insert(std::string_view label) noexcept
 {
-	Emit(m_scopes.Insert(label));
+	const auto marker = m_scopes.Insert(label);
+	Emit(marker);
 }
 
 void D3D12GpuCrashContext::Reset() noexcept

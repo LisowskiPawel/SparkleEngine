@@ -3,6 +3,7 @@
 #pragma once
 
 #include "SourceImporters/Public/ImportedScene.h"
+#include "SceneRecipe/Public/SceneImportSettings.h"
 
 #include <span>
 
@@ -16,8 +17,8 @@ struct AssimpSceneNode final
 	DirectX::XMFLOAT4X4 WorldTransform;
 };
 
-ImportedScene ImportAssimpScene(const std::filesystem::path& filePath);
+ImportedScene ImportAssimpScene(const std::filesystem::path& filePath, const SceneImportSettings& settings);
 
-void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene);
-std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, ImportedScene& importedScene);
+void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, bool bSpecularTextureIsOrm, ImportedScene& importedScene);
+std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, bool bNormalMapYDown, ImportedScene& importedScene);
 void ImportAssimpSceneAttachments(const aiScene& source, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& scene);

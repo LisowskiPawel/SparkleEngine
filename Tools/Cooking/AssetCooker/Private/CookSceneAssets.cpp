@@ -4,10 +4,10 @@
 #include "CookRecord.h"
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
-#include "CookTaskRange/Public/CookTaskRange.h"
+#include "CookExecution/Public/CookTaskRange.h"
 #include "SourceImporters/Public/SourceSceneImporter.h"
 #include "SceneCooker/Public/SceneCooker.h"
-#include "ToolSupport/Public/ToolConsole.h"
+#include "CookExecution/Public/CookConsole.h"
 
 #include <deque>
 #include <format>
@@ -15,61 +15,71 @@
 
 struct StaleScene final
 {
-	const ProjectScene& entry;
-	std::filesystem::path recordPath;
-	CookRecord record;
-	CookedSceneBuild build;
+	const ProjectScene& Entry;
+	std::filesystem::path RecordPath;
+	CookRecord Record;
+	CookedSceneBuild Build;
 };
 
 static std::filesystem::path BuildRecordPath(const ProjectScene& entry, const std::filesystem::path& cache)
 {
-	const std::filesystem::path scenePath = Paths::CookedSceneAsset(entry.levelId);
-	std::filesystem::path path = cache / "Scenes" / scenePath.lexically_relative(Filesystem::GetCookedAssetRootPath());
+	const std::filesystem::path scenePath = Paths::CookedSceneAsset(entry.LevelId);
+	const auto cookedAssetRootPath = Filesystem::GetCookedAssetRootPath();
+	std::filesystem::path path = cache / "Scenes" / scenePath.lexically_relative(cookedAssetRootPath);
 	return path.replace_extension(".json");
 }
 
 static void PrepareScene(StaleScene& scene)
 {
-	ImportedScene imported = ImportSourceScene(scene.entry.sourcePath, scene.entry.requiredAnimation);
-	RecordCookSource(scene.record, scene.entry.recipePath);
-	RecordCookSource(scene.record, scene.entry.levelPath);
-	for (const std::filesystem::path& source : imported.sourceFiles)
+	ImportedScene imported = ImportSourceScene(scene.Entry.SourcePath, scene.Entry.ImportSettings);
+	RecordCookSource(scene.Record, scene.Entry.RecipePath);
+	RecordCookSource(scene.Record, scene.Entry.LevelPath);
+	for (const std::filesystem::path& source : imported.SourceFiles)
 	{
-		RecordCookSource(scene.record, source);
+		RecordCookSource(scene.Record, source);
 	}
-	scene.build = BuildCookedScene(std::move(imported), scene.entry.levelId);
+	scene.Build = BuildCookedScene(std::move(imported), scene.Entry.LevelId);
+}
+
+static std::deque<StaleScene> FindStaleScenes(const ShowcaseCookPlan& plan, const std::filesystem::path& cache)
+{
+	const CookRecord sharedRecord = StartCookRecord();
+
+	std::deque<StaleScene> stale;
+	for (const ProjectScene& entry : plan.Scenes)
+	{
+		std::filesystem::path recordPath = BuildRecordPath(entry, cache);
+		if (!IsCookCurrent(recordPath))
+		{
+			stale.push_back({.Entry = entry, .RecordPath = std::move(recordPath), .Record = sharedRecord});
+		}
+	}
+	return stale;
 }
 
 void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& cache)
 {
 	const std::filesystem::path directories[]{Filesystem::GetCookedAssetRootPath()};
 	SparkleTools::StagedFileSet files(directories);
-	CookRecord sharedRecord = StartCookRecord();
-
-	std::deque<StaleScene> stale;
-	for (const ProjectScene& entry : plan.scenes)
-	{
-		std::filesystem::path recordPath = BuildRecordPath(entry, cache);
-		if (!IsCookCurrent(recordPath))
-		{
-			stale.push_back({.entry = entry, .recordPath = std::move(recordPath), .record = sharedRecord});
-		}
-	}
-	ToolConsole::Progress(std::format("Scenes to cook: {} of {} installed.", stale.size(), plan.scenes.size()));
-	RunCookRange("Scenes", stale.size(), [&](std::size_t index) { PrepareScene(stale[index]); }, [&](std::size_t index) -> std::filesystem::path { return stale[index].entry.sourcePath; });
+	auto stale = FindStaleScenes(plan, cache);
+	const auto staleCount = stale.size();
+	const auto sceneCount = plan.Scenes.size();
+	const std::string progressMessage = std::format("Scenes to cook: {} of {} installed.", staleCount, sceneCount);
+	CookConsole::Progress(progressMessage);
+	RunCookRange("Scenes", stale.size(), [&](std::size_t index) { PrepareScene(stale[index]); }, [&](std::size_t index) -> std::filesystem::path { return stale[index].Entry.SourcePath; });
 
 	for (StaleScene& scene : stale)
 	{
 		const std::size_t firstProduct = files.GetFiles().size();
-		StageCookedScene(scene.build, scene.entry.levelId, files);
+		StageCookedScene(scene.Build, scene.Entry.LevelId, files);
 		for (const SparkleTools::StagedFile& product : files.GetFiles().subspan(firstProduct))
 		{
-			RecordCookProduct(scene.record, product);
+			RecordCookProduct(scene.Record, product);
 		}
 	}
 	files.Commit();
 	for (const StaleScene& scene : stale)
 	{
-		WriteCookRecord(scene.recordPath, scene.record);
+		WriteCookRecord(scene.RecordPath, scene.Record);
 	}
 }

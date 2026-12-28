@@ -2,10 +2,10 @@
 
 #include "GameFramework/Public/TimeOfDay/TimeOfDay.h"
 
-#include "Core/Public/Console/ConsoleVariable.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "GameFramework/Public/World/GameWorld.h"
 #include "TimeOfDay/Daylight.h"
+#include "TimeOfDay/TimeOfDaySettings.h"
 
 #include <algorithm>
 #include <array>
@@ -21,8 +21,6 @@
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_timeOfDayLogger, "GameFramework.TimeOfDay");
 
 static constexpr float kHoursPerDay = 24.0f;
-
-static ConsoleVariable<float> CVarTimeOfDay("world.TimeOfDay", 17.0f, "Solar hour that lights the level, from 0 to 24.", ConsoleVariableScope::UserSetting);
 
 struct SkyPhotograph final
 {
@@ -66,9 +64,10 @@ static bool HasOwnSky(const std::optional<SceneSkyDesc>& sky)
 {
 	const auto isShown = [&sky](const SkyPhotograph& photograph)
 	{
-		return sky->image.texturePath == photograph.Texture;
+		return sky->Image.TexturePath == photograph.Texture;
 	};
-	return sky && !sky->image.texturePath.empty() && std::ranges::none_of(kSkies, isShown);
+	const bool bHasSkyTexture = sky && !sky->Image.TexturePath.empty();
+	return bHasSkyTexture && std::ranges::none_of(kSkies, isShown);
 }
 
 static bool CanLight(const GameWorld& world)
@@ -77,12 +76,13 @@ static bool CanLight(const GameWorld& world)
 	const std::optional<SceneSkyDesc>& sky = view.GetSkyEnvironment();
 	const bool bHasLevel = view.GetActiveCamera() != nullptr;
 	const bool bSkySwitchedOff = sky && !sky->bEnabled;
-	return bHasLevel && !bSkySwitchedOff && !HasOwnSky(sky);
+	const bool bSkyActive = bHasLevel && !bSkySwitchedOff;
+	return bSkyActive && !HasOwnSky(sky);
 }
 
 static SkyImage MakeSkyImage(const SkyPhotograph& photograph, float illuminance)
 {
-	return {.luminance = illuminance / photograph.Illuminance, .rotationRadians = -DirectX::XMConvertToRadians(photograph.SunAzimuthDegrees), .texturePath = photograph.Texture};
+	return {.Luminance = illuminance / photograph.Illuminance, .RotationRadians = -DirectX::XMConvertToRadians(photograph.SunAzimuthDegrees), .TexturePath = photograph.Texture};
 }
 
 // Fades from the photograph before the hour to the one after it, the way SetCubemapBlend of Unreal Engine's sky light moves
@@ -98,10 +98,10 @@ static SceneSkyDesc MakeSky(float hour, const Daylight& daylight)
 	const float afterHour = bNextDay ? after.Hour + kHoursPerDay : after.Hour;
 	const float afterShare = (hour - before.Hour) / (afterHour - before.Hour);
 
-	SceneSkyDesc sky{.rotationRadians = daylight.SunAzimuthRadians};
-	sky.image = MakeSkyImage(before, daylight.SkyIlluminance * (1.0f - afterShare));
-	sky.secondImage = MakeSkyImage(after, daylight.SkyIlluminance * afterShare);
-	sky.nextTexturePath = upcoming.Texture;
+	SceneSkyDesc sky{.RotationRadians = daylight.SunAzimuthRadians};
+	sky.Image = MakeSkyImage(before, daylight.SkyIlluminance * (1.0f - afterShare));
+	sky.SecondImage = MakeSkyImage(after, daylight.SkyIlluminance * afterShare);
+	sky.NextTexturePath = upcoming.Texture;
 	return sky;
 }
 
@@ -113,12 +113,12 @@ static WorldEditPayload MakeLightEdit(const GameWorld& world, const Daylight& da
 	const auto current = std::ranges::find_if(lights, [](const WorldLightReadData& row) { return row.Description.GetKind() == SceneLightKind::Directional; });
 	const bool bExists = current != lights.end();
 
-	SceneLightDesc light = bExists ? current->Description : SceneLightDesc{.common = {.name = "Sun"}, .payload = DirectionalLightDesc{}};
-	light.common.color = daylight.LightColor;
-	light.common.temperatureKelvin = 0.0f;
-	DirectionalLightDesc& directional = std::get<DirectionalLightDesc>(light.payload);
-	directional.direction = daylight.LightDirection;
-	directional.illuminance = daylight.LightIlluminance;
+	SceneLightDesc light = bExists ? current->Description : SceneLightDesc{.Common = {.Name = "Sun"}, .Payload = DirectionalLightDesc{}};
+	light.Common.Color = daylight.LightColor;
+	light.Common.TemperatureKelvin = 0.0f;
+	DirectionalLightDesc& directional = std::get<DirectionalLightDesc>(light.Payload);
+	directional.Direction = daylight.LightDirection;
+	directional.Illuminance = daylight.LightIlluminance;
 	return bExists ? WorldEditPayload(SetLightDescriptionCommand{current->Entity, std::move(light)}) : WorldEditPayload(AddLightCommand{std::move(light)});
 }
 

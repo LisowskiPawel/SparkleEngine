@@ -12,8 +12,7 @@ struct alignas(256) ViewUniformData
 	DirectX::XMFLOAT2 ViewportSize = {1.0f, 1.0f};
 	DirectX::XMFLOAT2 ViewportSizeInv = {1.0f, 1.0f};
 	std::uint32_t RenderViewModeIndex = 0u;
-	// Textures keep the detail of the output resolution, which an upscaler recovers from a smaller render: log2(render / output),
-	// as in NVIDIA's RTXPT and the upper limit of the DLSS Programming Guide, section 3.5.
+	// Mip levels relative to the rasterized footprint. Spatial upscaling uses the original footprint.
 	float TextureMipBias = 0.0f;
 };
 

@@ -11,7 +11,8 @@ namespace Process
 	static void ReleaseReadyChild(WindowsOwnedProcess& child, ChildProcessResult& result)
 	{
 		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-		const bool bJobReleased = SetInformationJobObject(child.Job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
+		const auto jobHandle = child.Job.get();
+		const bool bJobReleased = SetInformationJobObject(jobHandle, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) != FALSE;
 		Windows::Require(bJobReleased, "Failed to transfer ready child ownership");
 
 		child.Job.reset();
@@ -23,15 +24,18 @@ namespace Process
 	{
 		static std::atomic_uint64_t nextReadinessIdentity{1};
 		const std::uint64_t identity = nextReadinessIdentity.fetch_add(1, std::memory_order_relaxed);
-		const std::string name = std::format("Local\\Sparkle.ProcessReadiness.{}.{}", GetCurrentProcessId(), identity);
-		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, name.c_str()));
+		const auto currentProcessId = GetCurrentProcessId();
+		const std::string name = std::format("Local\\Sparkle.ProcessReadiness.{}.{}", currentProcessId, identity);
+		auto* const nameText = name.c_str();
+		const Windows::Handle ready(CreateEventA(nullptr, TRUE, FALSE, nameText));
 		Windows::Require(ready != nullptr, "Failed to create the child readiness event");
 
 		std::vector<EnvironmentOverride> environment = request.Environment;
 		environment.push_back({ReadinessEventEnvironmentVariable, name});
 		environment.push_back({ReadinessValueEnvironmentVariable, *request.ReadinessValue});
 		const Windows::Handle output = OpenInheritableNullDevice(GENERIC_WRITE);
-		LaunchOwnedWindowsProcess(request, environment, output.get(), child, result);
+		const auto outputHandle = output.get();
+		LaunchOwnedWindowsProcess(request, environment, outputHandle, child, result);
 
 		// The lowest signaled index wins, so an exited child is never reported as ready.
 		const HANDLE waits[]{child.Process.get(), cancel, ready.get()};

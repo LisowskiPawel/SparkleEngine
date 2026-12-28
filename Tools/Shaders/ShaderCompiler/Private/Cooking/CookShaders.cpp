@@ -6,37 +6,43 @@
 #include "Cooking/Artifacts/ReplaceShaderArtifacts.h"
 #include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/ShaderCookSettings.h"
-#include "CookTaskRange/Public/CookTaskRange.h"
-#include "ToolSupport/Public/ToolConsole.h"
+#include "CookExecution/Public/CookTaskRange.h"
+#include "CookExecution/Public/CookConsole.h"
+
+static std::vector<ShaderCompileResult> CompileShaderJobs(ShaderCookPlan& plan, ShaderSourceSnapshot& sources, std::uint32_t maximumParallelCompiles)
+{
+	std::vector<ShaderCompileResult> results(plan.Jobs.size());
+	const auto resultCount = results.size();
+	RunCookRange(
+		"Shaders",
+		resultCount,
+		[&](std::size_t index)
+		{
+			results[index] = CompileShader(plan.Jobs[index], sources);
+			results[index].InputHash = HashShaderInputs(plan.Jobs[index], results[index], sources, plan.Toolchain.Version);
+		},
+		[&](std::size_t index) -> std::filesystem::path { return plan.Jobs[index].Shader.Registration.SourcePath; },
+		maximumParallelCompiles);
+	for (std::size_t index = 0; index < results.size(); ++index)
+	{
+		std::set<std::string>& dependencies = plan.Dependencies[std::string(plan.Jobs[index].Shader.Registration.ShaderName)];
+		dependencies.insert(results[index].Dependencies.begin(), results[index].Dependencies.end());
+	}
+	return results;
+}
 
 bool CookShaders(const ShaderCookSettings& settings)
 {
 	ShaderCookPlan plan = BuildShaderCookPlan(settings);
-	if (plan.jobs.empty() && plan.removedShaderCount == 0)
+	if (plan.Jobs.empty() && plan.RemovedShaderCount == 0)
 	{
-		ToolConsole::Progress("Shaders up to date.");
+		CookConsole::Progress("Shaders up to date.");
 		return false;
 	}
 
 	ShaderSourceSnapshot sources;
-	std::vector<ShaderCompileResult> results(plan.jobs.size());
-	RunCookRange(
-		"Shaders",
-		results.size(),
-		[&](std::size_t index)
-		{
-			results[index] = CompileShader(plan.jobs[index], sources);
-			results[index].InputHash = HashShaderInputs(plan.jobs[index], results[index], sources, plan.toolchain.Version);
-		},
-		[&](std::size_t index) -> std::filesystem::path { return plan.jobs[index].Shader.Registration.SourcePath; },
-		settings.maximumParallelCompiles);
-	for (std::size_t index = 0; index < results.size(); ++index)
-	{
-		std::set<std::string>& dependencies = plan.dependencies[std::string(plan.jobs[index].Shader.Registration.ShaderName)];
-		dependencies.insert(results[index].Dependencies.begin(), results[index].Dependencies.end());
-	}
-
-	ToolConsole::Progress("Finalizing shaders...");
+	const auto results = CompileShaderJobs(plan, sources, settings.MaximumParallelCompiles);
+	CookConsole::Progress("Finalizing shaders...");
 	sources.VerifyCurrent();
 	ReplaceShaderArtifacts(plan, results, sources, settings);
 	return true;

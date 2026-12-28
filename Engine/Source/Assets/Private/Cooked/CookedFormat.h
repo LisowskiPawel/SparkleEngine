@@ -15,7 +15,8 @@ namespace Assets
 	{
 		if (reader.Read<std::uint32_t>() != magic)
 		{
-			throw Diagnostics::Error(std::format("File is not a cooked {}; recook the asset.", format));
+			const std::string message = std::format("File is not a cooked {}; recook the asset.", format);
+			throw Diagnostics::Error(message);
 		}
 	}
 
@@ -23,7 +24,8 @@ namespace Assets
 	{
 		if (count > (std::numeric_limits<std::uint32_t>::max)())
 		{
-			throw Diagnostics::Error(std::format("Cooked {} holds more elements than its format can count.", format));
+			const std::string message = std::format("Cooked {} holds more elements than its format can count.", format);
+			throw Diagnostics::Error(message);
 		}
 		return static_cast<std::uint32_t>(count);
 	}

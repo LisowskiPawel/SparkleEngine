@@ -23,7 +23,9 @@ namespace Files
 			static_assert(std::is_trivially_copyable_v<T>);
 			T value;
 			const std::span<const std::uint8_t> bytes = ReadBytes(sizeof(T));
-			std::memcpy(&value, bytes.data(), bytes.size());
+			auto* const bytesData = bytes.data();
+			const auto byteCount = bytes.size();
+			std::memcpy(&value, bytesData, byteCount);
 			return value;
 		}
 
@@ -34,7 +36,10 @@ namespace Files
 			std::vector<T> values(count);
 			if (!bytes.empty())
 			{
-				std::memcpy(values.data(), bytes.data(), bytes.size());
+				auto* const valuesData = values.data();
+				auto* const bytesData = bytes.data();
+				const auto byteCount = bytes.size();
+				std::memcpy(valuesData, bytesData, byteCount);
 			}
 			return values;
 		}

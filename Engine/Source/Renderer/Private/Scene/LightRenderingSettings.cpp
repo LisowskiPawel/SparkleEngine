@@ -1,14 +1,13 @@
-// Console variables that switch each kind of light and the sky on or off.
+// Console variables that switch each kind of analytic light on or off.
 
 #include "Scene/LightRenderingSettings.h"
 
 #include "Core/Public/Console/ConsoleVariable.h"
 
-static ConsoleVariable<bool> CVarDirectionalLights("r.Lighting.Lights.Directional", true, "Evaluate directional lights.");
-static ConsoleVariable<bool> CVarPointLights("r.Lighting.Lights.Point", true, "Evaluate point lights.");
-static ConsoleVariable<bool> CVarSpotLights("r.Lighting.Lights.Spot", true, "Evaluate spot lights.");
-static ConsoleVariable<bool> CVarRectLights("r.Lighting.Lights.Rect", true, "Evaluate rectangular area lights.");
-static ConsoleVariable<bool> CVarSkyEnabled("r.Sky.Enabled", true, "Render the sky and evaluate its environment illumination.");
+static ConsoleVariable<bool> CVarDirectionalLights("r.Scene.Lights.Directional", true, "Evaluate directional lights.");
+static ConsoleVariable<bool> CVarPointLights("r.Scene.Lights.Point", true, "Evaluate point lights.");
+static ConsoleVariable<bool> CVarSpotLights("r.Scene.Lights.Spot", true, "Evaluate spot lights.");
+static ConsoleVariable<bool> CVarRectLights("r.Scene.Lights.Rect", true, "Evaluate rectangular area lights.");
 
 bool IsLightRenderingEnabled(SceneLightKind kind) noexcept
 {
@@ -26,9 +25,4 @@ bool IsLightRenderingEnabled(SceneLightKind kind) noexcept
 			return false;
 	}
 	return false;
-}
-
-bool IsSkyRenderingEnabled() noexcept
-{
-	return CVarSkyEnabled.Get();
 }

@@ -70,7 +70,11 @@ public:
 
 	void Set(T value) noexcept { m_value.store(value); }
 
-	std::string GetValueAsString() const override { return FormatValue(Get()); }
+	std::string GetValueAsString() const override
+	{
+		const auto value = Get();
+		return FormatValue(value);
+	}
 
 	std::string GetDefaultValueAsString() const override { return FormatValue(m_default); }
 
@@ -130,7 +134,8 @@ private:
 			text = Strings::TrimAsciiWhitespace(text);
 			const char* end = text.data() + text.size();
 			Scalar scalar{};
-			const std::from_chars_result parsed = std::from_chars(text.data(), end, scalar);
+			auto* const textBegin = text.data();
+			const std::from_chars_result parsed = std::from_chars(textBegin, end, scalar);
 			if (parsed.ec != std::errc{} || parsed.ptr != end)
 			{
 				return std::is_floating_point_v<T> ? "expected floating-point value" : "expected integer value";
@@ -144,10 +149,6 @@ private:
 				}
 			}
 			value = static_cast<T>(scalar);
-			if constexpr (requires { IsValidConsoleVariableValue(value); })
-			{
-				return IsValidConsoleVariableValue(value) ? nullptr : "numeric enum value is outside the supported domain";
-			}
 			return nullptr;
 		}
 	}

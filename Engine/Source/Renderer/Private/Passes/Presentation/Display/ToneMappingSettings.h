@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "Core/Public/Console/ConsoleVariable.h"
-#include "Renderer/Public/Settings/EngineRenderingDisplayTypes.h"
+#include "Renderer/Public/Passes/Presentation/Display/ToneMapper.h"
 
-extern ConsoleVariable<EngineToneMapper> CVarToneMapper;
+EngineToneMapper GetToneMapper() noexcept;

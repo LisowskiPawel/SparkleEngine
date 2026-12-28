@@ -36,7 +36,8 @@ namespace Files
 		template <typename T> void WriteArray(const std::vector<T>& values)
 		{
 			static_assert(std::is_trivially_copyable_v<T>, "BinaryFileWriter requires trivially-copyable values");
-			WriteBytes(values.data(), sizeof(T) * values.size());
+			auto* const valuesData = values.data();
+			WriteBytes(valuesData, sizeof(T) * values.size());
 		}
 
 		void WriteBytes(const void* bytes, std::size_t byteCount);

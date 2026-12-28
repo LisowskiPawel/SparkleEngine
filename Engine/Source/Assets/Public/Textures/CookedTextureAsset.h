@@ -25,29 +25,29 @@ constexpr std::uint32_t PackCookedTextureLayout(RhiTextureDimension dimension, s
 
 struct CookedTextureAssetHeader
 {
-	std::uint32_t magic = kCookedTextureAssetMagic;
-	std::uint32_t width = 0;
-	std::uint32_t height = 0;
-	std::uint32_t format = 0;
-	std::uint32_t formatIntent = static_cast<std::uint32_t>(TextureFormatIntent::Unknown);
-	std::uint32_t mipCount = 0;
-	std::uint32_t packedLayout = PackCookedTextureLayout(RhiTextureDimension::Texture2D, 1);
+	std::uint32_t Magic = kCookedTextureAssetMagic;
+	std::uint32_t Width = 0;
+	std::uint32_t Height = 0;
+	std::uint32_t Format = 0;
+	std::uint32_t FormatIntent = static_cast<std::uint32_t>(TextureFormatIntent::Unknown);
+	std::uint32_t MipCount = 0;
+	std::uint32_t PackedLayout = PackCookedTextureLayout(RhiTextureDimension::Texture2D, 1);
 
-	constexpr bool HasExpectedMagic() const noexcept { return magic == kCookedTextureAssetMagic; }
+	constexpr bool HasExpectedMagic() const noexcept { return Magic == kCookedTextureAssetMagic; }
 
-	constexpr std::uint16_t GetArraySize() const noexcept { return static_cast<std::uint16_t>(packedLayout & 0xffffu); }
+	constexpr std::uint16_t GetArraySize() const noexcept { return static_cast<std::uint16_t>(PackedLayout & 0xffffu); }
 
-	constexpr RhiTextureDimension GetDimension() const noexcept { return static_cast<RhiTextureDimension>((packedLayout >> 16u) & 0xffu); }
+	constexpr RhiTextureDimension GetDimension() const noexcept { return static_cast<RhiTextureDimension>((PackedLayout >> 16u) & 0xffu); }
 };
 
 struct CookedTextureMipHeader
 {
-	std::uint32_t width = 1;
-	std::uint32_t height = 1;
-	std::uint32_t rowPitch = 0;
-	std::uint32_t slicePitch = 0;
-	std::uint32_t dataSize = 0;
-	std::uint32_t reserved = 0;
+	std::uint32_t Width = 1;
+	std::uint32_t Height = 1;
+	std::uint32_t RowPitch = 0;
+	std::uint32_t SlicePitch = 0;
+	std::uint32_t DataSize = 0;
+	std::uint32_t Reserved = 0;
 };
 
 // Both headers are stored as whole records, so their layout is part of the file format.

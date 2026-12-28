@@ -49,6 +49,7 @@ protected:
 	virtual void CloseNative() noexcept = 0;
 	virtual void ResetNative() noexcept = 0;
 	std::string MakeDebugName(std::string_view object) const;
+	std::wstring MakeWideDebugName(std::string_view object) const;
 	[[noreturn]] void Fail(std::string_view operation) const noexcept;
 
 	const std::uint32_t m_frameSlot;

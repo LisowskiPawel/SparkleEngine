@@ -39,9 +39,11 @@ CookRecord StartCookRecord()
 	RecordCookSource(record, executable);
 	for (const std::filesystem::directory_entry& item : std::filesystem::directory_iterator(executable.parent_path()))
 	{
-		if (Paths::GetLowercaseExtension(item.path()) == L".dll")
+		const auto filePath = item.path();
+		if (Paths::GetLowercaseExtension(filePath) == L".dll")
 		{
-			RecordCookSource(record, item.path());
+			const auto sourcePath = item.path();
+			RecordCookSource(record, sourcePath);
 		}
 	}
 	return record;
@@ -52,12 +54,14 @@ void RecordCookSource(CookRecord& record, const std::filesystem::path& source)
 	const CookFileState state = ObserveFile(source);
 	if (state == CookFileState{})
 	{
-		throw Diagnostics::Error("Source file is missing: " + Strings::ToNarrow(source.native()));
+		const auto& nativeSource = source.native();
+		throw Diagnostics::Error("Source file is missing: " + Strings::ToNarrow(nativeSource));
 	}
 	// A write time later than now belongs to an archive or another clock and says nothing about this cook.
 	if (state.written > RunStart && state.written <= ReadClock())
 	{
-		throw Diagnostics::Error("File changed while it was cooked: " + Strings::ToNarrow(source.native()));
+		const auto& nativeSource = source.native();
+		throw Diagnostics::Error("File changed while it was cooked: " + Strings::ToNarrow(nativeSource));
 	}
 	const std::filesystem::path path = Paths::Normalize(source);
 	record.insert_or_assign(path, state);

@@ -65,7 +65,8 @@ void D3D12CommandList::BeginDiagnosticScope(std::string_view label, RhiDiagnosti
 #endif
 #if SPARKLE_RHI_WITH_D3D12_PIX_EVENTS
 	const std::string ownedLabel(label);
-	D3D12DebugEvents::BeginEvent(m_commandList, D3D12DebugEvents::ToColor(color), ownedLabel.c_str());
+	const auto eventColor = D3D12DebugEvents::ToColor(color);
+	D3D12DebugEvents::BeginEvent(m_commandList, eventColor, ownedLabel.c_str());
 #endif
 }
 
@@ -97,14 +98,16 @@ void D3D12CommandList::InsertDiagnosticMarker(std::string_view label, RhiDiagnos
 	}
 
 	const std::string ownedLabel(label);
-	D3D12DebugEvents::SetMarker(m_commandList, D3D12DebugEvents::ToColor(color), ownedLabel.c_str());
+	const auto markerColor = D3D12DebugEvents::ToColor(color);
+	D3D12DebugEvents::SetMarker(m_commandList, markerColor, ownedLabel.c_str());
 #endif
 }
 
 void D3D12CommandList::SetPipeline(const RhiPipeline& pipeline) noexcept
 {
 	const auto& d3d12Pipeline = static_cast<const D3D12Pipeline&>(pipeline);
-	m_commandList->SetPipelineState(d3d12Pipeline.Get().Get());
+	const auto pipelineState = d3d12Pipeline.Get().Get();
+	m_commandList->SetPipelineState(pipelineState);
 	const auto topology = d3d12Pipeline.GetPrimitiveTopology();
 	if (topology != D3D_PRIMITIVE_TOPOLOGY_UNDEFINED)
 	{

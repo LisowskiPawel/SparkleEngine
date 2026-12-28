@@ -8,11 +8,11 @@
 
 struct CameraDesc
 {
-	std::string name;
-	DirectX::XMFLOAT3 position{0.0f, 0.0f, -4.0f};
-	float yawRadians = 0.0f;
-	float pitchRadians = 0.0f;
-	float fovYDegrees = 60.0f;
-	float nearZ = 0.1f;
-	float farZ = 1000.0f;
+	std::string Name;
+	DirectX::XMFLOAT3 Position{0.0f, 0.0f, -4.0f};
+	float YawRadians = 0.0f;
+	float PitchRadians = 0.0f;
+	float FovYDegrees = 60.0f;
+	float NearZ = 0.1f;
+	float FarZ = 1000.0f;
 };

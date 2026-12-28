@@ -22,11 +22,13 @@ static DirectX::XMMATRIX BuildAttachedOrientation(DirectX::FXMVECTOR position, c
 	const auto direction = ReflectAttachmentVector(sourceDirection);
 	const auto up = ReflectAttachmentVector(sourceUp);
 	const auto perpendicular = DirectX::XMVector3Cross(up, direction);
-	if (DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(perpendicular)) <= 1.0e-8f)
+	const auto lengthSquared = DirectX::XMVector3LengthSq(perpendicular);
+	if (DirectX::XMVectorGetX(lengthSquared) <= 1.0e-8f)
 	{
 		throw Diagnostics::Error("FBX node attachment has no usable orientation basis.");
 	}
-	return DirectX::XMMatrixInverse(nullptr, DirectX::XMMatrixLookToLH(position, direction, up));
+	const auto viewMatrix = DirectX::XMMatrixLookToLH(position, direction, up);
+	return DirectX::XMMatrixInverse(nullptr, viewMatrix);
 }
 
 static std::uint32_t RequireSourceNodeIndex(std::span<const AssimpSceneNode> nodes, const aiString& name)
@@ -35,7 +37,9 @@ static std::uint32_t RequireSourceNodeIndex(std::span<const AssimpSceneNode> nod
 	const auto found = std::ranges::find_if(nodes, [&name](const AssimpSceneNode& node) { return node.Node->mName == name; });
 	if (found == nodes.end())
 	{
-		throw Diagnostics::Error(std::format("FBX attachment '{}' has no source node.", name.C_Str()));
+		const char* nameText = name.C_Str();
+		const std::string message = std::format("FBX attachment '{}' has no source node.", nameText);
+		throw Diagnostics::Error(message);
 	}
 	return static_cast<std::uint32_t>(found - nodes.begin());
 }
@@ -44,18 +48,19 @@ static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode>
 {
 	for (const aiCamera* source : std::span(scene.mCameras, scene.mNumCameras))
 	{
-		const auto cameraIndex = importedScene.cameras.size();
+		const auto cameraIndex = importedScene.Cameras.size();
 		if (source->mOrthographicWidth != 0.0f)
 		{
-			throw Diagnostics::Error(std::format("FBX camera {} uses an unsupported projection.", cameraIndex));
+			const std::string message = std::format("FBX camera {} uses an unsupported projection.", cameraIndex);
+			throw Diagnostics::Error(message);
 		}
 
 		const float fovYRadians = 2.0f * std::atan(std::tan(source->mHorizontalFOV) / source->mAspect);
 		CameraDesc camera{
-			.name = source->mName.C_Str(),
-			.fovYDegrees = DirectX::XMConvertToDegrees(fovYRadians),
-			.nearZ = source->mClipPlaneNear * sourceMetersPerUnit,
-			.farZ = source->mClipPlaneFar * sourceMetersPerUnit};
+			.Name = source->mName.C_Str(),
+			.FovYDegrees = DirectX::XMConvertToDegrees(fovYRadians),
+			.NearZ = source->mClipPlaneNear * sourceMetersPerUnit,
+			.FarZ = source->mClipPlaneFar * sourceMetersPerUnit};
 
 		// Undo Assimp's 2 * Position - LookAt rewrite before converting the attachment.
 		const aiVector3D authoredDirection = source->mPosition * 2.0f - source->mLookAt;
@@ -84,24 +89,32 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 	using namespace DirectX;
 	XMFLOAT3 direction;
 	XMFLOAT3 tangent;
-	const auto worldForward = XMVector3TransformNormal(XMLoadFloat3(&WorldCoordinates::kForward), worldTransform);
-	const auto worldRight = XMVector3TransformNormal(XMLoadFloat3(&WorldCoordinates::kRight), worldTransform);
-	XMStoreFloat3(&direction, XMVector3Normalize(worldForward));
-	XMStoreFloat3(&tangent, XMVector3Normalize(worldRight));
+	const auto forwardVector = XMLoadFloat3(&WorldCoordinates::kForward);
+	const auto worldForward = XMVector3TransformNormal(forwardVector, worldTransform);
+	const auto rightVector = XMLoadFloat3(&WorldCoordinates::kRight);
+	const auto worldRight = XMVector3TransformNormal(rightVector, worldTransform);
+	const auto normalizedVector = XMVector3Normalize(worldForward);
+	XMStoreFloat3(&direction, normalizedVector);
+	const auto unitRight = XMVector3Normalize(worldRight);
+	XMStoreFloat3(&tangent, unitRight);
 
 	switch (source.mType)
 	{
 		case aiLightSource_DIRECTIONAL:
-			return DirectionalLightDesc{.direction = direction, .illuminance = peak};
+			return DirectionalLightDesc{.Direction = direction, .Illuminance = peak};
 		case aiLightSource_POINT:
-			return PointLightDesc{.intensity = peak};
+			return PointLightDesc{.Intensity = peak};
 		case aiLightSource_SPOT:
 			// FBX stores full cone angles; the scene stores the angle from the axis.
-			return SpotLightDesc{.direction = direction, .intensity = peak, .innerAngleRadians = source.mAngleInnerCone * 0.5f, .outerAngleRadians = source.mAngleOuterCone * 0.5f};
+			return SpotLightDesc{.Direction = direction, .Intensity = peak, .InnerAngleRadians = source.mAngleInnerCone * 0.5f, .OuterAngleRadians = source.mAngleOuterCone * 0.5f};
 		case aiLightSource_AREA:
-			return RectLightDesc{.direction = direction, .intensity = peak, .width = source.mSize.x * metersPerUnit, .tangent = tangent, .height = source.mSize.y * metersPerUnit};
+			return RectLightDesc{.Direction = direction, .Intensity = peak, .Width = source.mSize.x * metersPerUnit, .Tangent = tangent, .Height = source.mSize.y * metersPerUnit};
 		default:
-			throw Diagnostics::Error(std::format("FBX light '{}' has an unsupported kind.", source.mName.C_Str()));
+		{
+			const char* sourceName = source.mName.C_Str();
+			const std::string message = std::format("FBX light '{}' has an unsupported kind.", sourceName);
+			throw Diagnostics::Error(message);
+		}
 	}
 }
 
@@ -114,11 +127,11 @@ static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> 
 		const auto nodeIndex = RequireSourceNodeIndex(nodes, source->mName);
 		const auto worldTransform = BuildLightWorldTransform(*source, nodes[nodeIndex].WorldTransform, sourceMetersPerUnit);
 
-		auto& light = importedScene.lights.emplace_back();
-		light.common.name = source->mName.C_Str();
-		light.common.color = peak > 0.0f ? DirectX::XMFLOAT3{sourceColor.r / peak, sourceColor.g / peak, sourceColor.b / peak} : DirectX::XMFLOAT3{};
-		DirectX::XMStoreFloat4x4(&light.common.worldTransform, worldTransform);
-		light.payload = BuildLightPayload(*source, worldTransform, peak, sourceMetersPerUnit);
+		auto& light = importedScene.Lights.emplace_back();
+		light.Common.Name = source->mName.C_Str();
+		light.Common.Color = peak > 0.0f ? DirectX::XMFLOAT3{sourceColor.r / peak, sourceColor.g / peak, sourceColor.b / peak} : DirectX::XMFLOAT3{};
+		DirectX::XMStoreFloat4x4(&light.Common.WorldTransform, worldTransform);
+		light.Payload = BuildLightPayload(*source, worldTransform, peak, sourceMetersPerUnit);
 	}
 }
 

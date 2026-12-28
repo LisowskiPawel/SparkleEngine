@@ -20,16 +20,16 @@ namespace Assets
 	// The Ozz archive bytes stay in the cooked file: the animation runtime owns their format.
 	struct SkeletonAsset
 	{
-		std::vector<SkeletonJoint> joints;
-		std::span<const std::uint8_t> ozzArchive;
+		std::vector<SkeletonJoint> Joints;
+		std::span<const std::uint8_t> OzzArchive;
 	};
 
 	// The authored duration can be zero.
 	struct AnimationAsset
 	{
-		float durationSeconds = 0.0f;
-		AssetId targetSkeletonAssetId = InvalidAssetId;
-		std::span<const std::uint8_t> ozzArchive;
+		float DurationSeconds = 0.0f;
+		AssetId TargetSkeletonAssetId = InvalidAssetId;
+		std::span<const std::uint8_t> OzzArchive;
 	};
 
 	SPARKLE_ASSETS_API SceneDesc ReadScene(std::span<const std::uint8_t> bytes);

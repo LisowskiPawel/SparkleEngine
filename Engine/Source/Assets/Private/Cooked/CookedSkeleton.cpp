@@ -21,8 +21,9 @@ namespace Assets
 		}
 
 		SkeletonAsset skeleton;
-		skeleton.joints = reader.ReadArray<SkeletonJoint>(jointCount);
-		skeleton.ozzArchive = reader.ReadBytes(reader.GetRemainingByteCount());
+		skeleton.Joints = reader.ReadArray<SkeletonJoint>(jointCount);
+		const auto remainingByteCount = reader.GetRemainingByteCount();
+		skeleton.OzzArchive = reader.ReadBytes(remainingByteCount);
 		return skeleton;
 	}
 
@@ -30,9 +31,12 @@ namespace Assets
 	{
 		Files::BinaryFileWriter output(path);
 		output.WriteValue(kSkeletonMagic);
-		output.WriteValue(GetCount(skeleton.joints.size(), "skeleton"));
-		output.WriteArray(skeleton.joints);
-		output.WriteBytes(skeleton.ozzArchive.data(), skeleton.ozzArchive.size());
+		const auto jointCount = GetCount(skeleton.Joints.size(), "skeleton");
+		output.WriteValue(jointCount);
+		output.WriteArray(skeleton.Joints);
+		auto* const ozzArchiveData = skeleton.OzzArchive.data();
+		const auto ozzArchiveSize = skeleton.OzzArchive.size();
+		output.WriteBytes(ozzArchiveData, ozzArchiveSize);
 		output.Close();
 	}
 }

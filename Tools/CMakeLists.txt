@@ -1,10 +1,11 @@
 # The host tools that prepare content for the engine and launch its products.
-add_subdirectory(Support/ToolSupport)
+add_subdirectory(Workspace)
+add_subdirectory(Import/SceneRecipe)
 add_subdirectory(Launcher/SparkleLauncher)
 
-add_subdirectory(Cooking/CookTaskRange)
-add_subdirectory(Cooking/TextureCooker)
+add_subdirectory(Cooking/CookExecution)
 add_subdirectory(Import/SourceImporters)
+add_subdirectory(Cooking/TextureCooker)
 add_subdirectory(Cooking/MaterialCooker)
 add_subdirectory(Cooking/SceneCooker)
 add_subdirectory(Cooking/AssetCooker)

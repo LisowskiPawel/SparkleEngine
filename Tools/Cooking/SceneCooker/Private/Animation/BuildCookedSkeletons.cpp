@@ -24,9 +24,9 @@ static ozz::animation::offline::RawSkeleton::Joint& AppendEvaluationJoint(
 	++jointCount;
 	auto& joint = siblings.emplace_back();
 	joint.transform = {
-		{local.translation.x, local.translation.y, local.translation.z},
-		{local.rotation.x, local.rotation.y, local.rotation.z, local.rotation.w},
-		{local.scale.x, local.scale.y, local.scale.z}};
+		{local.Translation.x, local.Translation.y, local.Translation.z},
+		{local.Rotation.x, local.Rotation.y, local.Rotation.z, local.Rotation.w},
+		{local.Scale.x, local.Scale.y, local.Scale.z}};
 	return joint;
 }
 
@@ -37,18 +37,20 @@ static void AppendEvaluationBranch(
 	std::uint32_t& jointCount,
 	CookedSkeletonAssetBuild& asset)
 {
-	const auto& joint = skeleton.joints[jointIndex];
+	const auto& joint = skeleton.Joints[jointIndex];
 	auto* evaluationSiblings = &siblings;
-	if (joint.parentSpace)
+	if (joint.ParentSpace)
 	{
-		evaluationSiblings = &AppendEvaluationJoint(siblings, *joint.parentSpace, jointCount).children;
+		evaluationSiblings = &AppendEvaluationJoint(siblings, *joint.ParentSpace, jointCount).children;
 	}
-	asset.joints[jointIndex].evaluationJointIndex = jointCount;
-	auto& evaluationJoint = AppendEvaluationJoint(*evaluationSiblings, joint.bindLocal, jointCount);
-	evaluationJoint.name.assign(joint.name.data(), joint.name.size());
-	for (std::uint32_t child = 0; child < skeleton.joints.size(); ++child)
+	asset.Joints[jointIndex].EvaluationJointIndex = jointCount;
+	auto& evaluationJoint = AppendEvaluationJoint(*evaluationSiblings, joint.BindLocal, jointCount);
+	auto* const nameData = joint.Name.data();
+	const auto nameLength = joint.Name.size();
+	evaluationJoint.name.assign(nameData, nameLength);
+	for (std::uint32_t child = 0; child < skeleton.Joints.size(); ++child)
 	{
-		if (skeleton.joints[child].parentJointIndex == jointIndex)
+		if (skeleton.Joints[child].ParentJointIndex == jointIndex)
 		{
 			AppendEvaluationBranch(skeleton, child, evaluationJoint.children, jointCount, asset);
 		}
@@ -59,18 +61,19 @@ static void PrepareEvaluationSkeleton(const ImportedSkeleton& importedSkeleton, 
 {
 	ozz::animation::offline::RawSkeleton raw;
 	std::uint32_t jointCount = 0;
-	for (std::uint32_t joint = 0; joint < importedSkeleton.joints.size(); ++joint)
+	for (std::uint32_t joint = 0; joint < importedSkeleton.Joints.size(); ++joint)
 	{
-		if (importedSkeleton.joints[joint].parentJointIndex == Assets::kInvalidSkeletonJointIndex)
+		if (importedSkeleton.Joints[joint].ParentJointIndex == Assets::kInvalidSkeletonJointIndex)
 		{
 			AppendEvaluationBranch(importedSkeleton, joint, raw.roots, jointCount, asset);
 		}
 	}
 	// With in-range parents, any joint unreachable from a root belongs to a cyclic branch.
-	const bool bCyclicHierarchy = std::ranges::any_of(asset.joints, [](const auto& joint) { return joint.evaluationJointIndex == Assets::kInvalidSkeletonJointIndex; });
+	const bool bCyclicHierarchy = std::ranges::any_of(asset.Joints, [](const auto& joint) { return joint.EvaluationJointIndex == Assets::kInvalidSkeletonJointIndex; });
 	if (bCyclicHierarchy)
 	{
-		throw Diagnostics::Error(std::format("Imported skin {} has a cyclic joint hierarchy.", importedSkeleton.sourceSkinIndex));
+		const std::string message = std::format("Imported skin {} has a cyclic joint hierarchy.", importedSkeleton.SourceSkinIndex);
+		throw Diagnostics::Error(message);
 	}
 
 	ozz::animation::offline::SkeletonBuilder builder;
@@ -79,20 +82,21 @@ static void PrepareEvaluationSkeleton(const ImportedSkeleton& importedSkeleton, 
 	{
 		throw Diagnostics::Error("Could not prepare the animation-preview skeleton.");
 	}
-	asset.evaluation = std::move(*skeleton);
+	asset.Evaluation = std::move(*skeleton);
 }
 
 void BuildCookedSkeletons(const ImportedScene& importedScene, std::string_view sourceId, CookedSceneBuild& outBuild)
 {
-	for (const ImportedSkeleton& importedSkeleton : importedScene.skeletons)
+	for (const ImportedSkeleton& importedSkeleton : importedScene.Skeletons)
 	{
-		auto& skeletonAsset = outBuild.skeletonAssets.emplace_back();
-		skeletonAsset.assetId = Hash::Fnv1a64(std::format("{}#skeleton#{}", sourceId, importedSkeleton.sourceSkinIndex));
-		for (const ImportedJoint& joint : importedSkeleton.joints)
+		auto& skeletonAsset = outBuild.SkeletonAssets.emplace_back();
+		const auto skeletonIdentity = std::format("{}#skeleton#{}", sourceId, importedSkeleton.SourceSkinIndex);
+		skeletonAsset.AssetId = Hash::Fnv1a64(skeletonIdentity);
+		for (const ImportedJoint& joint : importedSkeleton.Joints)
 		{
-			skeletonAsset.joints.push_back({.sourceNodeIndex = joint.sourceNodeIndex, .inverseBindMatrix = joint.inverseBindMatrix});
+			skeletonAsset.Joints.push_back({.SourceNodeIndex = joint.SourceNodeIndex, .InverseBindMatrix = joint.InverseBindMatrix});
 		}
 		PrepareEvaluationSkeleton(importedSkeleton, skeletonAsset);
-		outBuild.scene.skeletonRefs.push_back(skeletonAsset.assetId);
+		outBuild.Scene.SkeletonRefs.push_back(skeletonAsset.AssetId);
 	}
 }

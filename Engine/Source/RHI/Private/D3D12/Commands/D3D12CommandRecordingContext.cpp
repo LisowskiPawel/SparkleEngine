@@ -2,7 +2,6 @@
 
 #include "D3D12/Commands/D3D12CommandRecordingContext.h"
 
-#include "Core/Public/Strings/StringUtils.h"
 #include "D3D12/Commands/D3D12CommandList.h"
 #include "D3D12/Commands/D3D12CommandQueue.h"
 #include "D3D12/Device/D3D12Device.h"
@@ -18,16 +17,18 @@ public:
 	D3D12CommandRecordingSlot(D3D12Device& device, GpuMemoryAllocator& memoryAllocator, const D3D12DescriptorService& descriptorService, std::size_t ordinal) :
 		CommandRecordingSlot(ordinal, memoryAllocator, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT)
 	{
-		const D3D12_COMMAND_LIST_TYPE nativeType = D3D12CommandQueue::GetNativeCommandListType(GetQueueType());
+		const auto queueType = GetQueueType();
+		const D3D12_COMMAND_LIST_TYPE nativeType = D3D12CommandQueue::GetNativeCommandListType(queueType);
 		const HRESULT allocatorResult = device.GetNativeDevice()->CreateCommandAllocator(nativeType, IID_PPV_ARGS(&m_allocator));
 		D3D12Result::RequireSuccess(allocatorResult, "ID3D12Device::CreateCommandAllocator", g_d3d12CommandRecordingLogger);
 		const HRESULT listResult = device.GetNativeDevice()->CreateCommandList1(0, nativeType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&m_nativeList));
 		D3D12Result::RequireSuccess(listResult, "ID3D12Device4::CreateCommandList1", g_d3d12CommandRecordingLogger);
-		const std::wstring allocatorName = Strings::ToWide(MakeDebugName("Command Allocator"));
-		const std::wstring commandListName = Strings::ToWide(MakeDebugName("Command List"));
+		const std::wstring allocatorName = MakeWideDebugName("Command Allocator");
+		const std::wstring commandListName = MakeWideDebugName("Command List");
 		m_allocator->SetName(allocatorName.c_str());
 		m_nativeList->SetName(commandListName.c_str());
-		m_commandList = std::make_unique<D3D12CommandList>(GetQueueType(), memoryAllocator, m_uploads, descriptorService, m_nativeList.Get());
+		const auto nativeListHandle = m_nativeList.Get();
+		m_commandList = std::make_unique<D3D12CommandList>(queueType, memoryAllocator, m_uploads, descriptorService, nativeListHandle);
 	}
 
 	~D3D12CommandRecordingSlot() noexcept override
@@ -39,8 +40,11 @@ public:
 private:
 	void BeginNative() noexcept override
 	{
-		D3D12Result::RequireSuccess(m_allocator->Reset(), "ID3D12CommandAllocator::Reset", g_d3d12CommandRecordingLogger);
-		D3D12Result::RequireSuccess(m_nativeList->Reset(m_allocator.Get(), nullptr), "ID3D12GraphicsCommandList::Reset", g_d3d12CommandRecordingLogger);
+		const auto result = m_allocator->Reset();
+		D3D12Result::RequireSuccess(result, "ID3D12CommandAllocator::Reset", g_d3d12CommandRecordingLogger);
+		const auto allocatorHandle = m_allocator.Get();
+		const auto resetResult = m_nativeList->Reset(allocatorHandle, nullptr);
+		D3D12Result::RequireSuccess(resetResult, "ID3D12GraphicsCommandList::Reset", g_d3d12CommandRecordingLogger);
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 		static_cast<D3D12CommandList&>(*m_commandList).BeginDiagnosticRecording();
 #endif
@@ -51,7 +55,8 @@ private:
 		const HRESULT result = m_nativeList->Close();
 		if (FAILED(result))
 		{
-			Fail(std::format("close (HRESULT=0x{:08X})", static_cast<std::uint32_t>(result)));
+			const std::string message = std::format("close (HRESULT=0x{:08X})", static_cast<std::uint32_t>(result));
+			Fail(message);
 		}
 	}
 
@@ -71,6 +76,7 @@ D3D12CommandRecordingContext::D3D12CommandRecordingContext(
 {
 	for (std::size_t ordinal = 0; ordinal < maximumFramesInFlight * SlotsPerFrame; ++ordinal)
 	{
-		m_slots.push_back(std::make_unique<D3D12CommandRecordingSlot>(device, memoryAllocator, descriptorService, ordinal));
+		auto slot = std::make_unique<D3D12CommandRecordingSlot>(device, memoryAllocator, descriptorService, ordinal);
+		m_slots.push_back(std::move(slot));
 	}
 }

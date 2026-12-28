@@ -2,17 +2,29 @@
 
 #include "Frame/FramePipeline.h"
 
+#include "Core/Public/Console/ConsoleVariableControl.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/Pipeline/PipelineStateCache.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
+#include "Passes/Lighting/Denoising/LightingDenoisingPasses.h"
+#include "Passes/Lighting/Denoising/LightingDenoisingSettings.h"
+#include "Passes/PostProcessing/Upscaling/UpscalingPasses.h"
+#include "Passes/PostProcessing/Upscaling/UpscalingSettings.h"
 #include "Passes/RenderFrame.h"
 #include "Platform/Public/Threading/TaskLanes.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceResources.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_framePipelineLogger, "Renderer.Frame");
+
+static void LogImageFeatures()
+{
+	const auto upscalerName = GetUpscalerName();
+	const auto denoiserName = GetLightingDenoiserName();
+	SPDLOG_LOGGER_INFO(g_framePipelineLogger, "Lighting denoiser: {}. Upscaler: {}.", denoiserName, upscalerName);
+}
 
 FramePipeline::FramePipeline(RhiDeviceResources& deviceResources, PipelineStateCache& pipelineStateCache, const TaskLanes& tasks, bool bEnableUiRenderPackets) :
 	m_deviceResources(deviceResources),
@@ -28,9 +40,32 @@ FramePipeline::FramePipeline(RhiDeviceResources& deviceResources, PipelineStateC
 	m_uiFrameRenderer(deviceResources, bEnableUiRenderPackets),
 	m_viewportCaptureService(deviceResources)
 {
+	LogImageFeatures();
 }
 
 FramePipeline::~FramePipeline() noexcept = default;
+
+// Only a change of implementation retires GPU resources. Both selections are stable while a frame is being built.
+ConsoleVariableControlResult FramePipeline::ApplyConsoleVariables(const ConsoleVariableControlRequest& request)
+{
+	const UpscalerKind previousUpscaler = GetUpscaler();
+	const LightingDenoiserKind previousDenoiser = GetLightingDenoiser();
+	const UpscalerQualityMode previousQuality = GetUpscalerQualityMode();
+	ConsoleVariableControlResult result = ExecuteConsoleVariableControl(request);
+	const bool bImplementationChanged = previousUpscaler != GetUpscaler() || previousDenoiser != GetLightingDenoiser();
+	if (bImplementationChanged)
+	{
+		m_deviceResources.WaitForIdle();
+		ReleaseUpscaler(previousUpscaler);
+		ReleaseLightingDenoiser(previousDenoiser);
+		LogImageFeatures();
+	}
+	if (bImplementationChanged || previousQuality != GetUpscalerQualityMode())
+	{
+		m_viewport.InvalidateHistory();
+	}
+	return result;
+}
 
 void FramePipeline::BeginViewportCapture(std::promise<RhiTextureReadbackResult> completion)
 {
@@ -56,7 +91,6 @@ void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::durati
 		return;
 	}
 
-	m_viewport.UpdateImageFeatures(m_deviceResources);
 	UploadSceneAssets();
 	const RenderFrame& frame = BuildSceneAndView(submission.Camera, unscaledDelta);
 	RunFrameGraph(frame);
@@ -117,7 +151,8 @@ bool FramePipeline::AcquireFrameSlot() noexcept
 
 void FramePipeline::UploadSceneAssets()
 {
-	m_gpuMeshCache.UploadReadyMeshes(m_deviceResources.GetCurrentGraphicsCommandList());
+	auto& currentGraphicsCommandList = m_deviceResources.GetCurrentGraphicsCommandList();
+	m_gpuMeshCache.UploadReadyMeshes(currentGraphicsCommandList);
 	m_textureCache.UpdateSceneTextures(m_deviceResources);
 }
 
@@ -130,8 +165,9 @@ RenderFrame& FramePipeline::BuildSceneAndView(const RenderViewCameraData& camera
 	frame.UnscaledDelta = unscaledDelta;
 
 	m_sceneFrameBuilder.Build(m_scene, frame.Scene);
-	m_viewport.BuildView(frame, camera, dynamicRhi.GetPresentationService());
-	frame.Scene.GpuBuffers = m_scene.GetGpuScene().Update(frame.Scene, frame.View.meshBatches.RasterInstanceSlots, frameIndex);
+	auto& presentationService = dynamicRhi.GetPresentationService();
+	m_viewport.BuildView(frame, camera, presentationService);
+	frame.Scene.GpuBuffers = m_scene.GetGpuScene().Update(frame.Scene, frame.View.MeshBatches.RasterInstanceSlots, frameIndex);
 	frame.SceneTlas = m_scene.GetRayTracingScene().Prepare(frame.Scene);
 	return frame;
 }
@@ -147,13 +183,15 @@ void FramePipeline::RunFrameGraph(const RenderFrame& frame) noexcept
 	}
 	catch (const Diagnostics::Error& error)
 	{
-		Diagnostics::Fatal(g_framePipelineLogger, __FILE__, __LINE__, error.what());
+		const char* reason = error.what();
+		Diagnostics::Fatal(g_framePipelineLogger, __FILE__, __LINE__, reason);
 	}
 }
 
 void FramePipeline::PresentFrame(const UiRenderPacket& ui) noexcept
 {
-	m_uiFrameRenderer.Render(ui, m_viewportProducts.FinalColorLdr.get());
+	const auto finalColorLdrPointer = m_viewportProducts.FinalColorLdr.get();
+	m_uiFrameRenderer.Render(ui, finalColorLdrPointer);
 	m_deviceResources.SubmitFrame(m_frameId);
 }
 

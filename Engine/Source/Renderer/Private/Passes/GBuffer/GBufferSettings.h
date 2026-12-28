@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "Core/Public/Console/ConsoleVariable.h"
-#include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
+#include "Renderer/Public/Passes/GBuffer/GBufferAlgorithm.h"
 
-extern ConsoleVariable<GBufferAlgorithm> CVarGBufferAlgorithm;
+GBufferAlgorithm GetGBufferAlgorithm() noexcept;

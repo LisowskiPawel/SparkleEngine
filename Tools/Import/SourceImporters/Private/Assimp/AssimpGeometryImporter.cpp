@@ -10,56 +10,72 @@
 #include <span>
 #include <utility>
 
-static void PopulateVertices(const aiMesh& mesh, MeshData& geometry)
+static void PopulateVertices(const aiMesh& mesh, bool bNormalMapYDown, MeshData& geometry)
 {
-	geometry.vertices.resize(mesh.mNumVertices);
+	geometry.Vertices.resize(mesh.mNumVertices);
 	for (unsigned int index = 0; index < mesh.mNumVertices; ++index)
 	{
-		VertexData& vertex = geometry.vertices[index];
-		vertex.position = {mesh.mVertices[index].x, mesh.mVertices[index].y, mesh.mVertices[index].z};
-		if (mesh.HasNormals())
-		{
-			vertex.normal = {mesh.mNormals[index].x, mesh.mNormals[index].y, mesh.mNormals[index].z};
-		}
+		VertexData& vertex = geometry.Vertices[index];
+		vertex.Position = {mesh.mVertices[index].x, mesh.mVertices[index].y, mesh.mVertices[index].z};
+		vertex.Normal = {mesh.mNormals[index].x, mesh.mNormals[index].y, mesh.mNormals[index].z};
 		if (mesh.HasTextureCoords(0))
 		{
-			vertex.uv = {mesh.mTextureCoords[0][index].x, mesh.mTextureCoords[0][index].y};
+			vertex.Uv = {mesh.mTextureCoords[0][index].x, mesh.mTextureCoords[0][index].y};
 		}
 		if (mesh.HasTangentsAndBitangents())
 		{
-			// Assimp's bitangent points up the image. The normal maps of the FBX sources follow DirectX, where green points
-			// down it (the README of Amazon Lumberyard Bistro), so the engine's bitangent is the opposite one.
 			const aiVector3D& tangent = mesh.mTangents[index];
-			const float handedness = (mesh.mNormals[index] ^ tangent) * mesh.mBitangents[index] < 0.0f ? 1.0f : -1.0f;
-			vertex.tangent = {tangent.x, tangent.y, tangent.z, handedness};
+			const float handedness = (mesh.mNormals[index] ^ tangent) * mesh.mBitangents[index] < 0.0f ? -1.0f : 1.0f;
+			vertex.Tangent = {tangent.x, tangent.y, tangent.z, bNormalMapYDown ? -handedness : handedness};
 		}
 		if (mesh.HasVertexColors(0))
 		{
 			const aiColor4D& color = mesh.mColors[0][index];
-			vertex.color = {color.r, color.g, color.b, color.a};
+			vertex.Color = {color.r, color.g, color.b, color.a};
 		}
 	}
 }
 
-static MeshData ExtractMeshGeometry(const aiMesh& mesh)
+static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* material, bool bNormalMapYDown)
 {
 	if (mesh.HasBones() || mesh.mNumAnimMeshes > 0)
 	{
-		throw Diagnostics::Error(std::format("Assimp mesh '{}' contains unsupported skinning or morph targets. Use glTF for skeletal animation.", mesh.mName.C_Str()));
+		const char* sourceName = mesh.mName.C_Str();
+		const std::string message = std::format("Assimp mesh '{}' contains unsupported skinning or morph targets. Use glTF for skeletal animation.", sourceName);
+		throw Diagnostics::Error(message);
+	}
+
+	if (!mesh.HasNormals())
+	{
+		const char* sourceName = mesh.mName.C_Str();
+		const std::string message = std::format("Assimp mesh '{}' has no authored normals.", sourceName);
+		throw Diagnostics::Error(message);
+	}
+	const bool bNormalMapped = material && material->FindTexture(TextureGroup::NormalMap);
+	if (bNormalMapped && (!mesh.HasTextureCoords(0) || !mesh.HasTangentsAndBitangents()))
+	{
+		const char* sourceName = mesh.mName.C_Str();
+		const std::string message = std::format("Assimp mesh '{}' requires UVs and a tangent frame for its normal map.", sourceName);
+		throw Diagnostics::Error(message);
 	}
 
 	MeshData geometry;
-	PopulateVertices(mesh, geometry);
-	geometry.indices.reserve(static_cast<std::size_t>(mesh.mNumFaces) * 3u);
-	// Triangulation and primitive-type sorting leave only three-index faces in a triangle mesh.
+	PopulateVertices(mesh, bNormalMapped && bNormalMapYDown, geometry);
+	geometry.Indices.reserve(static_cast<std::size_t>(mesh.mNumFaces) * 3u);
 	for (const aiFace& face : std::span(mesh.mFaces, mesh.mNumFaces))
 	{
-		geometry.indices.insert(geometry.indices.end(), face.mIndices, face.mIndices + 3);
+		if (face.mNumIndices != 3)
+		{
+			const char* sourceName = mesh.mName.C_Str();
+			const std::string message = std::format("Assimp mesh '{}' contains a face with {} indices.", sourceName, face.mNumIndices);
+			throw Diagnostics::Error(message);
+		}
+		geometry.Indices.insert(geometry.Indices.end(), face.mIndices, face.mIndices + 3);
 	}
 	return geometry;
 }
 
-static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene)
+static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, bool bNormalMapYDown, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene)
 {
 	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
@@ -72,7 +88,7 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 	{
 		const aiMesh& mesh = *scene.mMeshes[sceneMeshIndex];
 		// Publisher-authored helper curves and points carry no triangles to rasterize.
-		if ((mesh.mPrimitiveTypes & aiPrimitiveType_TRIANGLE) == 0)
+		if ((mesh.mPrimitiveTypes & (aiPrimitiveType_TRIANGLE | aiPrimitiveType_POLYGON)) == 0)
 		{
 			continue;
 		}
@@ -80,25 +96,26 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 		std::optional<std::uint32_t> primitiveIndex = importedScene.FindMeshPrimitive(sceneMeshIndex, 0);
 		if (!primitiveIndex)
 		{
-			MeshData geometry = ExtractMeshGeometry(mesh);
-			primitiveIndex = importedScene.AppendMeshPrimitive({.geometry = std::move(geometry), .sourceMeshIndex = sceneMeshIndex});
+			const auto* material = scene.HasMaterials() ? &importedScene.Materials.at(mesh.mMaterialIndex) : nullptr;
+			MeshData geometry = ExtractMeshGeometry(mesh, material, bNormalMapYDown);
+			primitiveIndex = importedScene.AppendMeshPrimitive({.Geometry = std::move(geometry), .SourceMeshIndex = sceneMeshIndex});
 		}
-		importedScene.meshInstances.push_back(
-			{.meshAssetIndex = *primitiveIndex,
-				.materialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : kInvalidSceneMaterialIndex,
-				.sourceNodeIndex = sourceNodeIndex,
-				.worldTransform = nodes[sourceNodeIndex].WorldTransform});
+		importedScene.MeshInstances.push_back(
+			{.MeshAssetIndex = *primitiveIndex,
+				.MaterialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : kInvalidSceneMaterialIndex,
+				.SourceNodeIndex = sourceNodeIndex,
+				.WorldTransform = nodes[sourceNodeIndex].WorldTransform});
 	}
 
 	for (const aiNode* child : std::span(node.mChildren, node.mNumChildren))
 	{
-		ExtractNodeMeshes(scene, *child, worldTransform, nodes, importedScene);
+		ExtractNodeMeshes(scene, *child, worldTransform, bNormalMapYDown, nodes, importedScene);
 	}
 }
 
-std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, ImportedScene& importedScene)
+std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, bool bNormalMapYDown, ImportedScene& importedScene)
 {
 	std::vector<AssimpSceneNode> nodes;
-	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), nodes, importedScene);
+	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), bNormalMapYDown, nodes, importedScene);
 	return nodes;
 }

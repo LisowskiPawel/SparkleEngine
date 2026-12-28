@@ -28,32 +28,35 @@ namespace Assets
 
 	static void WriteName(Files::BinaryFileWriter& output, const std::string& name)
 	{
-		output.WriteValue(GetCount(name.size(), "scene name"));
-		output.WriteBytes(name.data(), name.size());
+		const auto nameCount = GetCount(name.size(), "scene name");
+		output.WriteValue(nameCount);
+		auto* const nameData = name.data();
+		const auto nameLength = name.size();
+		output.WriteBytes(nameData, nameLength);
 	}
 
 	static CameraDesc ReadCamera(Files::BinarySpanReader& reader)
 	{
 		CameraDesc camera;
-		camera.name = ReadName(reader);
-		camera.position = reader.Read<DirectX::XMFLOAT3>();
-		camera.yawRadians = reader.Read<float>();
-		camera.pitchRadians = reader.Read<float>();
-		camera.fovYDegrees = reader.Read<float>();
-		camera.nearZ = reader.Read<float>();
-		camera.farZ = reader.Read<float>();
+		camera.Name = ReadName(reader);
+		camera.Position = reader.Read<DirectX::XMFLOAT3>();
+		camera.YawRadians = reader.Read<float>();
+		camera.PitchRadians = reader.Read<float>();
+		camera.FovYDegrees = reader.Read<float>();
+		camera.NearZ = reader.Read<float>();
+		camera.FarZ = reader.Read<float>();
 		return camera;
 	}
 
 	static void WriteCamera(Files::BinaryFileWriter& output, const CameraDesc& camera)
 	{
-		WriteName(output, camera.name);
-		output.WriteValue(camera.position);
-		output.WriteValue(camera.yawRadians);
-		output.WriteValue(camera.pitchRadians);
-		output.WriteValue(camera.fovYDegrees);
-		output.WriteValue(camera.nearZ);
-		output.WriteValue(camera.farZ);
+		WriteName(output, camera.Name);
+		output.WriteValue(camera.Position);
+		output.WriteValue(camera.YawRadians);
+		output.WriteValue(camera.PitchRadians);
+		output.WriteValue(camera.FovYDegrees);
+		output.WriteValue(camera.NearZ);
+		output.WriteValue(camera.FarZ);
 	}
 
 	static SceneLightPayload ReadLightPayload(Files::BinarySpanReader& reader, SceneLightKind kind)
@@ -77,12 +80,12 @@ namespace Assets
 	{
 		SceneLightDesc light;
 		const auto kind = reader.Read<SceneLightKind>();
-		light.common.name = ReadName(reader);
-		light.common.worldTransform = reader.Read<DirectX::XMFLOAT4X4>();
-		light.common.color = reader.Read<DirectX::XMFLOAT3>();
-		light.common.bVisible = reader.Read<std::uint8_t>() != 0;
-		light.common.bCastShadow = reader.Read<std::uint8_t>() != 0;
-		light.payload = ReadLightPayload(reader, kind);
+		light.Common.Name = ReadName(reader);
+		light.Common.WorldTransform = reader.Read<DirectX::XMFLOAT4X4>();
+		light.Common.Color = reader.Read<DirectX::XMFLOAT3>();
+		light.Common.bVisible = reader.Read<std::uint8_t>() != 0;
+		light.Common.bCastShadow = reader.Read<std::uint8_t>() != 0;
+		light.Payload = ReadLightPayload(reader, kind);
 		return light;
 	}
 
@@ -93,13 +96,14 @@ namespace Assets
 			throw Diagnostics::Error("Scene light has no kind to cook.");
 		}
 
-		output.WriteValue(light.GetKind());
-		WriteName(output, light.common.name);
-		output.WriteValue(light.common.worldTransform);
-		output.WriteValue(light.common.color);
-		output.WriteValue(std::uint8_t{light.common.bVisible});
-		output.WriteValue(std::uint8_t{light.common.bCastShadow});
-		std::visit([&output](const auto& kindDesc) { output.WriteValue(kindDesc); }, light.payload);
+		const auto lightKind = light.GetKind();
+		output.WriteValue(lightKind);
+		WriteName(output, light.Common.Name);
+		output.WriteValue(light.Common.WorldTransform);
+		output.WriteValue(light.Common.Color);
+		output.WriteValue(std::uint8_t{light.Common.bVisible});
+		output.WriteValue(std::uint8_t{light.Common.bCastShadow});
+		std::visit([&output](const auto& kindDesc) { output.WriteValue(kindDesc); }, light.Payload);
 	}
 
 	static void RequireUniqueAssetIds(std::span<AssetId> ids)
@@ -114,27 +118,28 @@ namespace Assets
 	static void ValidateResourceReferences(const SceneDesc& scene)
 	{
 		std::vector<AssetId> ids;
-		ids.reserve((std::max) (scene.meshAssetReferences.size(), scene.materialAssetReferences.size()));
-		for (std::size_t index = 0; index < scene.meshAssetReferences.size(); ++index)
+		ids.reserve((std::max) (scene.MeshAssetReferences.size(), scene.MaterialAssetReferences.size()));
+		for (std::size_t index = 0; index < scene.MeshAssetReferences.size(); ++index)
 		{
-			const SceneMeshReference& reference = scene.meshAssetReferences[index];
-			const bool bKnownKind = reference.meshAssetKind == SceneMeshKind::Static || reference.meshAssetKind == SceneMeshKind::Skeletal;
-			if (reference.meshAssetId == InvalidAssetId || !bKnownKind)
+			const SceneMeshReference& reference = scene.MeshAssetReferences[index];
+			const bool bKnownKind = reference.MeshAssetKind == SceneMeshKind::Static || reference.MeshAssetKind == SceneMeshKind::Skeletal;
+			if (reference.MeshAssetId == InvalidAssetId || !bKnownKind)
 			{
-				throw Diagnostics::Error(std::format("Cooked scene mesh reference {} has an invalid asset ID or kind.", index));
+				const std::string message = std::format("Cooked scene mesh reference {} has an invalid asset ID or kind.", index);
+				throw Diagnostics::Error(message);
 			}
-			ids.push_back(reference.meshAssetId);
+			ids.push_back(reference.MeshAssetId);
 		}
 		RequireUniqueAssetIds(ids);
 
-		ids.assign(scene.materialAssetReferences.begin(), scene.materialAssetReferences.end());
+		ids.assign(scene.MaterialAssetReferences.begin(), scene.MaterialAssetReferences.end());
 		if (std::ranges::find(ids, InvalidAssetId) != ids.end())
 		{
 			throw Diagnostics::Error("Cooked scene contains an invalid material asset reference.");
 		}
 		RequireUniqueAssetIds(ids);
 
-		if (std::ranges::find(scene.skeletonRefs, InvalidAssetId) != scene.skeletonRefs.end())
+		if (std::ranges::find(scene.SkeletonRefs, InvalidAssetId) != scene.SkeletonRefs.end())
 		{
 			throw Diagnostics::Error("Cooked scene contains an invalid skeleton asset reference.");
 		}
@@ -147,32 +152,34 @@ namespace Assets
 
 	static bool IsValidInstance(const SceneDesc& scene, const SceneInstanceDesc& instance)
 	{
-		const bool bHasMesh = instance.meshAssetIndex < scene.meshAssetReferences.size();
-		if (!bHasMesh || instance.sourceInstanceId == 0)
+		const bool bHasMesh = instance.MeshAssetIndex < scene.MeshAssetReferences.size();
+		if (!bHasMesh || instance.SourceInstanceId == 0)
 		{
 			return false;
 		}
 
-		const bool bValidMaterial = IsOptionalReferenceInRange(instance.materialAssetIndex, scene.materialAssetReferences.size(), kInvalidSceneMaterialIndex);
-		const bool bHasSkeleton = instance.skeletonRefIndex != kInvalidSceneSkeletonIndex;
-		const bool bSkeletalMesh = scene.meshAssetReferences[instance.meshAssetIndex].meshAssetKind == SceneMeshKind::Skeletal;
-		const bool bValidBinding = bHasSkeleton == bSkeletalMesh && IsOptionalReferenceInRange(instance.skeletonRefIndex, scene.skeletonRefs.size(), kInvalidSceneSkeletonIndex);
+		const auto materialAssetReferenceCount = scene.MaterialAssetReferences.size();
+		const bool bValidMaterial = IsOptionalReferenceInRange(instance.MaterialAssetIndex, materialAssetReferenceCount, kInvalidSceneMaterialIndex);
+		const bool bHasSkeleton = instance.SkeletonRefIndex != kInvalidSceneSkeletonIndex;
+		const bool bSkeletalMesh = scene.MeshAssetReferences[instance.MeshAssetIndex].MeshAssetKind == SceneMeshKind::Skeletal;
+		const bool bValidBinding = bHasSkeleton == bSkeletalMesh && IsOptionalReferenceInRange(instance.SkeletonRefIndex, scene.SkeletonRefs.size(), kInvalidSceneSkeletonIndex);
 		return bValidMaterial && bValidBinding;
 	}
 
 	static void ValidateScene(const SceneDesc& scene)
 	{
 		ValidateResourceReferences(scene);
-		for (std::size_t index = 0; index < scene.instances.size(); ++index)
+		for (std::size_t index = 0; index < scene.Instances.size(); ++index)
 		{
-			if (!IsValidInstance(scene, scene.instances[index]))
+			if (!IsValidInstance(scene, scene.Instances[index]))
 			{
-				throw Diagnostics::Error(std::format("Cooked scene instance {} has invalid data or references.", index));
+				const std::string message = std::format("Cooked scene instance {} has invalid data or references.", index);
+				throw Diagnostics::Error(message);
 			}
 		}
-		for (const SceneAnimationReference& reference : scene.animationReferences)
+		for (const SceneAnimationReference& reference : scene.AnimationReferences)
 		{
-			if (reference.animationAssetId == InvalidAssetId || reference.sourceInstanceId == 0)
+			if (reference.AnimationAssetId == InvalidAssetId || reference.SourceInstanceId == 0)
 			{
 				throw Diagnostics::Error("Cooked scene contains an invalid animation reference.");
 			}
@@ -196,21 +203,21 @@ namespace Assets
 		{
 			const auto id = reader.Read<AssetId>();
 			const auto kind = reader.Read<SceneMeshKind>();
-			scene.meshAssetReferences.push_back({id, kind});
+			scene.MeshAssetReferences.push_back({id, kind});
 		}
-		scene.materialAssetReferences = reader.ReadArray<AssetId>(materialCount);
-		scene.instances = reader.ReadArray<SceneInstanceDesc>(instanceCount);
-		scene.skeletonRefs = reader.ReadArray<AssetId>(skeletonCount);
-		scene.animationReferences = reader.ReadArray<SceneAnimationReference>(animationCount);
+		scene.MaterialAssetReferences = reader.ReadArray<AssetId>(materialCount);
+		scene.Instances = reader.ReadArray<SceneInstanceDesc>(instanceCount);
+		scene.SkeletonRefs = reader.ReadArray<AssetId>(skeletonCount);
+		scene.AnimationReferences = reader.ReadArray<SceneAnimationReference>(animationCount);
 		for (std::uint32_t index = 0; index < cameraCount; ++index)
 		{
 			CameraDesc camera = ReadCamera(reader);
-			scene.cameras.push_back(std::move(camera));
+			scene.Cameras.push_back(std::move(camera));
 		}
 		for (std::uint32_t index = 0; index < lightCount; ++index)
 		{
 			SceneLightDesc light = ReadLight(reader);
-			scene.lights.push_back(std::move(light));
+			scene.Lights.push_back(std::move(light));
 		}
 
 		if (reader.GetRemainingByteCount() != 0)
@@ -227,28 +234,35 @@ namespace Assets
 
 		Files::BinaryFileWriter output(path);
 		output.WriteValue(kSceneMagic);
-		output.WriteValue(GetCount(scene.meshAssetReferences.size(), "scene"));
-		output.WriteValue(GetCount(scene.materialAssetReferences.size(), "scene"));
-		output.WriteValue(GetCount(scene.instances.size(), "scene"));
-		output.WriteValue(GetCount(scene.skeletonRefs.size(), "scene"));
-		output.WriteValue(GetCount(scene.animationReferences.size(), "scene"));
-		output.WriteValue(GetCount(scene.cameras.size(), "scene"));
-		output.WriteValue(GetCount(scene.lights.size(), "scene"));
+		const auto meshAssetReferenceCount = GetCount(scene.MeshAssetReferences.size(), "scene");
+		output.WriteValue(meshAssetReferenceCount);
+		const auto materialAssetReferenceCount = GetCount(scene.MaterialAssetReferences.size(), "scene");
+		output.WriteValue(materialAssetReferenceCount);
+		const auto instanceCount = GetCount(scene.Instances.size(), "scene");
+		output.WriteValue(instanceCount);
+		const auto skeletonRefCount = GetCount(scene.SkeletonRefs.size(), "scene");
+		output.WriteValue(skeletonRefCount);
+		const auto animationReferenceCount = GetCount(scene.AnimationReferences.size(), "scene");
+		output.WriteValue(animationReferenceCount);
+		const auto cameraCount = GetCount(scene.Cameras.size(), "scene");
+		output.WriteValue(cameraCount);
+		const auto lightCount = GetCount(scene.Lights.size(), "scene");
+		output.WriteValue(lightCount);
 
-		for (const SceneMeshReference& reference : scene.meshAssetReferences)
+		for (const SceneMeshReference& reference : scene.MeshAssetReferences)
 		{
-			output.WriteValue(reference.meshAssetId);
-			output.WriteValue(reference.meshAssetKind);
+			output.WriteValue(reference.MeshAssetId);
+			output.WriteValue(reference.MeshAssetKind);
 		}
-		output.WriteArray(scene.materialAssetReferences);
-		output.WriteArray(scene.instances);
-		output.WriteArray(scene.skeletonRefs);
-		output.WriteArray(scene.animationReferences);
-		for (const CameraDesc& camera : scene.cameras)
+		output.WriteArray(scene.MaterialAssetReferences);
+		output.WriteArray(scene.Instances);
+		output.WriteArray(scene.SkeletonRefs);
+		output.WriteArray(scene.AnimationReferences);
+		for (const CameraDesc& camera : scene.Cameras)
 		{
 			WriteCamera(output, camera);
 		}
-		for (const SceneLightDesc& light : scene.lights)
+		for (const SceneLightDesc& light : scene.Lights)
 		{
 			WriteLight(output, light);
 		}

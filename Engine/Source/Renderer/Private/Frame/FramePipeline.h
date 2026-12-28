@@ -23,6 +23,8 @@ class FrameGraph;
 class PipelineStateCache;
 class RhiDeviceResources;
 class TaskLanes;
+struct ConsoleVariableControlRequest;
+struct ConsoleVariableControlResult;
 struct RenderFrame;
 struct RenderFrameSubmission;
 struct RenderViewCameraData;
@@ -50,6 +52,7 @@ public:
 
 	void Render(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
 
+	ConsoleVariableControlResult ApplyConsoleVariables(const ConsoleVariableControlRequest& request);
 	void BeginViewportCapture(std::promise<RhiTextureReadbackResult> completion);
 	void CompleteViewportCapture();
 

@@ -9,7 +9,7 @@
 
 void AddBackBufferCopyPass(FrameGraph& graph, FrameGraphTextureHandle encodedColor, RenderViewportExtent outputExtent)
 {
-	const FrameGraphTextureHandle backBuffer = graph.RegisterBackBuffer({.name = "BackBuffer", .extent = outputExtent, .format = kRhiSdrColorFormat});
+	const FrameGraphTextureHandle backBuffer = graph.RegisterBackBuffer({.Name = "BackBuffer", .Extent = outputExtent, .Format = kRhiSdrColorFormat});
 
 	graph.AddPass(
 		"CopyEncodedColorToBackBuffer",

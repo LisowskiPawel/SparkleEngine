@@ -1,19 +1,17 @@
-// Selects and applies the supported denoiser or a filtered copy of the current frame.
+// Resolves lighting with the selected denoiser or passes the current frame through.
 
 #pragma once
 
 #include "Passes/Lighting/LitSceneColor.h"
-#include "Renderer/Public/Settings/EngineRenderingDenoisingTypes.h"
+#include "Renderer/Public/Passes/Lighting/Denoising/LightingDenoiserKind.h"
+#include "Shaders/Resources/RenderViewModeConstants.hlsli"
 
 class FrameGraph;
 struct GBufferTextures;
 struct IndirectLightingTextures;
 struct RenderFrame;
-struct RenderView;
 
-const char* GetLightingDenoiserName(LightingDenoiserKind denoiser) noexcept;
-LightingDenoiserKind SelectLightingDenoiser() noexcept;
-bool LightingDenoiserIntegratesJitter(const RenderView& view) noexcept;
+bool LightingDenoiserIntegratesJitter(RenderViewMode viewMode) noexcept;
 LitSceneColor AddLightingDenoisingPasses(
 	FrameGraph& graph,
 	const RenderFrame& frame,

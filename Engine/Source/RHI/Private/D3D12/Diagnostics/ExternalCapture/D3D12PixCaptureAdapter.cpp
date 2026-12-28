@@ -17,7 +17,8 @@ public:
 		m_artifact += L".wpix";
 		PIXCaptureParameters parameters{};
 		parameters.GpuCaptureParameters.FileName = m_artifact.c_str();
-		if (FAILED(PIXBeginCapture(PIX_CAPTURE_GPU, &parameters)))
+		const auto result = PIXBeginCapture(PIX_CAPTURE_GPU, &parameters);
+		if (FAILED(result))
 		{
 			error = "PIX could not begin GPU capture.";
 			return false;
@@ -27,7 +28,8 @@ public:
 
 	ExternalCaptureNativeResult End(const ExternalCaptureNativeTarget&) override
 	{
-		if (FAILED(PIXEndCapture(FALSE)))
+		const auto result = PIXEndCapture(FALSE);
+		if (FAILED(result))
 		{
 			return {.State = ExternalCaptureState::Quarantined, .Message = "PIX could not end capture. Restart before retrying."};
 		}

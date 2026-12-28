@@ -15,7 +15,8 @@ static std::string ReadDredName(const char* narrow, const wchar_t* wide)
 	if (wide != nullptr && *wide != L'\0')
 	{
 		const auto length = wcsnlen(wide, limit);
-		return Strings::ToNarrow(std::wstring_view(wide, length)) + (length == limit ? " [truncated]" : "");
+		const std::wstring_view name(wide, length);
+		return Strings::ToNarrow(name) + (length == limit ? " [truncated]" : "");
 	}
 	if (narrow != nullptr && *narrow != '\0')
 	{
@@ -80,7 +81,8 @@ static void AppendAllocations(std::vector<std::string>& lines, const D3D12_DRED_
 	}
 	if (node != nullptr)
 	{
-		lines.push_back(std::format("DRED {} allocations truncated after 8 nodes.", disposition));
+		const std::string text = std::format("DRED {} allocations truncated after 8 nodes.", disposition);
+		lines.push_back(text);
 	}
 }
 
@@ -93,26 +95,31 @@ std::vector<std::string> D3D12DebugLayer::CollectCrashDiagnostics(ID3D12Device& 
 	}
 
 	std::vector<std::string> lines;
-	lines.push_back(std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason)));
+	const auto removedMessage = std::format("D3D12 device removed with HRESULT {:#010x}", static_cast<unsigned>(reason));
+	lines.push_back(removedMessage);
 
 	ComPtr<ID3D12DeviceRemovedExtendedData1> dred;
-	if (FAILED(device.QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()))))
+	const auto result = device.QueryInterface(IID_PPV_ARGS(dred.GetAddressOf()));
+	if (FAILED(result))
 	{
 		lines.push_back("DRED breadcrumb and allocation data unavailable.");
 		return lines;
 	}
 
 	D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 breadcrumbs{};
-	if (SUCCEEDED(dred->GetAutoBreadcrumbsOutput1(&breadcrumbs)))
+	const auto getAutoBreadcrumbsOutput1Result = dred->GetAutoBreadcrumbsOutput1(&breadcrumbs);
+	if (SUCCEEDED(getAutoBreadcrumbsOutput1Result))
 	{
 		AppendBreadcrumbs(lines, breadcrumbs.pHeadAutoBreadcrumbNode);
 	}
 
 	D3D12_DRED_PAGE_FAULT_OUTPUT1 fault{};
-	const bool bFaultAvailable = SUCCEEDED(dred->GetPageFaultAllocationOutput1(&fault));
+	const auto getPageFaultAllocationOutput1Result = dred->GetPageFaultAllocationOutput1(&fault);
+	const bool bFaultAvailable = SUCCEEDED(getPageFaultAllocationOutput1Result);
 	if (bFaultAvailable && fault.PageFaultVA != 0)
 	{
-		lines.push_back(std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA));
+		const auto faultMessage = std::format("DRED page fault at GPU VA {:#018x}", fault.PageFaultVA);
+		lines.push_back(faultMessage);
 		AppendAllocations(lines, fault.pHeadExistingAllocationNode, "existing");
 		AppendAllocations(lines, fault.pHeadRecentFreedAllocationNode, "recent-freed");
 	}

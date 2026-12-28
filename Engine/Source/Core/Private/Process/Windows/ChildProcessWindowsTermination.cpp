@@ -9,7 +9,8 @@ namespace Process
 
 	DWORD TerminateProcessTree(const WindowsOwnedProcess& child) noexcept
 	{
-		if (!TerminateJobObject(child.Job.get(), 1))
+		const auto jobHandle = child.Job.get();
+		if (!TerminateJobObject(jobHandle, 1))
 		{
 			return GetLastError();
 		}
@@ -19,7 +20,9 @@ namespace Process
 		for (;;)
 		{
 			JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
-			if (!QueryInformationJobObject(child.Job.get(), JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr))
+			const auto jobHandle = child.Job.get();
+			const bool bQueriedAccounting = QueryInformationJobObject(jobHandle, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr);
+			if (!bQueriedAccounting)
 			{
 				return GetLastError();
 			}

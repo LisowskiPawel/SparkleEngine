@@ -2,12 +2,9 @@
   {
     "policy": {
       "colorSpace": "srgb",
-      "mipPolicy": "generate",
-      "colorProcessingPolicy": "srgb-linearize",
       "textureGroup": "diffuse",
       "dimension": "2d",
-      "channelMask": "rgba",
-      "hdrEncoding": "rgba32f"
+      "channelMask": "rgba"
     },
     "files": [
       {"sourcePath": "Assets/Textures/Defaults/default_checkerboard.png", "outputPath": "Defaults/default_checkerboard.stex"},
@@ -21,12 +18,9 @@
   {
     "policy": {
       "colorSpace": "linear",
-      "mipPolicy": "generate",
-      "colorProcessingPolicy": "linear",
       "textureGroup": "normal-map",
       "dimension": "2d",
-      "channelMask": "rgba",
-      "hdrEncoding": "rgba32f"
+      "channelMask": "rgba"
     },
     "files": [
       {"sourcePath": "Assets/Textures/Defaults/default_normal.png", "outputPath": "Defaults/default_normal.stex"}
@@ -35,12 +29,9 @@
   {
     "policy": {
       "colorSpace": "linear",
-      "mipPolicy": "generate",
-      "colorProcessingPolicy": "linear",
       "textureGroup": "hdr-color",
       "dimension": "2d",
-      "channelMask": "rgba",
-      "hdrEncoding": "rgba32f"
+      "channelMask": "rgba"
     },
     "files": [
       {"sourcePath": "Assets/Textures/Sky/evening_road_01_puresky_4k.exr", "outputPath": "Defaults/default_cubemap.stex"}
@@ -49,12 +40,9 @@
   {
     "policy": {
       "colorSpace": "linear",
-      "mipPolicy": "generate",
-      "colorProcessingPolicy": "linear",
       "textureGroup": "hdr-color",
       "dimension": "2d",
-      "channelMask": "rgba",
-      "hdrEncoding": "bc6h"
+      "channelMask": "rgba"
     },
     "files": [
       {"sourcePath": "Assets/Textures/Sky/NightSkyHDRI003_4K_HDR.exr", "outputPath": "Sky/NightSkyHDRI003_4K_HDR.stex"},

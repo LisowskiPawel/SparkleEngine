@@ -37,7 +37,8 @@ namespace DirectLightSampling
 
 	uint GetCandidateCount()
 	{
-		return SceneLighting.DirectionalLightCount + min(GetLocalLightCount(), MaximumLocalCandidateCount);
+		const uint localLightCount = GetLocalLightCount();
+		return SceneLighting.DirectionalLightCount + min(localLightCount, MaximumLocalCandidateCount);
 	}
 
 	LightId GetLocalLight(uint index)
@@ -63,7 +64,8 @@ namespace DirectLightSampling
 		}
 
 		const uint localLightCount = GetLocalLightCount();
-		const float stratumSize = float(localLightCount) / float(min(localLightCount, MaximumLocalCandidateCount));
+		const uint candidateCount = min(localLightCount, MaximumLocalCandidateCount);
+		const float stratumSize = float(localLightCount) / float(candidateCount);
 		const float position = (float(candidateIndex - SceneLighting.DirectionalLightCount) + random) * stratumSize;
 		const uint localIndex = min(uint(position), localLightCount - 1u);
 		const Candidate local = {GetLocalLight(localIndex), stratumSize};

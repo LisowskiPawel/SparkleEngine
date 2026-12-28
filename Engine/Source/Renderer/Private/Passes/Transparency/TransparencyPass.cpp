@@ -12,7 +12,7 @@
 
 static FrameGraphTextureHandle AddOpaqueSceneColorCopyPass(FrameGraph& graph, RenderViewportExtent extent, FrameGraphTextureHandle sceneColor)
 {
-	const FrameGraphTextureHandle opaqueSceneColor = graph.CreateTexture({.name = "OpaqueSceneColor", .extent = extent, .format = PixelFormat::R32G32B32A32_Float});
+	const FrameGraphTextureHandle opaqueSceneColor = graph.CreateTexture({.Name = "OpaqueSceneColor", .Extent = extent, .Format = PixelFormat::R32G32B32A32_Float});
 
 	graph.AddPass(
 		"CopyOpaqueSceneColor",
@@ -30,13 +30,13 @@ FrameGraphTextureHandle AddTransparencyPass(
 	const GBufferTextures& gbuffer,
 	FrameGraphTextureHandle sceneColor)
 {
-	if (frame.View.meshBatches.BlendedBatches.empty())
+	if (frame.View.MeshBatches.BlendedBatches.empty())
 	{
 		return {};
 	}
 
-	const FrameGraphTextureHandle opaqueSceneColor = AddOpaqueSceneColorCopyPass(graph, frame.View.renderExtent, sceneColor);
-	if (CVarGBufferAlgorithm.Get() == GBufferAlgorithm::RayTracing)
+	const FrameGraphTextureHandle opaqueSceneColor = AddOpaqueSceneColorCopyPass(graph, frame.View.RenderExtent, sceneColor);
+	if (GetGBufferAlgorithm() == GBufferAlgorithm::RayTracing)
 	{
 		AddRayTracedTransparencyPass(graph, frame, scene, gbuffer, sceneColor);
 		return opaqueSceneColor;

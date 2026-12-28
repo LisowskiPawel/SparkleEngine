@@ -31,7 +31,10 @@ namespace Files
 		}
 		if (!Contains(path))
 		{
-			throw Diagnostics::Error(std::format("File '{}' is outside its locked directory.", Strings::ToNarrow(path.native())));
+			const auto& nativePath = path.native();
+			const std::string pathText = Strings::ToNarrow(nativePath);
+			const std::string message = std::format("File '{}' is outside its locked directory.", pathText);
+			throw Diagnostics::Error(message);
 		}
 
 		return MappedFile(path);

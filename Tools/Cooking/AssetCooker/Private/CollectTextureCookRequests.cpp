@@ -5,7 +5,7 @@
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
-#include "CookTaskRange/Public/CookTaskRange.h"
+#include "CookExecution/Public/CookTaskRange.h"
 #include "SourceImporters/Public/SourceSceneImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
@@ -22,10 +22,13 @@ using TextureCookRequestSet = std::map<std::filesystem::path, TextureCookRequest
 
 static void AddRequest(TextureCookRequestSet& requests, const TextureCookRequest& request)
 {
-	const auto [existing, bInserted] = requests.try_emplace(request.outputPath, request);
+	const auto [existing, bInserted] = requests.try_emplace(request.OutputPath, request);
 	if (!bInserted && existing->second != request)
 	{
-		throw Diagnostics::Error(std::format("Texture cook requests disagree about output '{}'.", Strings::ToNarrow(request.outputPath.native())));
+		const auto& nativeOutputPath = request.OutputPath.native();
+		const std::string requestText = Strings::ToNarrow(nativeOutputPath);
+		const std::string message = std::format("Texture cook requests disagree about output '{}'.", requestText);
+		throw Diagnostics::Error(message);
 	}
 }
 
@@ -39,16 +42,16 @@ static void AddAuthoredRequests(const std::filesystem::path& directory, const Sh
 		auto sourceRoot = directory;
 		if (directory == Filesystem::GetProjectPath())
 		{
-			const auto sky = plan.skySources.find(request.outputPath);
-			if (sky == plan.skySources.end())
+			const auto sky = plan.SkySources.find(request.OutputPath);
+			if (sky == plan.SkySources.end())
 			{
 				continue;
 			}
 			sourceRoot = sky->second;
 		}
-		request.sourcePath = sourceRoot / request.sourcePath;
-		request.outputPath = cookedRoot / request.outputPath;
-		if (!Paths::IsUnderRoot(request.sourcePath, sourceRoot) || !Paths::IsUnderRoot(request.outputPath, cookedRoot))
+		request.SourcePath = sourceRoot / request.SourcePath;
+		request.OutputPath = cookedRoot / request.OutputPath;
+		if (!Paths::IsUnderRoot(request.SourcePath, sourceRoot) || !Paths::IsUnderRoot(request.OutputPath, cookedRoot))
 		{
 			throw Diagnostics::Error("Texture request paths must stay under the source and cooked texture roots: " + requestPath.string());
 		}
@@ -59,28 +62,30 @@ static void AddAuthoredRequests(const std::filesystem::path& directory, const Sh
 static void AddSceneRequests(const ShowcaseCookPlan& plan, TextureCookRequestSet& requests, CookRecord& record)
 {
 	std::mutex mutex;
+	const auto sceneCount = plan.Scenes.size();
 	RunCookRange(
 		"Scene textures",
-		plan.scenes.size(),
+		sceneCount,
 		[&](std::size_t index)
 		{
-			const ProjectScene& entry = plan.scenes[index];
-			const ImportedScene scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
+			const ProjectScene& entry = plan.Scenes[index];
+			const ImportedScene scene = ImportSourceScene(entry.SourcePath, entry.ImportSettings);
+			const auto textures = MaterialCooker::CollectTextureCookRequests(scene.Materials);
 			const std::scoped_lock lock(mutex);
-			for (const std::filesystem::path& source : scene.sourceFiles)
+			for (const std::filesystem::path& source : scene.SourceFiles)
 			{
 				RecordCookSource(record, source);
 			}
-			for (const TextureCookRequest& request : MaterialCooker::CollectTextureCookRequests(scene.materials))
+			for (const TextureCookRequest& request : textures)
 			{
-				if (request.sourcePath.parent_path() == EmbeddedImageDirectory())
+				if (IsEmbeddedImage(request.SourcePath))
 				{
-					RecordCookProduct(record, {.StagedPath = request.sourcePath, .FinalPath = request.sourcePath});
+					RecordCookProduct(record, {.StagedPath = request.SourcePath, .FinalPath = request.SourcePath});
 				}
 				AddRequest(requests, request);
 			}
 		},
-		[&](std::size_t index) -> std::filesystem::path { return plan.scenes[index].sourcePath; });
+		[&](std::size_t index) -> std::filesystem::path { return plan.Scenes[index].SourcePath; });
 }
 
 std::vector<TextureCookRequest> CollectTextureCookRequests(const ShowcaseCookPlan& plan, const std::filesystem::path& cache)
@@ -88,10 +93,10 @@ std::vector<TextureCookRequest> CollectTextureCookRequests(const ShowcaseCookPla
 	const std::filesystem::path requestsPath = cache / "TextureRequests.json";
 	const std::filesystem::path recordPath = cache / "TextureRequests.record.json";
 	CookRecord record = StartCookRecord();
-	for (const auto& scene : plan.scenes)
+	for (const auto& scene : plan.Scenes)
 	{
-		RecordCookSource(record, scene.levelPath);
-		RecordCookSource(record, scene.recipePath);
+		RecordCookSource(record, scene.LevelPath);
+		RecordCookSource(record, scene.RecipePath);
 	}
 	if (IsCookCurrent(recordPath, record))
 	{
@@ -99,8 +104,10 @@ std::vector<TextureCookRequest> CollectTextureCookRequests(const ShowcaseCookPla
 	}
 
 	TextureCookRequestSet requestSet;
-	AddAuthoredRequests(Filesystem::GetEnginePath(), plan, requestSet, record);
-	AddAuthoredRequests(Filesystem::GetProjectPath(), plan, requestSet, record);
+	const auto enginePath = Filesystem::GetEnginePath();
+	AddAuthoredRequests(enginePath, plan, requestSet, record);
+	const auto projectPath = Filesystem::GetProjectPath();
+	AddAuthoredRequests(projectPath, plan, requestSet, record);
 	AddSceneRequests(plan, requestSet, record);
 
 	const auto requestView = requestSet | std::views::values;

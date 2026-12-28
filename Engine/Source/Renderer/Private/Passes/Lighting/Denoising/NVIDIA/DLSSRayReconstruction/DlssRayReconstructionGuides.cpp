@@ -33,14 +33,14 @@ IMPLEMENT_GLOBAL_SHADER(DlssRayReconstructionGuidesCS, "/Engine/Passes/Lighting/
 static DlssRayReconstructionGuides CreateGuides(FrameGraph& graph, RenderViewportExtent extent)
 {
 	return {
-		.DiffuseAlbedo = graph.CreateTexture({.name = "DlssDiffuseAlbedoGuide", .extent = extent, .format = PixelFormat::R8G8B8A8_UNorm}),
-		.SpecularAlbedo = graph.CreateTexture({.name = "DlssSpecularAlbedoGuide", .extent = extent, .format = PixelFormat::R16G16B16A16_Float}),
-		.SpecularHitDistance = graph.CreateTexture({.name = "DlssSpecularHitDistanceGuide", .extent = extent, .format = PixelFormat::R32_Float})};
+		.DiffuseAlbedo = graph.CreateTexture({.Name = "DlssDiffuseAlbedoGuide", .Extent = extent, .Format = PixelFormat::R8G8B8A8_UNorm}),
+		.SpecularAlbedo = graph.CreateTexture({.Name = "DlssSpecularAlbedoGuide", .Extent = extent, .Format = PixelFormat::R16G16B16A16_Float}),
+		.SpecularHitDistance = graph.CreateTexture({.Name = "DlssSpecularHitDistanceGuide", .Extent = extent, .Format = PixelFormat::R32_Float})};
 }
 
 DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect)
 {
-	const RenderViewportExtent extent = frame.View.renderExtent;
+	const RenderViewportExtent extent = frame.View.RenderExtent;
 	const DlssRayReconstructionGuides guides = CreateGuides(graph, extent);
 
 	auto* parameters = graph.AllocParameters<DlssRayReconstructionGuidesCS>();
@@ -52,9 +52,9 @@ DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph
 	parameters->DiffuseAlbedoGuide = guides.DiffuseAlbedo;
 	parameters->SpecularAlbedoGuide = guides.SpecularAlbedo;
 	parameters->SpecularHitDistanceGuide = guides.SpecularHitDistance;
-	parameters->View = frame.View.uniform;
-	parameters->ViewCamera = frame.View.cameraUniform;
-	parameters->ViewTemporal = frame.View.temporalUniform;
+	parameters->View = frame.View.Uniform;
+	parameters->ViewCamera = frame.View.CameraUniform;
+	parameters->ViewTemporal = frame.View.TemporalUniform;
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(extent, 8u, 8u);
 	graph.Dispatch<DlssRayReconstructionGuidesCS>(parameters, groupCount);

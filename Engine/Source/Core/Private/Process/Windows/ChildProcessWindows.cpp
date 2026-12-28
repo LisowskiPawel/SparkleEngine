@@ -9,7 +9,8 @@ namespace Process
 	int ReadChildExitCode(const WindowsOwnedProcess& child)
 	{
 		DWORD code = 0;
-		Windows::Require(GetExitCodeProcess(child.Process.get(), &code) != FALSE, "Failed to read the child exit code");
+		const auto processHandle = child.Process.get();
+		Windows::Require(GetExitCodeProcess(processHandle, &code) != FALSE, "Failed to read the child exit code");
 		return static_cast<int>(code);
 	}
 
@@ -21,11 +22,13 @@ namespace Process
 
 		if (request.ReadinessValue)
 		{
-			RunWindowsChildProcessUntilReady(request, cancel.get(), child, result);
+			const auto cancelHandle = cancel.get();
+			RunWindowsChildProcessUntilReady(request, cancelHandle, child, result);
 		}
 		else
 		{
-			RunWindowsChildProcessToExit(request, cancel.get(), child, result);
+			const auto cancelHandle = cancel.get();
+			RunWindowsChildProcessToExit(request, cancelHandle, child, result);
 		}
 	}
 

@@ -26,7 +26,8 @@ int ReadConsoleVariableInt(const char* name)
 {
 	const std::string text = ReadConsoleVariableText(name);
 	int value = 0;
-	std::from_chars(text.data(), text.data() + text.size(), value);
+	auto* const textBegin = text.data();
+	std::from_chars(textBegin, text.data() + text.size(), value);
 	return value;
 }
 
@@ -34,7 +35,8 @@ float ReadConsoleVariableFloat(const char* name)
 {
 	const std::string text = ReadConsoleVariableText(name);
 	float value = 0.0f;
-	std::from_chars(text.data(), text.data() + text.size(), value);
+	auto* const textBegin = text.data();
+	std::from_chars(textBegin, text.data() + text.size(), value);
 	return value;
 }
 
@@ -70,19 +72,20 @@ void DrawConsoleVariableCheckbox(const char* label, const char* name, ConsoleVar
 	}
 }
 
-void DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits)
+int DrawConsoleVariableCombo(const char* label, const char* name, std::span<const ComboOption> options, ConsoleVariableControlRequest& edits)
 {
 	int value = ReadConsoleVariableInt(name);
 	if (SelectOption(label, value, options))
 	{
 		edits.Entries.push_back({name, std::to_string(value)});
 	}
+	return value;
 }
 
-void DrawConsoleVariableFloat(const char* label, const char* name, float step, float fastStep, const char* format, ConsoleVariableControlRequest& edits)
+void DrawConsoleVariableFloat(const char* label, const char* name, float step, const char* format, ConsoleVariableControlRequest& edits)
 {
 	float value = ReadConsoleVariableFloat(name);
-	if (ImGui::InputFloat(label, &value, step, fastStep, format))
+	if (ImGui::InputFloat(label, &value, step, step * 10.0f, format))
 	{
 		edits.Entries.push_back({name, ConsoleVariable<float>::FormatValue(value)});
 	}

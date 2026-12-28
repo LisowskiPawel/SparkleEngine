@@ -12,14 +12,16 @@
 RhiAdapterIdentity BuildD3D12AdapterIdentity(const D3D12Device& device) noexcept
 {
 	DXGI_ADAPTER_DESC1 desc{};
-	if (FAILED(device.GetAdapter()->GetDesc1(&desc)))
+	const auto result = device.GetAdapter()->GetDesc1(&desc);
+	if (FAILED(result))
 	{
 		return {};
 	}
 
 	RhiAdapterIdentity identity{.Name = Strings::ToNarrow(desc.Description), .VendorId = desc.VendorId, .DeviceId = desc.DeviceId};
 	static_assert(sizeof(desc.AdapterLuid) <= identity.NativeLuid.size());
-	std::memcpy(identity.NativeLuid.data(), &desc.AdapterLuid, sizeof(desc.AdapterLuid));
+	auto* const nativeLuidData = identity.NativeLuid.data();
+	std::memcpy(nativeLuidData, &desc.AdapterLuid, sizeof(desc.AdapterLuid));
 	identity.NativeLuidSizeInBytes = sizeof(desc.AdapterLuid);
 	return identity;
 }
@@ -67,8 +69,8 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, std::uint32_t maximu
 	}
 	capabilities.RayTracing = device.GetRayTracingCapabilities();
 	D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
-	capabilities.bSupportsShaderFloat64 = SUCCEEDED(device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options)))
-		&& options.DoublePrecisionFloatShaderOps != FALSE;
+	const auto result = device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options));
+	capabilities.bSupportsShaderFloat64 = SUCCEEDED(result) && options.DoublePrecisionFloatShaderOps != FALSE;
 	capabilities.Queues.Set(RhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(RhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(RhiQueueType::Copy, true, true);

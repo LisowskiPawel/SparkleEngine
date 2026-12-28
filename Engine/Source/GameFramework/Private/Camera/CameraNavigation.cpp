@@ -35,12 +35,16 @@ bool CameraNavigation::Apply(const CameraInputIntent& intent, const CameraNaviga
 	const float speed = settings.MoveSpeedMetersPerSecond * (intent.bSprint ? settings.SprintMultiplier : 1.0f);
 	const float distance = speed * deltaSeconds;
 	const DirectX::XMVECTOR forward = ForwardDirection(state);
-	const DirectX::XMVECTOR right = DirectX::XMVectorSet(std::cos(state.YawRadians), 0.0f, -std::sin(state.YawRadians), 0.0f);
+	const auto yawCosine = std::cos(state.YawRadians);
+	const DirectX::XMVECTOR right = DirectX::XMVectorSet(yawCosine, 0.0f, -std::sin(state.YawRadians), 0.0f);
 	DirectX::XMVECTOR translation = DirectX::XMLoadFloat3(&state.Position);
-	translation = DirectX::XMVectorMultiplyAdd(forward, DirectX::XMVectorReplicate(distance * intent.ForwardAxis), translation);
-	translation = DirectX::XMVectorMultiplyAdd(right, DirectX::XMVectorReplicate(distance * intent.RightAxis), translation);
+	const auto replicatedValue = DirectX::XMVectorReplicate(distance * intent.ForwardAxis);
+	translation = DirectX::XMVectorMultiplyAdd(forward, replicatedValue, translation);
+	const auto rightStep = DirectX::XMVectorReplicate(distance * intent.RightAxis);
+	translation = DirectX::XMVectorMultiplyAdd(right, rightStep, translation);
 	const DirectX::XMVECTOR up = DirectX::XMLoadFloat3(&WorldCoordinates::kUp);
-	translation = DirectX::XMVectorMultiplyAdd(up, DirectX::XMVectorReplicate(distance * intent.UpAxis), translation);
+	const auto verticalStep = DirectX::XMVectorReplicate(distance * intent.UpAxis);
+	translation = DirectX::XMVectorMultiplyAdd(up, verticalStep, translation);
 	DirectX::XMStoreFloat3(&state.Position, translation);
 	return true;
 }

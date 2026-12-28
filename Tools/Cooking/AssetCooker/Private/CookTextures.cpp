@@ -3,28 +3,31 @@
 #include "AssetCookStages.h"
 #include "CookRecord.h"
 
-#include "CookTaskRange/Public/CookTaskRange.h"
+#include "CookExecution/Public/CookTaskRange.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/FnvHash.h"
-#include "ToolSupport/Public/ToolConsole.h"
+#include "CookExecution/Public/CookConsole.h"
 #include "SourceImporters/Public/SourceSceneImporter.h"
 
 #include <format>
 
 struct StaleTexture final
 {
-	const TextureCookRequest& request;
-	std::filesystem::path recordPath;
-	CookRecord record;
-	SparkleTools::StagedFile file;
+	const TextureCookRequest& Request;
+	std::filesystem::path RecordPath;
+	CookRecord Record;
+	SparkleTools::StagedFile File;
 };
 
 // The name holds only a hash, because the cache lies deep enough to push a repeated texture path over the Windows path limit.
 static std::filesystem::path BuildRecordPath(const TextureCookRequest& request, const std::filesystem::path& cache)
 {
-	const std::string policy = DescribeTextureCookPolicy(request.policy);
-	const std::string identity = std::format("{}|{}|{}", policy, request.sourcePath.generic_string(), request.outputPath.generic_string());
-	const std::string hash = Formatting::FormatHexUInt64(Hash::Fnv1a64(identity));
+	const std::string policy = DescribeTextureCookPolicy(request.Policy);
+	const auto sourcePathText = request.SourcePath.generic_string();
+	const auto outputPathText = request.OutputPath.generic_string();
+	const std::string identity = std::format("{}|{}|{}", policy, sourcePathText, outputPathText);
+	const auto identityHash = Hash::Fnv1a64(identity);
+	const std::string hash = Formatting::FormatHexUInt64(identityHash);
 	return cache / "Textures" / (hash + ".json");
 }
 
@@ -39,13 +42,13 @@ static std::vector<StaleTexture> FindStaleTextures(std::span<const TextureCookRe
 		{
 			StaleTexture& texture = stale.emplace_back(request, std::move(recordPath), tools);
 			// Before the first texture is cooked, so a missing source ends the run at once.
-			if (request.sourcePath.parent_path() == EmbeddedImageDirectory())
+			if (IsEmbeddedImage(request.SourcePath))
 			{
-				RecordCookProduct(texture.record, {.StagedPath = request.sourcePath, .FinalPath = request.sourcePath});
+				RecordCookProduct(texture.Record, {.StagedPath = request.SourcePath, .FinalPath = request.SourcePath});
 			}
 			else
 			{
-				RecordCookSource(texture.record, request.sourcePath);
+				RecordCookSource(texture.Record, request.SourcePath);
 			}
 		}
 	}
@@ -58,15 +61,18 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& cac
 	std::vector<std::filesystem::path> directories;
 	for (const TextureCookRequest& request : requests)
 	{
-		directories.push_back(request.outputPath.parent_path());
+		directories.push_back(request.OutputPath.parent_path());
 	}
 	SparkleTools::StagedFileSet files(directories);
 
 	std::vector<StaleTexture> stale = FindStaleTextures(requests, cache);
-	ToolConsole::Progress(std::format("Textures to cook: {} of {} requested.", stale.size(), requests.size()));
+	const auto staleCount = stale.size();
+	const auto requestCount = requests.size();
+	const std::string progressMessage = std::format("Textures to cook: {} of {} requested.", staleCount, requestCount);
+	CookConsole::Progress(progressMessage);
 	for (StaleTexture& texture : stale)
 	{
-		texture.file = files.StageFile(texture.request.outputPath);
+		texture.File = files.StageFile(texture.Request.OutputPath);
 	}
 	RunCookRange(
 		"Textures",
@@ -74,14 +80,14 @@ void CookTextures(const ShowcaseCookPlan& plan, const std::filesystem::path& cac
 		[&](std::size_t index)
 		{
 			StaleTexture& texture = stale[index];
-			CookTexture(texture.request, texture.file.StagedPath);
-			RecordCookProduct(texture.record, texture.file);
+			CookTexture(texture.Request, texture.File.StagedPath);
+			RecordCookProduct(texture.Record, texture.File);
 		},
-		[&](std::size_t index) -> std::filesystem::path { return stale[index].request.sourcePath; });
+		[&](std::size_t index) -> std::filesystem::path { return stale[index].Request.SourcePath; });
 
 	files.Commit();
 	for (const StaleTexture& texture : stale)
 	{
-		WriteCookRecord(texture.recordPath, texture.record);
+		WriteCookRecord(texture.RecordPath, texture.Record);
 	}
 }

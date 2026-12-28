@@ -8,33 +8,21 @@
 #include <string>
 #include <vector>
 
-enum class TextureMipPolicy : std::uint8_t
+enum class TextureChannelMask : std::uint8_t
 {
-	Generate,
-	PreserveExisting,
-};
-
-enum class TextureColorProcessingPolicy : std::uint8_t
-{
-	Linear,
-	SrgbLinearize,
-};
-
-enum class TextureHdrEncoding : std::uint8_t
-{
-	Rgba32Float,
-	Bc6h,
+	Rgba = 0,
+	Red = 1,
+	Green = 2,
+	Blue = 3,
+	Alpha = 4,
 };
 
 struct TextureCookPolicy final
 {
 	TextureColorSpace colorSpace = TextureColorSpace::Linear;
-	TextureMipPolicy mipPolicy = TextureMipPolicy::Generate;
-	TextureColorProcessingPolicy colorProcessingPolicy = TextureColorProcessingPolicy::Linear;
 	TextureGroup textureGroup = TextureGroup::Default;
 	TextureDimension dimension = TextureDimension::Texture2D;
 	TextureChannelMask channelMask = TextureChannelMask::Rgba;
-	TextureHdrEncoding hdrEncoding = TextureHdrEncoding::Rgba32Float;
 
 	bool IsSrgb() const noexcept { return colorSpace == TextureColorSpace::Srgb; }
 
@@ -43,9 +31,9 @@ struct TextureCookPolicy final
 
 struct TextureCookRequest final
 {
-	std::filesystem::path sourcePath;
-	std::filesystem::path outputPath;
-	TextureCookPolicy policy;
+	std::filesystem::path SourcePath;
+	std::filesystem::path OutputPath;
+	TextureCookPolicy Policy;
 
 	bool operator==(const TextureCookRequest&) const noexcept = default;
 };
