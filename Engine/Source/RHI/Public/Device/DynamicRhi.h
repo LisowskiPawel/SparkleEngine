@@ -73,6 +73,7 @@ protected:
 	DynamicRhi() noexcept;
 
 	RhiCapabilities m_capabilities;
+
 	// Native services are destroyed before the resource and descriptor owners they borrow.
 	std::unique_ptr<RhiResourceService> m_resourceService;
 	std::unique_ptr<RhiDescriptorService> m_descriptorService;

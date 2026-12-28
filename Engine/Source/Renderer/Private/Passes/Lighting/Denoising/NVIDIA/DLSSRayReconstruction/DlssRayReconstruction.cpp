@@ -18,7 +18,8 @@
 
 bool IsDlssRayReconstructionSupported() noexcept
 {
-	return IsStreamlineFeatureSupported(sl::kFeatureDLSS_RR);
+	const bool bDlssRayReconstructionSupported = IsStreamlineFeatureSupported(sl::kFeatureDLSS_RR);
+	return bDlssRayReconstructionSupported;
 }
 
 LitSceneColor AddDlssRayReconstructionPasses(
@@ -48,13 +49,17 @@ LitSceneColor AddDlssRayReconstructionPasses(
 			{guides.DiffuseAlbedo, sl::kBufferTypeAlbedo, renderExtent},
 			{guides.SpecularAlbedo, sl::kBufferTypeSpecularAlbedo, renderExtent},
 			{guides.SpecularHitDistance, sl::kBufferTypeSpecularHitDistance, renderExtent}}};
+
 	// Tells the denoiser which part of a pixel a transparent surface added; without it thin glass fades away.
-	if (opaqueSceneColor.IsValid())
+	const bool bOpaqueSceneColorValid = opaqueSceneColor.IsValid();
+	if (bOpaqueSceneColorValid)
 	{
 		pass.Textures.push_back({opaqueSceneColor, sl::kBufferTypeColorBeforeTransparency, renderExtent});
 	}
+
 	AddStreamlineFeaturePass(graph, frame, std::move(pass));
-	return {.Texture = denoisedColor, .Extent = denoisedExtent};
+	LitSceneColor addDlssRayReconstructionPasses = {.Texture = denoisedColor, .Extent = denoisedExtent};
+	return addDlssRayReconstructionPasses;
 }
 
 void ReleaseDlssRayReconstruction() noexcept

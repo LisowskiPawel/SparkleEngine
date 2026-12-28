@@ -15,9 +15,17 @@ public:
 	// Asks a running job to stop, then waits for it.
 	~EditorBackgroundJob();
 
-	bool IsRunning() const noexcept { return m_result.valid(); }
+	bool IsRunning() const noexcept
+	{
+		const bool bRunning = m_result.valid();
+		return bRunning;
+	}
 
-	std::stop_token GetStopToken() const noexcept { return m_stop.get_token(); }
+	std::stop_token GetStopToken() const noexcept
+	{
+		auto stopToken = m_stop.get_token();
+		return stopToken;
+	}
 
 	void Track(std::future<ConsoleOutputRecord> result) noexcept { m_result = std::move(result); }
 

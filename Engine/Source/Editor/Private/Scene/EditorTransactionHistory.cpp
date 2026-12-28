@@ -11,22 +11,27 @@ static constexpr std::size_t MaximumTransactions = 256;
 
 static bool AffectsSameTarget(const WorldEditPayload& left, const WorldEditPayload& right)
 {
-	if (left.index() != right.index())
+	const bool bIndexDiffers = left.index() != right.index();
+	if (bIndexDiffers)
 	{
 		return false;
 	}
 
-	return std::visit(
+	const bool bAffectsSameTarget = std::visit(
 		[&right](const auto& command)
 		{
 			using Command = std::remove_cvref_t<decltype(command)>;
-			if constexpr (requires { command.Entity; })
+			constexpr bool bHasEntity = requires { command.Entity; };
+			if constexpr (bHasEntity)
 			{
-				return command.Entity == std::get<Command>(right).Entity;
+				const bool bMatches = command.Entity == std::get<Command>(right).Entity;
+				return bMatches;
 			}
+
 			return true;
 		},
 		left);
+	return bAffectsSameTarget;
 }
 
 EditorTransactionHistory::EditorTransactionHistory(GameWorld& gameWorld, const WorldReadView& shownWorld) :
@@ -40,7 +45,8 @@ bool EditorTransactionHistory::Apply(const WorldEditPayload& payload)
 	const auto generation = m_shownWorld.GetGeneration();
 	WorldEditResult result = m_gameWorld.SubmitEdit(payload, generation);
 	m_editFailure = result.bAccepted ? std::nullopt : std::optional(std::move(result.Message));
-	return !m_editFailure;
+	const bool bApply = !m_editFailure;
+	return bApply;
 }
 
 void EditorTransactionHistory::Reset() noexcept
@@ -52,7 +58,8 @@ void EditorTransactionHistory::Reset() noexcept
 
 void EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayload inverse, SceneEditInteraction interaction)
 {
-	if (!Apply(forward))
+	const bool bApply = Apply(forward);
+	if (!bApply)
 	{
 		return;
 	}
@@ -69,12 +76,15 @@ void EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayloa
 	}
 	else
 	{
-		if (m_transactions.size() == MaximumTransactions)
+		const bool bTransactionsSizeMatches = m_transactions.size() == MaximumTransactions;
+		if (bTransactionsSizeMatches)
 		{
 			m_transactions.erase(m_transactions.begin());
 		}
+
 		m_transactions.push_back({std::move(forward), std::move(inverse)});
 	}
+
 	m_position = m_transactions.size();
 	m_bCoalescing = bContinuous;
 }
@@ -82,12 +92,15 @@ void EditorTransactionHistory::Execute(WorldEditPayload forward, WorldEditPayloa
 void EditorTransactionHistory::Undo()
 {
 	FinishInteraction();
-	if (m_position == 0)
+	const bool bMissingPosition = m_position == 0;
+	if (bMissingPosition)
 	{
 		m_editFailure = "There is no editor transaction to undo.";
 		return;
 	}
-	if (Apply(m_transactions[m_position - 1].Inverse))
+
+	const bool bApply = Apply(m_transactions[m_position - 1].Inverse);
+	if (bApply)
 	{
 		--m_position;
 	}
@@ -96,12 +109,15 @@ void EditorTransactionHistory::Undo()
 void EditorTransactionHistory::Redo()
 {
 	FinishInteraction();
-	if (m_position == m_transactions.size())
+	const bool bPositionMatches = m_position == m_transactions.size();
+	if (bPositionMatches)
 	{
 		m_editFailure = "There is no editor transaction to redo.";
 		return;
 	}
-	if (Apply(m_transactions[m_position].Forward))
+
+	const bool bApply = Apply(m_transactions[m_position].Forward);
+	if (bApply)
 	{
 		++m_position;
 	}

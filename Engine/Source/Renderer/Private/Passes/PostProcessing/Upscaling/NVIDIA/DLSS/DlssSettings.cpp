@@ -20,6 +20,7 @@ static sl::DLSSMode ToStreamlineDlssMode(UpscalerQualityMode mode) noexcept
 		case UpscalerQualityMode::UltraPerformance:
 			return sl::DLSSMode::eUltraPerformance;
 	}
+
 	return sl::DLSSMode::eMaxQuality;
 }
 

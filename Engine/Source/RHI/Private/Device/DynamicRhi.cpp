@@ -14,5 +14,6 @@ DynamicRhi::~DynamicRhi() noexcept = default;
 
 NativeTextureViewInfo DynamicRhi::GetNativeTextureViewInfo(RhiResourceViewHandle view, RhiResourceHandle resource, RhiResourceState state) const noexcept
 {
-	return m_descriptorService->ResolveNativeTextureViewInfo(view, resource, state);
+	auto nativeTextureViewInfo = m_descriptorService->ResolveNativeTextureViewInfo(view, resource, state);
+	return nativeTextureViewInfo;
 }

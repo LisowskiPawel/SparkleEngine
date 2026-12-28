@@ -16,7 +16,8 @@
 
 bool IsDlssSupported() noexcept
 {
-	return IsStreamlineFeatureSupported(sl::kFeatureDLSS);
+	const bool bDlssSupported = IsStreamlineFeatureSupported(sl::kFeatureDLSS);
+	return bDlssSupported;
 }
 
 RenderViewportExtent ResolveDlssRenderExtent(RenderViewportExtent outputExtent)
@@ -26,7 +27,9 @@ RenderViewportExtent ResolveDlssRenderExtent(RenderViewportExtent outputExtent)
 	sl::DLSSOptimalSettings settings{};
 	const sl::Result result = slDLSSGetOptimalSettings(options, settings);
 	RequireStreamlineSuccess(result, "the DLSS output extent");
-	return RenderViewportExtent{settings.optimalRenderWidth, settings.optimalRenderHeight};
+
+	auto dlssRenderExtent = RenderViewportExtent{settings.optimalRenderWidth, settings.optimalRenderHeight};
+	return dlssRenderExtent;
 }
 
 FrameGraphTextureHandle AddDlssUpscalingPass(FrameGraph& graph, const RenderFrame& frame, const LitSceneColor& sceneColor, const GBufferTextures& gbuffer, FrameGraphTextureHandle exposure)

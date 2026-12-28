@@ -35,11 +35,14 @@ public:
 	{
 		std::string path = Strings::ToNarrow(filename);
 		std::ranges::replace(path, '\\', '/');
+
 		// DXC marks rooted includes as relative to the current directory.
-		if (path.starts_with("./"))
+		const bool bStartsWith = path.starts_with("./");
+		if (bStartsWith)
 		{
 			path.erase(0, 1);
 		}
+
 		try
 		{
 			const std::string& text = m_sources.Read(path);
@@ -53,7 +56,8 @@ public:
 		catch (const Diagnostics::Error&)
 		{
 			// DXC tries the including directory first and reports the include when no candidate exists.
-			return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+			auto resolvedSource = HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
+			return resolvedSource;
 		}
 	}
 
@@ -67,7 +71,8 @@ private:
 
 static void RequireSuccess(HRESULT status, std::string_view operation)
 {
-	if (FAILED(status))
+	const bool bStatusFailed = FAILED(status);
+	if (bStatusFailed)
 	{
 		const auto message = std::format("DXC could not {} (HRESULT {:#010x}).", operation, static_cast<std::uint32_t>(status));
 		throw Diagnostics::Error(message);
@@ -79,9 +84,11 @@ static std::vector<std::uint8_t> ReadBytes(IDxcResult& result, DXC_OUT_KIND kind
 	ComPtr<IDxcBlob> blob;
 	const auto outputResult = result.GetOutput(kind, IID_PPV_ARGS(&blob), name);
 	RequireSuccess(outputResult, "return a requested binary output");
+
 	const auto bytecode = blob->GetBufferPointer();
 	const auto* bytes = static_cast<const std::uint8_t*>(bytecode);
-	return {bytes, bytes + blob->GetBufferSize()};
+	std::vector<std::uint8_t> resolvedBytes = {bytes, bytes + blob->GetBufferSize()};
+	return resolvedBytes;
 }
 
 static std::string ReadText(IDxcResult& result, DXC_OUT_KIND kind)
@@ -89,7 +96,9 @@ static std::string ReadText(IDxcResult& result, DXC_OUT_KIND kind)
 	ComPtr<IDxcBlobUtf8> text;
 	const auto textResult = result.GetOutput(kind, IID_PPV_ARGS(&text), nullptr);
 	RequireSuccess(textResult, "return a requested text output");
-	return {text->GetStringPointer(), text->GetStringLength()};
+
+	std::string resolvedText = {text->GetStringPointer(), text->GetStringLength()};
+	return resolvedText;
 }
 
 static std::string DisassembleDxil(IDxcCompiler3& compiler, std::span<const std::uint8_t> code)
@@ -98,7 +107,9 @@ static std::string DisassembleDxil(IDxcCompiler3& compiler, std::span<const std:
 	ComPtr<IDxcResult> result;
 	const auto disassembleResult = compiler.Disassemble(&buffer, IID_PPV_ARGS(&result));
 	RequireSuccess(disassembleResult, "disassemble DXIL");
-	return ReadText(*result.Get(), DXC_OUT_DISASSEMBLY);
+
+	auto disassembleDxil = ReadText(*result.Get(), DXC_OUT_DISASSEMBLY);
+	return disassembleDxil;
 }
 
 static std::string DisassembleSpirV(std::span<const std::uint8_t> bytecode)
@@ -108,6 +119,7 @@ static std::string DisassembleSpirV(std::span<const std::uint8_t> bytecode)
 	auto* const wordsData = words.data();
 	auto* const bytecodeData = bytecode.data();
 	std::memcpy(wordsData, bytecodeData, words.size() * sizeof(std::uint32_t));
+
 	std::string diagnostic;
 	spvtools::SpirvTools tools(SPV_ENV_UNIVERSAL_1_6);
 	tools.SetMessageConsumer([&diagnostic](spv_message_level_t, const char*, const spv_position_t&, const char* message) { diagnostic = message; });
@@ -118,6 +130,7 @@ static std::string DisassembleSpirV(std::span<const std::uint8_t> bytecode)
 	{
 		throw Diagnostics::Error("SPIR-V disassembly failed: " + diagnostic);
 	}
+
 	return disassembly;
 }
 
@@ -125,10 +138,20 @@ static ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompi
 {
 	std::vector<std::wstring> arguments;
 	const std::vector<std::string> dxcArguments = BuildDxcArguments(job);
-	std::ranges::transform(dxcArguments, std::back_inserter(arguments), [](const std::string& argument) { return Strings::ToWide(argument); });
+	std::ranges::transform(
+		dxcArguments,
+		std::back_inserter(arguments),
+		[](const std::string& argument)
+		{
+			auto result = Strings::ToWide(argument);
+			return result;
+		});
+
 	const std::wstring sourceName = Strings::ToWide(job.Shader.Registration.ShaderName);
+
 	// Virtual paths start at the root, so the root is their include directory.
 	arguments.insert(arguments.end(), {L"-I", L"/", sourceName});
+
 	std::vector<LPCWSTR> pointers;
 	std::ranges::transform(arguments, std::back_inserter(pointers), &std::wstring::c_str);
 
@@ -142,21 +165,27 @@ static ComPtr<IDxcResult> RunCompiler(IDxcCompiler3& compiler, const ShaderCompi
 
 static ShaderReflection ReadReflection(IDxcResult& output, const ShaderCompileJob& job, std::vector<std::uint8_t>& bytecode)
 {
-	if (!IsDxilTarget(job.Target))
+	const bool bIsDxilTarget = IsDxilTarget(job.Target);
+	if (!bIsDxilTarget)
 	{
-		return NormalizeAndReflectSpirV(bytecode, job.DescriptorBindings);
+		auto reflection = NormalizeAndReflectSpirV(bytecode, job.DescriptorBindings);
+		return reflection;
 	}
+
 	const std::vector<std::uint8_t> payload = ReadBytes(output, DXC_OUT_REFLECTION);
-	return ExtractDxilReflection(payload, job.Shader.Registration);
+	auto reflection = ExtractDxilReflection(payload, job.Shader.Registration);
+	return reflection;
 }
 
 static void ReadDebugArtifacts(IDxcCompiler3& compiler, IDxcResult& output, ShaderTarget target, ShaderCompileResult& result)
 {
-	if (!IsDxilTarget(target))
+	const bool bIsDxilTarget = IsDxilTarget(target);
+	if (!bIsDxilTarget)
 	{
 		result.Disassembly = DisassembleSpirV(result.Bytecode);
 		return;
 	}
+
 	// Debuggers look up symbols by the hash name embedded in the runtime container.
 	ComPtr<IDxcBlobWide> name;
 	result.Symbols = ReadBytes(output, DXC_OUT_PDB, &name);
@@ -169,16 +198,21 @@ ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnaps
 	ComPtr<IDxcCompiler3> compiler;
 	const auto dxcCreateInstanceResult = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
 	RequireSuccess(dxcCreateInstanceResult, "create a compiler");
+
 	ComPtr<IDxcUtils> utils;
 	const auto utilityResult = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils));
 	RequireSuccess(utilityResult, "create its utilities");
+
 	const auto includes = Microsoft::WRL::Make<DxcIncludeHandler>(*utils.Get(), sources);
 	const ComPtr<IDxcResult> output = RunCompiler(*compiler.Get(), job, *includes.Get());
+
 	HRESULT status = E_FAIL;
 	const auto statusResult = output->GetStatus(&status);
 	RequireSuccess(statusResult, "report the compile status");
+
 	ShaderCompileResult result{.Dependencies = includes->GetDependencies(), .CompilerOutput = ReadText(*output.Get(), DXC_OUT_ERRORS)};
-	if (FAILED(status))
+	const bool bStatusFailed = FAILED(status);
+	if (bStatusFailed)
 	{
 		const auto jobDescription = DescribeShaderCompileJob(job);
 		const std::string message = std::format("DXC compile failed for {}.\n{}", jobDescription, result.CompilerOutput);
@@ -188,9 +222,11 @@ ShaderCompileResult CompileShader(const ShaderCompileJob& job, ShaderSourceSnaps
 	result.Bytecode = ReadBytes(*output.Get(), DXC_OUT_OBJECT);
 	result.Reflection = ReadReflection(*output.Get(), job, result.Bytecode);
 	VerifyCookedShaderParameters(job, result.Reflection);
+
 	if (job.Settings.bEnableDebugInfo)
 	{
 		ReadDebugArtifacts(*compiler.Get(), *output.Get(), job.Target, result);
 	}
+
 	return result;
 }

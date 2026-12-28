@@ -44,7 +44,8 @@ template <typename TValue> static void ParseSetting(std::string_view text, TValu
 	const char* end = text.data() + text.size();
 	auto* const textBegin = text.data();
 	const std::from_chars_result result = std::from_chars(textBegin, end, parsed);
-	if (result.ec != std::errc{} || result.ptr != end)
+	const bool bParseFailed = result.ec != std::errc{} || result.ptr != end;
+	if (bParseFailed)
 	{
 		return;
 	}
@@ -64,21 +65,27 @@ static void ReadViewportSettings(std::istream& input, EditorViewportSettingsStat
 	for (std::string line; std::getline(input, line);)
 	{
 		const Strings::SectionedTextLine parsed = Strings::ReadSectionedTextLine(line);
-		if (parsed.Kind == Section)
+		const bool bKindMatches = parsed.Kind == Section;
+		if (bKindMatches)
 		{
 			bInSettingsSection = parsed.Key == "[EditorViewport]";
 		}
-		else if (bInSettingsSection && parsed.Kind == Field)
+		else
 		{
-			VisitSettings(
-				state,
-				[&parsed](std::string_view fieldKey, auto& field)
-				{
-					if (parsed.Key == fieldKey)
+			const bool bSettingsField = bInSettingsSection && parsed.Kind == Field;
+			if (bSettingsField)
+			{
+				VisitSettings(
+					state,
+					[&parsed](std::string_view fieldKey, auto& field)
 					{
-						ParseSetting(parsed.Value, field);
-					}
-				});
+						const bool bKeyMatches = parsed.Key == fieldKey;
+						if (bKeyMatches)
+						{
+							ParseSetting(parsed.Value, field);
+						}
+					});
+			}
 		}
 	}
 }
@@ -106,7 +113,8 @@ EditorViewportSettings::EditorViewportSettings() :
 
 void EditorViewportSettings::Apply(EditorViewportSettingsState state) noexcept
 {
-	if (m_state == state)
+	const bool bStateMatches = m_state == state;
+	if (bStateMatches)
 	{
 		return;
 	}
@@ -114,7 +122,9 @@ void EditorViewportSettings::Apply(EditorViewportSettingsState state) noexcept
 	m_state = state;
 	std::error_code errorCode;
 	std::filesystem::create_directories(m_path.parent_path(), errorCode);
-	if (!errorCode)
+
+	const bool bHasErrorCode = static_cast<bool>(errorCode);
+	if (!bHasErrorCode)
 	{
 		std::ofstream output(m_path, std::ios::trunc);
 		WriteViewportSettings(output, m_state);

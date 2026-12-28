@@ -9,5 +9,6 @@
 #include <sl_dlss.h>
 
 sl::DLSSOptions GetDlssOptions(RenderViewportExtent outputExtent, UpscalerQualityMode qualityMode = GetUpscalerQualityMode()) noexcept;
+
 // Ray Reconstruction extends DLSS, so its own options only take effect next to these.
 void SetStreamlineDlssOptions(const sl::DLSSOptions& options);

@@ -33,6 +33,7 @@ private:
 	EditorShaderCompileAction m_compileShaders;
 	EditorBackgroundJob m_shaderCompile;
 	EditorBackgroundJob m_viewportCapture;
+
 	// Declared last: the UI calls back into this object, and is destroyed before the jobs it started.
 	EditorUi m_ui;
 };

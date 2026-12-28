@@ -11,7 +11,7 @@
 #include "Passes/Lighting/Shadows/ShadowSettings.h"
 #include "Passes/RayTracing/RayTracingMaterialPipeline.h"
 #include "Passes/RenderFrame.h"
-#include "Passes/SceneGraphResources.h"
+#include "Passes/RayTracing/RayTracingScenePass.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "Scene/RayTracing/RayTracingScene.h"
 #include "ShaderData/RayTracingMaterialPayload.h"
@@ -59,11 +59,11 @@ IMPLEMENT_GLOBAL_SHADER(DirectShadowSignalCS, "/Engine/Passes/Lighting/Shadows/D
 IMPLEMENT_GLOBAL_SHADER(DirectShadowSignalRGS, "/Engine/Passes/Lighting/Shadows/DirectShadowSignalPipeline.hlsl", "DirectShadowSignalRayGeneration", RayGeneration);
 
 static void BindDirectShadowSignalParameters(
+	FrameGraph& graph,
 	DirectShadowSignalCS::Parameters& parameters,
 	const RenderFrame& frame,
 	FrameGraphTextureHandle signal,
 	const RestirReservoirTextures& lightReservoir,
-	const SceneGraphResources& sceneResources,
 	const GBufferTextures& gbuffer)
 {
 	parameters.ShadowVisibilitySignal = signal;
@@ -76,19 +76,20 @@ static void BindDirectShadowSignalParameters(
 	parameters.ViewCamera = frame.View.CameraUniform;
 	parameters.ViewTemporal = frame.View.TemporalUniform;
 
-	BindSceneLights(parameters, frame, sceneResources);
+	BindSceneLights(graph, parameters, frame.Scene.GpuBuffers.Lighting);
 
-	const GpuSceneFrameGraphBuffers& scene = sceneResources.Buffers;
-	parameters.SceneTlas = sceneResources.Tlas;
-	parameters.RayTracingHitVertices = scene.RayTracing.Vertices;
-	parameters.RayTracingHitIndices = scene.RayTracing.Indices;
-	parameters.RayTracingHitInstances = scene.RayTracing.Instances;
-	parameters.SceneMaterials = scene.Materials;
-	parameters.MeshInstances = scene.Geometry.MeshInstances;
-	parameters.SkinInfluences = scene.RayTracing.SkinInfluences;
-	parameters.JointMatrices = scene.Geometry.JointMatrices;
-	parameters.EmissiveEnabled = 0u;
+	const auto& buffers = frame.Scene.GpuBuffers;
+	const auto hits = RegisterRayTracingHitBuffers(graph, buffers.RayTracing);
+	parameters.SceneTlas = RegisterSceneTlas(graph, frame);
+	parameters.RayTracingHitVertices = hits.Vertices;
+	parameters.RayTracingHitIndices = hits.Indices;
+	parameters.RayTracingHitInstances = hits.Instances;
+	parameters.SkinInfluences = hits.SkinInfluences;
+	parameters.MeshInstances = graph.RegisterExternalBuffer(buffers.Geometry.MeshInstances, "MeshInstances");
+	parameters.JointMatrices = graph.RegisterExternalBuffer(buffers.Geometry.JointMatrices, "JointMatrices");
+	parameters.SceneMaterials = graph.RegisterExternalBuffer(buffers.Materials, "SceneMaterials");
 	parameters.MaterialTextureTable = frame.Scene.MaterialTable->GetTextureTable();
+	parameters.EmissiveEnabled = 0u;
 
 	// A scene without mesh instances has nothing to trace.
 	parameters.RayTracedShadowsEnabled = frame.Scene.MeshInstances.empty() ? 0u : 1u;
@@ -100,25 +101,27 @@ FrameGraphTextureHandle AddDirectShadowSignalPass(
 	const RenderFrame& frame,
 	const RayTracingScene& rayTracingScene,
 	const RestirReservoirTextures& lightReservoir,
-	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer)
 {
 	const RenderViewportExtent sceneExtent = frame.View.RenderExtent;
 	const FrameGraphTextureHandle signal = CreateDirectShadowSignal(graph, sceneExtent);
-	if (!IsDirectShadowsActive())
+	const bool bIsDirectShadowsActive = IsDirectShadowsActive();
+	if (!bIsDirectShadowsActive)
 	{
 		return signal;
 	}
 
 	auto* parameters = graph.AllocParameters<DirectShadowSignalCS>();
-	BindDirectShadowSignalParameters(*parameters, frame, signal, lightReservoir, scene, gbuffer);
+	BindDirectShadowSignalParameters(graph, *parameters, frame, signal, lightReservoir, gbuffer);
 
-	if (rayTracingScene.GetTraceMode() == RayTracingTraceMode::Inline)
+	const bool bIsInline = rayTracingScene.GetTraceMode() == RayTracingTraceMode::Inline;
+	if (bIsInline)
 	{
 		const auto groupCount = ComputeDispatchDesc::Cover2D(sceneExtent, 8u, 8u);
 		graph.Dispatch<DirectShadowSignalCS>(parameters, groupCount);
 		return signal;
 	}
+
 	static const auto& registration = GlobalShader<DirectShadowSignalRGS>::GetRegistration();
 	static const RayTracingPipelineInitializer pipeline = MakeRayTracingMaterialPipeline(registration);
 	graph.TraceRays<DirectShadowSignalRGS>(pipeline, parameters, sceneExtent);

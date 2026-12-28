@@ -15,7 +15,8 @@ EditorSceneSession::EditorSceneSession(GameWorld& gameWorld) :
 bool EditorSceneSession::Refresh()
 {
 	WorldReadView view = m_gameWorld.AcquireReadView();
-	if (!view.IsValid() || m_world.SharesSnapshotWith(view))
+	const bool bSkipUpdate = !view.IsValid() || m_world.SharesSnapshotWith(view);
+	if (bSkipUpdate)
 	{
 		return false;
 	}
@@ -30,11 +31,15 @@ bool EditorSceneSession::Refresh()
 	{
 		m_history.Reset();
 	}
-	if (bLevelReplaced || !Contains(m_selection))
+
+	const bool bClearSelection = bLevelReplaced || !Contains(m_selection);
+	if (bClearSelection)
 	{
 		m_selection = camera ? SceneObjectSelection{SceneObjectType::Camera, cameraEntity} : SceneObjectSelection{};
 	}
-	return bLevelReplaced || cameraEntity != previousCameraEntity;
+
+	const bool bRefresh = bLevelReplaced || cameraEntity != previousCameraEntity;
+	return bRefresh;
 }
 
 bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const noexcept
@@ -44,20 +49,30 @@ bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const n
 		case SceneObjectType::Camera:
 		{
 			const auto& cameras = m_world.GetCameras();
-			return FindSceneObject(cameras, selection.Entity) != nullptr;
+			const bool bHasCamera = FindSceneObject(cameras, selection.Entity) != nullptr;
+			return bHasCamera;
 		}
+
 		case SceneObjectType::Light:
 		{
 			const auto& lights = m_world.GetLights();
-			return FindSceneObject(lights, selection.Entity) != nullptr;
+			const bool bHasLight = FindSceneObject(lights, selection.Entity) != nullptr;
+			return bHasLight;
 		}
+
 		case SceneObjectType::Mesh:
 		{
 			const auto& meshes = m_world.GetMeshes();
-			return FindSceneObject(meshes, selection.Entity) != nullptr;
+			const bool bHasMeshe = FindSceneObject(meshes, selection.Entity) != nullptr;
+			return bHasMeshe;
 		}
+
 		case SceneObjectType::Sky:
-			return m_world.IsValid();
+		{
+			const bool bContains = m_world.IsValid();
+			return bContains;
+		}
+
 		default:
 			return false;
 	}
@@ -65,21 +80,26 @@ bool EditorSceneSession::Contains(const SceneObjectSelection& selection) const n
 
 void EditorSceneSession::Select(const SceneObjectSelection& selection)
 {
-	if (!Contains(selection))
+	const bool bContains = Contains(selection);
+	if (!bContains)
 	{
 		return;
 	}
 
-	if (m_selection != selection)
+	const bool bSelectionDiffers = m_selection != selection;
+	if (bSelectionDiffers)
 	{
 		m_history.FinishInteraction();
 	}
+
 	m_selection = selection;
 
-	if (selection.Type == SceneObjectType::Camera)
+	const bool bIsCamera = selection.Type == SceneObjectType::Camera;
+	if (bIsCamera)
 	{
 		const WorldCameraReadData* active = m_world.GetActiveCamera();
-		if (active && active->Entity != selection.Entity)
+		const bool bDifferentCamera = active && active->Entity != selection.Entity;
+		if (bDifferentCamera)
 		{
 			m_history.Execute(SetActiveCameraCommand{selection.Entity}, SetActiveCameraCommand{active->Entity});
 		}
@@ -88,15 +108,20 @@ void EditorSceneSession::Select(const SceneObjectSelection& selection)
 
 void EditorSceneSession::ToggleVisibility(const SceneObjectSelection& selection, bool bWasVisible)
 {
-	if (selection.Type == SceneObjectType::Sky && m_world.IsValid())
+	const bool bSkySelected = selection.Type == SceneObjectType::Sky && m_world.IsValid();
+	if (bSkySelected)
 	{
 		const std::optional<SceneSkyDesc>& before = m_world.GetSkyEnvironment();
 		SceneSkyDesc after = before.value_or(SceneSkyDesc{});
 		after.bEnabled = before && !before->bEnabled;
 		m_history.Execute(SetSkyEnvironmentCommand{after}, SetSkyEnvironmentCommand{before});
 	}
-	else if (Contains(selection))
+	else
 	{
-		m_history.Execute(SetEntityVisibilityCommand{selection.Entity, !bWasVisible}, SetEntityVisibilityCommand{selection.Entity, bWasVisible});
+		const bool bContains = Contains(selection);
+		if (bContains)
+		{
+			m_history.Execute(SetEntityVisibilityCommand{selection.Entity, !bWasVisible}, SetEntityVisibilityCommand{selection.Entity, bWasVisible});
+		}
 	}
 }

@@ -32,10 +32,11 @@ IMPLEMENT_GLOBAL_SHADER(DlssRayReconstructionGuidesCS, "/Engine/Passes/Lighting/
 
 static DlssRayReconstructionGuides CreateGuides(FrameGraph& graph, RenderViewportExtent extent)
 {
-	return {
+	DlssRayReconstructionGuides guides = {
 		.DiffuseAlbedo = graph.CreateTexture({.Name = "DlssDiffuseAlbedoGuide", .Extent = extent, .Format = PixelFormat::R8G8B8A8_UNorm}),
 		.SpecularAlbedo = graph.CreateTexture({.Name = "DlssSpecularAlbedoGuide", .Extent = extent, .Format = PixelFormat::R16G16B16A16_Float}),
 		.SpecularHitDistance = graph.CreateTexture({.Name = "DlssSpecularHitDistanceGuide", .Extent = extent, .Format = PixelFormat::R32_Float})};
+	return guides;
 }
 
 DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect)

@@ -23,7 +23,8 @@ RenderViewCameraData EditorUi::UpdateViewportCamera(float deltaSeconds)
 {
 	m_implementation->RefreshScene();
 	auto& world = m_implementation->m_scene.GetWorld();
-	return m_implementation->m_viewportPanel.UpdateCamera(world, deltaSeconds);
+	auto updateViewportCamera = m_implementation->m_viewportPanel.UpdateCamera(world, deltaSeconds);
+	return updateViewportCamera;
 }
 
 void EditorUi::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole)
@@ -37,7 +38,8 @@ void EditorUi::AppendConsoleOutput(ConsoleOutputRecord record, bool bShowConsole
 
 EditorFrame EditorUi::BuildFrame(const ViewportPresentationSnapshot& presentation)
 {
-	return m_implementation->BuildFrame(presentation);
+	auto frame = m_implementation->BuildFrame(presentation);
+	return frame;
 }
 
 EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) :
@@ -51,7 +53,8 @@ EditorUiImplementation::EditorUiImplementation(EditorHostServices hostServices) 
 				[this]
 			{
 				m_bShaderReloadRequested = true;
-				return ConsoleOutputRecord::Success();
+				auto result = ConsoleOutputRecord::Success();
+				return result;
 			}}),
 	m_scene(hostServices.World),
 	m_settingsPanel(m_consoleVariables, std::move(hostServices.RequestRestart)),
@@ -67,8 +70,10 @@ EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapsho
 {
 	const bool bMouseCaptured = m_inputSystem.IsMouseCaptured();
 	m_imguiContext.BeginFrame(bMouseCaptured);
+
 	EditorTransactionHistory& history = m_scene.GetHistory();
-	if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+	const bool bIsMouseClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+	if (bIsMouseClicked)
 	{
 		history.FinishInteraction();
 	}
@@ -78,22 +83,26 @@ EditorFrame EditorUiImplementation::BuildFrame(const ViewportPresentationSnapsho
 	HandleShortcuts(bLevelChanging);
 	BeginInputRouting(bLevelChanging);
 	const float menuHeight = DrawMenuBar();
+
 	// Nothing in the panels can be changed while a level loads; the menu stays usable so another level can be requested.
 	ImGui::BeginDisabled(bLevelChanging);
 	DrawPanels(presentation, menuHeight);
 	ImGui::EndDisabled();
 	DrawLevelStatus(bLevelChanging);
-	if (!ImGui::IsAnyItemActive())
+
+	const bool bIsAnyItemActive = ImGui::IsAnyItemActive();
+	if (!bIsAnyItemActive)
 	{
 		history.FinishInteraction();
 	}
 
 	UiRenderPacket ui = m_imguiContext.EndFrame();
-	return {
+	EditorFrame frame = {
 		.Ui = std::move(ui),
 		.Viewport = m_viewportPanel.GetRenderRequest(),
 		.bCaptureViewport = std::exchange(m_bViewportCaptureRequested, false),
 		.bReloadShaders = std::exchange(m_bShaderReloadRequested, false)};
+	return frame;
 }
 
 void EditorUiImplementation::RefreshScene()
@@ -108,27 +117,37 @@ void EditorUiImplementation::RefreshScene()
 
 void EditorUiImplementation::HandleShortcuts(bool bLevelChanging)
 {
-	if (ImGui::GetIO().WantTextInput)
+	const bool bWantsTextInput = ImGui::GetIO().WantTextInput;
+	if (bWantsTextInput)
 	{
 		return;
 	}
-	if (ImGui::IsKeyPressed(ImGuiKey_GraveAccent, false))
+
+	const bool bKeyPressed = ImGui::IsKeyPressed(ImGuiKey_GraveAccent, false);
+	if (bKeyPressed)
 	{
 		m_consolePanel.ToggleOpen();
 	}
-	if (bLevelChanging || !m_scene.GetWorld().IsValid())
+
+	const bool bSceneUnavailable = bLevelChanging || !m_scene.GetWorld().IsValid();
+	if (bSceneUnavailable)
 	{
 		return;
 	}
 
 	EditorTransactionHistory& history = m_scene.GetHistory();
-	if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
+	const bool bIsShortcutPressed = ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal);
+	if (bIsShortcutPressed)
 	{
 		history.Undo();
 	}
-	else if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal))
+	else
 	{
-		history.Redo();
+		const bool bShortcutPressed = ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal);
+		if (bShortcutPressed)
+		{
+			history.Redo();
+		}
 	}
 }
 
@@ -136,9 +155,11 @@ void EditorUiImplementation::BeginInputRouting(bool bLevelChanging)
 {
 	const ImGuiIO& io = ImGui::GetIO();
 	const bool bPopupOpen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+
 	// A press in the viewport must not hand the keyboard to the game while the user types in a text field.
 	const bool bUiBlocksInput = bLevelChanging || bPopupOpen;
 	const bool bGameInputBlocked = bUiBlocksInput || io.WantTextInput;
+
 	// Keyboard navigation can claim a focused viewport even while camera look owns the pointer.
 	const bool bUiKeyboardCapture = io.WantCaptureKeyboard && !m_inputSystem.IsMouseCaptured();
 	m_inputSystem.BeginInputRoutingFrame(bGameInputBlocked, bUiKeyboardCapture);
@@ -159,6 +180,7 @@ static void BeginSidePanel(const char* title, SidePanel side, float topInsetPixe
 	const float maxFraction = bLeft ? 0.5f : 0.7f;
 	const float maxWidth = (std::max) (minWidth + 1.0f, display.x * maxFraction);
 	widthPixels = std::clamp(widthPixels, minWidth, maxWidth);
+
 	const float height = (std::max) (1.0f, display.y - topInsetPixels);
 	const float x = bLeft ? 0.0f : display.x - widthPixels;
 
@@ -197,7 +219,8 @@ void EditorUiImplementation::DrawPanels(const ViewportPresentationSnapshot& pres
 void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
 {
 	const std::string_view diagnostic = m_levelSession.GetLastLoadDiagnostic();
-	if (!bLoading && diagnostic.empty())
+	const bool bSkipDialog = !bLoading && diagnostic.empty();
+	if (bSkipDialog)
 	{
 		return;
 	}
@@ -211,11 +234,13 @@ void EditorUiImplementation::DrawLevelStatus(bool bLoading) noexcept
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse
 		| ImGuiWindowFlags_NoFocusOnAppearing;
 	bool bOpen = true;
-	if (ImGui::Begin(title, bLoading ? nullptr : &bOpen, flags) && !diagnostic.empty())
+	const bool bShowContent = ImGui::Begin(title, bLoading ? nullptr : &bOpen, flags) && !diagnostic.empty();
+	if (bShowContent)
 	{
 		auto* const diagnosticData = diagnostic.data();
 		ImGui::TextWrapped("%.*s", static_cast<int>(diagnostic.size()), diagnosticData);
 	}
+
 	ImGui::End();
 	if (!bOpen)
 	{

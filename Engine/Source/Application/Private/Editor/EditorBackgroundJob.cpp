@@ -20,15 +20,18 @@ std::optional<ConsoleOutputRecord> EditorBackgroundJob::TakeResult()
 
 	try
 	{
-		return m_result.get();
+		auto takeResult = m_result.get();
+		return takeResult;
 	}
 	catch (const std::exception& error)
 	{
 		const char* reason = error.what();
-		return ConsoleOutputRecord::Error(reason);
+		auto takeResult = ConsoleOutputRecord::Error(reason);
+		return takeResult;
 	}
 	catch (...)
 	{
-		return ConsoleOutputRecord::Error("Editor job failed with an unknown exception.");
+		auto takeResult = ConsoleOutputRecord::Error("Editor job failed with an unknown exception.");
+		return takeResult;
 	}
 }

@@ -21,6 +21,7 @@ static void SetRayReconstructionOptions(const RenderView& view, const sl::DLSSOp
 	options.normalRoughnessMode = sl::DLSSDNormalRoughnessMode::ePacked;
 	options.worldToCameraView = ToStreamlineMatrix(view.CameraUniform.ViewMTX);
 	options.cameraViewToWorld = ToStreamlineMatrix(view.CameraUniform.InvViewMTX);
+
 	// The latest transformer model of this SDK (sl_dlss_d.h). The default is the one before it.
 	constexpr sl::DLSSDPreset latestModel = sl::DLSSDPreset::ePresetE;
 	options.dlaaPreset = latestModel;
@@ -40,5 +41,6 @@ RenderViewportExtent ConfigureDlssRayReconstruction(const RenderView& view)
 	const sl::DLSSOptions options = bUpscales ? GetDlssOptions(view.OutputExtent) : GetDlssOptions(view.RenderExtent, UpscalerQualityMode::Native);
 	SetStreamlineDlssOptions(options);
 	SetRayReconstructionOptions(view, options);
-	return {options.outputWidth, options.outputHeight};
+	RenderViewportExtent configureDlssRayReconstruction = {options.outputWidth, options.outputHeight};
+	return configureDlssRayReconstruction;
 }

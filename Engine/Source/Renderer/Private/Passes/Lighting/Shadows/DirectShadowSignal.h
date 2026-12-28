@@ -9,12 +9,10 @@ class RayTracingScene;
 struct GBufferTextures;
 struct RenderFrame;
 struct RestirReservoirTextures;
-struct SceneGraphResources;
 
 FrameGraphTextureHandle AddDirectShadowSignalPass(
 	FrameGraph& graph,
 	const RenderFrame& frame,
 	const RayTracingScene& rayTracingScene,
 	const RestirReservoirTextures& lightReservoir,
-	const SceneGraphResources& scene,
 	const GBufferTextures& gbuffer);

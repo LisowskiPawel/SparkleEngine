@@ -20,36 +20,44 @@ float3 EnvBRDFApprox2(float3 specularColor, float alpha, float NoV)
 
 	const float bias = dot(mul(M1, X.xy), Y.xy) * rcp(dot(mul(M2, X.xyw), Y.xyw));
 	const float scale = dot(mul(M3, X.xy), Y.xy) * rcp(dot(mul(M4, X.xzw), Y.xyw));
+
 	// Materials darker than two percent reflect no light at grazing angles either.
 	const float visibleBias = bias * saturate(specularColor.g * 50.0f);
-	return specularColor * max(0.0f, scale) + max(0.0f, visibleBias);
+	const float3 envBRDFApprox2 = specularColor * max(0.0f, scale) + max(0.0f, visibleBias);
+	return envBRDFApprox2;
 }
 
-[numthreads(8, 8, 1)] void main(uint3 dispatchThreadId : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
+
 	// Sky pixels keep these values, which the DLSS Ray Reconstruction integration guide of August 2026 gives in its
 	// sections 3.4.1, 3.4.2 and 3.4.9. A diffuse albedo of zero leaves a fine grid in the denoised image.
 	const float3 defaultDiffuseAlbedo = 0.5f;
 	float3 diffuseAlbedo = defaultDiffuseAlbedo;
 	float3 specularAlbedo = 0.0f;
 	float specularHitDistance = 65504.0f;
+
 	const GBufferSurface surface = LoadGBufferSurface(pixelCoord);
 	if (surface.bValid)
 	{
 		const float roughness = surface.Material.Roughness;
 		const float normalDotView = dot(surface.NormalWorld, surface.ViewDirectionWorld);
 		const float NoV = abs(normalDotView);
+
 		// Metal hands on its base color too, or the denoiser takes the pattern of the metal for noise (vk_gltf_renderer,
 		// gltf_pathtrace.slang, guideAlbedo). Clear glass shows its surroundings, as the sky does, and gets its default.
 		const float clearGlassShare = (1.0f - surface.Material.Metallic) * surface.Material.Transmission;
 		diffuseAlbedo = lerp(surface.Material.BaseColor, defaultDiffuseAlbedo, clearGlassShare);
 		const float3 specularF0 = surface.Material.SpecularF0();
 		const float3 reflectance = EnvBRDFApprox2(specularF0, roughness * roughness, NoV);
+
 		// What a solid refracts reaches the pixel as specular light too (RTXPT, StandardBSDF.hlsli, estimateSpecDiffBSDF).
 		specularAlbedo = reflectance + (1.0f - reflectance) * surface.Material.SpecularTransmissionAlbedo();
 		specularHitDistance = IndirectSpecular[pixelCoord].a;
 	}
+
 	DiffuseAlbedoGuide[pixelCoord] = float4(diffuseAlbedo, 1.0f);
 	SpecularAlbedoGuide[pixelCoord] = float4(specularAlbedo, 1.0f);
 	SpecularHitDistanceGuide[pixelCoord] = specularHitDistance;

@@ -35,6 +35,7 @@ static bool RelaunchEditorProcess()
 		CloseHandle(child.hThread);
 		CloseHandle(child.hProcess);
 	}
+
 	return bLaunched;
 }
 
@@ -62,42 +63,60 @@ EditorHostServices EditorApplication::BindHostServices()
 	EditorHostServices services{
 		.Levels = m_engine.GetLevels(),
 		.World = m_engine.GetWorld(),
-		.ConsoleVariables = [this](ConsoleVariableControlRequest request) { return ExecuteConsoleVariables(std::move(request)); },
+		.ConsoleVariables =
+			[this](ConsoleVariableControlRequest request)
+		{
+			auto result = ExecuteConsoleVariables(std::move(request));
+			return result;
+		},
 		.RequestRestart = [this] { Restart(); },
 		.ViewportRenderer = m_engine.GetRenderer(),
 		.HostWindow = m_engine.GetWindow(),
 		.Input = m_engine.GetInput()};
 
-	if (m_compileShaders)
+	const bool bHasCompileShaders = static_cast<bool>(m_compileShaders);
+	if (bHasCompileShaders)
 	{
 		services.CompileShaders = [this](bool bGenerateSymbols)
 		{
-			return StartShaderCompile(bGenerateSymbols);
+			auto result = StartShaderCompile(bGenerateSymbols);
+			return result;
 		};
 	}
+
 	return services;
 }
 
 void EditorApplication::ReportFinishedJobs()
 {
-	if (std::optional<ConsoleOutputRecord> capture = m_viewportCapture.TakeResult())
 	{
-		m_ui.AppendConsoleOutput(std::move(*capture), true);
+		std::optional<ConsoleOutputRecord> capture = m_viewportCapture.TakeResult();
+		const bool bHasCapture = static_cast<bool>(capture);
+		if (bHasCapture)
+		{
+			m_ui.AppendConsoleOutput(std::move(*capture), true);
+		}
 	}
 
 	std::optional<ConsoleOutputRecord> compile = m_shaderCompile.TakeResult();
-	if (!compile)
+	const bool bHasCompile = static_cast<bool>(compile);
+	if (!bHasCompile)
 	{
 		return;
 	}
+
 	if (compile->bError)
 	{
 		m_ui.AppendConsoleOutput(std::move(*compile), true);
 	}
-	else if (ReloadShaders())
+	else
 	{
-		compile->Text += " Cooked shaders reloaded.";
-		m_ui.AppendConsoleOutput(std::move(*compile));
+		const bool bReloadShaders = ReloadShaders();
+		if (bReloadShaders)
+		{
+			compile->Text += " Cooked shaders reloaded.";
+			m_ui.AppendConsoleOutput(std::move(*compile));
+		}
 	}
 }
 
@@ -122,7 +141,9 @@ void EditorApplication::RenderFrame()
 	{
 		StartViewportCapture();
 	}
+
 	renderer.SubmitViewportRenderRequest(frame.Viewport);
+
 	if (frame.bReloadShaders)
 	{
 		ReloadShaders();
@@ -135,22 +156,27 @@ ConsoleVariableControlResult EditorApplication::ExecuteConsoleVariables(ConsoleV
 	ConsoleVariableControlResult result = m_engine.GetRenderer().ExecuteConsoleVariables(std::move(request));
 
 	// Console variables are the settings: every accepted edit is saved, so the next launch starts from it.
-	if (bSet && result.Error.empty())
+	const bool bSettingApplied = bSet && result.Error.empty();
+	if (bSettingApplied)
 	{
 		const std::string saveError = SaveUserConsoleVariables(result.Values);
-		if (!saveError.empty())
+		const bool bSaveErrorEmpty = saveError.empty();
+		if (!bSaveErrorEmpty)
 		{
 			result.Error = "Settings were not saved: " + saveError;
 		}
 	}
+
 	return result;
 }
 
 ConsoleOutputRecord EditorApplication::StartShaderCompile(bool bGenerateSymbols)
 {
-	if (m_shaderCompile.IsRunning())
+	const bool bIsRunning = m_shaderCompile.IsRunning();
+	if (bIsRunning)
 	{
-		return ConsoleOutputRecord::Error("Shader compilation is already running.");
+		auto startShaderCompile = ConsoleOutputRecord::Error("Shader compilation is already running.");
+		return startShaderCompile;
 	}
 
 	try
@@ -158,18 +184,22 @@ ConsoleOutputRecord EditorApplication::StartShaderCompile(bool bGenerateSymbols)
 		const std::stop_token stop = m_shaderCompile.GetStopToken();
 		std::future<ConsoleOutputRecord> result = std::async(std::launch::async, std::cref(m_compileShaders), bGenerateSymbols, stop);
 		m_shaderCompile.Track(std::move(result));
-		return ConsoleOutputRecord::Success();
+
+		auto startShaderCompile = ConsoleOutputRecord::Success();
+		return startShaderCompile;
 	}
 	catch (const std::exception& error)
 	{
 		const char* reason = error.what();
-		return ConsoleOutputRecord::Error(reason);
+		auto startShaderCompile = ConsoleOutputRecord::Error(reason);
+		return startShaderCompile;
 	}
 }
 
 void EditorApplication::StartViewportCapture()
 {
-	if (m_viewportCapture.IsRunning())
+	const bool bIsRunning = m_viewportCapture.IsRunning();
+	if (bIsRunning)
 	{
 		auto captureError = ConsoleOutputRecord::Error("Viewport capture is already in progress.");
 		m_ui.AppendConsoleOutput(std::move(captureError), true);
@@ -182,7 +212,8 @@ void EditorApplication::StartViewportCapture()
 		const std::stop_token stop = m_viewportCapture.GetStopToken();
 		auto writeFile = [readback = std::move(readback), stop]() mutable
 		{
-			return WriteViewportCaptureFile(std::move(readback), stop);
+			auto result = WriteViewportCaptureFile(std::move(readback), stop);
+			return result;
 		};
 
 		std::future<ConsoleOutputRecord> result = std::async(std::launch::async, std::move(writeFile));
@@ -214,7 +245,8 @@ bool EditorApplication::ReloadShaders()
 
 void EditorApplication::Restart()
 {
-	if (RelaunchEditorProcess())
+	const bool bRelaunchEditorProcess = RelaunchEditorProcess();
+	if (bRelaunchEditorProcess)
 	{
 		m_engine.GetWindow().RequestClose();
 	}
@@ -230,7 +262,8 @@ int RunEditorApplication(EditorShaderCompileAction compileShaders)
 	const ApplicationRun runEditor = [&compileShaders](const RendererGraphicsLaunch& graphics)
 	{
 		EngineLoop engine("Sparkle Editor", graphics, true);
-		if (!engine.IsRunning())
+		const bool bIsRunning = engine.IsRunning();
+		if (!bIsRunning)
 		{
 			return;
 		}
@@ -238,5 +271,7 @@ int RunEditorApplication(EditorShaderCompileAction compileShaders)
 		EditorApplication editor(engine, std::move(compileShaders));
 		editor.Run();
 	};
-	return LaunchApplication(L"Sparkle.EditorThread", "Sparkle Editor could not complete the operation", runEditor);
+
+	const int runEditorApplication = LaunchApplication(L"Sparkle.EditorThread", "Sparkle Editor could not complete the operation", runEditor);
+	return runEditorApplication;
 }

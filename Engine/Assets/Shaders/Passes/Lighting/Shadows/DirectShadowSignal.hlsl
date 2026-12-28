@@ -6,7 +6,8 @@
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
-	if (IsPixelInViewport(dispatchThreadId.xy))
+	const bool bIsPixelInViewport = IsPixelInViewport(dispatchThreadId.xy);
+	if (bIsPixelInViewport)
 	{
 		TraceAndStoreDirectShadowSignal(dispatchThreadId.xy);
 	}

@@ -17,7 +17,8 @@ static void DrawOpenLevelMenu(LevelSession& levels)
 	{
 		const bool bActive = name == active;
 		const std::string levelLabel = EditorGlyphs::Label(EditorGlyphs::Level, name);
-		if (ImGui::MenuItem(levelLabel.c_str(), nullptr, bActive, !bActive))
+		const bool bMenuItem = ImGui::MenuItem(levelLabel.c_str(), nullptr, bActive, !bActive);
+		if (bMenuItem)
 		{
 			levels.RequestLevelChange(name);
 		}
@@ -27,7 +28,8 @@ static void DrawOpenLevelMenu(LevelSession& levels)
 static void DrawLevelActions(LevelSession& levels)
 {
 	static const std::string openLabel = EditorGlyphs::Label(EditorGlyphs::FolderOpen, "Open Level");
-	if (ImGui::BeginMenu(openLabel.c_str()))
+	const bool bMenuOpen = ImGui::BeginMenu(openLabel.c_str());
+	if (bMenuOpen)
 	{
 		DrawOpenLevelMenu(levels);
 		ImGui::EndMenu();
@@ -35,12 +37,15 @@ static void DrawLevelActions(LevelSession& levels)
 
 	const bool bCanReload = levels.HasActiveLevel() || levels.IsLevelChangeInProgress();
 	static const std::string reloadLabel = EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Level");
-	if (ImGui::MenuItem(reloadLabel.c_str(), nullptr, false, bCanReload))
+	const bool bMenuItem = ImGui::MenuItem(reloadLabel.c_str(), nullptr, false, bCanReload);
+	if (bMenuItem)
 	{
 		levels.RequestLevelReload();
 	}
+
 	static const std::string saveLabel = EditorGlyphs::Label(EditorGlyphs::Save, "Save Scene Properties");
-	if (levels.CanSaveActiveLevel() && ImGui::MenuItem(saveLabel.c_str()))
+	const bool bSaveRequested = levels.CanSaveActiveLevel() && ImGui::MenuItem(saveLabel.c_str());
+	if (bSaveRequested)
 	{
 		levels.SaveActiveLevel();
 	}
@@ -49,7 +54,8 @@ static void DrawLevelActions(LevelSession& levels)
 void EditorUiImplementation::DrawShaderMenu()
 {
 	static const std::string shadersLabel = EditorGlyphs::Label(EditorGlyphs::Shader, "Shaders");
-	if (!ImGui::BeginMenu(shadersLabel.c_str()))
+	const bool bMenuOpen = ImGui::BeginMenu(shadersLabel.c_str());
+	if (!bMenuOpen)
 	{
 		return;
 	}
@@ -59,10 +65,12 @@ void EditorUiImplementation::DrawShaderMenu()
 	const bool bCompile = ImGui::MenuItem(compileLabel.c_str(), nullptr, false, bCanCompile);
 	static const std::string symbolsLabel = EditorGlyphs::Label(EditorGlyphs::Shader, "Recompile with Symbols");
 	const bool bCompileSymbols = ImGui::MenuItem(symbolsLabel.c_str(), nullptr, false, bCanCompile);
-	if (bCompile || bCompileSymbols)
+	const bool bCompileRequested = bCompile || bCompileSymbols;
+	if (bCompileRequested)
 	{
 		m_consolePanel.CompileShaders(bCompileSymbols);
 	}
+
 	static const std::string reloadLabel = EditorGlyphs::Label(EditorGlyphs::Reload, "Reload Cooked Shaders");
 	m_bShaderReloadRequested |= ImGui::MenuItem(reloadLabel.c_str());
 	ImGui::EndMenu();
@@ -71,7 +79,8 @@ void EditorUiImplementation::DrawShaderMenu()
 // Lets the user drag, minimize, maximize and close the editor window from its menu bar.
 static void DrawTitleBarWindowControls(Window& window) noexcept
 {
-	if (window.IsFullScreen())
+	const bool bIsFullScreen = window.IsFullScreen();
+	if (bIsFullScreen)
 	{
 		return;
 	}
@@ -89,10 +98,12 @@ static void DrawTitleBarWindowControls(Window& window) noexcept
 
 	const ImVec2 buttonSize(buttonWidth, buttonHeight);
 	ImGui::SameLine();
-	if (ImGui::Button("\xe2\x88\x92##Minimize", buttonSize))
+	const bool bMinimizePressed = ImGui::Button("\xe2\x88\x92##Minimize", buttonSize);
+	if (bMinimizePressed)
 	{
 		window.Minimize();
 	}
+
 	ImGui::SetItemTooltip("Minimize");
 
 	ImGui::SameLine();
@@ -100,10 +111,12 @@ static void DrawTitleBarWindowControls(Window& window) noexcept
 	static const std::string restore = EditorGlyphs::Label(EditorGlyphs::WindowRestore, "###Maximize");
 	static const std::string maximize = EditorGlyphs::Label(EditorGlyphs::WindowMaximize, "###Maximize");
 	const std::string& maximizeLabel = bMaximized ? restore : maximize;
-	if (ImGui::Button(maximizeLabel.c_str(), buttonSize))
+	const bool bButtonPressed = ImGui::Button(maximizeLabel.c_str(), buttonSize);
+	if (bButtonPressed)
 	{
 		window.ToggleMaximizeRestore();
 	}
+
 	ImGui::SetItemTooltip("%s", bMaximized ? "Restore" : "Maximize");
 
 	ImGui::SameLine();
@@ -114,45 +127,58 @@ static void DrawTitleBarWindowControls(Window& window) noexcept
 	{
 		window.RequestClose();
 	}
+
 	ImGui::SetItemTooltip("Close");
 }
 
 float EditorUiImplementation::DrawMenuBar()
 {
-	if (!ImGui::BeginMainMenuBar())
+	const bool bBeginMainMenuBar = ImGui::BeginMainMenuBar();
+	if (!bBeginMainMenuBar)
 	{
 		return 0.0f;
 	}
 
 	const float height = ImGui::GetWindowHeight();
-	if (ImGui::BeginMenu("File"))
+	const bool bFileOpen = ImGui::BeginMenu("File");
+	if (bFileOpen)
 	{
 		DrawLevelActions(m_levelSession);
 		static const std::string captureLabel = EditorGlyphs::Label(EditorGlyphs::Save, "Capture Viewport");
 		m_bViewportCaptureRequested |= ImGui::MenuItem(captureLabel.c_str());
 		DrawShaderMenu();
 		ImGui::Separator();
-		if (ImGui::MenuItem("Quit", "Alt+F4"))
+		const bool bQuitPressed = ImGui::MenuItem("Quit", "Alt+F4");
+		if (bQuitPressed)
 		{
 			m_window.RequestClose();
 		}
+
 		ImGui::EndMenu();
 	}
-	if (ImGui::BeginMenu("Window"))
+
+	const bool bWindowOpen = ImGui::BeginMenu("Window");
+	if (bWindowOpen)
 	{
 		static const std::string consoleLabel = EditorGlyphs::Label(EditorGlyphs::Console, "Console");
-		if (ImGui::MenuItem(consoleLabel.c_str(), "~"))
+		const bool bMenuItem = ImGui::MenuItem(consoleLabel.c_str(), "~");
+		if (bMenuItem)
 		{
 			m_consolePanel.RequestFocus();
 		}
+
 		static const std::string settingsLabel = EditorGlyphs::Label(EditorGlyphs::Settings, "Settings");
-		if (ImGui::MenuItem(settingsLabel.c_str()))
+		const bool bIsMenuItem = ImGui::MenuItem(settingsLabel.c_str());
+		if (bIsMenuItem)
 		{
 			m_settingsPanel.Open();
 		}
+
 		ImGui::EndMenu();
 	}
-	if (ImGui::BeginMenu("Help"))
+
+	const bool bHelpOpen = ImGui::BeginMenu("Help");
+	if (bHelpOpen)
 	{
 		ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetFontSize() * 28.0f);
 		ImGui::TextUnformatted("Hold right mouse over the viewport to look. W/A/S/D or arrows move, E/Space up, Q/C down. Shift accelerates, and the wheel changes speed.");
@@ -160,6 +186,7 @@ float EditorUiImplementation::DrawMenuBar()
 		ImGui::PopTextWrapPos();
 		ImGui::EndMenu();
 	}
+
 	DrawTitleBarWindowControls(m_window);
 	ImGui::EndMainMenuBar();
 	return height;

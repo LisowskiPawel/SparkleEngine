@@ -11,18 +11,21 @@
 
 static ID3D12Resource* GetNativeResource(const GpuAllocationRecord& record) noexcept
 {
-	return static_cast<const D3D12GpuAllocationRecord&>(record).Resource.Get();
+	auto nativeResource = static_cast<const D3D12GpuAllocationRecord&>(record).Resource.Get();
+	return nativeResource;
 }
 
 static ID3D12GraphicsCommandList* GetNativeList(const RhiCommandList& commandList) noexcept
 {
-	return static_cast<const D3D12CommandList&>(commandList).GetD3D12CommandList();
+	auto nativeList = static_cast<const D3D12CommandList&>(commandList).GetD3D12CommandList();
+	return nativeList;
 }
 
 static void RecordFinalState(ID3D12GraphicsCommandList& commandList, ID3D12Resource* destination, RhiResourceState finalState) noexcept
 {
 	const D3D12_RESOURCE_STATES nativeState = D3D12TypeConversions::ToResourceStates(finalState);
-	if (nativeState != D3D12_RESOURCE_STATE_COPY_DEST)
+	const bool bNativeStateDiffers = nativeState != D3D12_RESOURCE_STATE_COPY_DEST;
+	if (bNativeStateDiffers)
 	{
 		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(destination, D3D12_RESOURCE_STATE_COPY_DEST, nativeState);
 		commandList.ResourceBarrier(1, &barrier);
@@ -32,7 +35,8 @@ static void RecordFinalState(ID3D12GraphicsCommandList& commandList, ID3D12Resou
 std::uint64_t D3D12UploadService::GetBufferCapacity(const GpuAllocationRecord& destination) const noexcept
 {
 	const D3D12_RESOURCE_DESC desc = GetNativeResource(destination)->GetDesc();
-	return desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER ? desc.Width : 0;
+	const auto bufferCapacity = desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER ? desc.Width : 0;
+	return bufferCapacity;
 }
 
 // The first copy promotes the buffer from the common state, in which it was created, to the copy destination state.
@@ -58,8 +62,10 @@ std::uint64_t D3D12UploadService::GetTextureStagingSize(const GpuAllocationRecor
 	{
 		return 0;
 	}
+
 	const auto subresourceCount = textureUpload.GetSubresourceCount();
-	return GetRequiredIntermediateSize(texture, 0, subresourceCount);
+	const std::uint64_t textureStagingSize = GetRequiredIntermediateSize(texture, 0, subresourceCount);
+	return textureStagingSize;
 }
 
 bool D3D12UploadService::RecordTextureUpload(
@@ -85,10 +91,12 @@ bool D3D12UploadService::RecordTextureUpload(
 	const auto textureUploadSubresourceCount = textureUpload.GetSubresourceCount();
 	auto* const subresourcesData = subresources.data();
 	const auto uploadedBytes = UpdateSubresources(&nativeList, texture, nativeResource, 0, 0, textureUploadSubresourceCount, subresourcesData);
-	if (uploadedBytes == 0)
+	const bool bMissingUploadedBytes = uploadedBytes == 0;
+	if (bMissingUploadedBytes)
 	{
 		return false;
 	}
+
 	RecordFinalState(nativeList, texture, finalState);
 	return true;
 }

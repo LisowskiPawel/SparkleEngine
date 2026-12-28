@@ -20,16 +20,20 @@ namespace Files
 
 	bool DirectoryReadLock::Contains(const std::filesystem::path& path) const
 	{
-		return m_directory->Contains(path);
+		const bool bContains = m_directory->Contains(path);
+		return bContains;
 	}
 
 	MappedFile DirectoryReadLock::Map(const std::filesystem::path& path) const
 	{
-		if (m_stop.stop_requested())
+		const bool bStopRequested = m_stop.stop_requested();
+		if (bStopRequested)
 		{
 			throw Diagnostics::Error("File read cancelled.");
 		}
-		if (!Contains(path))
+
+		const bool bContains = Contains(path);
+		if (!bContains)
 		{
 			const auto& nativePath = path.native();
 			const std::string pathText = Strings::ToNarrow(nativePath);

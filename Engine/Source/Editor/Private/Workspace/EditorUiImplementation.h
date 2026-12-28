@@ -23,6 +23,7 @@ private:
 	void RefreshScene();
 	void HandleShortcuts(bool bLevelChanging);
 	void BeginInputRouting(bool bLevelChanging);
+
 	float DrawMenuBar();
 	void DrawShaderMenu();
 	void DrawPanels(const ViewportPresentationSnapshot& presentation, float menuHeight);

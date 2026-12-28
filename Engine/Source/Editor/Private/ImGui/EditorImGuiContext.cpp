@@ -35,17 +35,22 @@ static void AppendTextureUpdates(UiRenderPacket& packet, const ImVector<ImTextur
 	for (ImTextureData* texture : textures)
 	{
 		const UiTextureHandle handle{static_cast<std::uint64_t>(texture->UniqueID)};
-		if (texture->Status == ImTextureStatus_WantDestroy)
+		const bool bDestroyRequested = texture->Status == ImTextureStatus_WantDestroy;
+		if (bDestroyRequested)
 		{
 			packet.TextureReleases.push_back(handle);
 			texture->SetTexID(ImTextureID_Invalid);
 			texture->SetStatus(ImTextureStatus_Destroyed);
 		}
-		else if (texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates)
+		else
 		{
-			AppendTextureUpload(packet, *texture, handle);
-			texture->SetTexID(static_cast<ImTextureID>(handle.Value));
-			texture->SetStatus(ImTextureStatus_OK);
+			const bool bNeedsUpload = texture->Status == ImTextureStatus_WantCreate || texture->Status == ImTextureStatus_WantUpdates;
+			if (bNeedsUpload)
+			{
+				AppendTextureUpload(packet, *texture, handle);
+				texture->SetTexID(static_cast<ImTextureID>(handle.Value));
+				texture->SetStatus(ImTextureStatus_OK);
+			}
 		}
 	}
 }
@@ -59,6 +64,7 @@ static void AppendDrawList(UiRenderPacket& packet, const ImDrawList& drawList)
 	{
 		packet.Vertices.push_back(UiDrawVertex{.Position = {vertex.pos.x, vertex.pos.y}, .Uv = {vertex.uv.x, vertex.uv.y}, .Color = vertex.col});
 	}
+
 	packet.Indices.insert(packet.Indices.end(), drawList.IdxBuffer.begin(), drawList.IdxBuffer.end());
 	for (const ImDrawCmd& command : drawList.CmdBuffer)
 	{
@@ -90,11 +96,14 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	constexpr float bodySizePixels = 14.0f;
 	constexpr const char* font = "C:/Windows/Fonts/segoeui.ttf";
 	std::error_code fileError;
-	if (std::filesystem::is_regular_file(font, fileError))
+	const bool bIsRegularFile = std::filesystem::is_regular_file(font, fileError);
+	if (bIsRegularFile)
 	{
 		io.FontDefault = io.Fonts->AddFontFromFileTTF(font, bodySizePixels);
 	}
-	if (!io.FontDefault)
+
+	const bool bHasFontDefault = static_cast<bool>(io.FontDefault);
+	if (!bHasFontDefault)
 	{
 		ImFontConfig bodyConfig;
 		bodyConfig.SizePixels = bodySizePixels;
@@ -104,18 +113,22 @@ EditorImGuiContext::EditorImGuiContext(Window& window) :
 	EditorGlyphs::MergeIntoDefaultFont(bodySizePixels);
 	const auto dpiScale = m_window.GetDpiScale();
 	ApplyDpiScale(dpiScale);
+
 	const auto sdlWindow = GetSdlWindow(m_window);
-	if (!ImGui_ImplSDL3_InitForOther(sdlWindow))
+	const bool bImGuiImplSDL3InitForOther = ImGui_ImplSDL3_InitForOther(sdlWindow);
+	if (!bImGuiImplSDL3InitForOther)
 	{
 		ImGui::DestroyContext();
 		throw std::runtime_error("Editor platform backend initialization failed.");
 	}
+
 	ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, nullptr, 0);
 
 	m_windowEventHandle = GetSdlWindowEvents(m_window).Subscribe(
 		[](const SdlWindowEvent& event)
 		{
-			if (!event.IsCanceled())
+			const bool bIsCanceled = event.IsCanceled();
+			if (!bIsCanceled)
 			{
 				ImGui_ImplSDL3_ProcessEvent(&event.Value);
 			}
@@ -187,18 +200,24 @@ void EditorImGuiContext::CancelInput(InputCancellation cancellation) noexcept
 	// These UI releases do not pass through Core and cannot duplicate logical routed releases.
 	SDL_Event release{};
 	release.type = SDL_EVENT_MOUSE_BUTTON_UP;
+
 	const auto sdlWindow = GetSdlWindow(m_window);
 	release.button.windowID = SDL_GetWindowID(sdlWindow);
+
 	for (Uint8 button = SDL_BUTTON_LEFT; button <= SDL_BUTTON_X2; ++button)
 	{
 		release.button.button = button;
 		ImGui_ImplSDL3_ProcessEvent(&release);
 	}
-	if (cancellation == InputCancellation::All)
+
+	const bool bIsAll = cancellation == InputCancellation::All;
+	if (bIsAll)
 	{
 		ImGuiIO& io = ImGui::GetIO();
 		io.AddFocusEvent(false);
-		if (SDL_GetKeyboardFocus() == GetSdlWindow(m_window))
+
+		const bool bSDLGetKeyboardFocusMatches = SDL_GetKeyboardFocus() == GetSdlWindow(m_window);
+		if (bSDLGetKeyboardFocusMatches)
 		{
 			io.AddFocusEvent(true);
 		}
@@ -230,5 +249,6 @@ UiRenderPacket EditorImGuiContext::EndFrame()
 	{
 		AppendDrawList(packet, *drawList);
 	}
+
 	return packet;
 }

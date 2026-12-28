@@ -29,7 +29,11 @@ static CookedShaderResourceKind MapDxilResourceKind(D3D_SHADER_INPUT_TYPE type, 
 		case D3D_SIT_SAMPLER:
 			return CookedShaderResourceKind::Sampler;
 		case D3D_SIT_UAV_RWTYPED:
-			return (dim == D3D_SRV_DIMENSION_BUFFER) ? CookedShaderResourceKind::RWTypedBuffer : CookedShaderResourceKind::RWTexture;
+		{
+			const auto dxilResourceKind = (dim == D3D_SRV_DIMENSION_BUFFER) ? CookedShaderResourceKind::RWTypedBuffer : CookedShaderResourceKind::RWTexture;
+			return dxilResourceKind;
+		}
+
 		case D3D_SIT_STRUCTURED:
 			return CookedShaderResourceKind::StructuredBuffer;
 		case D3D_SIT_UAV_RWSTRUCTURED:
@@ -53,12 +57,15 @@ static CookedShaderResourceDimension MapDxilDimension(D3D_SRV_DIMENSION dimensio
 	static_assert(D3D_SRV_DIMENSION_BUFFER == static_cast<int>(CookedShaderResourceDimension::Buffer));
 	static_assert(D3D_SRV_DIMENSION_TEXTURE2DMSARRAY == static_cast<int>(CookedShaderResourceDimension::Texture2DMSArray));
 	static_assert(D3D_SRV_DIMENSION_TEXTURECUBEARRAY == static_cast<int>(CookedShaderResourceDimension::TextureCubeArray));
-	return dimension <= D3D_SRV_DIMENSION_TEXTURECUBEARRAY ? static_cast<CookedShaderResourceDimension>(dimension) : CookedShaderResourceDimension::Unknown;
+
+	const auto dxilDimension = dimension <= D3D_SRV_DIMENSION_TEXTURECUBEARRAY ? static_cast<CookedShaderResourceDimension>(dimension) : CookedShaderResourceDimension::Unknown;
+	return dxilDimension;
 }
 
 static void RequireReflection(HRESULT status, std::string_view subject)
 {
-	if (FAILED(status))
+	const bool bStatusFailed = FAILED(status);
+	if (bStatusFailed)
 	{
 		const std::string message = std::format("DXIL reflection could not read {}.", subject);
 		throw Diagnostics::Error(message);
@@ -70,6 +77,7 @@ static ShaderReflectionConstantBuffer ReadConstantBuffer(ID3D12ShaderReflectionC
 	D3D12_SHADER_BUFFER_DESC description{};
 	const auto descriptionResult = source.GetDesc(&description);
 	RequireReflection(descriptionResult, "a constant buffer");
+
 	ShaderReflectionConstantBuffer buffer{.Name = description.Name};
 	for (UINT index = 0; index < description.Variables; ++index)
 	{
@@ -78,6 +86,7 @@ static ShaderReflectionConstantBuffer ReadConstantBuffer(ID3D12ShaderReflectionC
 		RequireReflection(descriptionResult, "a constant-buffer member");
 		buffer.Members.push_back({.Name = variable.Name, .OffsetInBytes = variable.StartOffset, .SizeInBytes = variable.Size});
 	}
+
 	return buffer;
 }
 
@@ -90,11 +99,13 @@ template <typename TReflection> static ShaderReflection ReadReflection(TReflecti
 		auto constantBuffer = ReadConstantBuffer(*source.GetConstantBufferByIndex(index));
 		reflection.ConstantBuffers.push_back(std::move(constantBuffer));
 	}
+
 	for (UINT index = 0; index < bindingCount; ++index)
 	{
 		D3D12_SHADER_INPUT_BIND_DESC binding{};
 		const auto resourceBindingDesc = source.GetResourceBindingDesc(index, &binding);
 		RequireReflection(resourceBindingDesc, "a resource binding");
+
 		reflection.Bindings.push_back(
 			{.Name = binding.Name,
 				.Kind = MapDxilResourceKind(binding.Type, binding.Dimension),
@@ -103,17 +114,21 @@ template <typename TReflection> static ShaderReflection ReadReflection(TReflecti
 				.Slot = binding.BindPoint,
 				.ArrayCount = binding.BindCount});
 	}
+
 	return reflection;
 }
 
 static bool IsRequestedLibraryExport(std::string_view reflectedName, std::string_view entryPoint)
 {
-	if (reflectedName == entryPoint)
+	const bool bReflectedNameMatches = reflectedName == entryPoint;
+	if (bReflectedNameMatches)
 	{
 		return true;
 	}
+
 	const auto decorated = std::format("\x01?{}@@", entryPoint);
-	return reflectedName.starts_with(decorated);
+	const bool bRequestedLibraryExport = reflectedName.starts_with(decorated);
+	return bRequestedLibraryExport;
 }
 
 static ShaderReflection ReadLibraryExport(ID3D12LibraryReflection& library, std::string_view entryPoint)
@@ -121,6 +136,7 @@ static ShaderReflection ReadLibraryExport(ID3D12LibraryReflection& library, std:
 	D3D12_LIBRARY_DESC description{};
 	const auto descriptionResult = library.GetDesc(&description);
 	RequireReflection(descriptionResult, "a library");
+
 	std::string reflectedNames;
 	for (UINT index = 0; index < description.FunctionCount; ++index)
 	{
@@ -128,12 +144,17 @@ static ShaderReflection ReadLibraryExport(ID3D12LibraryReflection& library, std:
 		D3D12_FUNCTION_DESC candidate{};
 		const auto descriptionResult = function.GetDesc(&candidate);
 		RequireReflection(descriptionResult, "a library function");
-		if (IsRequestedLibraryExport(candidate.Name, entryPoint))
+
+		const bool bIsRequestedLibraryExport = IsRequestedLibraryExport(candidate.Name, entryPoint);
+		if (bIsRequestedLibraryExport)
 		{
-			return ReadReflection(function, candidate.ConstantBuffers, candidate.BoundResources);
+			auto libraryExport = ReadReflection(function, candidate.ConstantBuffers, candidate.BoundResources);
+			return libraryExport;
 		}
+
 		reflectedNames += std::format(" '{}'", candidate.Name);
 	}
+
 	const std::string message = std::format("DXIL library does not export '{}'; reflected functions:{}.", entryPoint, reflectedNames);
 	throw Diagnostics::Error(message);
 }
@@ -143,20 +164,26 @@ ShaderReflection ExtractDxilReflection(std::span<const std::uint8_t> payload, co
 	ComPtr<IDxcUtils> utils;
 	const auto result = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils));
 	RequireReflection(result, "through the DXC utilities");
+
 	const DxcBuffer buffer{.Ptr = payload.data(), .Size = payload.size(), .Encoding = 0};
-	if (IsRayTracingShaderStage(shader.Stage))
+	const bool bIsRayTracingShaderStage = IsRayTracingShaderStage(shader.Stage);
+	if (bIsRayTracingShaderStage)
 	{
 		ComPtr<ID3D12LibraryReflection> library;
 		const auto result = utils->CreateReflection(&buffer, IID_PPV_ARGS(&library));
 		RequireReflection(result, "a library payload");
-		return ReadLibraryExport(*library.Get(), shader.EntryPoint);
+		auto extractDxilReflection = ReadLibraryExport(*library.Get(), shader.EntryPoint);
+		return extractDxilReflection;
 	}
 
 	ComPtr<ID3D12ShaderReflection> reflection;
 	const auto createReflectionResult = utils->CreateReflection(&buffer, IID_PPV_ARGS(&reflection));
 	RequireReflection(createReflectionResult, "a shader payload");
+
 	D3D12_SHADER_DESC description{};
 	const auto descriptionResult = reflection->GetDesc(&description);
 	RequireReflection(descriptionResult, "a shader");
-	return ReadReflection(*reflection.Get(), description.ConstantBuffers, description.BoundResources);
+
+	auto extractDxilReflection = ReadReflection(*reflection.Get(), description.ConstantBuffers, description.BoundResources);
+	return extractDxilReflection;
 }

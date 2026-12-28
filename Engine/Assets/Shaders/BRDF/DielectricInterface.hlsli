@@ -9,7 +9,8 @@ namespace DielectricInterface
 	float IndexOfRefraction(float F0)
 	{
 		const float amplitude = sqrt(F0);
-		return (1.0f + amplitude) / (1.0f - amplitude);
+		const float indexOfRefraction = (1.0f + amplitude) / (1.0f - amplitude);
+		return indexOfRefraction;
 	}
 
 	// NVIDIA RTXPT 303b408ab8, Fresnel.hlsli (evalFresnelDielectric) and AMD RadeonProRender-Baikal
@@ -17,7 +18,8 @@ namespace DielectricInterface
 	float Fresnel(float cosIncident, float eta)
 	{
 		const float sinTransmitted2 = eta * eta * (1.0f - cosIncident * cosIncident);
-		if (sinTransmitted2 >= 1.0f)
+		const bool bTotalInternalReflection = sinTransmitted2 >= 1.0f;
+		if (bTotalInternalReflection)
 		{
 			return 1.0f;
 		}
@@ -25,6 +27,7 @@ namespace DielectricInterface
 		const float cosTransmitted = sqrt(1.0f - sinTransmitted2);
 		const float perpendicular = (eta * cosIncident - cosTransmitted) / (eta * cosIncident + cosTransmitted);
 		const float parallel = (eta * cosTransmitted - cosIncident) / (eta * cosTransmitted + cosIncident);
-		return 0.5f * (perpendicular * perpendicular + parallel * parallel);
+		const float fresnel = 0.5f * (perpendicular * perpendicular + parallel * parallel);
+		return fresnel;
 	}
 }

@@ -12,7 +12,8 @@
 template <typename TObject> const TObject* FindSceneObject(std::span<const TObject> objects, EntityId entity) noexcept
 {
 	const auto object = std::ranges::lower_bound(objects, entity, {}, &TObject::Entity);
-	return object != objects.end() && object->Entity == entity ? &*object : nullptr;
+	const auto sceneObject = object != objects.end() && object->Entity == entity ? &*object : nullptr;
+	return sceneObject;
 }
 
 class EditorSceneSession final

@@ -20,6 +20,7 @@ public:
 	EditorImGuiContext& operator=(const EditorImGuiContext&) = delete;
 
 	void BeginFrame(bool bMouseCaptured);
+
 	// Finishes the frame and returns it in the form the renderer draws.
 	UiRenderPacket EndFrame();
 

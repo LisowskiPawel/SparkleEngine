@@ -17,7 +17,11 @@ public:
 
 	constexpr EntityId() noexcept = default;
 
-	constexpr bool IsValid() const noexcept { return m_slot != InvalidSlot; }
+	constexpr bool IsValid() const noexcept
+	{
+		const bool bValid = m_slot != InvalidSlot;
+		return bValid;
+	}
 
 	constexpr Slot GetSlot() const noexcept { return m_slot; }
 

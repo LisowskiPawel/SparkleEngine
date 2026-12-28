@@ -15,10 +15,15 @@ class EditorConsolePanel final
 public:
 	explicit EditorConsolePanel(ConsoleCommandActions actions);
 
-	bool CanCompileShaders() const noexcept { return static_cast<bool>(m_actions.CompileShaders); }
+	bool CanCompileShaders() const noexcept
+	{
+		const bool bHasResource = static_cast<bool>(m_actions.CompileShaders);
+		return bHasResource;
+	}
 
 	void CompileShaders(bool bGenerateSymbols);
 	void Append(ConsoleOutputRecord record);
+
 	void ToggleOpen() noexcept;
 	float GetDockHeight(float availableHeight) const noexcept;
 	void Draw(ImVec2 position, ImVec2 size);

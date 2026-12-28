@@ -6,7 +6,8 @@
 
 EditorIconButton::~EditorIconButton() noexcept
 {
-	if (m_atlas)
+	const bool bHasAtlas = static_cast<bool>(m_atlas);
+	if (bHasAtlas)
 	{
 		m_atlas->RemoveCustomRect(m_rectangle);
 	}
@@ -24,10 +25,13 @@ bool EditorIconButton::Draw(const char* label, std::span<const std::uint8_t, 409
 		m_atlas->RemoveCustomRect(m_rectangle);
 		m_pixels = pixels.data();
 		m_rectangle = m_atlas->AddCustomRect(extent, extent, &rect);
-		if (m_rectangle == ImFontAtlasRectId_Invalid)
+		const bool bRectangleMatches = m_rectangle == ImFontAtlasRectId_Invalid;
+		if (bRectangleMatches)
 		{
-			return ImGui::Button(label);
+			const bool bDraw = ImGui::Button(label);
+			return bDraw;
 		}
+
 		IM_ASSERT(m_atlas->TexData->Format == ImTextureFormat_RGBA32);
 		m_atlas->TexPixelsUseColors = true;
 		for (int row = 0; row < extent; ++row)
@@ -38,5 +42,6 @@ bool EditorIconButton::Draw(const char* label, std::span<const std::uint8_t, 409
 	}
 
 	const float size = ImGui::GetFontSize();
-	return ImGui::ImageButton(label, m_atlas->TexRef, ImVec2(size, size), rect.uv0, rect.uv1);
+	const bool bDraw = ImGui::ImageButton(label, m_atlas->TexRef, ImVec2(size, size), rect.uv0, rect.uv1);
+	return bDraw;
 }

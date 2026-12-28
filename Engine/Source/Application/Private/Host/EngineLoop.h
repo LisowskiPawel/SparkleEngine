@@ -28,7 +28,11 @@ public:
 	EngineLoop& operator=(const EngineLoop&) = delete;
 
 	// False when the window closed while graphics started: there is no renderer and BeginFrame reports the end at once.
-	bool IsRunning() const noexcept { return m_renderer != nullptr; }
+	bool IsRunning() const noexcept
+	{
+		const bool bRunning = m_renderer != nullptr;
+		return bRunning;
+	}
 
 	// Waits while the window cannot be drawn; returns false once it closes.
 	bool BeginFrame();
@@ -38,7 +42,11 @@ public:
 
 	void Render();
 
-	float GetDeltaSeconds() const noexcept { return static_cast<float>(m_frameDelta.count()); }
+	float GetDeltaSeconds() const noexcept
+	{
+		const float deltaSeconds = static_cast<float>(m_frameDelta.count());
+		return deltaSeconds;
+	}
 
 	Window& GetWindow() noexcept { return m_window; }
 
@@ -61,6 +69,7 @@ private:
 	InputSystem m_input;
 	TaskLanes m_tasks;
 	GameWorld m_world;
+
 	// Declared after the task lanes so level work settles before their workers stop.
 	LevelSession m_levels;
 	TimeOfDay m_timeOfDay;

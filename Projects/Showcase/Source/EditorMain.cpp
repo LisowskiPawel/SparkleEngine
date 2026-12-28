@@ -18,7 +18,10 @@ int wmain()
 	const bool bSourceWorkspace = std::filesystem::is_regular_file(Filesystem::GetWorkspaceRootPath() / "CMakeLists.txt", error);
 	if (bSourceWorkspace)
 	{
-		return RunEditorApplication(RecompileShowcaseShaders);
+		const int resolvedWmain = RunEditorApplication(RecompileShowcaseShaders);
+		return resolvedWmain;
 	}
-	return RunEditorApplication();
+
+	const int resolvedWmain = RunEditorApplication();
+	return resolvedWmain;
 }

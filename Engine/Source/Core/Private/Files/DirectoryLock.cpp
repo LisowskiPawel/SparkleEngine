@@ -17,12 +17,15 @@ namespace Files
 	static std::filesystem::path ResolveRoot(const std::filesystem::path& root)
 	{
 		std::filesystem::path resolved = root;
-		if (!root.empty())
+		const bool bRootEmpty = root.empty();
+		if (!bRootEmpty)
 		{
 			const auto absolute = std::filesystem::absolute(root);
 			resolved = std::filesystem::weakly_canonical(absolute);
 		}
-		if (resolved == resolved.root_path())
+
+		const bool bResolvedMatches = resolved == resolved.root_path();
+		if (bResolvedMatches)
 		{
 			throw Diagnostics::Error("A locked directory must be a named output directory.");
 		}
@@ -43,14 +46,17 @@ namespace Files
 		const DWORD disposition = bWriting ? OPEN_ALWAYS : OPEN_EXISTING;
 		auto* const lockPathText = lockPath.c_str();
 		const HANDLE file = CreateFileW(lockPathText, fileAccess, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
+
 		OVERLAPPED offset{};
 		const DWORD lockFlags = bWriting ? LOCKFILE_FAIL_IMMEDIATELY | LOCKFILE_EXCLUSIVE_LOCK : LOCKFILE_FAIL_IMMEDIATELY;
-		if (file != INVALID_HANDLE_VALUE && LockFileEx(file, lockFlags, 0, 1, 0, &offset))
+		const bool bLocked = file != INVALID_HANDLE_VALUE && LockFileEx(file, lockFlags, 0, 1, 0, &offset);
+		if (bLocked)
 		{
 			return file;
 		}
 
-		if (file != INVALID_HANDLE_VALUE)
+		const bool bHasFile = file != INVALID_HANDLE_VALUE;
+		if (bHasFile)
 		{
 			CloseHandle(file);
 		}
@@ -70,7 +76,8 @@ namespace Files
 		m_root(ResolveRoot(root)),
 		m_lock(LockRoot(m_root, access))
 	{
-		if (std::filesystem::exists(m_root / IncompleteMarker))
+		const bool bExists = std::filesystem::exists(m_root / IncompleteMarker);
+		if (bExists)
 		{
 			const auto& nativeRoot = m_root.native();
 			const std::string rootText = Strings::ToNarrow(nativeRoot);
@@ -82,7 +89,8 @@ namespace Files
 	bool DirectoryLock::Contains(const std::filesystem::path& path) const
 	{
 		const std::optional<std::filesystem::path> relative = Paths::TryMakeRelativeUnderRoot(path, m_root);
-		return relative && *relative != ".";
+		const bool bContains = relative && *relative != ".";
+		return bContains;
 	}
 
 	void DirectoryLock::MarkIncomplete() const

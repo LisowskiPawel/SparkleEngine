@@ -26,6 +26,7 @@ static Process::ChildProcessRequest MakeCompileRequest(bool bGenerateSymbols, st
 	{
 		request.Arguments.push_back("--debug-info");
 	}
+
 	return request;
 }
 
@@ -33,15 +34,18 @@ static ConsoleOutputRecord DescribeCompileFailure(const std::filesystem::path& l
 {
 	if (result.bExecutableNotFound)
 	{
-		return ConsoleOutputRecord::Error("Build ShaderCompiler for " SPARKLE_EDITOR_TOOL_PROFILE " before recompiling from Editor. " + result.FailureReason);
+		auto describeCompileFailure = ConsoleOutputRecord::Error("Build ShaderCompiler for " SPARKLE_EDITOR_TOOL_PROFILE " before recompiling from Editor. " + result.FailureReason);
+		return describeCompileFailure;
 	}
 
 	constexpr std::size_t maximumOutputBytes = 2048;
 	const std::string& output = result.CapturedOutput;
 	const std::size_t tailStart = output.size() > maximumOutputBytes ? output.size() - maximumOutputBytes : 0;
+
 	const auto logText = log.wstring();
 	const std::string logPath = Strings::ToNarrow(logText);
-	return ConsoleOutputRecord::Error("Shader compilation failed; see " + logPath + ".\n" + result.FailureReason + "\n" + output.substr(tailStart));
+	auto describeCompileFailure = ConsoleOutputRecord::Error("Shader compilation failed; see " + logPath + ".\n" + result.FailureReason + "\n" + output.substr(tailStart));
+	return describeCompileFailure;
 }
 
 ConsoleOutputRecord RecompileShowcaseShaders(bool bGenerateSymbols, std::stop_token cancellation)
@@ -52,10 +56,14 @@ ConsoleOutputRecord RecompileShowcaseShaders(bool bGenerateSymbols, std::stop_to
 	const std::filesystem::path log = Filesystem::GetUserStateRootPath() / "Logs" / "ShaderCompile.txt";
 	const std::span<const char> output(result.CapturedOutput);
 	Files::WriteFileBytes(log, std::as_bytes(output));
-	if (!result.Succeeded())
+
+	const bool bResultSucceeded = result.Succeeded();
+	if (!bResultSucceeded)
 	{
-		return DescribeCompileFailure(log, result);
+		auto recompileShowcaseShaders = DescribeCompileFailure(log, result);
+		return recompileShowcaseShaders;
 	}
 
-	return ConsoleOutputRecord::Success(bGenerateSymbols ? "Shaders recompiled with private symbols. See ShaderCompile.txt for the export path." : "Shaders recompiled.");
+	auto recompileShowcaseShaders = ConsoleOutputRecord::Success(bGenerateSymbols ? "Shaders recompiled with private symbols. See ShaderCompile.txt for the export path." : "Shaders recompiled.");
+	return recompileShowcaseShaders;
 }

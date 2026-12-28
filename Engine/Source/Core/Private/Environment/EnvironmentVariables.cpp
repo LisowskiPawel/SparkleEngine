@@ -12,12 +12,14 @@ namespace Environment
 		const errno_t status = _dupenv_s(&raw, nullptr, name);
 		const std::unique_ptr<char, decltype(&std::free)> value(raw, &std::free);
 		outValue = status == 0 && value ? value.get() : "";
-		return !outValue.empty();
+		const bool bGetVariable = !outValue.empty();
+		return bGetVariable;
 	}
 
 	bool GetFlag(const char* name) noexcept
 	{
 		std::string value;
-		return TryGetVariable(name, value) && value[0] != '0';
+		const bool bFlag = TryGetVariable(name, value) && value[0] != '0';
+		return bFlag;
 	}
 }

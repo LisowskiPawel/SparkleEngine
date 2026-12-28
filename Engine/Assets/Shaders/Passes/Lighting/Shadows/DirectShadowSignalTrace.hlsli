@@ -16,15 +16,18 @@ void TraceAndStoreDirectShadowSignal(uint2 pixelCoord)
 	const float sceneDepth = LoadSceneDepth(pixelCoord);
 	const RestirReservoir reservoir = RestirReservoirs::Load(CurrentReservoirSample, CurrentReservoirWeight, pixelCoord);
 	float3 visibility = 1.0f.xxx;
-	if (!SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ) && RestirReservoirs::HasSample(reservoir))
+	const bool bTraceShadow = !SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ) && RestirReservoirs::HasSample(reservoir);
+	if (bTraceShadow)
 	{
 		const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(reservoir.PackedSample, positionWorld, false);
+
 		const float3 viewDirectionWorld = normalize(ComputePixelRayOriginWorld(pixelCoord) - positionWorld);
 		const float3 gBufferNormal = LoadGBufferNormal(pixelCoord);
 		const float3 normalWorld = FaceShadingNormalToViewer(gBufferNormal, viewDirectionWorld);
 		const float3 shadowOffset = normalWorld * GBufferPositionError(positionWorld, normalWorld);
 		visibility = TraceDirectLightVisibility(SceneTlas, positionWorld, shadowOffset, lightSample, Air);
 	}
+
 	ShadowVisibilitySignal[pixelCoord] = float4(visibility, 1.0f);
 }

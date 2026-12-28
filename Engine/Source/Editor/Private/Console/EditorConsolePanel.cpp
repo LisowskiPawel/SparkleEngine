@@ -24,13 +24,16 @@ void EditorConsolePanel::CompileShaders(bool bGenerateSymbols)
 
 void EditorConsolePanel::Append(ConsoleOutputRecord record)
 {
-	if (record.Text.empty())
+	const bool bTextEmpty = record.Text.empty();
+	if (bTextEmpty)
 	{
 		return;
 	}
+
 	m_scrollback.append(record.Text).push_back('\n');
 	constexpr std::size_t maximumBytes = 256 * 1024;
-	if (m_scrollback.size() > maximumBytes)
+	const bool bScrollbackSizeAboveLimit = m_scrollback.size() > maximumBytes;
+	if (bScrollbackSizeAboveLimit)
 	{
 		const std::size_t firstRetainedLine = m_scrollback.find('\n', m_scrollback.size() - maximumBytes);
 		m_scrollback.erase(0, firstRetainedLine + 1);
@@ -40,20 +43,24 @@ void EditorConsolePanel::Append(ConsoleOutputRecord record)
 void EditorConsolePanel::SubmitLine(std::string_view line)
 {
 	line = Strings::TrimAsciiWhitespace(line);
-	if (line.empty())
+	const bool bLineEmpty = line.empty();
+	if (bLineEmpty)
 	{
 		return;
 	}
+
 	const bool bRepeated = !m_history.empty() && m_history.back() == line;
 	if (!bRepeated)
 	{
 		m_history.emplace_back(line);
 		constexpr std::size_t maximumHistoryEntries = 128;
-		if (m_history.size() > maximumHistoryEntries)
+		const bool bHistorySizeAboveLimit = m_history.size() > maximumHistoryEntries;
+		if (bHistorySizeAboveLimit)
 		{
 			m_history.pop_front();
 		}
 	}
+
 	m_historyPosition = m_history.size();
 	auto echo = ConsoleOutputRecord::Success("> " + std::string(line));
 	Append(std::move(echo));
@@ -64,19 +71,27 @@ void EditorConsolePanel::SubmitLine(std::string_view line)
 std::optional<std::string_view> EditorConsolePanel::NavigateHistory(bool bPrevious, std::string_view currentLine)
 {
 	const std::size_t end = m_history.size();
-	if (bPrevious && m_historyPosition > 0)
+	const bool bMoveBack = bPrevious && m_historyPosition > 0;
+	if (bMoveBack)
 	{
-		if (m_historyPosition == end)
+		const bool bAtHistoryEnd = m_historyPosition == end;
+		if (bAtHistoryEnd)
 		{
 			m_pendingLine = currentLine;
 		}
-		return m_history[--m_historyPosition];
+
+		--m_historyPosition;
+		return m_history[m_historyPosition];
 	}
-	if (!bPrevious && m_historyPosition < end)
+
+	const bool bMoveForward = !bPrevious && m_historyPosition < end;
+	if (bMoveForward)
 	{
 		++m_historyPosition;
-		return m_historyPosition == end ? m_pendingLine : m_history[m_historyPosition];
+		const std::string_view historyLine = m_historyPosition == end ? m_pendingLine : m_history[m_historyPosition];
+		return historyLine;
 	}
+
 	return std::nullopt;
 }
 
@@ -95,12 +110,14 @@ void EditorConsolePanel::ToggleOpen() noexcept
 float EditorConsolePanel::GetDockHeight(float availableHeight) const noexcept
 {
 	const float preferred = 280.0f * ImGui::GetStyle().FontScaleDpi;
-	return m_bIsOpen ? (std::min) (preferred, availableHeight * 0.45f) : 0.0f;
+	const auto dockHeight = m_bIsOpen ? (std::min) (preferred, availableHeight * 0.45f) : 0.0f;
+	return dockHeight;
 }
 
 void EditorConsolePanel::Draw(ImVec2 position, ImVec2 size)
 {
-	if (!m_bIsOpen || size.y <= 0.0f)
+	const bool bSkipConsole = !m_bIsOpen || size.y <= 0.0f;
+	if (bSkipConsole)
 	{
 		return;
 	}
@@ -109,42 +126,52 @@ void EditorConsolePanel::Draw(ImVec2 position, ImVec2 size)
 	ImGui::SetNextWindowSize(size);
 	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 	static const std::string consoleTitle = EditorGlyphs::Label(EditorGlyphs::Console, "Console###Console");
-	if (ImGui::Begin(consoleTitle.c_str(), &m_bIsOpen, flags))
+	const bool bWindowVisible = ImGui::Begin(consoleTitle.c_str(), &m_bIsOpen, flags);
+	if (bWindowVisible)
 	{
 		static const std::string clearLabel = EditorGlyphs::Label(EditorGlyphs::Clear, "Clear output");
-		if (ImGui::SmallButton(clearLabel.c_str()))
+		const bool bButtonPressed = ImGui::SmallButton(clearLabel.c_str());
+		if (bButtonPressed)
 		{
 			m_scrollback.clear();
 		}
+
 		DrawScrollback();
 		DrawInputLine();
 
 		const bool bFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-		if (bFocused && ImGui::IsKeyPressed(ImGuiKey_Escape))
+		const bool bDismissRequested = bFocused && ImGui::IsKeyPressed(ImGuiKey_Escape);
+		if (bDismissRequested)
 		{
 			m_bIsOpen = false;
 		}
 	}
+
 	ImGui::End();
 }
 
 int EditorConsolePanel::HandleInput(ImGuiInputTextCallbackData* callbackData)
 {
 	ImGuiInputTextCallbackData& data = *callbackData;
-	if (data.EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
+	const bool bEventFlagMatches = data.EventFlag == ImGuiInputTextFlags_CallbackCharFilter;
+	if (bEventFlagMatches)
 	{
 		// The keystroke that opens the console can deliver its character after the input gains focus.
-		return data.EventChar == '`' || data.EventChar == '~';
+		const auto handleInput = data.EventChar == '`' || data.EventChar == '~';
+		return handleInput;
 	}
+
 	auto& console = *static_cast<EditorConsolePanel*>(data.UserData);
 	const std::string_view line(data.Buf, static_cast<std::size_t>(data.BufTextLen));
 	const std::optional<std::string_view> replacement = console.NavigateHistory(data.EventKey == ImGuiKey_UpArrow, line);
-	if (replacement)
+	const bool bHasReplacement = static_cast<bool>(replacement);
+	if (bHasReplacement)
 	{
 		data.DeleteChars(0, data.BufTextLen);
 		auto* const replacementData = replacement->data();
 		data.InsertChars(0, replacementData, replacement->data() + replacement->size());
 	}
+
 	return 0;
 }
 
@@ -168,7 +195,8 @@ void EditorConsolePanel::DrawInputLine()
 
 	ImGui::SetNextItemWidth(-1.0f);
 	const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory | ImGuiInputTextFlags_CallbackCharFilter;
-	if (ImGui::InputTextWithHint("##EditorConsoleCommandInput", "Enter command", &m_input, flags, &HandleInput, this))
+	const bool bInputTextWithHint = ImGui::InputTextWithHint("##EditorConsoleCommandInput", "Enter command", &m_input, flags, &HandleInput, this);
+	if (bInputTextWithHint)
 	{
 		SubmitLine(m_input);
 		m_input.clear();
