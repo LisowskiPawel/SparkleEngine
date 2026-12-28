@@ -1,0 +1,7 @@
+{
+  "displayName": "Modern Sponza",
+  "description": "Inspect daylight and glass in Intel's original atrium.",
+  "packs": [
+    "ModernSponza"
+  ]
+}

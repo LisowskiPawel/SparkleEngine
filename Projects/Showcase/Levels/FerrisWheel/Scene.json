@@ -1,0 +1,8 @@
+{
+  "sourcePath": "FerrisWheel.gltf",
+  "requiredAnimation": {
+    "sourceIndex": 0,
+    "name": "Night Ride",
+    "channelCount": 42
+  }
+}

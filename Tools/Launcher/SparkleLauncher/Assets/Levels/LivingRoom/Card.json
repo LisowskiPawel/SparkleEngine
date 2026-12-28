@@ -1,0 +1,7 @@
+{
+  "displayName": "Living Room",
+  "description": "Inspect a room lit through its windows alone.",
+  "packs": [
+    "LivingRoom"
+  ]
+}

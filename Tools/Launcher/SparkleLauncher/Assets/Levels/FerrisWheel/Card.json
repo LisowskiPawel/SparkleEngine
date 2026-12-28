@@ -1,0 +1,4 @@
+{
+  "displayName": "Ferris Wheel",
+  "description": "Requires local FerrisWheel.gltf, its buffer and textures. Inspect moving lights over a wet fairground."
+}

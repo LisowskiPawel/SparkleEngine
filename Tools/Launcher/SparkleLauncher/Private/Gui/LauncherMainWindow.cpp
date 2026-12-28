@@ -21,7 +21,7 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 {
 	setWindowTitle("Sparkle Launcher");
 	setObjectName("Launcher");
-	setWindowIcon(QIcon(":/SparkleLauncher/SparkleLauncher.ico"));
+	setWindowIcon(QIcon(":/SparkleLauncher/Ui/SparkleLauncher.ico"));
 	setMinimumSize(1280, 720);
 	resize(1480, 860);
 
@@ -45,7 +45,7 @@ LauncherMainWindow::LauncherMainWindow(std::filesystem::path workspace) :
 				RefreshCatalog();
 			}
 		});
-	QFile style(":/SparkleLauncher/Launcher.qss");
+	QFile style(":/SparkleLauncher/Ui/Launcher.qss");
 	if (style.open(QIODevice::ReadOnly))
 	{
 		setStyleSheet(QString::fromUtf8(style.readAll()));

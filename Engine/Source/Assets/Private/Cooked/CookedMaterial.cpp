@@ -2,7 +2,6 @@
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 
-#include "Assets/Public/AssetLoadBudget.h"
 #include "Assets/Public/Scene/Materials/MaterialDesc.h"
 #include "Cooked/CookedFormat.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -29,6 +28,12 @@ namespace Assets
 		properties.f0 = reader.Read<float>();
 		properties.subsurfaceColor = reader.Read<DirectX::XMFLOAT3>();
 		properties.subsurfaceStrength = reader.Read<float>();
+		properties.transmission = reader.Read<float>();
+		properties.diffuseTransmission = reader.Read<float>();
+		properties.bThinWalled = reader.Read<std::uint32_t>() != 0;
+		properties.attenuationColor = reader.Read<DirectX::XMFLOAT3>();
+		properties.attenuationDistance = reader.Read<float>();
+		properties.nestedPriority = reader.Read<std::uint32_t>();
 		properties.alphaCutoff = reader.Read<float>();
 		properties.emissiveColor = reader.Read<DirectX::XMFLOAT3>();
 		properties.bDoubleSided = reader.Read<std::uint32_t>() != 0;
@@ -49,6 +54,12 @@ namespace Assets
 		output.WriteValue(properties.f0);
 		output.WriteValue(properties.subsurfaceColor);
 		output.WriteValue(properties.subsurfaceStrength);
+		output.WriteValue(properties.transmission);
+		output.WriteValue(properties.diffuseTransmission);
+		output.WriteValue(std::uint32_t{properties.bThinWalled});
+		output.WriteValue(properties.attenuationColor);
+		output.WriteValue(properties.attenuationDistance);
+		output.WriteValue(properties.nestedPriority);
 		output.WriteValue(properties.alphaCutoff);
 		output.WriteValue(properties.emissiveColor);
 		output.WriteValue(std::uint32_t{properties.bDoubleSided});
@@ -57,12 +68,12 @@ namespace Assets
 	// A later reference replaces an earlier one of the same group; groups a material cannot sample are dropped.
 	static void AddTextureReference(MaterialDesc& material, MaterialTextureReference&& reference)
 	{
-		const auto group = reference.textureGroup;
+		const TextureGroup group = reference.textureGroup;
 		if (reference.texturePath.empty())
 		{
 			throw Diagnostics::Error(std::format("Cooked material contains an empty texture path for group {}", static_cast<std::uint32_t>(group)));
 		}
-		if (group < TextureGroup::Diffuse || group > TextureGroup::SubsurfaceStrength)
+		if (group < TextureGroup::Diffuse || group > TextureGroup::Transmission)
 		{
 			return;
 		}
@@ -78,16 +89,15 @@ namespace Assets
 		}
 	}
 
-	MaterialDesc ReadMaterial(std::span<const std::uint8_t> bytes, AssetLoadBudget& budget)
+	MaterialDesc ReadMaterial(std::span<const std::uint8_t> bytes)
 	{
 		Files::BinarySpanReader reader(bytes);
 		RequireMagic(reader, kMaterialMagic, "material");
 		const auto count = reader.Read<std::uint32_t>();
 		MaterialDesc material{.properties = ReadProperties(reader)};
 
-		const auto recordBytes = reader.ReadArrayBytes(count, kTextureReferenceRecordBytes);
+		const std::span<const std::uint8_t> recordBytes = reader.ReadArrayBytes(count, kTextureReferenceRecordBytes);
 		Files::BinarySpanReader records(recordBytes);
-		budget.Reserve(count, sizeof(MaterialTextureReference));
 		material.textureReferences.reserve(count);
 		for (std::uint32_t index = 0; index < count; ++index)
 		{
@@ -99,7 +109,6 @@ namespace Assets
 				throw Diagnostics::Error(std::format("Cooked material contains unknown texture group {}", group));
 			}
 
-			budget.Reserve(pathByteCount);
 			MaterialTextureReference reference{.texturePath = reader.ReadString(pathByteCount), .textureGroup = static_cast<TextureGroup>(group), .mapping = mapping};
 			AddTextureReference(material, std::move(reference));
 		}

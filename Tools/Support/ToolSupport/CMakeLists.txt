@@ -1,4 +1,4 @@
-# The support library host tools share for workspace output paths, console reporting, the project level catalog and replacing generated files as a set.
+# The support library host tools share for workspace output paths, console reporting and replacing generated files as a set.
 sparkle_collect_module_sources(tool_sources)
 add_library(ToolSupport STATIC ${tool_sources})
 sparkle_configure_host_tool_target(ToolSupport)

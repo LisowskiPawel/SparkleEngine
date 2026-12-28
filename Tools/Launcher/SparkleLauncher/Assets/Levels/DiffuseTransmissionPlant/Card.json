@@ -1,0 +1,8 @@
+{
+  "displayName": "Diffuse Transmission Plant",
+  "description": "Inspect the light of two fireflies that passes through thin leaves.",
+  "packs": [
+    "DiffuseTransmissionPlant",
+    "CornellStudio"
+  ]
+}

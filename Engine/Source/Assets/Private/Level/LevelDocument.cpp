@@ -19,6 +19,22 @@ namespace LevelParsing
 {
 	static constexpr std::size_t MaximumLevelBytes = 256u * 1024u * 1024u;
 
+	// Discover one authored document per level, without traversing downloaded assets.
+	std::vector<std::filesystem::path> ListLevelDocuments(const std::filesystem::path& projectRoot)
+	{
+		std::vector<std::filesystem::path> documents;
+		for (const auto& entry : std::filesystem::directory_iterator(projectRoot / "Levels"))
+		{
+			const auto path = entry.path() / (entry.path().filename().string() + ".level");
+			if (entry.is_directory() && std::filesystem::is_regular_file(path))
+			{
+				documents.push_back(path);
+			}
+		}
+		std::ranges::sort(documents);
+		return documents;
+	}
+
 	static void SerializeSceneAsset(LevelArchive& archive, std::filesystem::path& sceneAsset)
 	{
 		std::string name = sceneAsset.generic_string();

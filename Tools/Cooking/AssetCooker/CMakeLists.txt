@@ -1,4 +1,4 @@
-# The asset cooker: the tool that cooks the selected Showcase scenes and textures.
+# The asset cooker: the tool that cooks the installed Showcase scenes and textures.
 sparkle_collect_module_sources(sources)
 add_executable(AssetCooker ${sources})
 sparkle_configure_cook_executable(AssetCooker)

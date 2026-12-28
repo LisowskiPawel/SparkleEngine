@@ -9,7 +9,7 @@
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Process/ChildProcess.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "ToolSupport/Public/ProjectLevelCatalog.h"
+#include "Levels/LevelCatalog.h"
 
 #include <format>
 
@@ -40,10 +40,9 @@ static Process::ChildProcessRequest BuildLevelLaunchRequest(const LevelLaunch& l
 	return request;
 }
 
-static void RequireLevelContent(const LevelLaunch& level, const std::filesystem::path& project, const SparkleTools::ToolOutputPaths& outputs)
+static void RequireLevelContent(const LevelLaunch& level, const SparkleTools::ToolOutputPaths& outputs)
 {
-	const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(project);
-	const ProjectLevelCatalogEntry& entry = catalog.GetLevel(level.LevelId);
+	const LauncherLevel entry = LoadLauncherLevel(level.Workspace, level.LevelId);
 	const std::filesystem::path cooked = SparkleTools::ShowcaseCookedDirectory(outputs.ProductRoot);
 	// A build without a variant leaves its products directly in the artifact directory, which the script calls ".".
 	const std::filesystem::path variant = outputs.ArtifactRoot.lexically_relative(Paths::Normalize(level.Workspace / "artifacts"));
@@ -69,7 +68,7 @@ void OpenLevel(const LevelLaunch& level, std::stop_token stop)
 	const SparkleTools::ToolOutputPaths outputs = ResolveLevelOutputs(level.Workspace, level.bGpuCrashDebugging);
 	const char* target = level.Profile.ends_with("Editor") ? "ShowcaseEditor" : "ShowcaseGame";
 	const Process::ChildProcessRequest request = BuildLevelLaunchRequest(level, outputs, target, stop);
-	RequireLevelContent(level, request.WorkingDirectory, outputs);
+	RequireLevelContent(level, outputs);
 	if (!std::filesystem::is_regular_file(request.ExecutablePath))
 	{
 		const char* variant = level.bGpuCrashDebugging ? " in the gpu-crash variant" : "";

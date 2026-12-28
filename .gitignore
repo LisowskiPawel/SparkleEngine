@@ -14,7 +14,11 @@
 /.vs/
 *.pdb
 
-# Launcher Sync installs optional packs and records this checkout's cook selection.
+# Track authored levels. Sync installs only their local source payloads.
+/Projects/Showcase/Levels/*/Assets/
+/Projects/Showcase/Levels/*/Assets.sparkle-*
+
+# Older checkouts may still contain local downloads and selection state.
 /Projects/Showcase/Assets/
 /Projects/Showcase/SelectedLevels.json
 

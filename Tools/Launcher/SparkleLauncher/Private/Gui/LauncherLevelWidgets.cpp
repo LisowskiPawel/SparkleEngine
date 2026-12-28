@@ -85,6 +85,6 @@ private:
 
 QWidget* CreateLevelHeroCard(QWidget* parent)
 {
-	QPixmap artwork(QCoreApplication::applicationDirPath() + "/Visuals/showcase-hero.png");
+	QPixmap artwork(":/SparkleLauncher/Ui/ShowcaseHero.png");
 	return new LevelHero(std::move(artwork), parent);
 }

@@ -1,0 +1,7 @@
+{
+  "displayName": "Zero-Day: Measure Seven",
+  "description": "Inspect metal and reflections among glowing surfaces.",
+  "packs": [
+    "ZeroDay"
+  ]
+}

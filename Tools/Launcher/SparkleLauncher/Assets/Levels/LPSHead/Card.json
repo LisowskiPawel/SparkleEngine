@@ -1,0 +1,7 @@
+{
+  "displayName": "LPS Head",
+  "description": "Inspect shading and skin detail across the original scan.",
+  "packs": [
+    "LPSHead"
+  ]
+}

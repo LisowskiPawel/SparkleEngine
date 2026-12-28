@@ -1,0 +1,8 @@
+{
+  "displayName": "Commercial Refrigerator",
+  "description": "Inspect bottles behind a lit glass door.",
+  "packs": [
+    "CommercialRefrigerator",
+    "CornellStudio"
+  ]
+}

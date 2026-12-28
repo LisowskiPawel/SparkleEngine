@@ -1,11 +1,13 @@
 // Cooks the textures of one cook run, reusing every texture whose source, policy and cooked file are unchanged.
 
 #include "AssetCookStages.h"
+#include "CookRecord.h"
 
 #include "CookTaskRange/Public/CookTaskRange.h"
 #include "Core/Public/Formatting/HexFormat.h"
 #include "Core/Public/Hash/FnvHash.h"
 #include "ToolSupport/Public/ToolConsole.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 
 #include <format>
 
@@ -37,7 +39,14 @@ static std::vector<StaleTexture> FindStaleTextures(std::span<const TextureCookRe
 		{
 			StaleTexture& texture = stale.emplace_back(request, std::move(recordPath), tools);
 			// Before the first texture is cooked, so a missing source ends the run at once.
-			RecordCookSource(texture.record, request.sourcePath);
+			if (request.sourcePath.parent_path() == EmbeddedImageDirectory())
+			{
+				RecordCookProduct(texture.record, {.StagedPath = request.sourcePath, .FinalPath = request.sourcePath});
+			}
+			else
+			{
+				RecordCookSource(texture.record, request.sourcePath);
+			}
 		}
 	}
 	return stale;

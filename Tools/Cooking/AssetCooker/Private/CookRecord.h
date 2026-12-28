@@ -27,5 +27,5 @@ void RecordCookSource(CookRecord& record, const std::filesystem::path& source);
 void RecordCookProduct(CookRecord& record, const SparkleTools::StagedFile& product);
 
 void WriteCookRecord(const std::filesystem::path& recordPath, const CookRecord& record);
-// True when the record exists and none of its files changed.
-bool IsCookCurrent(const std::filesystem::path& recordPath);
+// True when the record includes the requested inputs and none of its files changed.
+bool IsCookCurrent(const std::filesystem::path& recordPath, const CookRecord& inputs = {});

@@ -1,0 +1,8 @@
+{
+  "displayName": "Glass Vase Flowers",
+  "description": "Compare blended glass with glass that refracts.",
+  "packs": [
+    "GlassVaseFlowers",
+    "CornellStudio"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "displayName": "Cesium Man",
+  "description": "Inspect skeletal playback and skin deformation.",
+  "packs": [
+    "CesiumMan"
+  ]
+}

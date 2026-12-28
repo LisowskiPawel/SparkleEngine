@@ -1,11 +1,12 @@
 // Lists every texture the planned scenes and the engine defaults need cooked.
 
 #include "AssetCookStages.h"
+#include "CookRecord.h"
 
 #include "Assets/Public/Cooked/CookedAssetPaths.h"
 #include "Assets/Public/Workspace/WorkspacePaths.h"
 #include "CookTaskRange/Public/CookTaskRange.h"
-#include "ImportPlannedScene.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Paths/PathUtils.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -28,13 +29,23 @@ static void AddRequest(TextureCookRequestSet& requests, const TextureCookRequest
 	}
 }
 
-static void AddAuthoredRequests(const std::filesystem::path& sourceRoot, TextureCookRequestSet& requests, CookRecord& record)
+static void AddAuthoredRequests(const std::filesystem::path& directory, const ShowcaseCookPlan& plan, TextureCookRequestSet& requests, CookRecord& record)
 {
 	const std::filesystem::path cookedRoot = Filesystem::GetCookedTextureRootPath();
-	const std::filesystem::path requestPath = sourceRoot / "TextureCookRequests.json";
+	const std::filesystem::path requestPath = directory / "TextureCookRequests.json";
 	RecordCookSource(record, requestPath);
 	for (TextureCookRequest& request : LoadTextureCookRequests(requestPath))
 	{
+		auto sourceRoot = directory;
+		if (directory == Filesystem::GetProjectPath())
+		{
+			const auto sky = plan.skySources.find(request.outputPath);
+			if (sky == plan.skySources.end())
+			{
+				continue;
+			}
+			sourceRoot = sky->second;
+		}
 		request.sourcePath = sourceRoot / request.sourcePath;
 		request.outputPath = cookedRoot / request.outputPath;
 		if (!Paths::IsUnderRoot(request.sourcePath, sourceRoot) || !Paths::IsUnderRoot(request.outputPath, cookedRoot))
@@ -54,15 +65,18 @@ static void AddSceneRequests(const ShowcaseCookPlan& plan, TextureCookRequestSet
 		[&](std::size_t index)
 		{
 			const SceneCookEntry& entry = plan.scenes[index];
-			const ImportedScene scene = ImportPlannedScene(entry);
+			const ImportedScene scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
 			const std::scoped_lock lock(mutex);
-			RecordCookSource(record, entry.levelPath);
 			for (const std::filesystem::path& source : scene.sourceFiles)
 			{
 				RecordCookSource(record, source);
 			}
 			for (const TextureCookRequest& request : MaterialCooker::CollectTextureCookRequests(scene.materials))
 			{
+				if (request.sourcePath.parent_path() == EmbeddedImageDirectory())
+				{
+					RecordCookProduct(record, {.StagedPath = request.sourcePath, .FinalPath = request.sourcePath});
+				}
 				AddRequest(requests, request);
 			}
 		},
@@ -73,16 +87,20 @@ std::vector<TextureCookRequest> CollectTextureCookRequests(const ShowcaseCookPla
 {
 	const std::filesystem::path requestsPath = cache / "TextureRequests.json";
 	const std::filesystem::path recordPath = cache / "TextureRequests.record.json";
-	if (IsCookCurrent(recordPath))
+	CookRecord record = StartCookRecord();
+	for (const auto& scene : plan.scenes)
+	{
+		RecordCookSource(record, scene.levelPath);
+		RecordCookSource(record, scene.recipePath);
+	}
+	if (IsCookCurrent(recordPath, record))
 	{
 		return LoadTextureCookRequests(requestsPath);
 	}
 
-	CookRecord record = StartCookRecord();
-	RecordCookSource(record, plan.catalogPath);
 	TextureCookRequestSet requestSet;
-	AddAuthoredRequests(Filesystem::GetEnginePath(), requestSet, record);
-	AddAuthoredRequests(Filesystem::GetProjectPath(), requestSet, record);
+	AddAuthoredRequests(Filesystem::GetEnginePath(), plan, requestSet, record);
+	AddAuthoredRequests(Filesystem::GetProjectPath(), plan, requestSet, record);
 	AddSceneRequests(plan, requestSet, record);
 
 	const auto requestView = requestSet | std::views::values;

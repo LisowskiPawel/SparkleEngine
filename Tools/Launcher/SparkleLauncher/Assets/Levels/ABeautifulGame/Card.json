@@ -1,0 +1,7 @@
+{
+  "displayName": "A Beautiful Game",
+  "description": "Inspect layered materials on a chessboard scene.",
+  "packs": [
+    "ABeautifulGame"
+  ]
+}

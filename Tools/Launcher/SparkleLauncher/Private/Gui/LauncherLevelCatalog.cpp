@@ -6,8 +6,7 @@
 #include "Levels/CookedContentReadiness.h"
 #include "Levels/LevelAcquisition.h"
 
-#include "ToolSupport/Public/ProjectLevelCatalog.h"
-#include "ToolSupport/Public/ToolOutputPaths.h"
+#include "Levels/LevelCatalog.h"
 
 #include <QtGui/QDesktopServices>
 #include <QtGui/QPainter>
@@ -33,14 +32,14 @@ enum class LevelReadiness : std::uint8_t
 class LevelCard final : public QWidget
 {
 public:
-	LevelCard(const ProjectLevelCatalogEntry& level, QUrl sourceUrl, LevelReadiness readiness, std::uintmax_t downloadBytes, QWidget* parent) :
+	LevelCard(const LauncherLevel& level, QUrl sourceUrl, LevelReadiness readiness, std::uintmax_t downloadBytes, QWidget* parent) :
 		QWidget(parent),
 		Id(QString::fromStdString(level.id)),
 		Primary(new QPushButton(readiness == LevelReadiness::SyncRequired ? "Sync" : "Open", this)),
 		Source(new QPushButton("Source", this)),
 		m_title(QString::fromStdString(level.displayName.empty() ? level.id : level.displayName)),
 		m_description(QString::fromStdString(level.description)),
-		m_art(QString::fromStdWString(level.thumbnailPath.wstring())),
+		m_art(QStringLiteral(":/SparkleLauncher/Levels/") + Id + "/Thumbnail"),
 		m_accent(readiness == LevelReadiness::Ready ? "#76b900" : "#ffb454")
 	{
 		constexpr const char* statuses[] = {"Ready", "Sync required", "Cook required", "Unavailable"};
@@ -51,7 +50,7 @@ public:
 		}
 		if (m_art.isNull())
 		{
-			m_art.load(":/SparkleLauncher/scene-placeholder.png");
+			m_art.load(":/SparkleLauncher/Ui/ScenePlaceholder.png");
 		}
 		Primary->setObjectName("MapCardActionButton");
 		Primary->setAccessibleName(Primary->text() + " " + m_title);
@@ -204,32 +203,42 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 	setWidget(page);
 }
 
-static QUrl ResolveSourceUrl(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level)
+static QUrl ResolveSourceUrl(const LauncherLevel& level)
 {
-	if (!level.sourcePageUrl.empty())
+	if (level.assetPacks.empty())
 	{
-		return QUrl(QString::fromStdString(level.sourcePageUrl));
+		return {};
 	}
-	const auto pack = catalog.assetPacks.find(level.assetPackId);
-	return pack == catalog.assetPacks.end() ? QUrl() : QUrl(QString::fromStdString(pack->second.sourcePageUrl));
+	const AssetPack& source = level.assetPacks.front();
+	return QUrl(QString::fromStdString(source.sourcePageUrl));
 }
 
 // A level is offered for sync only while its content can still be acquired from this workspace.
-static LevelReadiness ResolveLevelReadiness(const ProjectLevelCatalog& catalog, const ProjectLevelCatalogEntry& level, bool bPrepared, bool bCanSync)
+struct LevelStatus
 {
+	LevelReadiness readiness;
+	std::uintmax_t downloadBytes = 0;
+};
+
+static LevelStatus GetLevelStatus(const LauncherLevel& level, bool bPrepared, bool bCanSync)
+{
+	if (bCanSync && level.bNeedsSync)
+	{
+		LevelStatus status{LevelReadiness::SyncRequired};
+		for (const AssetPack& pack : level.assetPacks)
+		{
+			if (pack.missingFile)
+			{
+				status.downloadBytes += pack.downloadBytes;
+			}
+		}
+		return status;
+	}
 	if (bPrepared)
 	{
-		return LevelReadiness::Ready;
+		return {LevelReadiness::Ready};
 	}
-	const bool bNeedsPack = !catalog.FindPacksToAcquire(level).empty() || catalog.FindPackToPrepare(level);
-	const bool bSourceObtainable = bNeedsPack || !catalog.FindMissingSource(level);
-	if (!bCanSync || !bSourceObtainable)
-	{
-		return LevelReadiness::Unavailable;
-	}
-	const bool bNeedsAssets = !level.bSelected || bNeedsPack;
-	const bool bOfferSync = level.id != "Empty" && bNeedsAssets;
-	return bOfferSync ? LevelReadiness::SyncRequired : LevelReadiness::CookRequired;
+	return {bCanSync ? LevelReadiness::CookRequired : LevelReadiness::Unavailable};
 }
 
 void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const std::string& graphicsApi)
@@ -245,25 +254,15 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	QString error;
 	try
 	{
-		const std::filesystem::path showcase = SparkleTools::ShowcaseDirectory(m_workspace);
-		const ProjectLevelCatalog catalog = LoadProjectLevelCatalog(showcase);
 		const bool bSharedContentReady = HasPreparedSharedContent(cooked, graphicsApi);
 		std::error_code fileError;
 		const bool bCanSync = std::filesystem::is_regular_file(m_workspace / kAssetSyncScript, fileError);
-		for (const ProjectLevelCatalogEntry& level : catalog.levels)
+		for (const LauncherLevel& level : ListLauncherLevels(m_workspace))
 		{
 			const bool bPrepared = bSharedContentReady && HasPreparedLevelScene(cooked, level);
-			const LevelReadiness readiness = ResolveLevelReadiness(catalog, level, bPrepared, bCanSync);
+			const auto [readiness, downloadBytes] = GetLevelStatus(level, bPrepared, bCanSync);
 			const bool bSync = readiness == LevelReadiness::SyncRequired;
-			std::uintmax_t downloadBytes = 0;
-			if (bSync)
-			{
-				for (const ProjectAssetPack* pack : catalog.FindPacksToAcquire(level))
-				{
-					downloadBytes += pack->archiveBytes;
-				}
-			}
-			const QUrl sourceUrl = ResolveSourceUrl(catalog, level);
+			const QUrl sourceUrl = ResolveSourceUrl(level);
 			auto* card = new LevelCard(level, sourceUrl, readiness, downloadBytes, m_grid);
 			m_grid->Cards.push_back(card);
 			card->show();
@@ -276,7 +275,7 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 	}
 	catch (const std::exception& failure)
 	{
-		error = QString::fromUtf8(failure.what()) + "\nRestore or repair Projects/Showcase/Levels.json, then reload the scene list.";
+		error = QString::fromUtf8(failure.what()) + "\nCheck the Launcher level recipes and reload the scene list.";
 	}
 	m_error->setText(error);
 	m_error->setVisible(!error.isEmpty());

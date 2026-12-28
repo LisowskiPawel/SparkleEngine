@@ -1,0 +1,7 @@
+{
+  "displayName": "Stained Glass Lamp",
+  "description": "Inspect light that takes the color of the glass it passes.",
+  "packs": [
+    "StainedGlassLamp"
+  ]
+}

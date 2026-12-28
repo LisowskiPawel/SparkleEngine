@@ -1,0 +1,7 @@
+{
+  "displayName": "Damaged Helmet",
+  "description": "Inspect normal mapping on a compact glTF sample.",
+  "packs": [
+    "DamagedHelmet"
+  ]
+}

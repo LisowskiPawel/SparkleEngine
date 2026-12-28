@@ -1,4 +1,4 @@
-// Prepares a level for cooking: downloads the asset pack it still needs and selects it.
+// Installs or repairs a single Showcase level.
 
 #pragma once
 

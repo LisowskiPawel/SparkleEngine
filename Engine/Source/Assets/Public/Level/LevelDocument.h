@@ -8,9 +8,11 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace LevelParsing
 {
+	SPARKLE_ASSETS_API std::vector<std::filesystem::path> ListLevelDocuments(const std::filesystem::path& projectRoot);
 	SPARKLE_ASSETS_API LevelDesc ReadLevelDescription(const std::filesystem::path& sourcePath);
 	SPARKLE_ASSETS_API LevelDesc ReadLevelDescription(std::string_view text, const std::filesystem::path& sourcePath);
 	SPARKLE_ASSETS_API std::string WriteLevelDescription(LevelDesc level);

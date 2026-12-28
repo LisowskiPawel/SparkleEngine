@@ -11,7 +11,7 @@
 #include "Core/Public/Files/BinarySpanReader.h"
 #include "Core/Public/Files/DirectoryReadLock.h"
 #include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
-#include "ToolSupport/Public/ProjectLevelCatalog.h"
+#include "Levels/LevelCatalog.h"
 
 #include <algorithm>
 
@@ -50,7 +50,7 @@ static bool HasPreparedMesh(const Files::DirectoryReadLock& lock, const std::fil
 	return Assets::IsCompleteMesh(mesh.GetBytes(), reference.meshAssetKind);
 }
 
-bool HasPreparedLevelScene(const std::filesystem::path& cooked, const ProjectLevelCatalogEntry& level)
+bool HasPreparedLevelScene(const std::filesystem::path& cooked, const LauncherLevel& level)
 {
 	try
 	{

@@ -1,0 +1,8 @@
+{
+  "displayName": "Cornell Box 2026",
+  "description": "Inspect the publisher’s slatted pendant, glass and ceramic surfaces.",
+  "packs": [
+    "CornellBox",
+    "CornellStudio"
+  ]
+}

@@ -76,12 +76,17 @@ void WriteCookRecord(const std::filesystem::path& recordPath, const CookRecord& 
 	Files::WriteFileTextAtomic(recordPath, text);
 }
 
-bool IsCookCurrent(const std::filesystem::path& recordPath)
+bool IsCookCurrent(const std::filesystem::path& recordPath, const CookRecord& inputs)
 {
 	try
 	{
 		const std::string text = Files::ReadFileText(recordPath);
 		const auto record = nlohmann::json::parse(text).get<CookRecord>();
+		// New levels have no entry in the previous texture record.
+		if (!std::ranges::all_of(inputs, [&record](const auto& file) { return record.contains(file.first); }))
+		{
+			return false;
+		}
 		return std::ranges::all_of(record, [](const CookRecord::value_type& file) { return ObserveFile(file.first) == file.second; });
 	}
 	catch (const std::exception&)
