@@ -1,3 +1,5 @@
+// Registers the engine's shader types, so the cooker and the runtime agree on what exists.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -87,7 +89,7 @@ public:
 	GlobalShaderAutoRegister(std::string_view shaderName, std::string_view sourcePath, std::string_view entryPoint, ShaderStage stage)
 	{
 		const std::string_view resolvedName = GlobalShader<TShader>::GetShaderName(shaderName);
-		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDesc& (*)()
+		const auto getParameterStructDescriptor = []() -> const ShaderParameterStructDesc& (*) ()
 		{
 			if constexpr (requires { typename TShader::Parameters; })
 			{
@@ -105,8 +107,7 @@ public:
 			.Stage = stage,
 			.Features = GlobalShader<TShader>::GetFeatures(),
 			.RayTracing = GlobalShader<TShader>::GetRayTracingMetadata(),
-			.GetParameterStructDescriptor = getParameterStructDescriptor
-		};
+			.GetParameterStructDescriptor = getParameterStructDescriptor};
 
 		GlobalShaderRegistry::Register(registration);
 	}

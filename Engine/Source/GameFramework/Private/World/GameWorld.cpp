@@ -1,23 +1,22 @@
-// The game world: its per-frame update and the views other systems read it through.
+// The simulated world: owns the loaded level's entities, updates them each frame and extracts what the renderer draws.
 
 #include "GameFramework/Public/World/GameWorld.h"
 
+#include "Assets/Public/Level/LevelDesc.h"
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
-#include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
-#include "GameFramework/Public/Scene/Camera/CameraInput.h"
-#include "GameFramework/Public/Scene/Camera/CameraNavigation.h"
+#include "GameFramework/Public/Camera/CameraInput.h"
 #include "Platform/Public/Threading/TaskLanes.h"
 #include "World/GameWorldState.h"
-#include "World/RenderFrameSubmissionExtractor.h"
 
-#include <memory>
+#include <limits>
+#include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gameWorldLogger, "GameFramework.GameWorld");
 
 GameWorld::GameWorld(const TaskLanes& tasks) :
-	m_tasks(tasks),
-	m_renderFrameSubmissionExtractor(std::make_unique<ECS::RenderFrameSubmissionExtractor>())
+	m_tasks(tasks)
 {
 }
 
@@ -37,9 +36,8 @@ void GameWorld::Update(float deltaSeconds)
 	}
 
 	CameraNavigation::ApplySpeedSteps(m_cameraNavigationSettings, cameraIntent.SpeedStepCount);
-
-	enki::TaskScheduler* frameScheduler = m_tasks.GetFrameCritical();
-	if (!m_state->ExecuteSystems(frameScheduler, cameraIntent, m_cameraNavigationSettings, deltaSeconds))
+	enki::TaskScheduler* frameLane = m_tasks.GetFrameCritical();
+	if (!m_state->Update(frameLane, cameraIntent, m_cameraNavigationSettings, deltaSeconds))
 	{
 		Diagnostics::Fatal(g_gameWorldLogger, __FILE__, __LINE__, "World update failed.");
 	}
@@ -47,10 +45,78 @@ void GameWorld::Update(float deltaSeconds)
 
 RenderFrameSubmission GameWorld::ExtractRenderFrameSubmission(std::uint64_t frameId)
 {
-	return m_renderFrameSubmissionExtractor->Extract(m_state.get(), m_generation, frameId);
+	RenderFrameSubmission submission{.FrameId = frameId};
+	RenderSceneDelta& delta = submission.Scene.Structural;
+	delta.SceneGeneration = m_generation;
+	delta.bResetScene = m_renderedGeneration != m_generation;
+	if (m_state)
+	{
+		m_state->ExtractRenderFrame(submission);
+	}
+	else if (delta.bResetScene)
+	{
+		// A retired level leaves the renderer an empty scene.
+		delta.Materials.emplace();
+		delta.bSkyChanged = true;
+	}
+	m_renderedGeneration = m_generation;
+	return submission;
 }
 
 WorldReadView GameWorld::AcquireReadView() const
 {
 	return m_state ? m_state->AcquireReadView(m_generation) : WorldReadView({}, m_generation);
+}
+
+WorldEditResult GameWorld::SubmitEdit(WorldEditPayload payload, std::uint64_t expectedGeneration)
+{
+	if (expectedGeneration != m_generation)
+	{
+		return {.Message = "The editor selection belongs to an older level."};
+	}
+	if (!m_state)
+	{
+		return {.Message = "No level is available for editing."};
+	}
+	if (!m_state->ApplyEdit(std::move(payload)))
+	{
+		return {.Message = "The semantic edit target or value is unavailable."};
+	}
+	return {.bAccepted = true};
+}
+
+void GameWorld::RetireLevel() noexcept
+{
+	if (m_state)
+	{
+		++m_generation;
+		m_state.reset();
+	}
+}
+
+// A level's identity is the generation the world takes when that level is installed.
+std::uint32_t GameWorld::GetNextLevelIdentity() const
+{
+	if (m_generation >= (std::numeric_limits<std::uint32_t>::max)())
+	{
+		throw Diagnostics::Error("Level identity exceeds the render handle range.");
+	}
+	return static_cast<std::uint32_t>(m_generation + 1);
+}
+
+void GameWorld::InstallLevel(std::unique_ptr<GameWorldState> state)
+{
+	const std::uint32_t identity = GetNextLevelIdentity();
+	enki::TaskScheduler* frameLane = m_tasks.GetFrameCritical();
+	if (!state->Update(frameLane, {}, m_cameraNavigationSettings, 0.0f))
+	{
+		throw Diagnostics::Error("The world could not prepare the level for simulation.");
+	}
+	m_state = std::move(state);
+	m_generation = identity;
+}
+
+LevelDesc GameWorld::CaptureLevelSave(const LevelDesc& document) const
+{
+	return m_state->CaptureLevelSave(document);
 }

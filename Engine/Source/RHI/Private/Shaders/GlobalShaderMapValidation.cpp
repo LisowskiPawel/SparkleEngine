@@ -1,3 +1,5 @@
+// Rejects a cooked shader map with malformed or inconsistent entries before anything reads them.
+
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "Shaders/ShaderMapRanges.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -10,8 +12,7 @@ using ShaderMapRanges::ContainsString;
 
 static void ValidateEntryKey(const GlobalShaderMapEntry& entry, const GlobalShaderMapEntry* previous)
 {
-	const bool bOrdered = previous == nullptr || previous->ShaderType < entry.ShaderType
-		|| (previous->ShaderType == entry.ShaderType && previous->Target < entry.Target);
+	const bool bOrdered = previous == nullptr || previous->ShaderType < entry.ShaderType || (previous->ShaderType == entry.ShaderType && previous->Target < entry.Target);
 	constexpr auto knownFeatures = static_cast<std::uint32_t>(ShaderFeatureFlags::UsesInlineRayQuery) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesAccelerationStructure)
 		| static_cast<std::uint32_t>(ShaderFeatureFlags::UsesDescriptorIndexing) | static_cast<std::uint32_t>(ShaderFeatureFlags::UsesFloat64);
 

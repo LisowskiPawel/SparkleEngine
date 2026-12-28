@@ -1,18 +1,20 @@
+// The GPU object behind a frame-graph resource and the views passes bind it through.
+
 #pragma once
 
+#include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/Resources/RhiResourceHandles.h"
 #include "RHI/Public/Resources/RhiResourceView.h"
 
+#include <cstdint>
+
 class RhiDescriptorService;
-struct FrameGraphResourceMetadata;
 
 struct FrameGraphResourceViewRequirements
 {
 	bool bRenderTarget = false;
 	bool bShaderRead = false;
 	bool bUnorderedAccess = false;
-
-	bool operator==(const FrameGraphResourceViewRequirements&) const noexcept = default;
 };
 
 struct FrameGraphPhysicalResource
@@ -22,8 +24,10 @@ struct FrameGraphPhysicalResource
 	RhiResourceViewHandle depthStencilView = {};
 	RhiResourceViewHandle shaderResourceView = {};
 	RhiResourceViewHandle unorderedAccessView = {};
+	// False when whoever registered the resource supplied the view and keeps owning it.
 	bool bOwnsShaderResourceView = false;
 
-	void EnsureViews(const FrameGraphResourceMetadata& metadata, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
+	void EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
+	void EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
 	void ReleaseViews(RhiDescriptorService& descriptors) noexcept;
 };

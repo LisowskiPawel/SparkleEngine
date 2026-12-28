@@ -1,29 +1,17 @@
+// What one view keeps from its previous frame. Each feature owns its record; the frame graph only reads and refills them.
+
 #pragma once
 
-#include "FrameGraph/FrameGraphTextureHistory.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-#include <string_view>
+#include "FrameGraph/Resources/PooledResource.h"
+#include "Passes/GBuffer/GBufferResources.h"
+#include "Passes/Lighting/Denoising/Linear/LinearDenoisingResources.h"
+#include "Passes/Lighting/Restir/RestirReservoirResources.h"
 
-class FrameGraph;
-struct RenderView;
-
-struct FrameGraphReservoirHistoryHandles final
+struct FrameHistory final
 {
-	FrameGraphTextureHistory Sample;
-	FrameGraphTextureHistory Weight;
-	FrameGraphTextureHistory Surface;
+	GBufferHistory GBuffer;
+	RestirLightingHistory RestirLighting;
+	LinearDenoisingHistory LinearDenoising;
+	// The exposure the previous frame adapted to.
+	PooledResourceRef Exposure;
 };
-
-struct FrameHistoryResourceLayout final
-{
-	FrameGraphTextureHistory Exposure = {};
-	FrameGraphReservoirHistoryHandles DirectLightReservoir = {};
-	FrameGraphReservoirHistoryHandles RestirIndirectReservoir = {};
-};
-
-FrameHistoryResourceLayout DeclareFrameHistoryResources(FrameGraph& graph);
-FrameGraphReservoirHistoryHandles DeclareLightingReservoirHistory(FrameGraph& graph, RenderViewportExtent renderExtent, std::string_view name);
-
-void InvalidateFrameHistory(FrameGraph& frameGraph, const FrameHistoryResourceLayout& history) noexcept;
-void InvalidateReservoirHistory(FrameGraph& frameGraph, const FrameGraphReservoirHistoryHandles& history) noexcept;
-void UpdateFrameHistory(FrameGraph& frameGraph, const FrameHistoryResourceLayout& history, const RenderView& view);

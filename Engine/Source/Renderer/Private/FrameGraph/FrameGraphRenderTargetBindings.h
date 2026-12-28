@@ -1,9 +1,23 @@
+// The color and depth textures a raster pass draws into, and whether each is cleared first.
+
 #pragma once
 
-#include "FrameGraph/FrameGraphAttachment.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 #include <array>
 #include <cstdint>
+
+enum class FrameGraphAttachmentLoadAction : std::uint8_t
+{
+	Load = 0,
+	Clear = 1,
+};
+
+struct FrameGraphAttachmentBinding final
+{
+	FrameGraphTextureHandle Handle = {};
+	FrameGraphAttachmentLoadAction Load = FrameGraphAttachmentLoadAction::Load;
+};
 
 struct FrameGraphRenderTargetBindings final
 {

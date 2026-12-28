@@ -1,18 +1,12 @@
+// The GBuffer stage: fills the surface description of what the camera sees, with the configured algorithm.
+
 #pragma once
 
-struct RenderFrame;
+#include "Passes/GBuffer/GBufferResources.h"
 
-#include "Passes/RenderFrameGraphResources.h"
-#include "Renderer/Public/Viewport/ViewportContracts.h"
-
-class FrameGraph;
 class GpuMeshCache;
 class RayTracingScene;
+struct RenderFrame;
+struct SceneGraphResources;
 
-void AddGBufferPasses(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	RenderViewportExtent sceneExtent,
-	GpuMeshCache& gpuMeshCache,
-	RayTracingScene& rayTracingScene,
-	RenderFrameGraphResources& resources);
+GBufferTextures AddGBufferPasses(FrameGraph& graph, const RenderFrame& frame, const GpuMeshCache& gpuMeshCache, const RayTracingScene& rayTracingScene, const SceneGraphResources& scene);

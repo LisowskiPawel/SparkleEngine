@@ -1,3 +1,5 @@
+// Finds the cooked code and reflection of a shader type for the active target.
+
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "Shaders/ShaderMapRanges.h"
 
@@ -13,9 +15,7 @@ const GlobalShaderMapEntry* GlobalShaderMap::Find(ShaderTypeId shaderType, Shade
 		m_entries.end(),
 		std::pair{shaderType, target},
 		[](const GlobalShaderMapEntry& entry, const std::pair<ShaderTypeId, ShaderTarget>& key)
-		{
-			return entry.ShaderType < key.first || (entry.ShaderType == key.first && entry.Target < key.second);
-		});
+		{ return entry.ShaderType < key.first || (entry.ShaderType == key.first && entry.Target < key.second); });
 
 	return found != m_entries.end() && found->ShaderType == shaderType && found->Target == target ? &*found : nullptr;
 }

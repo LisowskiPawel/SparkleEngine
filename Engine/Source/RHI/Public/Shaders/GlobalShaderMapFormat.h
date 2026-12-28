@@ -1,3 +1,5 @@
+// The binary layout that the shader cooker writes and the runtime reads.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -6,6 +8,7 @@
 #include "RHI/Public/Shaders/ShaderTarget.h"
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <type_traits>
 
@@ -13,13 +16,17 @@ using ShaderTypeId = std::uint64_t;
 using ShaderCodeHash = std::uint64_t;
 using ShaderParameterSignature = std::uint64_t;
 
-class ShaderParameterLayout;
+struct ShaderParameterDesc;
 
 SPARKLE_RHI_API ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept;
-SPARKLE_RHI_API ShaderParameterSignature BuildShaderParameterSignature(const ShaderParameterLayout& layout) noexcept;
+SPARKLE_RHI_API ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderParameterDesc> parameters) noexcept;
 
 inline constexpr std::uint32_t kGlobalShaderMapMagic = 0x34414D53u; // SMA4 requires the packed ray hit and mesh instance layouts.
 inline constexpr std::uint32_t kCookedShaderLibraryMagic = 0x32494C53u;
+
+// The two files of a cooked shader set, inside the cooked shader folder.
+inline constexpr std::string_view kGlobalShaderMapFileName = "GlobalShaderMap.smap";
+inline constexpr std::string_view kCookedShaderLibraryFileName = "CookedShaderLibrary.slib";
 
 enum class ShaderFeatureFlags : std::uint32_t
 {
@@ -53,8 +60,7 @@ template <typename TPayload, typename TAttributes> consteval RayTracingShaderMet
 	return RayTracingShaderMetadata{
 		.PayloadSizeInBytes = static_cast<std::uint32_t>(sizeof(TPayload)),
 		.AttributeSizeInBytes = static_cast<std::uint32_t>(sizeof(TAttributes)),
-		.MinimumRecursionDepth = minimumRecursionDepth
-	};
+		.MinimumRecursionDepth = minimumRecursionDepth};
 }
 
 SPARKLE_RHI_API ShaderFeatureFlags operator|(ShaderFeatureFlags lhs, ShaderFeatureFlags rhs) noexcept;
@@ -81,7 +87,8 @@ struct GlobalShaderMapHeader
 {
 	std::uint32_t Magic = kGlobalShaderMapMagic;
 	std::uint32_t EntryCount = 0;
-	std::uint64_t PublicationHash = 0;
+	// The same in the shader map and the code library of one cook.
+	std::uint64_t CookHash = 0;
 	std::uint32_t ReservedBindingCount = 0;
 	std::uint32_t ReflectionRecordCount = 0;
 	std::uint32_t ResourceBindingRecordCount = 0;
@@ -122,21 +129,18 @@ struct GlobalShaderMapEntry
 	std::uint32_t RayPayloadSizeInBytes = 0;
 	std::uint32_t RayAttributeSizeInBytes = 0;
 	std::uint32_t MinimumRayRecursionDepth = 0;
-	// Keep the binary layout of published shader maps.
+	// Keep the binary layout of existing shader maps.
 	std::uint32_t ReservedRayTracingFields[2] = {};
 	std::uint64_t ReservedRayTracingSignature = 0;
 
-	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept
-	{
-		return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth};
-	}
+	constexpr RayTracingShaderMetadata GetRayTracingMetadata() const noexcept { return {RayPayloadSizeInBytes, RayAttributeSizeInBytes, MinimumRayRecursionDepth}; }
 };
 
 struct CookedShaderLibraryHeader
 {
 	std::uint32_t Magic = kCookedShaderLibraryMagic;
 	std::uint32_t RecordCount = 0;
-	std::uint64_t PublicationHash = 0;
+	std::uint64_t CookHash = 0;
 	std::uint32_t CodeBlobSizeInBytes = 0;
 	std::uint32_t Reserved = 0;
 };

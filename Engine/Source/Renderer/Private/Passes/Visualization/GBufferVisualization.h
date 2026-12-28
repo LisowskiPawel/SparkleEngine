@@ -1,10 +1,11 @@
+// Shows one GBuffer channel as the scene color, for the GBuffer view modes.
+
 #pragma once
 
-struct RenderFrame;
-
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 
 class FrameGraph;
-struct RenderFrameGraphResources;
+struct GBufferTextures;
+struct RenderFrame;
 
-void AddGBufferVisualizationPass(FrameGraph& graph, const RenderFrame& frame, RenderViewportExtent sceneExtent, const RenderFrameGraphResources& resources);
+void AddGBufferVisualizationPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, FrameGraphTextureHandle sceneColor);

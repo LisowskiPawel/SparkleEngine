@@ -1,9 +1,6 @@
-#include "Gltf/GltfImporter.h"
+// Imports a glTF source scene; each stage reads one part of the parsed document into the imported scene.
 
-#include "Gltf/Animation/GltfAnimationImporter.h"
-#include "Gltf/Geometry/GltfGeometryImporter.h"
-#include "Gltf/GltfSceneAttachments.h"
-#include "Gltf/Materials/GltfMaterialImporter.h"
+#include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -23,8 +20,16 @@
 
 static void ValidateRequiredExtensions(const cgltf_data& data, std::string_view path)
 {
-	static constexpr std::array<std::string_view, 5> supportedExtensions =
-		{"KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_mesh_quantization", "KHR_texture_transform"};
+	static constexpr std::array<std::string_view, 9> supportedExtensions = {
+		"KHR_lights_punctual",
+		"KHR_materials_diffuse_transmission",
+		"KHR_materials_emissive_strength",
+		"KHR_materials_ior",
+		"KHR_materials_specular",
+		"KHR_materials_transmission",
+		"KHR_materials_volume",
+		"KHR_mesh_quantization",
+		"KHR_texture_transform"};
 
 	for (const std::string_view extension : std::span(data.extensions_required, data.extensions_required_count))
 	{
@@ -74,20 +79,46 @@ static void RequireGltfStep(cgltf_result result, std::string_view step, std::str
 	}
 }
 
+// AMD writes a fourth emissive number into its Cauldron scenes and reads it back (Cauldron, GltfPbrMaterial.cpp). glTF
+// allows three, so cgltf rejects the file. Spaces in its place leave the three that count.
+static void BlankFourthEmissiveNumber(std::span<char> json) noexcept
+{
+	constexpr std::string_view property = "\"emissiveFactor\"";
+	const std::string_view text(json.data(), json.size());
+	for (std::size_t start = text.find(property); start != std::string_view::npos; start = text.find(property, start + property.size()))
+	{
+		const std::size_t end = (std::min) (text.find(']', start), text.size());
+		std::size_t separator = start;
+		for (int number = 0; number < 3 && separator < end; ++number)
+		{
+			separator = text.find(',', separator + 1);
+		}
+		if (separator < end)
+		{
+			std::ranges::fill(json.subspan(separator, end - separator), ' ');
+		}
+	}
+}
+
 static cgltf_result ObserveGltfRead(const cgltf_memory_options* memory, const cgltf_file_options* file, const char* path, cgltf_size* size, void** data) noexcept
 {
 	try
 	{
-		static_cast<std::vector<SourceFileDependency>*>(file->user_data)->push_back({path, true});
+		static_cast<std::vector<std::filesystem::path>*>(file->user_data)->emplace_back(path);
 	}
 	catch (...)
 	{
 		return cgltf_result_out_of_memory;
 	}
-	return cgltf_default_file_read(memory, file, path, size, data);
+	const cgltf_result result = cgltf_default_file_read(memory, file, path, size, data);
+	if (result == cgltf_result_success && std::string_view(path).ends_with(".gltf"))
+	{
+		BlankFourthEmissiveNumber({static_cast<char*>(*data), *size});
+	}
+	return result;
 }
 
-static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const std::filesystem::path& filePath, std::vector<SourceFileDependency>& sourceFiles)
+static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const std::filesystem::path& filePath, std::vector<std::filesystem::path>& sourceFiles)
 {
 	const std::string path = filePath.string();
 	cgltf_options options{};
@@ -105,6 +136,22 @@ static std::unique_ptr<cgltf_data, decltype(&cgltf_free)> OpenGltfScene(const st
 	return data;
 }
 
+bool IsInDisplayedScene(const cgltf_data& data, const cgltf_node& node) noexcept
+{
+	const cgltf_scene* const scene = data.scene ? data.scene : data.scenes;
+	const cgltf_node* root = &node;
+	while (root->parent)
+	{
+		root = root->parent;
+	}
+	if (!scene)
+	{
+		return false;
+	}
+	const std::span roots(scene->nodes, scene->nodes_count);
+	return std::ranges::find(roots, root) != roots.end();
+}
+
 ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::optional<RequiredSourceAnimation>& requiredAnimation)
 {
 	ImportedScene importedScene;
@@ -117,9 +164,12 @@ ImportedScene ImportGltfScene(const std::filesystem::path& filePath, const std::
 	{
 		importedScene.animation = ImportGltfRequiredAnimation(data, *requiredAnimation, importedScene);
 	}
-	else if (data.animations_count != 0 && !importedScene.skeletons.empty())
+
+	// Without a clip a skeleton has no pose, and its meshes could not be drawn.
+	const std::size_t animatedSkeletonCount = importedScene.animation ? 1 : 0;
+	if (importedScene.skeletons.size() > animatedSkeletonCount)
 	{
-		throw Diagnostics::Error("glTF skeletal animation requires an explicit source clip selection.");
+		throw Diagnostics::Error("Every glTF skeleton needs an animation; select the source clip to import.");
 	}
 	return importedScene;
 }

@@ -1,40 +1,46 @@
-#include "/Engine/Resources/ViewTemporalUniformData.hlsli"
-#include "/Engine/Resources/MeshInstanceShaderData.hlsli"
+// Places one scene vertex on screen for the G-buffer, with the previous-frame position its motion vector needs.
 
-#include "/Engine/Geometry/VertexInput.hlsli"
-#include "/Engine/Geometry/VertexOutput.hlsli"
-#include "/Engine/Geometry/Transforms.hlsli"
-#include "/Engine/Geometry/Basis.hlsli"
 #include "/Engine/Geometry/Skinning.hlsli"
+#include "/Engine/Geometry/TangentFrame.hlsli"
+#include "/Engine/Passes/GBuffer/Raster/GBufferVertexOutput.hlsli"
+#include "/Engine/Resources/ViewCameraUniformData.hlsli"
+#include "/Engine/Resources/ViewTemporalUniformData.hlsli"
 
-void main(in VS::Input Input, out VS::Output Output)
+struct GBufferVertexInput
 {
-	const uint packedInstanceId = FirstInstance + Input.InstanceId;
-	const uint instanceSlot = MeshInstanceSlots[packedInstanceId];
-	const MeshInstanceData meshInstance = MeshInstances[instanceSlot];
-	const float4x4 worldMatrix = meshInstance.WorldMatrix;
-	const float4x4 previousWorldMatrix = meshInstance.PreviousWorldMatrix;
-	const float3x3 worldInverseTranspose = transpose((float3x3) meshInstance.WorldInverseMatrix);
+	float3 Position : POSITION;
+	float2 TexCoord : TEXCOORD;
+	float3 Normal : NORMAL;
+	float4 Tangent : TANGENT;
+	float4 Color : COLOR;
+	uint VertexId : SV_VertexID;
+	uint InstanceId : SV_InstanceID;
+};
 
-	const SkinnedVertexAttributes bindVertex = {Input.Position, Input.Normal, Input.Tangent.xyz};
-	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, Input.VertexId, bindVertex, JointMatrices);
-	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, Input.VertexId, bindVertex, PreviousJointMatrices);
+// SV_VertexID and SV_InstanceID count from the draw's base vertex and first instance on Vulkan but from zero on
+// D3D12, so every draw passes zero for both and the instance offset arrives as FirstInstance.
+void main(in GBufferVertexInput input, out GBufferVertexOutput output)
+{
+	const uint gpuSceneSlot = MeshInstanceSlots[FirstInstance + input.InstanceId];
+	const MeshInstanceData meshInstance = MeshInstances[gpuSceneSlot];
 
-	const float4 positionWorld = mul(float4(localVertex.Position, 1.0f), worldMatrix);
-	const float4 previousPositionWorld = mul(float4(previousLocalVertex.Position, 1.0f), previousWorldMatrix);
-	const float3 normalWorld = normalize(mul(localVertex.Normal, worldInverseTranspose));
-	const float3 transformedTangent = mul(localVertex.Tangent, (float3x3) worldMatrix);
-	const float3 tangentWorld = OrthonormalizeTangent(transformedTangent, normalWorld);
+	const SkinnedVertexAttributes bindVertex = {input.Position, input.Normal, input.Tangent.xyz};
+	const SkinnedVertexAttributes localVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, JointMatrices);
+	const SkinnedVertexAttributes previousLocalVertex = ApplySkinning(meshInstance, input.VertexId, bindVertex, PreviousJointMatrices);
 
-	const float4 positionClip = PositionWorldToClip(positionWorld);
-	const float4 previousClipPosition = mul(previousPositionWorld, PreviousWorldToClipMatrix);
-	const float4 jitteredPositionClip = ApplyTemporalJitterClipOffset(positionClip, CurrentJitterNdc);
+	const float4 positionWorld = mul(float4(localVertex.Position, 1.0f), meshInstance.WorldMatrix);
+	const float4 previousPositionWorld = mul(float4(previousLocalVertex.Position, 1.0f), meshInstance.PreviousWorldMatrix);
+	const float4 positionClip = mul(positionWorld, ViewProjMTX);
 
-	// Rasterize jittered samples for DLSS/DLAA, but keep motion-vector inputs unjittered.
-	Output.Position = jitteredPositionClip;
-	Output.NormalWorld = normalWorld;
-	Output.TangentWorld = float4(tangentWorld, Input.Tangent.w);
-	Output.TexCoord = Input.TexCoord;
-	Output.PrevClipPosition = previousClipPosition;
-	Output.GpuSceneSlot = meshInstance.GpuSceneSlot;
+	// Rasterized samples are jittered for temporal reconstruction; the previous position stays unjittered because
+	// motion vectors exclude jitter.
+	output.Position = positionClip + float4(CurrentJitterNdc * positionClip.w, 0.0f, 0.0f);
+	// The tangent frame is interpolated as it is and normalized per pixel, as MikkTSpace asks and ray hits do.
+	output.NormalWorld = mul((float3x3) meshInstance.WorldInverseMatrix, localVertex.Normal);
+	output.TangentWorld = float4(mul(localVertex.Tangent, (float3x3) meshInstance.WorldMatrix), TransformTangentSign(input.Tangent.w, meshInstance));
+	output.TexCoord = input.TexCoord;
+	output.Color = input.Color;
+	output.PrevClipPosition = mul(previousPositionWorld, PreviousWorldToClipMatrix);
+	output.PositionWorld = positionWorld.xyz;
+	output.GpuSceneSlot = meshInstance.GpuSceneSlot;
 }

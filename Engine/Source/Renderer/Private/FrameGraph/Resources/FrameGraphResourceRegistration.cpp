@@ -1,8 +1,8 @@
-#include "PCH.h"
+// How a frame names the resources its passes use: created for this frame, or registered from an owner that outlives it.
+
 #include "FrameGraph/FrameGraph.h"
 
 #include "Core/Public/Diagnostics/Verify.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Presentation/RhiPresentationService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
@@ -12,114 +12,88 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_frameGraphResourceLogger, "Renderer.FrameGraph");
 
-static FrameGraphResourceKind ResolveTextureResourceKind(FrameGraphTextureKind kind) noexcept
+FrameGraphResourceHandle FrameGraph::RegisterResource(FrameGraphResource resource)
 {
-	return kind == FrameGraphTextureKind::DepthStencil ? FrameGraphResourceKind::DepthStencil : FrameGraphResourceKind::ColorRenderTarget;
+	const FrameGraphResourceHandle handle{static_cast<std::uint32_t>(m_resources.size())};
+	assert(handle.IsValid());
+	m_resources.push_back(std::move(resource));
+	return handle;
 }
 
-FrameGraphTextureHandle FrameGraph::ImportBackBuffer(const FrameGraphTextureDesc& desc, RhiResourceState initialState)
+FrameGraphResourceHandle FrameGraph::RegisterExternalResource(FrameGraphResource resource, RhiResourceHandle nativeResource, RhiResourceState state)
 {
-	return {m_resourceRegistry.RegisterTexture(desc, FrameGraphResourceKind::BackBuffer, FrameGraphResourceOwnership::External, initialState)};
+	if (!nativeResource)
+	{
+		const auto message = std::format("Frame graph resource '{}' was registered in state {} without a native resource.", resource.debugName, ResourceStateToString(state));
+		Diagnostics::Fatal(g_frameGraphResourceLogger, __FILE__, __LINE__, message);
+	}
+	resource.bExternal = true;
+	resource.initialState = state;
+	resource.access.resource = nativeResource;
+	return RegisterResource(std::move(resource));
 }
 
 FrameGraphTextureHandle FrameGraph::CreateTexture(const FrameGraphTextureDesc& desc)
 {
-	const auto resourceKind = ResolveTextureResourceKind(desc.kind);
-	return {m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::Transient, RhiResourceState::Undefined)};
+	return {RegisterResource({.kind = FrameGraphResourceKind::Texture, .debugName = desc.name, .textureDesc = desc})};
 }
 
 FrameGraphBufferHandle FrameGraph::CreateBuffer(const FrameGraphBufferDesc& desc)
 {
-	return {m_resourceRegistry.RegisterBuffer(desc, FrameGraphResourceOwnership::Transient, RhiResourceState::Common)};
+	return {RegisterResource({.kind = FrameGraphResourceKind::Buffer, .debugName = desc.name, .bufferDesc = desc})};
 }
 
-void FrameGraph::ReleaseResourceViews(FrameGraphResourceHandle handle) const noexcept
+FrameGraphTextureHandle FrameGraph::RegisterExternalTexture(const PooledResourceRef& texture, std::string_view name)
 {
-	m_resourceRegistry.GetResource(handle).access.ReleaseViews(m_rhi.GetDescriptorService());
+	assert(texture);
+	const PooledResourceDesc& stored = texture->GetDesc();
+	const FrameGraphTextureDesc desc{
+		.name = std::string(name),
+		.extent = {stored.Texture.Width, stored.Texture.Height},
+		.format = stored.Texture.Format,
+		.clearColor = stored.Texture.ClearValue.Color,
+		.bDepthStencil = stored.Texture.bAllowDepthStencil};
+	FrameGraphResource resource{.kind = FrameGraphResourceKind::Texture, .debugName = desc.name, .textureDesc = desc, .pooled = texture.get(), .poolReference = texture};
+	return {RegisterExternalResource(std::move(resource), texture->GetResource(), texture->GetState())};
 }
 
-void FrameGraph::BindImportedResource(const FrameGraphResourceRegistry::Entry& entry, RhiResourceHandle resource, RhiResourceState state) const
-{
-	if (!resource)
-	{
-		const auto message = std::format("Frame graph resource '{}' was imported in state {} without a native resource.", entry.metadata.debugName, ResourceStateToString(state));
-		Diagnostics::Fatal(g_frameGraphResourceLogger, __FILE__, __LINE__, message);
-	}
-	if (entry.access.resource.Value != resource.Value)
-	{
-		ReleaseResourceViews(entry.metadata.handle);
-		entry.access.resource = resource;
-	}
-	entry.runtimeState = state;
-}
-
-FrameGraphAccelerationStructureHandle FrameGraph::ImportAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource)
-{
-	constexpr auto state = RhiResourceState::RayTracingAccelerationStructure;
-	const auto handle = m_resourceRegistry.RegisterPersistentAccelerationStructure(name, state);
-	BindImportedResource(m_resourceRegistry.GetResource(handle), m_rhi.GetResourceService().GetResourceHandle(resource), state);
-	return {handle};
-}
-
-FrameGraphTextureHandle FrameGraph::ImportTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state)
+FrameGraphTextureHandle FrameGraph::RegisterExternalTexture(const FrameGraphTextureDesc& desc, RhiOwnedResourceHandle resource, RhiResourceViewHandle shaderResourceView, RhiResourceState state)
 {
 	if (!shaderResourceView)
 	{
-		const auto message = std::format("Imported frame-graph texture '{}' has no shader resource view.", desc.name);
+		const auto message = std::format("Registered frame-graph texture '{}' has no shader resource view.", desc.name);
 		Diagnostics::Fatal(g_frameGraphResourceLogger, __FILE__, __LINE__, message);
 	}
-
-	const auto resourceKind = ResolveTextureResourceKind(desc.kind);
-	const auto handle = m_resourceRegistry.RegisterTexture(desc, resourceKind, FrameGraphResourceOwnership::External, state);
-	FrameGraphTextureDesc& registered = m_resourceRegistry.GetMetadata(handle).textureDesc;
-	if (registered != desc)
-	{
-		ReleaseResourceViews(handle);
-		registered = desc;
-	}
-	const auto& entry = m_resourceRegistry.GetResource(handle);
-	BindImportedResource(entry, m_rhi.GetResourceService().GetResourceHandle(resource), state);
-
-	auto& access = entry.access;
-	if (access.shaderResourceView != shaderResourceView)
-	{
-		if (access.bOwnsShaderResourceView)
-		{
-			m_rhi.GetDescriptorService().ReleaseResourceView(access.shaderResourceView);
-		}
-		access.shaderResourceView = shaderResourceView;
-		access.bOwnsShaderResourceView = false;
-	}
-	return {handle};
+	FrameGraphResource texture{.kind = FrameGraphResourceKind::Texture, .debugName = desc.name, .textureDesc = desc, .access = {.shaderResourceView = shaderResourceView}};
+	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceService().GetResourceHandle(resource);
+	return {RegisterExternalResource(std::move(texture), nativeResource, state)};
 }
 
-FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state)
+FrameGraphTextureHandle FrameGraph::RegisterBackBuffer(const FrameGraphTextureDesc& desc)
 {
-	return ImportBuffer(desc, m_rhi.GetResourceService().GetResourceHandle(resource), state);
+	const RhiResourceHandle backBuffer = m_dynamicRhi.GetPresentationService().GetBackBufferResource();
+	return {RegisterExternalResource({.kind = FrameGraphResourceKind::BackBuffer, .debugName = desc.name, .textureDesc = desc}, backBuffer, RhiResourceState::Present)};
 }
 
-FrameGraphBufferHandle FrameGraph::ImportBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state)
+FrameGraphBufferHandle FrameGraph::RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiOwnedResourceHandle resource, RhiResourceState state)
 {
-	const auto handle = m_resourceRegistry.RegisterBuffer(desc, FrameGraphResourceOwnership::External, state);
-	FrameGraphBufferDesc& registered = m_resourceRegistry.GetMetadata(handle).bufferDesc;
-	if (registered != desc)
-	{
-		ReleaseResourceViews(handle);
-		registered = desc;
-	}
-	BindImportedResource(m_resourceRegistry.GetResource(handle), resource, state);
-	return {handle};
+	return RegisterExternalBuffer(desc, m_dynamicRhi.GetResourceService().GetResourceHandle(resource), state);
 }
 
-RhiGpuDescriptorHandle FrameGraph::ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept
+FrameGraphBufferHandle FrameGraph::RegisterExternalBuffer(const FrameGraphBufferDesc& desc, RhiResourceHandle resource, RhiResourceState state)
 {
-	const auto& access = m_resourceRegistry.GetResource(handle).access;
-	assert(access.shaderResourceView);
-	return m_rhi.GetDescriptorService().GetResourceViewGpuHandle(access.shaderResourceView);
+	return {RegisterExternalResource({.kind = FrameGraphResourceKind::Buffer, .debugName = desc.name, .bufferDesc = desc}, resource, state)};
 }
 
-RhiResourceHandle FrameGraph::ResolveResource(FrameGraphResourceHandle handle) const noexcept
+FrameGraphAccelerationStructureHandle FrameGraph::RegisterExternalAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource)
 {
-	const auto& entry = m_resourceRegistry.GetResource(handle);
-	return entry.metadata.kind == FrameGraphResourceKind::BackBuffer ? m_rhi.GetPresentationService().GetBackBufferResource() : entry.access.resource;
+	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceService().GetResourceHandle(resource);
+	return {RegisterExternalResource({.kind = FrameGraphResourceKind::AccelerationStructure, .debugName = std::string(name)}, nativeResource, RhiResourceState::RayTracingAccelerationStructure)};
+}
+
+void FrameGraph::QueueTextureExtraction(FrameGraphTextureHandle texture, PooledResourceRef* target)
+{
+	FrameGraphResource& resource = m_resources[texture.index];
+	assert(target != nullptr && resource.extractionTarget == nullptr);
+	resource.extractionTarget = target;
 }

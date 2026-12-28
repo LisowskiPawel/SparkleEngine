@@ -1,5 +1,6 @@
-#include "Gltf/Geometry/GltfTangentGeneration.h"
-#include "SourceImporters/Public/Types/ImportedGeometry.h"
+// Gives a glTF primitive the tangent frames normal mapping needs.
+
+#include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -18,7 +19,7 @@ namespace GltfTangentGeneration
 
 	struct MikkMesh final
 	{
-		const ImportedMeshGeometry& Geometry;
+		const MeshData& Geometry;
 		std::span<DirectX::XMFLOAT4> CornerTangents;
 
 		const VertexData& GetVertex(int face, int corner) const noexcept { return Geometry.vertices[Geometry.indices[CornerIndex(face, corner)]]; }
@@ -67,9 +68,11 @@ namespace GltfTangentGeneration
 		return IsTangentFrame(unitNormal, result) ? std::optional(result) : std::nullopt;
 	}
 
-	static void RebuildTangentSeams(ImportedMeshGeometry& geometry, std::span<const DirectX::XMFLOAT4> cornerTangents)
+	static void RebuildTangentSeams(ImportedMeshPrimitive& primitive, std::span<const DirectX::XMFLOAT4> cornerTangents)
 	{
-		ImportedMeshGeometry remapped;
+		const MeshData& geometry = primitive.geometry;
+		MeshData remapped;
+		std::vector<VertexSkinInfluence> remappedInfluences;
 		remapped.vertices.reserve(cornerTangents.size());
 		remapped.indices.reserve(cornerTangents.size());
 
@@ -94,20 +97,22 @@ namespace GltfTangentGeneration
 				*variant = static_cast<std::uint32_t>(remapped.vertices.size());
 				remapped.indices.push_back(*variant);
 				remapped.vertices.emplace_back(source).tangent = tangent;
-				if (geometry.HasSkinInfluences())
+				if (!primitive.skinInfluences.empty())
 				{
-					remapped.skinInfluences.push_back(geometry.skinInfluences[sourceIndex]);
+					remappedInfluences.push_back(primitive.skinInfluences[sourceIndex]);
 				}
 				nextVariant.push_back(InvalidVertex);
 				continue;
 			}
 			remapped.indices.push_back(*variant);
 		}
-		geometry = std::move(remapped);
+		primitive.geometry = std::move(remapped);
+		primitive.skinInfluences = std::move(remappedInfluences);
 	}
 
-	void Generate(ImportedMeshGeometry& geometry)
+	void Generate(ImportedMeshPrimitive& primitive)
 	{
+		const MeshData& geometry = primitive.geometry;
 		// MikkTSpace encodes two corner bits in each signed face index.
 		constexpr auto maximumFaces = static_cast<std::size_t>((std::numeric_limits<int>::max)()) / 4;
 		const auto triangleCount = geometry.indices.size() / VerticesPerTriangle;
@@ -126,18 +131,17 @@ namespace GltfTangentGeneration
 			.m_getNormal = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).normal.x, 3, output); },
 			.m_getTexCoord = [](const SMikkTSpaceContext* context, float output[], int face, int corner) { std::copy_n(&GetMesh(context).GetVertex(face, corner).uv.x, 2, output); },
 			.m_setTSpaceBasic =
-			[](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)
+				[](const SMikkTSpaceContext* context, const float tangent[], float sign, int face, int corner)
 			{
 				// MikkTSpace bitangents follow increasing V, while glTF's V runs down the image, so the sign flips.
 				const auto index = MikkMesh::CornerIndex(face, corner);
 				GetMesh(context).CornerTangents[index] = {tangent[0], tangent[1], tangent[2], sign < 0.0f ? 1.0f : -1.0f};
-			}
-		};
+			}};
 		const SMikkTSpaceContext context{.m_pInterface = &callbacks, .m_pUserData = &mesh};
 		if (genTangSpaceDefault(&context) == 0)
 		{
 			throw Diagnostics::Error("MikkTSpace could not generate tangents for the glTF primitive.");
 		}
-		RebuildTangentSeams(geometry, cornerTangents);
+		RebuildTangentSeams(primitive, cornerTangents);
 	}
 }

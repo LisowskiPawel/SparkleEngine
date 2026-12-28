@@ -1,4 +1,6 @@
-#include "Gltf/GltfAccessorReader.h"
+// Reads typed elements from glTF accessors.
+
+#include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 

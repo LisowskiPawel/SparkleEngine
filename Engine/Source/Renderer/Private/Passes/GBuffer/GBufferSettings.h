@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Core/Public/Console/CVar.h"
+#include "Core/Public/Console/ConsoleVariable.h"
 #include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
 
 extern ConsoleVariable<GBufferAlgorithm> CVarGBufferAlgorithm;

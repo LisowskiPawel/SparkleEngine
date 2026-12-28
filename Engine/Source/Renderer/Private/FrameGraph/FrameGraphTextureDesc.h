@@ -1,31 +1,20 @@
+// Describes a texture a frame creates or registers.
+
 #pragma once
 
 #include "RHI/Public/Formats/PixelFormat.h"
+#include "Renderer/Public/Viewport/ViewportContracts.h"
 
 #include <array>
-#include <cstdint>
 #include <string>
-#include <string_view>
 
-enum class FrameGraphTextureKind : std::uint8_t
-{
-	Color,
-	DepthStencil
-};
-
-struct FrameGraphTextureDesc
+struct FrameGraphTextureDesc final
 {
 	std::string name;
-	std::uint32_t width = 0;
-	std::uint32_t height = 0;
+	RenderViewportExtent extent;
 	PixelFormat format = PixelFormat::Unknown;
-	FrameGraphTextureKind kind = FrameGraphTextureKind::Color;
-	std::uint8_t sampleCount = 1;
+	// What an attachment that loads with a clear is set to.
 	std::array<float, 4> clearColor = {0.0f, 0.0f, 0.0f, 1.0f};
-
-	bool operator==(const FrameGraphTextureDesc&) const = default;
-
-	static FrameGraphTextureDesc CreateDepthTarget(std::string_view name, std::uint32_t width, std::uint32_t height, PixelFormat format) noexcept;
-
-	static FrameGraphTextureDesc CreateColor(std::string_view name, std::uint32_t width, std::uint32_t height, PixelFormat format) noexcept;
+	// The format is a depth format and the texture is only drawn to as a depth-stencil attachment.
+	bool bDepthStencil = false;
 };

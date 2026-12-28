@@ -1,16 +1,18 @@
 // Imports glTF material properties and texture sources.
 
-#include "Gltf/Materials/GltfMaterialImporter.h"
+#include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SourceTexturePathResolver.h"
-#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <cgltf.h>
 
+#include <algorithm>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -19,10 +21,8 @@ static void ValidateFeatureSupport(const cgltf_material& material)
 	const std::pair<cgltf_bool, std::string_view> unsupportedFeatures[] = {
 		{material.has_pbr_specular_glossiness, "KHR_materials_pbrSpecularGlossiness"},
 		{material.unlit, "KHR_materials_unlit"},
-		{material.has_specular, "KHR_materials_specular"},
 		{material.has_iridescence, "KHR_materials_iridescence"},
-		{material.has_dispersion, "KHR_materials_dispersion"}
-	};
+		{material.has_dispersion, "KHR_materials_dispersion"}};
 	for (const auto& [bAuthored, name] : unsupportedFeatures)
 	{
 		if (bAuthored)
@@ -45,7 +45,73 @@ static AlphaMode ReadAlphaMode(cgltf_alpha_mode mode) noexcept
 	}
 }
 
-static void ApplyMaterialProperties(const cgltf_material& material, Assets::MaterialProperties& properties)
+static std::string ReadImagePath(const cgltf_texture_view& view)
+{
+	const bool bSupportedEncoding = !view.texture->has_basisu && !view.texture->has_webp;
+	const bool bExternalImage = view.texture->image && view.texture->image->uri;
+	if (!bSupportedEncoding || !bExternalImage)
+	{
+		throw Diagnostics::Error("textures must reference external image files; embedded, Basis and WebP images are unsupported");
+	}
+	std::string path = view.texture->image->uri;
+	path.resize(cgltf_decode_uri(path.data()));
+	return path;
+}
+
+// KHR_materials_specular scales the reflectance that follows from the index of refraction. The engine keeps that
+// reflectance as one number per material.
+static float ReadReflectanceScale(const cgltf_specular& specular, const std::filesystem::path& sourceDirectory)
+{
+	const std::span<const cgltf_float, 3> color(specular.specular_color_factor);
+	const bool bNeutral = color[0] == color[1] && color[1] == color[2];
+	const bool bFullStrength = specular.specular_factor == 1.0f && !specular.specular_texture.texture;
+	if (!bNeutral || !bFullStrength)
+	{
+		throw Diagnostics::Error("unsupported KHR_materials_specular strength or tint");
+	}
+	if (!specular.specular_color_texture.texture)
+	{
+		return color[0];
+	}
+	// NVIDIA's RTXPT Kitchen names these maps but ships without them. A factor means nothing without the map it scales, and
+	// the RTXPT loader ignores the extension as well (Donut, GltfImporter.cpp).
+	const std::string mapPath = ReadImagePath(specular.specular_color_texture);
+	if (FindSourceTexture(sourceDirectory, mapPath))
+	{
+		throw Diagnostics::Error("unsupported KHR_materials_specular map");
+	}
+	return 1.0f;
+}
+
+// Light that passes the surface: straight or refracted through glass, scattered through a leaf, absorbed inside a body.
+static void ApplyTransmission(const cgltf_material& material, bool bBoundsVolume, MaterialProperties& properties)
+{
+	if (material.has_transmission)
+	{
+		properties.transmission = material.transmission.transmission_factor;
+	}
+	if (material.has_diffuse_transmission)
+	{
+		if (material.diffuse_transmission.diffuse_transmission_texture.texture)
+		{
+			throw Diagnostics::Error("unsupported KHR_materials_diffuse_transmission map");
+		}
+		// The light that passes a leaf takes its base color here, not the color the extension can give it.
+		properties.diffuseTransmission = material.diffuse_transmission.diffuse_transmission_factor;
+	}
+	if (bBoundsVolume)
+	{
+		if (!(material.volume.attenuation_distance > 0.0f))
+		{
+			throw Diagnostics::Error("KHR_materials_volume attenuationDistance must be positive");
+		}
+		properties.bThinWalled = false;
+		properties.attenuationColor = DirectX::XMFLOAT3(material.volume.attenuation_color);
+		properties.attenuationDistance = material.volume.attenuation_distance;
+	}
+}
+
+static void ApplyMaterialProperties(const cgltf_material& material, const std::filesystem::path& sourceDirectory, MaterialProperties& properties)
 {
 	const float strength = material.has_emissive_strength ? material.emissive_strength.emissive_strength : 1.0f;
 	properties.emissiveColor = {material.emissive_factor[0] * strength, material.emissive_factor[1] * strength, material.emissive_factor[2] * strength};
@@ -59,9 +125,21 @@ static void ApplyMaterialProperties(const cgltf_material& material, Assets::Mate
 	properties.roughness = pbr.roughness_factor;
 	if (material.has_ior)
 	{
-		const float f0 = (material.ior.ior - 1.0f) / (material.ior.ior + 1.0f);
-		properties.f0 = f0 * f0;
+		properties.f0 = ReflectanceFromIor(material.ior.ior);
 	}
+	// Rays measure the thickness themselves, so only whether there is one matters (KHR_materials_volume).
+	const bool bBoundsVolume = material.has_volume && material.volume.thickness_factor > 0.0f;
+	if (material.has_specular)
+	{
+		const float scale = ReadReflectanceScale(material.specular, sourceDirectory);
+		// The reflectance of a solid body also states how far it bends light, which this scale must not change.
+		if (bBoundsVolume && scale != 1.0f)
+		{
+			throw Diagnostics::Error("unsupported KHR_materials_specular strength on a material with a volume");
+		}
+		properties.f0 = (std::min) (properties.f0 * scale, 1.0f);
+	}
+	ApplyTransmission(material, bBoundsVolume, properties);
 }
 
 static TextureAddressMode ReadAddressMode(cgltf_wrap_mode wrap) noexcept
@@ -111,15 +189,9 @@ static void AssignTexture(
 	{
 		return;
 	}
-	const bool bSupportedEncoding = !view.texture->has_basisu && !view.texture->has_webp;
-	const bool bExternalImage = view.texture->image && view.texture->image->uri;
-	if (!bSupportedEncoding || !bExternalImage)
-	{
-		throw Diagnostics::Error("textures must reference external image files; embedded, Basis and WebP images are unsupported");
-	}
-
+	const std::string authoredPath = ReadImagePath(view);
 	const auto mapping = ReadTextureMapping(view);
-	const auto path = ResolveSourceTexturePath(sourceDirectory, view.texture->image->uri);
+	const auto path = ResolveSourceTexturePath(sourceDirectory, authoredPath);
 	for (const auto& [group, channelMask] : destinations)
 	{
 		material.textureSources.push_back({group, path, channelMask, mapping});
@@ -136,6 +208,7 @@ static void ApplyMaterialTextures(const cgltf_material& source, const std::files
 	AssignTexture(source.occlusion_texture, directory, material, {{TextureGroup::AmbientOcclusion, Red}});
 	AssignTexture(source.emissive_texture, directory, material, {{TextureGroup::Emissive, Rgba}});
 	AssignTexture(pbr.metallic_roughness_texture, directory, material, {{TextureGroup::Roughness, Green}, {TextureGroup::Metallic, Blue}});
+	AssignTexture(source.transmission.transmission_texture, directory, material, {{TextureGroup::Transmission, Red}});
 }
 
 void ImportGltfMaterials(const cgltf_data& data, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
@@ -143,10 +216,11 @@ void ImportGltfMaterials(const cgltf_data& data, const std::filesystem::path& so
 	for (const cgltf_material& source : std::span(data.materials, data.materials_count))
 	{
 		auto& material = importedScene.materials.emplace_back();
+		material.name = source.name ? source.name : "";
 		try
 		{
 			ValidateFeatureSupport(source);
-			ApplyMaterialProperties(source, material.properties);
+			ApplyMaterialProperties(source, sourceDirectory, material.properties);
 			ApplyMaterialTextures(source, sourceDirectory, material);
 		}
 		catch (const Diagnostics::Error& error)

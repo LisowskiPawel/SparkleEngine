@@ -1,11 +1,8 @@
 // Imports glTF skins as skeletons and reads per-vertex skin influences.
 
-#include "Gltf/Animation/GltfSkinImporter.h"
+#include "Gltf/GltfImporter.h"
 
-#include "Gltf/GltfAccessorReader.h"
-#include "Gltf/GltfCoordinateConverter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "Assets/Public/Scene/Animation/SkeletonTransformContract.h"
 #include "Assets/Public/Scene/Animation/SkeletonJoint.h"
 
 #include <cgltf.h>
@@ -91,6 +88,23 @@ namespace GltfSkinImporter
 		return skin.inverse_bind_matrices ? GltfCoordinateConverter::ConvertMatrix(GltfAccessorReader::ReadFloat4x4(*skin.inverse_bind_matrices, index)) : DirectX::XMMatrixIdentity();
 	}
 
+	static bool MatricesNear(DirectX::FXMMATRIX actual, DirectX::CXMMATRIX expected, float absoluteTolerance, float relativeTolerance) noexcept
+	{
+		const auto absolute = DirectX::XMVectorReplicate(absoluteTolerance);
+		const auto relative = DirectX::XMVectorReplicate(relativeTolerance);
+		for (std::size_t row = 0; row < 4; ++row)
+		{
+			const auto difference = DirectX::XMVectorAbs(DirectX::XMVectorSubtract(actual.r[row], expected.r[row]));
+			const auto tolerance = DirectX::XMVectorMultiplyAdd(DirectX::XMVectorAbs(expected.r[row]), relative, absolute);
+			// The comparison also rejects NaN.
+			if (DirectX::XMVector4IsInfinite(difference) || !DirectX::XMVector4LessOrEqual(difference, tolerance))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
 	static ImportedBindTransform DecomposeBindTransform(DirectX::FXMMATRIX transform)
 	{
 		DirectX::XMVECTOR scale;
@@ -99,7 +113,7 @@ namespace GltfSkinImporter
 		const bool bDecomposed = DirectX::XMMatrixDecompose(&scale, &rotation, &translation, transform);
 		rotation = DirectX::XMQuaternionNormalize(rotation);
 		const auto reconstructed = DirectX::XMMatrixAffineTransformation(scale, DirectX::XMVectorZero(), rotation, translation);
-		if (!bDecomposed || !SkeletonTransformContract::MatricesNear(reconstructed, transform, 1.0e-5f, 1.0e-5f))
+		if (!bDecomposed || !MatricesNear(reconstructed, transform, 1.0e-5f, 1.0e-5f))
 		{
 			throw Diagnostics::Error("bind transform has shear or non-TRS data; bake the source transforms before export");
 		}
@@ -150,13 +164,13 @@ namespace GltfSkinImporter
 		return joint;
 	}
 
-	ImportedSkeletonIndex ImportSkeleton(const cgltf_data& data, const cgltf_skin& skin, ImportedScene& importedScene)
+	std::uint32_t ImportSkeleton(const cgltf_data& data, const cgltf_skin& skin, ImportedScene& importedScene)
 	{
 		ImportedSkeleton skeleton{.sourceSkinIndex = static_cast<std::uint32_t>(cgltf_skin_index(&data, &skin))};
-		const auto existing = importedScene.FindSkeletonForSourceSkin(skeleton.sourceSkinIndex);
-		if (existing != kInvalidImportedSkeletonIndex)
+		const auto existing = std::ranges::find(importedScene.skeletons, skeleton.sourceSkinIndex, &ImportedSkeleton::sourceSkinIndex);
+		if (existing != importedScene.skeletons.end())
 		{
-			return existing;
+			return static_cast<std::uint32_t>(existing - importedScene.skeletons.begin());
 		}
 
 		const auto* inverseBinds = skin.inverse_bind_matrices;
@@ -184,6 +198,6 @@ namespace GltfSkinImporter
 		}
 
 		importedScene.skeletons.push_back(std::move(skeleton));
-		return static_cast<ImportedSkeletonIndex>(importedScene.skeletons.size() - 1);
+		return static_cast<std::uint32_t>(importedScene.skeletons.size() - 1);
 	}
 }

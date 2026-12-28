@@ -1,10 +1,11 @@
+// Shows one G-buffer property as the scene colour for the debug view modes.
+
+#include "/Engine/Common/Constants.hlsli"
+#include "/Engine/Common/Math.hlsli"
+#include "/Engine/Resources/RenderViewModeConstants.hlsli"
 #include "/Engine/Resources/ViewUniformData.hlsli"
 
 RWTexture2D<float4> SceneColor;
-
-#include "/Engine/Resources/RenderViewModeConstants.hlsli"
-#include "/Engine/Common/Math.hlsli"
-
 Texture2D GBufferBaseColor;
 Texture2D GBufferWorldNormal;
 Texture2D GBufferWorldTangent;
@@ -17,54 +18,56 @@ float3 VisualizeWorldDirection(float3 directionWorld)
 	return SafeNormalize(directionWorld) * 0.5f + 0.5f;
 }
 
+// Emission spans 1 to 1000 cd/m2 and more, so its strength shows on a log2 scale from 0 to 1 with the hue kept (Khronos
+// glTF Sample Renderer, pbr.frag).
+float3 VisualizeEmission(float3 radiance)
+{
+	const float strongest = max(radiance.r, max(radiance.g, radiance.b));
+	const float strength = saturate(log2(1.0f + strongest * LUMINOUS_EFFICACY) / 10.0f);
+	return strongest > 0.0f ? radiance / strongest * strength : 0.0f.xxx;
+}
+
 [numthreads(8, 8, 1)]
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	const float4 baseColor = GBufferBaseColor[pixelCoord];
+	const float4 tangent = GBufferWorldTangent[pixelCoord];
+	const float4 material = saturate(GBufferMaterial[pixelCoord]);
+	const float4 subsurface = saturate(GBufferSubsurface[pixelCoord]);
 	float3 outputColor;
 	switch (RenderViewModeIndex)
 	{
 		case (uint) RenderViewMode::GBufferDiffuse:
-			outputColor = saturate(baseColor.rgb);
+			outputColor = saturate(GBufferBaseColor[pixelCoord].rgb);
 			break;
-
 		case (uint) RenderViewMode::GBufferWorldNormal:
 			outputColor = VisualizeWorldDirection(GBufferWorldNormal[pixelCoord].xyz);
 			break;
 		case (uint) RenderViewMode::GBufferWorldTangent:
-		{
-			const float4 tangent = GBufferWorldTangent[pixelCoord];
+			// Sky pixels store no tangent and mark it with a zero w.
 			outputColor = tangent.w > 0.0f ? VisualizeWorldDirection(tangent.xyz) : 0.0f.xxx;
 			break;
-		}
-
 		case (uint) RenderViewMode::GBufferRoughness:
-			outputColor = saturate(GBufferMaterial[pixelCoord].g).xxx;
+			outputColor = saturate(GBufferWorldNormal[pixelCoord].www);
 			break;
-
 		case (uint) RenderViewMode::GBufferMetallic:
-			outputColor = saturate(GBufferMaterial[pixelCoord].r).xxx;
+			outputColor = material.rrr;
 			break;
-
 		case (uint) RenderViewMode::GBufferEmissive:
-			outputColor = max(GBufferEmissive[pixelCoord].rgb, 0.0f);
+			outputColor = VisualizeEmission(max(GBufferEmissive[pixelCoord].rgb, 0.0f));
 			break;
-
 		case (uint) RenderViewMode::GBufferAmbientOcclusion:
-			outputColor = saturate(GBufferMaterial[pixelCoord].b).xxx;
+			outputColor = material.ggg;
 			break;
-
 		case (uint) RenderViewMode::GBufferSubsurfaceColor:
-			outputColor = saturate(GBufferSubsurface[pixelCoord].rgb);
+			outputColor = subsurface.rgb;
 			break;
-
 		case (uint) RenderViewMode::GBufferSubsurfaceStrength:
-			outputColor = saturate(GBufferSubsurface[pixelCoord].a).xxx;
+			outputColor = subsurface.aaa;
 			break;
 		default:
 			return;
 	}
 
-	SceneColor[pixelCoord] = float4(outputColor, baseColor.a);
+	SceneColor[pixelCoord] = float4(outputColor, 1.0f);
 }

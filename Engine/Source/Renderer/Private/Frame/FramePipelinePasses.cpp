@@ -2,51 +2,62 @@
 
 #include "Frame/FramePipeline.h"
 
-#include "Passes/RenderFrame.h"
-#include "Passes/RenderFrameGraphResources.h"
-#include "Passes/RenderFrameGraphSettings.h"
 #include "FrameGraph/FrameGraph.h"
-#include "Passes/Lighting/RealTimePathTracerPasses.h"
-#include "Passes/Lighting/Restir/Reconstruction/RestirRayReconstruction.h"
+#include "Passes/GBuffer/GBufferPasses.h"
+#include "Passes/Lighting/Denoising/LightingDenoisingPasses.h"
+#include "Passes/Lighting/EmissiveTriangles/EmissiveTriangleLightPasses.h"
+#include "Passes/Lighting/LightingComposite.h"
+#include "Passes/Lighting/Restir/Direct/RestirDirectLightingPasses.h"
+#include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingPasses.h"
+#include "Passes/Lighting/Sky/Sky.h"
 #include "Passes/PostProcessing/Exposure/ExposurePasses.h"
-#include "Passes/Presentation/PresentationPasses.h"
+#include "Passes/PostProcessing/Upscaling/UpscalingPasses.h"
+#include "Passes/Presentation/Display/BackBufferCopy.h"
+#include "Passes/Presentation/Display/OutputEncoding.h"
+#include "Passes/Presentation/Display/ToneMapping.h"
 #include "Passes/Presentation/PresentationPolicy.h"
-#include "Passes/Presentation/Upscaling/SceneUpscalingPasses.h"
 #include "Passes/RayTracing/RayTracingScenePass.h"
+#include "Passes/RenderFrame.h"
+#include "Passes/SceneGraphResources.h"
+#include "Passes/Transparency/TransparencyPass.h"
 #include "Passes/Visualization/SceneVisualizationPasses.h"
-#include "Providers/RayReconstructionSettings.h"
-#include "Scene/RenderScene.h"
-#include "Passes/RenderSceneFrameGraphBindings.h"
-#include "View/RenderView.h"
-#include "Viewport/ViewportFrameProducts.h"
 
-ViewportFrameProducts FramePipeline::AddFramePasses(const RenderFrame& frame)
+void FramePipeline::AddFramePasses(FrameGraph& graph, const RenderFrame& frame)
 {
-	FrameGraph& graph = *m_frameGraph;
-	graph.BeginFrame();
-	RenderFrameGraphResources resources = CreateRenderFrameGraphResources(graph, m_frameGraphSettings);
-	resources.ImportedScene = ImportRenderSceneResources(graph, frame.PreparedScene);
+	const RenderViewportExtent sceneExtent = frame.View.renderExtent;
+	RayTracingScene& rayTracingScene = m_scene.GetRayTracingScene();
+	const SceneGraphResources scene = RegisterSceneResources(graph, frame);
+	const EmissiveTriangleLightHandles emissiveTriangles = AddEmissiveTriangleLightPasses(graph, frame, scene);
+	AddRayTracingScenePass(graph, frame, rayTracingScene, scene.Tlas);
 
-	RayTracingScene& rayTracingScene = m_renderScene->GetRayTracingScene();
-	AddRayTracingScenePass(graph, frame, rayTracingScene, resources);
-	AddRealTimePathTracerPasses(graph, frame, m_frameGraphSettings, rayTracingScene, *m_gpuMeshCache, resources);
-	AddExposurePasses(graph, frame, m_frameGraphSettings, resources);
-	AddSceneVisualizationPasses(graph, frame, m_frameGraphSettings.RenderExtent, resources);
-	const FrameGraphTextureHandle resolvedSceneColor = AddSceneResolvePass(graph, frame, resources);
-	const FrameGraphTextureHandle finalColor = AddPresentationPasses(graph, frame, m_frameGraphSettings, resolvedSceneColor, resources);
-	graph.ExportTexture(finalColor);
+	// The real-time path tracer: surfaces, then the light reaching them, composed into the lit scene color, covered by
+	// what is transparent and denoised.
+	const GBufferTextures gbuffer = AddGBufferPasses(graph, frame, m_gpuMeshCache, rayTracingScene, scene);
+	const DirectLightingTextures directLighting = AddRestirDirectLightingPasses(graph, frame, rayTracingScene, scene, emissiveTriangles, gbuffer);
+	const IndirectLightingTextures indirectLighting = AddRestirIndirectLightingPasses(graph, frame, scene, emissiveTriangles, gbuffer);
+	const FrameGraphTextureHandle sceneColor = AddLightingCompositePass(graph, sceneExtent, gbuffer, directLighting, indirectLighting);
+	AddSkyPass(graph, frame, scene, gbuffer.SceneDepth, sceneColor);
+	const FrameGraphTextureHandle opaqueSceneColor = AddTransparencyPass(graph, frame, m_gpuMeshCache, scene, emissiveTriangles, gbuffer, sceneColor);
 
-	m_frameHistory = resources.History;
-	return {.Generation = m_viewportRenderRequest.Generation, .OutputExtent = m_frameGraphSettings.OutputExtent, .FinalColorLdr = finalColor};
-}
+	const LitSceneColor noisyColor{.Texture = sceneColor, .Extent = sceneExtent, .JitterNdc = frame.View.temporalUniform.CurrentJitterNdc};
+	const LitSceneColor litColor = AddLightingDenoisingPasses(graph, frame, noisyColor, opaqueSceneColor, gbuffer, indirectLighting);
 
-FrameGraphTextureHandle FramePipeline::AddSceneResolvePass(FrameGraph& graph, const RenderFrame& frame, RenderFrameGraphResources& resources)
-{
-	if (ShouldUseRayReconstruction(frame.View.viewMode))
+	// Post-processing: the exposure the image is shown with, then the output resolution.
+	const FrameGraphTextureHandle exposure = AddExposurePasses(graph, frame, litColor);
+	AddSceneVisualizationPasses(graph, frame, gbuffer, directLighting, indirectLighting, litColor.Texture);
+	const FrameGraphTextureHandle upscaledColor = AddUpscalingPasses(graph, frame, litColor, gbuffer, exposure);
+
+	// Presentation: a debug view mode's values are display-referred already.
+	const RenderViewportExtent outputExtent = frame.View.outputExtent;
+	const bool bToneMapped = IsSceneColorHdr(frame.View.viewMode);
+	const FrameGraphTextureHandle displayLinearColor = bToneMapped ? AddToneMappingPass(graph, outputExtent, upscaledColor, exposure) : upscaledColor;
+	const FrameGraphTextureHandle finalColor = AddOutputEncodingPass(graph, outputExtent, displayLinearColor);
+	graph.QueueTextureExtraction(finalColor, &m_viewportProducts.FinalColorLdr);
+	if (m_viewport.PresentsToBackBuffer())
 	{
-		return AddRestirRayReconstructionPass(graph, m_frameGraphSettings, *m_imageProviders, resources);
+		AddBackBufferCopyPass(graph, finalColor, outputExtent);
 	}
 
-	const SceneUpscalingMethod upscalingMethod = ResolveSceneUpscalingMethod(frame.View.viewMode);
-	return AddSceneUpscalingPass(graph, m_frameGraphSettings, upscalingMethod, resources.Transient.Scene.SceneColor, *m_imageProviders, resources);
+	m_viewportProducts.Generation = m_viewport.GetRequest().Generation;
+	m_viewportProducts.OutputExtent = outputExtent;
 }

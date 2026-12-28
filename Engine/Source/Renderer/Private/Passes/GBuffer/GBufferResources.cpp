@@ -1,0 +1,70 @@
+// The GBuffer: the per-pixel surface description every lighting and visualization pass reads, for this frame and the one before.
+
+#include "Passes/GBuffer/GBufferResources.h"
+
+#include "FrameGraph/FrameGraph.h"
+#include "Passes/GBuffer/GBufferSettings.h"
+
+#include <array>
+
+static FrameGraphTextureDesc DescribeGBufferColor(const char* name, RenderViewportExtent sceneExtent, PixelFormat format, std::array<float, 4> clearColor)
+{
+	return {.name = name, .extent = sceneExtent, .format = format, .clearColor = clearColor};
+}
+
+// Rasterization depth-tests against device Z; ray tracing writes it as an ordinary color value.
+static FrameGraphTextureHandle CreateGBufferDeviceZ(FrameGraph& graph, RenderViewportExtent sceneExtent)
+{
+	const bool bDepthTested = CVarGBufferAlgorithm.Get() == GBufferAlgorithm::Rasterized;
+	const PixelFormat format = bDepthTested ? PixelFormat::D32_Float : PixelFormat::R32_Float;
+	return graph.CreateTexture({.name = "GBufferDeviceZ", .extent = sceneExtent, .format = format, .bDepthStencil = bDepthTested});
+}
+
+static FrameGraphTextureHandle RegisterPreviousTexture(FrameGraph& graph, const PooledResourceRef& history, FrameGraphTextureDesc desc, bool& bValid)
+{
+	desc.name = "Previous" + desc.name;
+	if (IsHistoryValid(history, desc))
+	{
+		return graph.RegisterExternalTexture(history, desc.name);
+	}
+	bValid = false;
+	return graph.CreateTexture(desc);
+}
+
+GBufferTextures CreateGBufferTextures(FrameGraph& graph, RenderViewportExtent sceneExtent, const GBufferHistory& history)
+{
+	const FrameGraphTextureDesc baseColor = DescribeGBufferColor("GBufferBaseColor", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 0.0f, 0.0f, 0.0f});
+	const FrameGraphTextureDesc worldNormal = DescribeGBufferColor("GBufferWorldNormal", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f});
+	const FrameGraphTextureDesc material = DescribeGBufferColor("GBufferMaterial", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 1.0f, 0.04f, 0.0f});
+	const FrameGraphTextureDesc subsurface = DescribeGBufferColor("GBufferSubsurface", sceneExtent, PixelFormat::R8G8B8A8_UNorm, {0.0f, 0.0f, 0.0f, 0.0f});
+	const FrameGraphTextureDesc sceneDepth = DescribeGBufferColor("SceneDepth", sceneExtent, PixelFormat::R32_Float, {0.0f, 0.0f, 0.0f, 1.0f});
+
+	GBufferTextures gbuffer;
+	gbuffer.BaseColor = graph.CreateTexture(baseColor);
+	gbuffer.WorldNormal = graph.CreateTexture(worldNormal);
+	gbuffer.WorldTangent = graph.CreateTexture(DescribeGBufferColor("GBufferWorldTangent", sceneExtent, PixelFormat::R16G16B16A16_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
+	gbuffer.Material = graph.CreateTexture(material);
+	gbuffer.Emissive = graph.CreateTexture(DescribeGBufferColor("GBufferEmissive", sceneExtent, PixelFormat::R32G32B32A32_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
+	gbuffer.Subsurface = graph.CreateTexture(subsurface);
+	gbuffer.MotionVector = graph.CreateTexture(DescribeGBufferColor("GBufferMotionVector", sceneExtent, PixelFormat::R16G16_Float, {0.0f, 0.0f, 0.0f, 0.0f}));
+	gbuffer.InstanceIdentity = graph.CreateTexture(DescribeGBufferColor("GBufferInstanceIdentity", sceneExtent, PixelFormat::R32_UInt, {0.0f, 0.0f, 0.0f, 0.0f}));
+	gbuffer.DeviceZ = CreateGBufferDeviceZ(graph, sceneExtent);
+	gbuffer.SceneDepth = graph.CreateTexture(sceneDepth);
+
+	PreviousGBufferTextures& previous = gbuffer.Previous;
+	previous.BaseColor = RegisterPreviousTexture(graph, history.BaseColor, baseColor, previous.bValid);
+	previous.WorldNormal = RegisterPreviousTexture(graph, history.WorldNormal, worldNormal, previous.bValid);
+	previous.Material = RegisterPreviousTexture(graph, history.Material, material, previous.bValid);
+	previous.Subsurface = RegisterPreviousTexture(graph, history.Subsurface, subsurface, previous.bValid);
+	previous.SceneDepth = RegisterPreviousTexture(graph, history.SceneDepth, sceneDepth, previous.bValid);
+	return gbuffer;
+}
+
+void QueueGBufferExtraction(FrameGraph& graph, const GBufferTextures& gbuffer, GBufferHistory& history)
+{
+	graph.QueueTextureExtraction(gbuffer.BaseColor, &history.BaseColor);
+	graph.QueueTextureExtraction(gbuffer.WorldNormal, &history.WorldNormal);
+	graph.QueueTextureExtraction(gbuffer.Material, &history.Material);
+	graph.QueueTextureExtraction(gbuffer.Subsurface, &history.Subsurface);
+	graph.QueueTextureExtraction(gbuffer.SceneDepth, &history.SceneDepth);
+}

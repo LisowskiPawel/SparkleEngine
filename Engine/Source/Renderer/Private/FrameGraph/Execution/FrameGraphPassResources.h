@@ -1,42 +1,34 @@
+// What a pass sees of the frame's resources while it records: views to bind, attachments to begin, textures to copy.
+
 #pragma once
 
-#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "FrameGraph/FrameGraphRenderTargetBindings.h"
+#include "FrameGraph/FrameGraphResourceHandle.h"
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"
-#include "RHI/Public/Resources/RhiResourceDesc.h"
-#include "RHI/Public/Resources/RhiResourceHandles.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
-#include <cstdint>
+#include <span>
 
-class FrameGraph;
-class RhiBindingLayout;
-class PassParameterSet;
-enum class RhiBindPoint : std::uint8_t;
-class RhiCommandList;
 class DynamicRhi;
+class RhiCommandList;
+struct FrameGraphResource;
 struct NativeTextureViewInfo;
 
 class FrameGraphPassResources final
 {
 public:
-	explicit FrameGraphPassResources(const FrameGraph& frameGraph) noexcept;
-	void BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& rasterPass) const noexcept;
-	void CopyTexture(RhiCommandList& commandList, FrameGraphTextureHandle destinationHandle, FrameGraphTextureHandle sourceHandle) const noexcept;
-	NativeTextureViewInfo ResolveNativeTextureView(FrameGraphTextureHandle handle, RhiResourceState state) const noexcept;
+	FrameGraphPassResources(std::span<const FrameGraphResource> resources, DynamicRhi& dynamicRhi) noexcept;
+
+	const FrameGraphResource& GetResource(FrameGraphResourceHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveShaderResourceView(FrameGraphResourceHandle handle) const noexcept;
 	RhiGpuDescriptorHandle ResolveUnorderedAccessView(FrameGraphResourceHandle handle) const noexcept;
-	RhiResourceHandle ResolveAccelerationStructure(FrameGraphResourceHandle handle) const noexcept;
+	// For a library that works on native textures. The state is one the pass declared: unordered access or shader resource.
+	NativeTextureViewInfo ResolveNativeTextureView(FrameGraphTextureHandle handle, RhiResourceState state) const noexcept;
+	void BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& attachments) const noexcept;
+	void CopyTexture(RhiCommandList& commandList, FrameGraphTextureHandle destination, FrameGraphTextureHandle source) const noexcept;
 	void BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept;
 
 private:
-	friend void BindPassParameters(
-		RhiCommandList& commandList,
-		const FrameGraphPassResources& resources,
-		const RhiBindingLayout& layout,
-		const PassParameterSet& parameterSet,
-		RhiBindPoint domain);
-	DynamicRhi& GetDynamicRhi() const noexcept;
-	RhiCpuDescriptorHandle ResolveRenderTargetView(FrameGraphResourceHandle handle) const noexcept;
-	RhiCpuDescriptorHandle ResolveDepthStencilView(FrameGraphResourceHandle handle) const noexcept;
-	const FrameGraph& m_frameGraph;
+	std::span<const FrameGraphResource> m_resources;
+	DynamicRhi& m_dynamicRhi;
 };

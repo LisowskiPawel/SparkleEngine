@@ -1,13 +1,11 @@
+// One frame's passes and what the compiler decides about them: barriers, queues, submission batches and recording chunks.
+
 #pragma once
 
 #include "FrameGraph/FrameGraphPassKind.h"
-#include "FrameGraph/Compiler/FrameGraphRecordingPlan.h"
 #include "FrameGraph/PassResourceDeclaration.h"
-#include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
-#include "FrameGraph/FrameGraphResourceHandle.h"
-#include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Commands/RhiQueue.h"
-#include "RHI/Public/Resources/RhiResourceDesc.h"
+#include "RHI/Public/Resources/RhiResourceState.h"
 
 #include <array>
 #include <cstdint>
@@ -19,119 +17,54 @@
 struct PassCommandContext;
 
 using FrameGraphPassIndex = std::uint32_t;
+using FrameGraphBatchIndex = std::uint32_t;
 
-static constexpr FrameGraphPassIndex INVALID_FRAME_GRAPH_PASS_INDEX = static_cast<FrameGraphPassIndex>(-1);
-static constexpr std::uint32_t INVALID_FRAME_GRAPH_RESOURCE_INDEX = FrameGraphResourceHandle::INVALID_INDEX;
-
-enum class FrameGraphPassExecutionModel : std::uint8_t
+// Equal states order two uses that both write in that state, such as consecutive unordered accesses.
+struct FrameGraphBarrier final
 {
-	Callback,
-	TypedShader,
+	FrameGraphResourceHandle Handle = {};
+	RhiResourceState Before = RhiResourceState::Common;
+	RhiResourceState After = RhiResourceState::Common;
 };
 
-struct FrameGraphBarrier
+struct FrameGraphPass final
 {
-	enum class Type : std::uint8_t
-	{
-		Transition,
-		UnorderedAccess,
-		AccelerationStructure
-	};
-
-	FrameGraphResourceHandle handle = {};
-	Type type = Type::Transition;
-	RhiResourceState before = RhiResourceState::Common;
-	RhiResourceState after = RhiResourceState::Common;
-	std::string label;
-};
-
-struct FrameGraphAliasingBarrier
-{
-	std::uint32_t physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
-	FrameGraphResourceHandle beforeHandle = {};
-	FrameGraphResourceHandle afterHandle = {};
-	FrameGraphPassIndex executeBeforePass = INVALID_FRAME_GRAPH_PASS_INDEX;
-};
-
-struct FrameGraphPassNode
-{
-	using ExecuteCallback = std::function<void(PassCommandContext&)>;
-
-	FrameGraphPassIndex index = INVALID_FRAME_GRAPH_PASS_INDEX;
-	std::string passName;
-	FrameGraphPassKind kind = FrameGraphPassKind::None;
+	std::string Name;
+	FrameGraphPassKind Kind = FrameGraphPassKind::Raster;
 	// Requested by the pass; the compiler falls back to graphics when the queue cannot run independently.
-	RhiQueueType queue = RhiQueueType::Graphics;
-	std::string eventScopeLabel;
-	std::vector<PassResourceDeclaration> declarations;
-	std::vector<FrameGraphPassIndex> dependsOn;
-	std::vector<FrameGraphPassIndex> successors;
-	bool bAlive = false;
-	bool bWritesBackBuffer = false;
-	std::vector<FrameGraphAliasingBarrier> transientAliasingBarriers;
-	std::vector<FrameGraphBarrier> compiledBarriers;
-	std::vector<FrameGraphBarrier> compiledReleaseBarriers;
-	FrameGraphPassExecutionModel executionModel = FrameGraphPassExecutionModel::Callback;
-	ExecuteCallback execute;
-	std::function<void()> prepare;
+	RhiQueueType Queue = RhiQueueType::Graphics;
+	std::string EventScopeLabel;
+	std::vector<PassResourceDeclaration> Declarations;
+	std::function<void(PassCommandContext&)> Execute;
+
+	std::vector<FrameGraphBarrier> BarriersBefore;
+	std::vector<FrameGraphBarrier> BarriersAfter;
+	// Earlier passes on other queues that must complete first.
+	std::vector<FrameGraphPassIndex> WaitForPasses;
 };
 
-using FrameGraphSubmissionBatchIndex = std::uint32_t;
-static constexpr FrameGraphSubmissionBatchIndex INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX = static_cast<FrameGraphSubmissionBatchIndex>(-1);
+// Consecutive passes recorded into one command list.
+struct FrameGraphRecordingChunk final
+{
+	FrameGraphPassIndex FirstPass = 0;
+	std::uint32_t PassCount = 0;
+	bool bOnWorker = false;
+};
 
+// Consecutive passes submitted together to one queue.
 struct FrameGraphSubmissionBatch final
 {
-	FrameGraphSubmissionBatchIndex index = INVALID_FRAME_GRAPH_SUBMISSION_BATCH_INDEX;
-	RhiQueueType queue = RhiQueueType::Graphics;
-	std::vector<FrameGraphPassIndex> passes;
-	std::array<std::optional<FrameGraphSubmissionBatchIndex>, RhiQueueTypeCount> waitForBatches{};
-	RecordingChunkIndex recordingChunkOffset = InvalidRecordingChunkIndex;
-	std::uint32_t recordingChunkCount = 0;
+	RhiQueueType Queue = RhiQueueType::Graphics;
+	// The latest batch to wait for on each other queue; its completion covers that queue's earlier batches.
+	std::array<std::optional<FrameGraphBatchIndex>, RhiQueueTypeCount> WaitForBatches{};
+	std::vector<FrameGraphRecordingChunk> Chunks;
 };
 
-struct FrameGraphResourcePlanningState final
+// Passes execute in the order they were added.
+struct FrameGraphPlan final
 {
-	RhiResourceState currentState = RhiResourceState::Common;
-	bool bPendingAccelerationStructureBarrier = false;
-	FrameGraphPassIndex lastWriterPass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	FrameGraphPassIndex lastAccessPass = INVALID_FRAME_GRAPH_PASS_INDEX;
-	std::vector<FrameGraphPassIndex> readersSinceLastWrite;
-};
-
-struct FrameGraphTransientAllocation
-{
-	FrameGraphResourceHandle handle = {};
-	std::uint32_t physicalBlockIndex = INVALID_FRAME_GRAPH_RESOURCE_INDEX;
-	RhiTransientAllocationPool pool = RhiTransientAllocationPool::Texture;
-	std::uint64_t sizeInBytes = 0;
-	std::uint64_t alignment = 0;
-	RhiTextureResourceDesc textureResourceDesc{};
-	RhiBufferResourceDesc bufferResourceDesc{};
-	RhiOptimizedClearValue optimizedClearValue{};
-	RhiResourceState initialState = RhiResourceState::Common;
-	FrameGraphResourceViewRequirements views;
-
-	bool operator==(const FrameGraphTransientAllocation&) const noexcept = default;
-};
-
-// First and last positions are indices into the execution order.
-struct FrameGraphTransientResourcePlan
-{
-	FrameGraphTransientAllocation allocation = {};
-	std::uint32_t firstPosition = INVALID_FRAME_GRAPH_PASS_INDEX;
-	std::uint32_t lastPosition = INVALID_FRAME_GRAPH_PASS_INDEX;
-};
-
-struct FrameGraphPlan
-{
-	std::vector<FrameGraphPassNode> passes;
-	std::vector<FrameGraphResourcePlanningState> resourcePlanningStates;
-	std::vector<FrameGraphResourceHandle> exportedTextures;
-	std::vector<FrameGraphTransientResourcePlan> transients;
-	std::vector<FrameGraphPassIndex> executionOrder;
-	std::vector<FrameGraphAliasingBarrier> initialTransientAliasingBarriers;
-	std::vector<FrameGraphBarrier> initialBarriers;
-	std::vector<FrameGraphBarrier> finalBarriers;
-	std::vector<FrameGraphSubmissionBatch> submissionBatches;
-	RecordingPlan recording;
+	std::vector<FrameGraphPass> Passes;
+	std::vector<FrameGraphBarrier> InitialBarriers;
+	std::vector<FrameGraphBarrier> FinalBarriers;
+	std::vector<FrameGraphSubmissionBatch> Batches;
 };

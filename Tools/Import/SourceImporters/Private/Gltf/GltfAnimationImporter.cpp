@@ -1,8 +1,7 @@
 // Imports the one glTF animation a level requires, checked against the imported skeletons.
 
-#include "Gltf/Animation/GltfAnimationImporter.h"
-#include "Gltf/GltfAccessorReader.h"
-#include "Gltf/GltfCoordinateConverter.h"
+#include "Gltf/GltfImporter.h"
+
 #include "Core/Public/Diagnostics/Error.h"
 
 #include <cgltf.h>
@@ -10,6 +9,7 @@
 #include <algorithm>
 #include <format>
 #include <span>
+#include <utility>
 
 static ImportedAnimationTargetPath ReadTargetPath(cgltf_animation_path_type path)
 {
@@ -78,15 +78,30 @@ static std::vector<ImportedAnimationKeyframe> ReadKeyframes(const cgltf_animatio
 	return keyframes;
 }
 
+static std::pair<std::uint32_t, std::uint32_t> FindSkeletonJoint(std::span<const ImportedSkeleton> skeletons, std::uint32_t sourceNodeIndex) noexcept
+{
+	for (std::size_t skeletonIndex = 0; skeletonIndex < skeletons.size(); ++skeletonIndex)
+	{
+		const auto& joints = skeletons[skeletonIndex].joints;
+		const auto joint = std::ranges::find(joints, sourceNodeIndex, &ImportedJoint::sourceNodeIndex);
+		if (joint != joints.end())
+		{
+			return {static_cast<std::uint32_t>(skeletonIndex), static_cast<std::uint32_t>(joint - joints.begin())};
+		}
+	}
+	return {kInvalidSceneSkeletonIndex, 0};
+}
+
 static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel& source, const ImportedScene& importedScene, ImportedAnimationClip& clip)
 {
 	if (!source.target_node)
 	{
 		throw Diagnostics::Error("missing target node");
 	}
-	const auto [skeletonIndex, jointIndex] = importedScene.FindSkeletonJointForNode(static_cast<std::uint32_t>(cgltf_node_index(&data, source.target_node)));
-	const bool bOtherSkeleton = clip.targetSkeletonIndex != kInvalidImportedSkeletonIndex && clip.targetSkeletonIndex != skeletonIndex;
-	if (skeletonIndex == kInvalidImportedSkeletonIndex || bOtherSkeleton)
+	const auto targetNodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, source.target_node));
+	const auto [skeletonIndex, jointIndex] = FindSkeletonJoint(importedScene.skeletons, targetNodeIndex);
+	const bool bOtherSkeleton = clip.targetSkeletonIndex != kInvalidSceneSkeletonIndex && clip.targetSkeletonIndex != skeletonIndex;
+	if (skeletonIndex == kInvalidSceneSkeletonIndex || bOtherSkeleton)
 	{
 		throw Diagnostics::Error("target is not a joint of the animated skeleton");
 	}
@@ -100,7 +115,7 @@ static void ImportChannel(const cgltf_data& data, const cgltf_animation_channel&
 	}
 
 	auto keyframes = ReadKeyframes(*source.sampler, targetPath);
-	clip.durationSeconds = (std::max)(clip.durationSeconds, keyframes.back().timeSeconds);
+	clip.durationSeconds = (std::max) (clip.durationSeconds, keyframes.back().timeSeconds);
 	clip.channels.push_back({jointIndex, targetPath, std::move(keyframes)});
 }
 

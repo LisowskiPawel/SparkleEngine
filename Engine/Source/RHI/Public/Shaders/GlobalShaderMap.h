@@ -1,3 +1,5 @@
+// Finds the cooked code and reflection of a shader type for the active target.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -17,9 +19,7 @@ public:
 
 	static CookedShaderLibrary Open(const std::filesystem::path& path);
 
-	std::uint64_t GetPublicationHash() const noexcept { return m_publicationHash; }
-
-	std::span<const CookedShaderCodeRecord> GetRecords() const noexcept { return m_records; }
+	std::uint64_t GetCookHash() const noexcept { return m_cookHash; }
 
 	const CookedShaderCodeRecord* Find(ShaderCodeHash codeHash) const noexcept;
 	ShaderBytecode GetBytecode(const CookedShaderCodeRecord& record) const noexcept;
@@ -27,7 +27,7 @@ public:
 private:
 	void ValidateCodeRecords() const;
 
-	std::uint64_t m_publicationHash = 0;
+	std::uint64_t m_cookHash = 0;
 
 	std::vector<CookedShaderCodeRecord> m_records;
 	std::vector<std::uint8_t> m_codeBlob;
@@ -40,7 +40,7 @@ public:
 
 	static GlobalShaderMap Open(const std::filesystem::path& path, const CookedShaderLibrary& library);
 
-	std::uint64_t GetPublicationHash() const noexcept { return m_publicationHash; }
+	std::uint64_t GetCookHash() const noexcept { return m_cookHash; }
 
 	std::span<const GlobalShaderMapEntry> GetEntries() const noexcept { return m_entries; }
 
@@ -52,7 +52,7 @@ private:
 	void ValidateEntries(const CookedShaderLibrary& library) const;
 	void ValidateEntryMetadata(const GlobalShaderMapEntry& entry) const;
 
-	std::uint64_t m_publicationHash = 0;
+	std::uint64_t m_cookHash = 0;
 
 	std::vector<GlobalShaderMapEntry> m_entries;
 	std::vector<CookedShaderReflectionRecord> m_reflectionRecords;

@@ -1,12 +1,20 @@
+// Turns metered luminance into the exposure of the frame, adapting it over time.
+
 #pragma once
 
 #include "/Engine/Display/Exposure.hlsli"
 #include "/Engine/Resources/FrameUniformData.hlsli"
 
+float ClampExposure(float exposure)
+{
+	return clamp(exposure, Exposure::FromEv100(MaximumEv100), Exposure::FromEv100(MinimumEv100));
+}
+
+// Scales the log-average scene luminance to the target key (Reinhard et al. 2002, equations 1 and 2).
 float ComputeTargetExposure(float averageLuminance)
 {
-	const float exposure = ExposureMode == Exposure::ExposureModeManual ? ManualExposure : ExposureTargetLuminance / averageLuminance;
-	return clamp(exposure * exp2(ExposureCompensation), ExposureMin, ExposureMax);
+	const float exposure = ExposureMode == Exposure::ExposureModeManual ? Exposure::FromEv100(ManualEv100) : ExposureTargetLuminance / averageLuminance;
+	return ClampExposure(exposure * exp2(ExposureCompensation));
 }
 
 // Eye adaptation is exponential in EV so brightening and darkening are perceptually even.
@@ -17,9 +25,9 @@ float AdaptExposure(float previousExposure, float targetExposure)
 	return exp2(lerp(log2(previousExposure), log2(max(targetExposure, 1.0e-20f)), adaptation));
 }
 
-float4 ResolveExposurePayload(float2 moments, float4 previousPayload)
+float4 ResolveExposurePayload(float meteredLuminance, float4 previousPayload)
 {
-	const float averageLuminance = max(exp(moments.x / max(moments.y, 1.0f)), Exposure::MinimumMeteredLuminance);
+	const float averageLuminance = max(meteredLuminance, Exposure::MinimumMeteredLuminance);
 	const bool bSameMode = ExposureHistoryValid != 0u && previousPayload.a == float(ExposureMode);
 	const bool bHistoryUsable = bSameMode && previousPayload.r > 0.0f;
 	float targetExposure = ComputeTargetExposure(averageLuminance);
@@ -28,11 +36,11 @@ float4 ResolveExposurePayload(float2 moments, float4 previousPayload)
 	if (ExposureMode == Exposure::ExposureModeAutomatic)
 	{
 		// An invalid HDR frame cannot drive adaptation; the first frame uses neutral exposure.
-		if (moments.y <= 0.0f)
+		if (meteredLuminance <= 0.0f)
 		{
-			targetExposure = clamp(bHistoryUsable ? previousPayload.r : 1.0f, ExposureMin, ExposureMax);
+			targetExposure = ClampExposure(bHistoryUsable ? previousPayload.r : 1.0f);
 		}
-		exposure = bHistoryUsable ? clamp(AdaptExposure(previousPayload.r, targetExposure), ExposureMin, ExposureMax) : targetExposure;
+		exposure = bHistoryUsable ? ClampExposure(AdaptExposure(previousPayload.r, targetExposure)) : targetExposure;
 	}
 	return float4(exposure, averageLuminance, targetExposure, float(ExposureMode));
 }

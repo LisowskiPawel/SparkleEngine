@@ -1,7 +1,9 @@
+// The binary layout that the shader cooker writes and the runtime reads.
+
 #include "RHI/Public/Shaders/GlobalShaderMapFormat.h"
 
 #include "Core/Public/Hash/FnvHash.h"
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
+#include "RHI/Public/Shaders/Parameters/ShaderParameterDesc.h"
 
 ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 {
@@ -11,16 +13,13 @@ ShaderTypeId BuildShaderTypeId(std::string_view shaderName) noexcept
 	return Hash::FinalizeFnv1a64(hash);
 }
 
-ShaderParameterSignature BuildShaderParameterSignature(const ShaderParameterLayout& layout) noexcept
+ShaderParameterSignature BuildShaderParameterSignature(std::span<const ShaderParameterDesc> parameters) noexcept
 {
 	std::uint64_t hash = Hash::kFnv64OffsetBasis;
-	for (const ShaderParameterDesc& parameter : layout.GetParameters())
+	for (const ShaderParameterDesc& parameter : parameters)
 	{
 		hash = Hash::ContinueFnv1a64(hash, parameter.Name.data(), parameter.Name.size());
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.Kind);
-		hash = Hash::ContinueFnv1a64Value(hash, parameter.ResourceDomain);
-		hash = Hash::ContinueFnv1a64Value(hash, parameter.Access);
-		hash = Hash::ContinueFnv1a64Value(hash, parameter.Visibility);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ArrayCount);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueSizeInBytes);
 		hash = Hash::ContinueFnv1a64Value(hash, parameter.ValueLayoutHash);

@@ -1,3 +1,5 @@
+// Holds every shader type that the program declares.
+
 #include "RHI/Public/Shaders/GlobalShader.h"
 
 #include "Core/Public/Diagnostics/Error.h"

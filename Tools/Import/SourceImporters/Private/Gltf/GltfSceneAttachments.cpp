@@ -1,11 +1,9 @@
 // Imports the cameras and lights attached to glTF scene nodes.
 
-#include "Gltf/GltfSceneAttachments.h"
+#include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
-#include "Gltf/GltfCoordinateConverter.h"
-#include "SourceImporters/Public/Types/ImportedScene.h"
 
 #include <cgltf.h>
 
@@ -43,16 +41,16 @@ static SceneLightPayload BuildLightPayload(const cgltf_light& source, const Dire
 	switch (source.type)
 	{
 		case cgltf_light_type_directional:
-			return SceneDirectionalLightDesc{.direction = direction, .illuminance = source.intensity};
+			return DirectionalLightDesc{.direction = direction, .illuminance = source.intensity};
 		case cgltf_light_type_point:
-			return PointLightDesc{.luminousIntensity = source.intensity, .attenuationRange = source.range};
+			return PointLightDesc{.intensity = source.intensity, .attenuationRange = source.range};
 		case cgltf_light_type_spot:
 			return SpotLightDesc{
-			    .direction = direction,
-			    .luminousIntensity = source.intensity,
-			    .attenuationRange = source.range,
-			    .innerAngleRadians = source.spot_inner_cone_angle,
-			    .outerAngleRadians = source.spot_outer_cone_angle};
+				.direction = direction,
+				.intensity = source.intensity,
+				.attenuationRange = source.range,
+				.innerAngleRadians = source.spot_inner_cone_angle,
+				.outerAngleRadians = source.spot_outer_cone_angle};
 		default:
 			throw Diagnostics::Error(std::format("glTF light {} has an unsupported kind.", nodeIndex));
 	}
@@ -77,6 +75,10 @@ void ImportGltfSceneAttachments(const cgltf_data& data, ImportedScene& scene)
 {
 	for (const cgltf_node& node : std::span(data.nodes, data.nodes_count))
 	{
+		if (!IsInDisplayedScene(data, node))
+		{
+			continue;
+		}
 		const auto nodeIndex = static_cast<std::uint32_t>(cgltf_node_index(&data, &node));
 		const auto worldTransform = DirectX::XMMatrixRotationY(DirectX::XM_PI) * GltfCoordinateConverter::ComputeNodeWorldTransform(node);
 		if (node.camera)

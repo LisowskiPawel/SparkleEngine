@@ -1,4 +1,6 @@
-#include "Gltf/GltfCoordinateConverter.h"
+// Converts glTF transforms and vectors from the source coordinate system to the engine's.
+
+#include "Gltf/GltfImporter.h"
 
 #include <cgltf.h>
 

@@ -1,19 +1,17 @@
 // Extracts the renderable geometry of one glTF primitive.
 
-#include "Gltf/Geometry/GltfMeshGeometryExtractor.h"
+#include "Gltf/GltfImporter.h"
 
-#include "Gltf/GltfAccessorReader.h"
-#include "Gltf/Geometry/GltfTangentGeneration.h"
-#include "Gltf/GltfCoordinateConverter.h"
-#include "Gltf/Animation/GltfSkinImporter.h"
 #include "Core/Public/Diagnostics/Error.h"
-#include "SourceImporters/Public/Types/ImportedMaterial.h"
 
 #include <cgltf.h>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <span>
+#include <utility>
+#include <vector>
 
 struct GltfPrimitiveAttributes final
 {
@@ -81,6 +79,7 @@ static GltfPrimitiveAttributes ReadAttributes(const cgltf_primitive& primitive, 
 	return attributes;
 }
 
+// Zero when the authored vector has no unit length. NVIDIA's RTXPT Kitchen and Living Room hold a few of those.
 static DirectX::XMFLOAT3 ReadNormal(const cgltf_accessor& normals, std::size_t index)
 {
 	const auto sourceNormal = GltfAccessorReader::ReadFloat3(normals, index);
@@ -88,21 +87,22 @@ static DirectX::XMFLOAT3 ReadNormal(const cgltf_accessor& normals, std::size_t i
 	const auto direction = DirectX::XMLoadFloat3(&normal);
 	if (std::abs(DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(direction)) - 1.0f) > 1.0e-3f)
 	{
-		throw Diagnostics::Error(std::format("vertex {} has a non-unit normal; repair the source mesh", index));
+		return {};
 	}
 	DirectX::XMFLOAT3 unitNormal;
 	DirectX::XMStoreFloat3(&unitNormal, DirectX::XMVector3Normalize(direction));
 	return unitNormal;
 }
 
-static void PopulateVertices(const GltfPrimitiveAttributes& attributes, ImportedMeshGeometry& geometry)
+static void PopulateVertices(const GltfPrimitiveAttributes& attributes, ImportedMeshPrimitive& primitive)
 {
 	const bool bRgbColors = attributes.Colors && attributes.Colors->type == cgltf_type_vec3;
-	geometry.vertices.resize(attributes.Positions->count);
-	geometry.skinInfluences.resize(attributes.Joints[0] ? geometry.vertices.size() : 0);
-	for (std::size_t index = 0; index < geometry.vertices.size(); ++index)
+	std::vector<VertexData>& vertices = primitive.geometry.vertices;
+	vertices.resize(attributes.Positions->count);
+	primitive.skinInfluences.resize(attributes.Joints[0] ? vertices.size() : 0);
+	for (std::size_t index = 0; index < vertices.size(); ++index)
 	{
-		VertexData& vertex = geometry.vertices[index];
+		VertexData& vertex = vertices[index];
 		const auto sourcePosition = GltfAccessorReader::ReadFloat3(*attributes.Positions, index);
 		vertex.position = GltfCoordinateConverter::ConvertSpatialVector(sourcePosition);
 		vertex.normal = ReadNormal(*attributes.Normals, index);
@@ -121,16 +121,17 @@ static void PopulateVertices(const GltfPrimitiveAttributes& attributes, Imported
 		}
 		if (attributes.Joints[0])
 		{
-			geometry.skinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
+			primitive.skinInfluences[index] = GltfSkinImporter::ReadSkinInfluence(attributes.Joints, attributes.Weights, index);
 		}
 	}
 }
 
-static void PopulateIndices(const cgltf_accessor* source, ImportedMeshGeometry& geometry)
+static void PopulateIndices(const cgltf_accessor* source, MeshData& geometry)
 {
 	geometry.indices.resize(source ? source->count : 0);
 	const bool bIncomplete = geometry.indices.empty() || geometry.indices.size() % 3 != 0;
-	if (bIncomplete || cgltf_accessor_unpack_indices(source, geometry.indices.data(), sizeof(std::uint32_t), geometry.indices.size()) != geometry.indices.size())
+	const std::size_t unpackedCount = bIncomplete ? 0 : cgltf_accessor_unpack_indices(source, geometry.indices.data(), sizeof(std::uint32_t), geometry.indices.size());
+	if (bIncomplete || unpackedCount != geometry.indices.size())
 	{
 		throw Diagnostics::Error("missing or incomplete triangle indices");
 	}
@@ -142,6 +143,48 @@ static void PopulateIndices(const cgltf_accessor* source, ImportedMeshGeometry& 
 	for (std::size_t index = 0; index < geometry.indices.size(); index += 3)
 	{
 		std::swap(geometry.indices[index + 1], geometry.indices[index + 2]);
+	}
+}
+
+static bool HasNormal(const VertexData& vertex) noexcept
+{
+	return vertex.normal.x != 0.0f || vertex.normal.y != 0.0f || vertex.normal.z != 0.0f;
+}
+
+// Triangles stand in for a normal the source leaves out (glTF 2.0, Meshes). The larger ones count more.
+static void DeriveMissingNormals(MeshData& geometry)
+{
+	if (std::ranges::all_of(geometry.vertices, HasNormal))
+	{
+		return;
+	}
+	std::vector<DirectX::XMFLOAT3> triangleSums(geometry.vertices.size());
+	for (std::size_t first = 0; first < geometry.indices.size(); first += 3)
+	{
+		const auto corners = std::span(geometry.indices).subspan(first, 3);
+		const DirectX::XMVECTOR origin = DirectX::XMLoadFloat3(&geometry.vertices[corners[0]].position);
+		const DirectX::XMVECTOR edge1 = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&geometry.vertices[corners[1]].position), origin);
+		const DirectX::XMVECTOR edge2 = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&geometry.vertices[corners[2]].position), origin);
+		const DirectX::XMVECTOR areaNormal = DirectX::XMVector3Cross(edge1, edge2);
+		for (const std::uint32_t corner : corners)
+		{
+			const DirectX::XMVECTOR sum = DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&triangleSums[corner]), areaNormal);
+			DirectX::XMStoreFloat3(&triangleSums[corner], sum);
+		}
+	}
+	for (std::size_t index = 0; index < geometry.vertices.size(); ++index)
+	{
+		VertexData& vertex = geometry.vertices[index];
+		if (HasNormal(vertex))
+		{
+			continue;
+		}
+		DirectX::XMStoreFloat3(&vertex.normal, DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&triangleSums[index])));
+		// Triangles without area are never seen, so any direction serves their vertices.
+		if (!HasNormal(vertex))
+		{
+			vertex.normal = {0.0f, 1.0f, 0.0f};
+		}
 	}
 }
 
@@ -170,18 +213,20 @@ static bool TryPopulateAuthoredTangents(const cgltf_accessor* tangents, std::spa
 	return true;
 }
 
-ImportedMeshGeometry ExtractGltfMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
+ImportedMeshPrimitive ExtractGltfMeshGeometry(const cgltf_primitive& primitive, const ImportedMaterial* material)
 {
 	const auto textures = material ? std::span(material->textureSources) : std::span<const ImportedTextureSource>{};
 	const GltfPrimitiveAttributes attributes = ReadAttributes(primitive, !textures.empty());
-	ImportedMeshGeometry geometry;
-	PopulateVertices(attributes, geometry);
-	PopulateIndices(primitive.indices, geometry);
+	ImportedMeshPrimitive imported;
+	PopulateVertices(attributes, imported);
+	PopulateIndices(primitive.indices, imported.geometry);
+	DeriveMissingNormals(imported.geometry);
 
+	const bool bAuthoredTangents = TryPopulateAuthoredTangents(attributes.Tangents, imported.geometry.vertices);
 	const bool bNormalMapped = std::ranges::find(textures, TextureGroup::NormalMap, &ImportedTextureSource::textureGroup) != textures.end();
-	if (!TryPopulateAuthoredTangents(attributes.Tangents, geometry.vertices) && bNormalMapped)
+	if (!bAuthoredTangents && bNormalMapped)
 	{
-		GltfTangentGeneration::Generate(geometry);
+		GltfTangentGeneration::Generate(imported);
 	}
-	return geometry;
+	return imported;
 }

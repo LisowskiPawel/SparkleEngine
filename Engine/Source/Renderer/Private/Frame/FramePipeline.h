@@ -2,47 +2,29 @@
 
 #pragma once
 
-#include "Passes/RenderFrameGraphResources.h"
-#include "Passes/RenderFrameGraphSettings.h"
-#include "Frame/FrameExecutionRetirementQueue.h"
-#include "Passes/Lighting/Restir/RestirLightingHistory.h"
-#include "Providers/ImageProviderGraphKey.h"
-#include "Renderer/Public/Settings/EngineRenderingRayTracingTypes.h"
-#include "RHI/Public/Capture/RhiCaptureService.h"
-
-#include <future>
-#include "Renderer/Public/Viewport/ViewportContracts.h"
+#include "Frame/FrameViewport.h"
+#include "FrameGraph/Resources/TransientResourcePool.h"
+#include "Meshes/GpuMeshCache.h"
+#include "RHI/Public/Readback/RhiReadbackService.h"
+#include "Scene/Frame/RenderSceneFrameBuilder.h"
+#include "Scene/RenderScene.h"
+#include "Textures/TextureCache.h"
+#include "UI/UiFrameRenderer.h"
+#include "Viewport/ViewportCaptureService.h"
 #include "Viewport/ViewportFrameProducts.h"
-#include "Renderer/Public/UI/UiTextureHandle.h"
 
 #include <chrono>
 #include <cstdint>
-#include <memory>
-#include <optional>
+#include <future>
 #include <utility>
 #include <vector>
 
-class UiFrameRenderer;
+class FrameGraph;
+class PipelineStateCache;
+class RhiDeviceResources;
+class TaskLanes;
 struct RenderFrame;
 struct RenderFrameSubmission;
-class FrameGraph;
-class RhiDeviceResources;
-class GpuMeshCache;
-class RendererImageProviderStack;
-class PipelineStateCache;
-class RenderScene;
-class RenderScenePreparation;
-class RenderViewPreparation;
-class RenderViewState;
-
-namespace enki
-{
-	class TaskScheduler;
-}
-
-class TaskLanes;
-class TextureCache;
-class ViewportCaptureService;
 struct RenderViewCameraData;
 struct UiRenderPacket;
 
@@ -57,70 +39,47 @@ public:
 	FramePipeline(FramePipeline&&) = delete;
 	FramePipeline& operator=(FramePipeline&&) = delete;
 
-	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewportRenderRequest = std::move(request); }
+	void SubmitViewportRenderRequest(ViewportRenderRequest request) noexcept { m_viewport.SubmitRequest(std::move(request)); }
 
-	void RequestResize(RenderViewportExtent extent, bool bMinimized) noexcept;
+	// The window changed size or visibility; the swap chain follows it before the next frame renders.
+	void RequestSwapChainResize() noexcept { m_bSwapChainResizeRequested = true; }
 
-	std::uint64_t GetViewportRequestGeneration() const noexcept { return m_viewportRenderRequest.Generation; }
+	std::uint64_t GetViewportRequestGeneration() const noexcept { return m_viewport.GetRequest().Generation; }
 
-	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept { return m_viewportRenderProducts; }
+	const ViewportFrameProducts& GetViewportFrameProducts() const noexcept { return m_viewportProducts; }
 
-	UiTextureHandle GetViewportPresentationTexture() const noexcept;
+	void Render(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
 
-	void OnRender(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept;
-
-	void BeginViewportCapture(std::promise<RhiCaptureReadback> completion);
+	void BeginViewportCapture(std::promise<RhiTextureReadbackResult> completion);
 	void CompleteViewportCapture();
 
 private:
 	void SettleCompletedGpuWork() noexcept;
-	bool AcceptFrameSubmission(RenderFrameSubmission& submission) noexcept;
-	void ApplyPendingResize() noexcept;
-	bool BeginBackendFrame() noexcept;
-	void ReplaceFrameGraphIfChanged() noexcept;
+	bool ApplySceneUpdate(RenderFrameSubmission& submission) noexcept;
+	void ResizeSwapChainIfRequested() noexcept;
+	bool AcquireFrameSlot() noexcept;
 	void UploadSceneAssets();
-	RenderFrame& PrepareSceneAndView(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
-	void UpdateTemporalHistory(const RenderFrame& frame);
-	ViewportFrameProducts AddFramePasses(const RenderFrame& frame);
-	void SubmitAndPresent(const UiRenderPacket& packet) noexcept;
-
-	void AllocateRenderFrames();
-	RenderFrame& BeginRenderFrame(std::chrono::duration<double> unscaledDelta);
-	void PrepareRenderView(RenderFrame& frame, const RenderViewCameraData& camera);
-	FrameGraphTextureHandle AddSceneResolvePass(FrameGraph& graph, const RenderFrame& frame, RenderFrameGraphResources& resources);
-	bool ShouldOutputToBackBuffer() const noexcept;
-	RenderViewportExtent ResolveOutputExtent() const noexcept;
-	RenderFrameGraphSettings ResolveFrameGraphSettings() const noexcept;
-	bool HasFrameGraphInputChanged(const RenderFrameGraphSettings& settings) const noexcept;
-	void CreateFrameGraph(const RenderFrameGraphSettings& settings) noexcept;
-	void ReplaceFrameGraph(const RenderFrameGraphSettings& settings) noexcept;
-	void InvalidateViewHistory() noexcept;
+	RenderFrame& BuildSceneAndView(const RenderViewCameraData& camera, std::chrono::duration<double> unscaledDelta);
+	void RunFrameGraph(const RenderFrame& frame) noexcept;
+	void AddFramePasses(FrameGraph& graph, const RenderFrame& frame);
+	void PresentFrame(const UiRenderPacket& ui) noexcept;
+	void RetireFrame() noexcept;
 
 	RhiDeviceResources& m_deviceResources;
 	PipelineStateCache& m_pipelineStateCache;
-	enki::TaskScheduler* m_frameScheduler = nullptr;
-	std::unique_ptr<GpuMeshCache> m_gpuMeshCache;
-	std::unique_ptr<TextureCache> m_textureCache;
-	std::unique_ptr<RenderScenePreparation> m_renderScenePreparation;
-	std::unique_ptr<RenderViewPreparation> m_renderViewPreparation;
-	std::unique_ptr<RenderViewState> m_renderViewState;
-	std::unique_ptr<RenderScene> m_renderScene;
-	std::unique_ptr<RendererImageProviderStack> m_imageProviders;
-	std::unique_ptr<FrameGraph> m_frameGraph;
-	std::vector<std::unique_ptr<RenderFrame>> m_renderFrames;
-	FrameExecutionRetirementQueue m_frameExecutionRetirementQueue;
-	RenderFrameGraphSettings m_frameGraphSettings = {};
-	GBufferAlgorithm m_builtGBufferAlgorithm = GBufferAlgorithm::Rasterized;
-	std::uint64_t m_builtRayTracingRevision = 0u;
-	std::uint64_t m_builtShaderGeneration = 0u;
-	// Resize commands coalesce until the next frame; an invalid extent is a window that cannot be presented to.
-	std::optional<RenderViewportExtent> m_pendingResize;
-	ViewportRenderRequest m_viewportRenderRequest = {};
-	ViewportFrameProducts m_viewportRenderProducts = {};
-	FrameHistoryResourceLayout m_frameHistory = {};
+	const TaskLanes& m_tasks;
+	GpuMeshCache m_gpuMeshCache;
+	TextureCache m_textureCache;
+	RenderSceneFrameBuilder m_sceneFrameBuilder;
+	RenderScene m_scene;
+	FrameViewport m_viewport;
+	// Textures and buffers the frames' graphs create; they return here when their frame or their history lets go.
+	TransientResourcePool m_transientResourcePool;
+	// One per frame in flight: what a frame references stays alive until the GPU has finished the frame that used the slot before.
+	std::vector<RenderFrame> m_frames;
+	bool m_bSwapChainResizeRequested = false;
+	ViewportFrameProducts m_viewportProducts = {};
 	std::uint64_t m_frameId = 0u;
-	std::unique_ptr<UiFrameRenderer> m_uiFrameRenderer;
-	std::unique_ptr<ViewportCaptureService> m_viewportCaptureService;
-	RestirLightingHistory m_restirLightingHistory;
-	ImageProviderGraphKey m_imageProviderFrameGraphKey = {};
+	UiFrameRenderer m_uiFrameRenderer;
+	ViewportCaptureService m_viewportCaptureService;
 };

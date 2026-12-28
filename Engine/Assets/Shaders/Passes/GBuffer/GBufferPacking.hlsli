@@ -1,7 +1,7 @@
+// The G-buffer pixel layout: which surface property each target stores and how a surface or the sky is encoded into it.
+
 #pragma once
 
-#include "/Engine/Common/Math.hlsli"
-#include "/Engine/Material/MaterialAlpha.hlsli"
 #include "/Engine/Material/MaterialSurface.hlsli"
 
 // One encoded pixel. The raster path returns it as render targets; the ray-traced path stores it through UAVs.
@@ -19,28 +19,26 @@ struct GBufferPixel
 
 namespace GBufferPacking
 {
-	GBufferPixel EncodeSurface(MaterialSurfaceSample surface, uint alphaMode, float3 normalWorld, float3 tangentWorld, float2 motionVector, uint gpuSceneSlot)
+	GBufferPixel EncodeSurface(MaterialSurfaceSample surface, float3 normalWorld, float3 tangentWorld, float2 motionVector, uint gpuSceneSlot)
 	{
 		const SurfaceMaterial material = surface.Material;
 
 		GBufferPixel pixel;
-		pixel.BaseColor = float4(material.BaseColor, alphaMode == MaterialAlpha::Blend ? surface.Alpha : 1.0f);
-		pixel.WorldNormal = float4(SafeNormalize(normalWorld), 0.0f);
+		pixel.BaseColor = float4(material.BaseColor, material.Transmission);
+		pixel.WorldNormal = float4(SafeNormalize(normalWorld), material.Roughness);
 		pixel.WorldTangent = float4(SafeNormalize(tangentWorld), 1.0f);
-		pixel.Material = float4(material.Metallic, material.Roughness, surface.AmbientOcclusion, material.DielectricF0);
+		pixel.Material = float4(material.Metallic, surface.AmbientOcclusion, material.DielectricF0, material.DiffuseTransmission);
 		pixel.Emissive = float4(surface.Emissive, 0.0f);
 		pixel.Subsurface = float4(material.SubsurfaceColor, material.SubsurfaceStrength);
 		pixel.MotionVector = motionVector;
-		pixel.InstanceIdentity = GBufferWriteInstanceIdentity != 0u ? gpuSceneSlot + 1u : 0u;
+		pixel.InstanceIdentity = gpuSceneSlot + 1u;
 		return pixel;
 	}
 
 	GBufferPixel EncodeSky()
 	{
 		GBufferPixel pixel = (GBufferPixel) 0;
-		pixel.BaseColor = float4(0.0f.xxx, 1.0f);
-		pixel.WorldNormal = float4(0.0f, 0.0f, 1.0f, 0.0f);
-		pixel.Material = float4(0.0f, 1.0f, 1.0f, 0.04f);
+		pixel.Material = float4(0.0f, 1.0f, 0.04f, 0.0f);
 		return pixel;
 	}
 }
