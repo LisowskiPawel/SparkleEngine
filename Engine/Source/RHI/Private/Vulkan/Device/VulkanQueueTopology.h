@@ -1,3 +1,5 @@
+// Chooses which Vulkan queues of an adapter serve graphics, compute and copy work.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiQueue.h"

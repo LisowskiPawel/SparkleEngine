@@ -1,3 +1,5 @@
+// What a recording thread needs to know about a Vulkan resource.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"

@@ -1,3 +1,5 @@
+// Owns the Vulkan pipeline layout that a pipeline and its descriptor sets share.
+
 #include "Vulkan/VulkanPCH.h"
 
 #include "Vulkan/Pipeline/VulkanPipelineLayout.h"
@@ -25,8 +27,7 @@ VulkanPipelineLayout::VulkanPipelineLayout(VulkanDevice& device, const RhiBindin
 	const VkPipelineLayoutCreateInfo createInfo{
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
 		.setLayoutCount = static_cast<std::uint32_t>(descriptorSetLayouts.size()),
-		.pSetLayouts = descriptorSetLayouts.data()
-	};
+		.pSetLayouts = descriptorSetLayouts.data()};
 
 	const VkResult result = vkCreatePipelineLayout(m_device, &createInfo, nullptr, &m_layout);
 	if (!VulkanResult::Succeeded(result))

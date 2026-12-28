@@ -1,3 +1,5 @@
+// Connects Vulkan devices and command buffers to GPU crash reporting.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"
@@ -11,8 +13,7 @@ class VulkanDevice;
 class VulkanGpuCrashConfiguration final
 {
 public:
-	VulkanGpuCrashConfiguration(
-		VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled);
+	VulkanGpuCrashConfiguration(VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled);
 	void Attach(VkDeviceCreateInfo& nativeDevice, VkPhysicalDeviceFeatures2& features) noexcept;
 
 private:

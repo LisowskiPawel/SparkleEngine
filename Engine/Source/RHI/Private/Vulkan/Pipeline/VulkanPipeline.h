@@ -1,13 +1,13 @@
-#pragma once
+// Creates Vulkan graphics and compute pipelines from their neutral descriptions.
 
-#include <span>
-#include <string>
+#pragma once
 
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
 #include "Vulkan/Pipeline/VulkanPipelineLayout.h"
 #include "Vulkan/VulkanIncludes.h"
 
 #include <optional>
+#include <span>
 
 class VulkanDevice;
 
@@ -30,7 +30,7 @@ public:
 	VkPipelineBindPoint GetBindPoint() const noexcept { return m_bindPoint; }
 
 private:
-	void CreateGraphicsPipeline(VulkanDevice& device, const RhiGraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages, const std::string& debugName);
+	VkPipeline CreateGraphicsPipeline(const RhiGraphicsPipelineDesc& desc, std::span<const VkPipelineShaderStageCreateInfo> shaderStages) const;
 
 	VkDevice m_device = VK_NULL_HANDLE;
 	VkPipeline m_pipeline = VK_NULL_HANDLE;

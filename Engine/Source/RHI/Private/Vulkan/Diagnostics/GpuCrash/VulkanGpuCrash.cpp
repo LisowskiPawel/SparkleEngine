@@ -2,6 +2,7 @@
 #include "Vulkan/VulkanPCH.h"
 #include "Vulkan/Diagnostics/GpuCrash/VulkanGpuCrash.h"
 #include "Diagnostics/GpuCrash/GpuCrashSession.h"
+#include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Device/VulkanDeviceExtensions.h"
 
@@ -17,8 +18,7 @@ namespace VulkanGpuCrash
 	PFN_vkGetQueueCheckpointDataNV GetCheckpoints = nullptr;
 }
 
-VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(
-	VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled)
+VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physicalDevice, std::span<const VkExtensionProperties> available, std::vector<const char*>& enabled)
 {
 	if (GpuCrashSession::Current() == nullptr)
 	{
@@ -49,7 +49,7 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(
 	}
 
 	m_config.flags = VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_DEBUG_INFO_BIT_NV | VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_RESOURCE_TRACKING_BIT_NV
-	    | VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_ERROR_REPORTING_BIT_NV;
+		| VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_ERROR_REPORTING_BIT_NV;
 }
 
 void VulkanGpuCrashConfiguration::Attach(VkDeviceCreateInfo& nativeDevice, VkPhysicalDeviceFeatures2& features) noexcept
@@ -106,12 +106,7 @@ static void CollectDeviceLossReport(VulkanDevice& device, RhiQueueType observedQ
 		{
 			for (std::size_t index = 0; index < RhiQueueTypeCount; ++index)
 			{
-				const auto queue = device.GetQueue(static_cast<RhiQueueType>(index));
-				if (queue == VK_NULL_HANDLE)
-				{
-					continue;
-				}
-
+				const VkQueue queue = device.GetCommandQueue(static_cast<RhiQueueType>(index)).GetNativeQueue();
 				std::array<VkCheckpointDataNV, 64> data;
 				data.fill({.sType = VK_STRUCTURE_TYPE_CHECKPOINT_DATA_NV});
 				std::uint32_t count = 0;

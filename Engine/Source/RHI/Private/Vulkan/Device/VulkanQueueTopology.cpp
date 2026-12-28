@@ -1,3 +1,5 @@
+// Chooses which Vulkan queues of an adapter serve graphics, compute and copy work.
+
 #include "Vulkan/VulkanPCH.h"
 
 #include "Vulkan/Device/VulkanQueueTopology.h"

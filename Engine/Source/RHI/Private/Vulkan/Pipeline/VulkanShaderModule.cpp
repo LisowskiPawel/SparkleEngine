@@ -1,3 +1,5 @@
+// Owns a Vulkan shader module for as long as a pipeline is being created from it.
+
 #include "Vulkan/VulkanPCH.h"
 
 #include "Vulkan/Pipeline/VulkanShaderModule.h"
@@ -45,8 +47,7 @@ VulkanShaderModule::VulkanShaderModule(VulkanDevice& device, const ResolvedShade
 		.pNext = nullptr,
 		.flags = 0,
 		.codeSize = bytecode.Size,
-		.pCode = static_cast<const std::uint32_t*>(bytecode.Data)
-	};
+		.pCode = static_cast<const std::uint32_t*>(bytecode.Data)};
 
 	const VkResult result = vkCreateShaderModule(m_device, &createInfo, nullptr, &m_module);
 	VulkanResult::RequireSuccess(result, "vkCreateShaderModule", g_vulkanShaderModuleLogger);
@@ -92,8 +93,7 @@ VkPipelineShaderStageCreateInfo VulkanShaderModule::BuildStageCreateInfo() const
 		.stage = VulkanTypeConversions::ToVkShaderStage(m_stage),
 		.module = m_module,
 		.pName = m_entryPoint.c_str(),
-		.pSpecializationInfo = nullptr
-	};
+		.pSpecializationInfo = nullptr};
 }
 
 void VulkanShaderModule::Reset() noexcept

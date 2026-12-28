@@ -1,85 +1,67 @@
+// The Vulkan swap chain of one window, the views of its images and the semaphores that order it with rendering.
+
 #pragma once
 
-#include "RHI/Public/Presentation/RhiPresentationDefaults.h"
+#include "Presentation/SwapChain.h"
 #include "Vulkan/VulkanIncludes.h"
-#include "RHI/Public/Resources/RhiResourceDesc.h"
-#include "RHI/Public/Resources/RhiResourceHandles.h"
 
-#include <cstdint>
+#include <memory>
 #include <vector>
 
+class VulkanCommandQueue;
 class VulkanDevice;
-class Window;
+class VulkanGpuMemoryAllocator;
+struct GpuAllocationRecord;
 
-class VulkanSwapChain final
+class VulkanSwapChain final : public SwapChain
 {
 public:
-	VulkanSwapChain(VulkanDevice& device, Window& window, const RhiPresentationConfiguration& presentationConfiguration);
-	~VulkanSwapChain() noexcept;
+	VulkanSwapChain(VulkanDevice& device, Window& window, VulkanGpuMemoryAllocator& memoryAllocator);
+	~VulkanSwapChain() noexcept override;
 
-	VulkanSwapChain(const VulkanSwapChain&) = delete;
-	VulkanSwapChain& operator=(const VulkanSwapChain&) = delete;
-	VulkanSwapChain(VulkanSwapChain&&) = delete;
-	VulkanSwapChain& operator=(VulkanSwapChain&&) = delete;
+	bool AcquireBackBuffer(RhiCommandList& commandList, std::uint32_t frameIndex) noexcept override;
+	void PreparePresent() noexcept override;
+	void Present() noexcept override;
 
-	bool AcquireNextImage(std::uint32_t frameIndex) noexcept;
-	bool Present(VkSemaphore renderFinishedSemaphore) noexcept;
-	void Resize() noexcept;
-	bool ConsumeResizeRequest() noexcept;
-
-	std::uint32_t GetCurrentBackBufferIndex() const noexcept { return m_currentBackBufferIndex; }
-
-	RhiResourceHandle GetCurrentBackBufferResource() const noexcept;
-	VkImage GetCurrentBackBufferImage() const noexcept;
-	VkSemaphore GetImageAvailableSemaphore(std::uint32_t frameIndex) const noexcept;
-	VkSemaphore GetCurrentRenderFinishedSemaphore() const noexcept;
-	VkImage GetBackBufferImage(std::uint32_t index) const noexcept;
-	VkImageView GetBackBufferImageView(std::uint32_t index) const noexcept;
-
-	std::uint32_t GetBackBufferCount() const noexcept { return static_cast<std::uint32_t>(m_backBuffers.size()); }
-
-	std::uint32_t GetMaximumFramesInFlight() const noexcept { return m_maximumFramesInFlight; }
-
-	VkExtent3D GetBackBufferExtent() const noexcept { return VkExtent3D{m_extent.width, m_extent.height, 1u}; }
-
-	RhiViewport GetDefaultViewport() const noexcept;
-	RhiRect GetDefaultScissorRect() const noexcept;
+	RhiResourceHandle GetBackBuffer() const noexcept override;
+	RhiCpuDescriptorHandle GetBackBufferView() const noexcept override;
+	RhiViewport GetViewport() const noexcept override;
 
 private:
-	struct BackBufferRecord final
+	struct BackBuffer final
 	{
 		VkImage Image = VK_NULL_HANDLE;
 		VkImageView ImageView = VK_NULL_HANDLE;
-		VkSemaphore RenderFinishedSemaphore = VK_NULL_HANDLE;
+		VkSemaphore RenderFinished = VK_NULL_HANDLE;
+		// Lets command lists use the image like any other resource.
+		std::unique_ptr<GpuAllocationRecord> Record;
 	};
 
+	void ResizeNative() noexcept override;
 	void CreateSurface();
-	void CreatePresentationSemaphores();
-	void ReleasePresentationSemaphores() noexcept;
-	bool TryCreateSwapChain();
-	VkSurfaceCapabilitiesKHR QuerySurfaceCapabilities() const;
-	VkSwapchainCreateInfoKHR BuildSwapChainCreateInfo(const VkSurfaceCapabilitiesKHR& capabilities, VkExtent2D extent, VkPresentModeKHR presentMode) const;
-	void ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& createInfo);
-	void CreateBackBufferImageViews();
-	void ReleaseBackBufferImageViews() noexcept;
-	void ReleaseSwapChain() noexcept;
-	bool HasValidWindowSize() const noexcept;
 	void RequireSdrSurfaceFormat() const;
+	// False when the surface has no area.
+	bool TryCreate();
+	void ReplaceNativeSwapChain(const VkSwapchainCreateInfoKHR& createInfo);
+	void LoadBackBuffers();
+	void ReleaseBackBuffers() noexcept;
+	// Out of date means that the swap chain has to be replaced before it yields another image.
+	VkResult AcquireNextImage(std::uint32_t frameIndex) noexcept;
+	VkSemaphore CreatePresentationSemaphore() const;
+	VkImageView CreateImageView(VkImage image) const;
 	VkPresentModeKHR SelectPresentMode(bool bVsyncEnabled) const;
 	VkExtent2D SelectExtent(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;
-	std::uint32_t SelectImageCount(const VkSurfaceCapabilitiesKHR& capabilities) const noexcept;
-	VkImageView CreateImageView(VkImage image, VkFormat format) const;
+	void RequireImageCount(const VkSurfaceCapabilitiesKHR& capabilities) const;
 
 	VulkanDevice& m_device;
-	Window* m_window = nullptr;
+	VulkanGpuMemoryAllocator& m_memoryAllocator;
+	VulkanCommandQueue& m_graphicsQueue;
 	VkSurfaceKHR m_surface = VK_NULL_HANDLE;
 	VkSwapchainKHR m_swapChain = VK_NULL_HANDLE;
 	bool m_bVsyncEnabled = true;
 	VkExtent2D m_extent = {};
-	std::uint32_t m_configuredBackBufferCount = 0;
-	std::uint32_t m_maximumFramesInFlight = 0;
-	std::vector<BackBufferRecord> m_backBuffers;
+	std::vector<BackBuffer> m_backBuffers;
+	// One for each frame in flight: an acquire signals it before the image that it returns is known.
 	std::vector<VkSemaphore> m_imageAvailableSemaphores;
 	std::uint32_t m_currentBackBufferIndex = 0;
-	bool m_bResizeRequested = false;
 };

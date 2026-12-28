@@ -1,3 +1,5 @@
+// Supplies the descriptor sets of one recording slot and reclaims them all when the slot is reused.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"

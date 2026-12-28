@@ -1,3 +1,5 @@
+// Reports failed Vulkan calls by name and stops the program where the engine cannot continue.
+
 #include "Vulkan/Diagnostics/VulkanResult.h"
 
 #include "Core/Public/Diagnostics/Verify.h"

@@ -1,3 +1,5 @@
+// Supplies the descriptor sets of one recording slot and reclaims them all when the slot is reused.
+
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
 
 #include "Vulkan/Diagnostics/VulkanResult.h"
@@ -81,8 +83,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(PoolPage& page, VkDes
 		.pNext = nullptr,
 		.descriptorPool = page.Pool,
 		.descriptorSetCount = 1,
-		.pSetLayouts = &layout
-	};
+		.pSetLayouts = &layout};
 
 	VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
 	const VkResult result = vkAllocateDescriptorSets(m_device->GetNativeDevice(), &allocateInfo, &descriptorSet);
@@ -105,8 +106,7 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		{.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = 1024},
 		{.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = 1024},
 		{.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 512},
-		{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 256}
-	};
+		{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 256}};
 
 	if (m_device->GetRayTracingCapabilities().bSupportsAccelerationStructure)
 	{
@@ -132,8 +132,7 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		.flags = 0,
 		.maxSets = DescriptorSetsPerPage,
 		.poolSizeCount = static_cast<std::uint32_t>(page.Capacity.size()),
-		.pPoolSizes = page.Capacity.data()
-	};
+		.pPoolSizes = page.Capacity.data()};
 
 	const VkResult result = vkCreateDescriptorPool(m_device->GetNativeDevice(), &createInfo, nullptr, &page.Pool);
 	VulkanResult::RequireSuccess(result, "vkCreateDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);

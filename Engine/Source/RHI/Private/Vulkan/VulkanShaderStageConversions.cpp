@@ -1,3 +1,5 @@
+// Translates neutral shader stages into their Vulkan values.
+
 #include "Vulkan/VulkanTypeConversions.h"
 
 VkShaderStageFlagBits VulkanTypeConversions::ToVkShaderStage(ShaderStage stage) noexcept

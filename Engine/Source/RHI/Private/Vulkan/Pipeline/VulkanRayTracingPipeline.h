@@ -1,3 +1,5 @@
+// Builds the Vulkan ray-tracing pipeline from shader stages and shader groups and resolves its shader identifiers.
+
 #pragma once
 
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
@@ -20,15 +22,18 @@ public:
 
 	VkPipeline GetPipeline() const noexcept { return m_pipeline; }
 
-	VkPipelineLayout GetPipelineLayout() const noexcept;
-	std::uint32_t FindShaderGroup(std::string_view exportName) const noexcept;
+	VkPipelineLayout GetPipelineLayout() const noexcept { return m_pipelineLayout->Get(); }
 
-	std::uint32_t GetShaderGroupCount() const noexcept { return static_cast<std::uint32_t>(m_groupNames.size()); }
+	std::span<const std::byte> FindShaderIdentifier(std::string_view exportName) const noexcept override;
 
 private:
-	VkDevice m_device = VK_NULL_HANDLE;
+	void LoadGroupHandles();
+
+	const VulkanDevice& m_device;
 
 	VkPipeline m_pipeline = VK_NULL_HANDLE;
 	std::optional<VulkanPipelineLayout> m_pipelineLayout;
 	std::vector<std::string> m_groupNames;
+	// One shader group handle for each name.
+	std::vector<std::byte> m_groupHandles;
 };

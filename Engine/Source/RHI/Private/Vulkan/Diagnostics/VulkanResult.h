@@ -1,3 +1,5 @@
+// Reports failed Vulkan calls by name and stops the program where the engine cannot continue.
+
 #pragma once
 
 #include "Core/Public/Diagnostics/Logger.h"

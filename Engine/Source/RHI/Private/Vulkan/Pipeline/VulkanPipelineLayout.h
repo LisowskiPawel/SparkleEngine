@@ -1,3 +1,5 @@
+// Owns the Vulkan pipeline layout that a pipeline and its descriptor sets share.
+
 #pragma once
 
 #include "Vulkan/VulkanIncludes.h"

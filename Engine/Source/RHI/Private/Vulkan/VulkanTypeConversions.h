@@ -1,10 +1,12 @@
+// Translates neutral formats and pipeline states into their Vulkan values.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/Resources/RhiResourceState.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "RHI/Public/RayTracing/RhiTlasDesc.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Shaders/ShaderStage.h"
 #include "Vulkan/VulkanIncludes.h"
@@ -34,10 +36,7 @@ public:
 	static VkDescriptorType ToVkDescriptorType(ShaderParameterSemanticKind semanticKind) noexcept;
 	static VkFormat ToVkFormat(PixelFormat format) noexcept;
 	static VkIndexType ToVkIndexType(RhiIndexFormat format) noexcept;
-	static VkAccelerationStructureGeometryKHR BuildTriangleGeometry(
-		const RhiRayTracingGeometryDesc& geometry,
-		VkDeviceAddress vertices = 0,
-		VkDeviceAddress indices = 0) noexcept;
+	static VkAccelerationStructureGeometryKHR BuildTriangleGeometry(const RhiRayTracingGeometryDesc& geometry, VkDeviceAddress vertices = 0, VkDeviceAddress indices = 0) noexcept;
 	static VkAccelerationStructureGeometryKHR BuildInstanceGeometry(VkDeviceAddress instances = 0) noexcept;
 	static VkAccelerationStructureBuildGeometryInfoKHR BuildAccelerationStructureInfo(
 		const VkAccelerationStructureGeometryKHR& geometry,
@@ -46,7 +45,6 @@ public:
 		VkAccelerationStructureKHR destination = VK_NULL_HANDLE,
 		VkDeviceAddress scratch = 0) noexcept;
 	static VkCompareOp ToVkCompareOp(RhiCompareOp op) noexcept;
-	static VkStencilOp ToVkStencilOp(RhiStencilOp op) noexcept;
 	static VkCullModeFlags ToVkCullModeFlags(RhiCullMode cullMode) noexcept;
 	static VkPrimitiveTopology ToVkPrimitiveTopology(RhiPrimitiveTopology topology) noexcept;
 	static VkShaderStageFlagBits ToVkShaderStage(ShaderStage stage) noexcept;

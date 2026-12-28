@@ -1,3 +1,5 @@
+// Owns a Vulkan shader module for as long as a pipeline is being created from it.
+
 #pragma once
 
 #include "RHI/Public/Shaders/ShaderStage.h"
