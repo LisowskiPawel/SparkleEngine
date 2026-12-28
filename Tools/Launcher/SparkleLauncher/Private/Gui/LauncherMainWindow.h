@@ -20,7 +20,7 @@ private:
 	QWidget* CreateFooter();
 	void RefreshCaptureSelector();
 	void RefreshCatalog();
-	void RequestLevel(const QString& id, bool bSync);
+	void RequestLevel(const QString& id, bool bSync, bool bLocalFiles);
 
 	std::filesystem::path m_workspace;
 	LauncherLevelCatalog* m_catalog = nullptr;

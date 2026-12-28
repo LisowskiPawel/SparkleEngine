@@ -41,7 +41,7 @@ static void RunStep(const Process::ChildProcessRequest& process, std::string_vie
 	throw Diagnostics::Error(output.empty() ? std::string(failure) + " " + result.FailureReason : outputTail);
 }
 
-static void AcquirePack(const std::filesystem::path& workspace, const AssetPack& pack, std::stop_token stop)
+static void AcquirePack(const std::filesystem::path& workspace, const AssetPack& pack, const std::string& localUrl, std::stop_token stop)
 {
 	const std::filesystem::path cacheRoot = Filesystem::ResolveWorkspaceStateRoot("LauncherState", workspace) / "ContentArchives" / SparkleTools::kShowcaseName;
 	const std::filesystem::path syncScript = workspace / kAssetSyncScript;
@@ -51,6 +51,7 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 	process.ExecutablePath = FindCMakeExecutable().toStdWString();
 	process.Cancellation = stop;
 	process.Arguments = {
+		"-DSPARKLE_LOCAL_URL=" + localUrl,
 		"-DSPARKLE_PACK_MANIFEST=" + Strings::ToNarrow(pack.manifestPath.generic_wstring()),
 		"-DSPARKLE_PACK_CACHE_ROOT=" + Strings::ToNarrow(cacheRoot.generic_wstring()),
 		"-DSPARKLE_PACK_EXTRACT_ROOT=" + Strings::ToNarrow(pack.rootPath.generic_wstring()),
@@ -62,18 +63,7 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 	RunStep(process, "Install CMake for asset pack downloads or set SPARKLE_CMAKE_EXE.", "Asset pack acquisition failed.");
 }
 
-static void PrepareScene(const LauncherLevel& level, std::stop_token stop)
-{
-	const QString python = QStandardPaths::findExecutable("python");
-	Process::ChildProcessRequest process;
-	process.WorkingDirectory = level.recipeDirectory.parent_path().parent_path();
-	process.ExecutablePath = python.isEmpty() ? L"python.exe" : python.toStdWString();
-	process.Cancellation = stop;
-	process.Arguments = {"-B", "-m", "Levels." + level.id + ".Prepare", Strings::ToNarrow(level.assetDirectory.native())};
-	RunStep(process, "Install Python 3.10 or later to prepare this scene.", "Scene preparation failed.");
-}
-
-void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop)
+void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop, const std::string& localUrl)
 {
 	const LauncherLevel level = LoadLauncherLevel(workspace, levelId);
 	if (!level.bNeedsSync)
@@ -82,21 +72,9 @@ void SyncLevel(const std::filesystem::path& workspace, const std::string& levelI
 	}
 	for (const AssetPack& pack : level.assetPacks)
 	{
-		if (pack.missingFile && !stop.stop_requested())
+		if (pack.bMissing && !stop.stop_requested())
 		{
-			AcquirePack(workspace, pack, stop);
+			AcquirePack(workspace, pack, localUrl, stop);
 		}
-	}
-	if (level.bNeedsPreparation && !stop.stop_requested())
-	{
-		PrepareScene(level, stop);
-	}
-	if (stop.stop_requested())
-	{
-		return;
-	}
-	if (!std::filesystem::is_regular_file(level.sceneSourcePath))
-	{
-		throw Diagnostics::Error("Missing scene after Sync: " + level.sceneSourcePath.string());
 	}
 }

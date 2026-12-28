@@ -8,4 +8,4 @@
 
 inline constexpr const char* kAssetSyncScript = "Tools/Launcher/SparkleLauncher/Scripts/SyncAssetPack.cmake";
 
-void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop);
+void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop, const std::string& localUrl = {});

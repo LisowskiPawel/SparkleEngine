@@ -1,0 +1,26 @@
+{
+  "sourceUrl": "",
+  "sourcePageUrl": "",
+  "files": {
+    "AsphaltBaseColor.png": {
+      "bytes": 103816,
+      "sha256": "e1ebad7a2c88352af620372c95dbda4d8c7fbf470bb04f5afdaf7bc38f5619f4"
+    },
+    "AsphaltNormal.png": {
+      "bytes": 481992,
+      "sha256": "65d402704a43684d29ee9883ad9fd5167e20f8f01eec5dabdb28b1fcd169d508"
+    },
+    "AsphaltRoughness.png": {
+      "bytes": 141366,
+      "sha256": "96c359a5105e06d2dc56115edf9ae2ae429b7050e41afd62888a361bb59f67db"
+    },
+    "FerrisWheel.bin": {
+      "bytes": 8005552,
+      "sha256": "240b91b24e069f8c843dc013aadef0951b84455e53418dd2b70cad9289b5b786"
+    },
+    "FerrisWheel.gltf": {
+      "bytes": 74734,
+      "sha256": "70fd4680efa4b9e458159d2065e8607dba0f151df48b007971fc17ff17781af7"
+    }
+  }
+}

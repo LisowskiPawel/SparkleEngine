@@ -2,7 +2,6 @@
   "sourcePageUrl": "https://www.intel.com/content/www/us/en/developer/topic-technology/graphics-research/samples.html",
   "sourceUrl": "https://cdrdv2.intel.com/v1/dl/getContent/830833",
   "folder": "Source",
-  "requiredRelativePath": "main_sponza/NewSponza_Main_glTF_003.gltf",
   "archive": {
     "name": "main_sponza.zip",
     "bytes": 3987608266,

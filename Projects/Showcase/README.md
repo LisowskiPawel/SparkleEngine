@@ -21,7 +21,7 @@ keeps its own sky. See how the engine [calculates the daylight](../../Engine/Sou
 | Sponza | Walk the classic atrium and compare arch silhouettes and repeating materials. This is the classic publisher scene and requires its own prepared assets. |
 | Bistro: Exterior | Move between the storefronts and down the street to see how much geometry and material detail enters the view. Its buildings keep arriving for about a minute after the level opens. Use a fixed view when comparing cost. |
 | Bistro: Interior Wine | Inspect the table settings and filled glasses under the interior lighting. The assigned materials give a separate workload from the exterior. |
-| Modern Sponza | Inspect atrium lighting and the colorful curtains. |
+| Modern Sponza | Inspect Intel's original atrium in daylight. |
 | Cesium Man | Hold the camera still and watch the limbs and silhouette through a loop of the authored clip. |
 | LPS Head | Inspect the lit and shadowed sides of the scan for skin shading and continuity across UV seams. |
 | Damaged Helmet | Move around the helmet to inspect how normal mapping and roughness change the highlights. |
@@ -45,8 +45,7 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 
 ## Preparation and notices
 
-In Quick Start, select a map and choose **Sync** when the action is available. Sync acquires missing source content
-and selects that map for cooking. A fresh checkout cooks only **Empty** and the shared engine textures and skies.
+In Quick Start, select a map and choose **Sync** when the action is available. Sync installs available source packs. Three maps require [local files](#asset-layout) first. A fresh checkout cooks only **Empty** and the shared engine textures and skies.
 After Sync, the action changes to **Open**. Quick Start shows what still needs preparation for the selected API or
 scene. Use **Source** for maps with publisher links.
 
@@ -57,9 +56,7 @@ that profile as the first argument. The script runs ShaderCompiler, texture cook
 and publishes under
 `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned
 dependencies only. Allow active builds and cooks to settle and close running products before
-using [Clean.bat](../../Clean.bat). Sync stores the selected map IDs in the ignored local file
-`SelectedLevels.json`. Remove an ID from this array to skip that map in future cooks. Delete the file to return to
-Empty alone. Neither action removes local downloads or existing cooked files.
+using [Clean.bat](../../Clean.bat). Level documents live under `Levels/<LevelId>/`.
 
 In Editor, **File → Shaders** offers **Recompile Shaders** and **Recompile with Symbols**. Both invoke the matching
 ShaderCompiler directly. Symbol exports go into `Cooked/ShaderSymbols` alongside the runtime shader directory. The
@@ -80,22 +77,16 @@ Graphics.
 
 ## Asset layout
 
-Use one level ID for the [catalog](Levels.json), `Levels/<LevelId>.level`, its `SceneAsset`,
-[material overrides](MaterialOverrides.json) and the [Launcher thumbnail](../../Tools/Launcher/SparkleLauncher/Assets/NOTICE.md).
-Empty has no scene. A publisher filename belongs in `sceneSourcePath`, relative to `Assets/<LevelId>/`.
+[Launcher recipes](../../Tools/Launcher/SparkleLauncher/Assets/Levels) pair each level with its source file and any download packs.
+Sync installs files under `Levels/<LevelId>/Assets/`. Preserve the source directory structure and [credits](../../Tools/Launcher/SparkleLauncher/Assets/Levels/NOTICE.md).
+Modern Sponza uses Intel's base glTF directly. The separate curtain scene is outside this import.
 
-- **Source packs** live in [AssetPacks](AssetPacks). Each `<PackId>.json` pins one archive or a set of
-  files by URL, byte count and SHA-256. Record credits, terms and changes in [NOTICE.md](AssetPacks/NOTICE.md).
-- **Sync** installs only the selected level in the ignored `Assets/<LevelId>/`. Give each pack in a
-  multi-pack level its own `folder`. Sync can then replace one pack without replacing its siblings.
-  The four studio levels each use `Studio/` and cook one shared sky texture.
-- **Downloads** of the same ZIP reuse an external `ContentArchives/Showcase` cache, including the
-  Bistro and Zero-Day variants. [ThirdParty](../../ThirdParty/README.md) handles libraries and SDKs.
-- **Shared engine assets** include [skies](../../Engine/Assets/Textures/Sky/NOTICE.md) and fallback textures.
-  The [Editor icons](../../Engine/Source/Editor/Assets/Icons/NOTICE.md) and Launcher artwork stay with their tools.
+For these three maps, place the following inputs in the level's Assets folder before Sync.
 
-Sync uses Python 3.10 or later to prepare [Cornell Box](AssetPacks/CornellBox.md),
-[LPS Head](AssetPacks/LPSHead.md) and [Modern Sponza](AssetConversion/PrepareModernSponza.py).
-Modern Sponza combines Intel’s base atrium and Curtains archives. [Ferris Wheel](AssetPacks/FerrisWheel.md) is generated offline.
+| Level | Local files |
+| --- | --- |
+| [CornellBox](../../Tools/Launcher/SparkleLauncher/Assets/Levels/CornellBox/README.md) | CornellBox2026.glb and Textures/. Sync supplies the studio sky. |
+| [LPSHead](../../Tools/Launcher/SparkleLauncher/Assets/Levels/LPSHead/README.md) | LPSHead.glb and lambertian.jpg |
+| [FerrisWheel](../../Tools/Launcher/SparkleLauncher/Assets/Levels/FerrisWheel/README.md) | FerrisWheel.gltf, FerrisWheel.bin and three asphalt textures |
 
 Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLauncher/Private/main.cpp), [Editor entry](Source/EditorMain.cpp), or [Game entry](Source/GameMain.cpp).

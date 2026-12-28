@@ -12,6 +12,8 @@
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QFileDialog>
+#include <QtCore/QUrl>
 #include <QtWidgets/QVBoxLayout>
 
 #include <utility>
@@ -68,13 +70,23 @@ void LauncherMainWindow::RefreshCatalog()
 	m_catalog->Refresh(cooked, graphicsApi);
 }
 
-void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
+void LauncherMainWindow::RequestLevel(const QString& id, bool bSync, bool bLocalFiles)
 {
 	if (m_catalog->IsBusy())
 	{
 		return;
 	}
 
+	std::string localUrl;
+	if (bSync && bLocalFiles)
+	{
+		const auto folder = QFileDialog::getExistingDirectory(this, "Select source files for " + id);
+		if (folder.isEmpty())
+		{
+			return;
+		}
+		localUrl = QUrl::fromLocalFile(folder + "/").toEncoded().toStdString();
+	}
 	const bool bEditor = m_mode->currentData().toBool();
 	const QString role = bEditor ? "Editor" : "Game";
 	const QString profile = m_configuration->currentData().toString() + role;
@@ -89,14 +101,14 @@ void LauncherMainWindow::RequestLevel(const QString& id, bool bSync)
 
 	m_catalog->SetBusy(true);
 	m_worker = std::jthread(
-		[this, level = std::move(level), bSync](std::stop_token stop)
+		[this, level = std::move(level), bSync, localUrl = std::move(localUrl)](std::stop_token stop)
 		{
 			std::string error;
 			try
 			{
 				if (bSync)
 				{
-					SyncLevel(level.Workspace, level.LevelId, stop);
+					SyncLevel(level.Workspace, level.LevelId, stop, localUrl);
 				}
 				else
 				{

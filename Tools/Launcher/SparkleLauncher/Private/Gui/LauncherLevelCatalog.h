@@ -24,7 +24,7 @@ public:
 
 signals:
 	void ReloadRequested();
-	void LevelRequested(const QString& id, bool bSync);
+	void LevelRequested(const QString& id, bool bSync, bool bLocalFiles);
 
 private:
 	const std::filesystem::path& m_workspace;

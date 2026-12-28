@@ -3,6 +3,9 @@
 #include "Gltf/GltfImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Files/FileUtils.h"
+#include "Core/Public/Hash/FnvHash.h"
+#include "SourceImporters/Public/SourceSceneImporter.h"
 #include "SourceTexturePathResolver.h"
 
 #include <cgltf.h>
@@ -16,12 +19,12 @@
 #include <string_view>
 #include <utility>
 
+// Optional effects such as iridescence use the core PBR fallback. Required extensions are checked on load.
 static void ValidateFeatureSupport(const cgltf_material& material)
 {
 	const std::pair<cgltf_bool, std::string_view> unsupportedFeatures[] = {
 		{material.has_pbr_specular_glossiness, "KHR_materials_pbrSpecularGlossiness"},
 		{material.unlit, "KHR_materials_unlit"},
-		{material.has_iridescence, "KHR_materials_iridescence"},
 		{material.has_dispersion, "KHR_materials_dispersion"}};
 	for (const auto& [bAuthored, name] : unsupportedFeatures)
 	{
@@ -51,7 +54,7 @@ static std::string ReadImagePath(const cgltf_texture_view& view)
 	const bool bExternalImage = view.texture->image && view.texture->image->uri;
 	if (!bSupportedEncoding || !bExternalImage)
 	{
-		throw Diagnostics::Error("textures must reference external image files; embedded, Basis and WebP images are unsupported");
+		throw Diagnostics::Error("unsupported image reference or texture encoding");
 	}
 	std::string path = view.texture->image->uri;
 	path.resize(cgltf_decode_uri(path.data()));
@@ -179,6 +182,35 @@ static TextureCoordinateMapping ReadTextureMapping(const cgltf_texture_view& vie
 	return mapping;
 }
 
+static std::filesystem::path ResolveImage(const cgltf_texture_view& view, const std::filesystem::path& directory)
+{
+	const cgltf_image* image = view.texture->image;
+	if (!image || !image->buffer_view)
+	{
+		return ResolveSourceTexturePath(directory, ReadImagePath(view));
+	}
+	const std::string_view mime = image->mime_type ? image->mime_type : "";
+	if (mime != "image/png" && mime != "image/jpeg")
+	{
+		throw Diagnostics::Error("Unsupported embedded glTF image encoding.");
+	}
+
+	const auto* data = cgltf_buffer_view_data(image->buffer_view);
+	const auto size = image->buffer_view->size;
+	if (!data || !size)
+	{
+		throw Diagnostics::Error("Missing embedded glTF image data.");
+	}
+	const auto name = std::format("{:016x}.{}", Hash::Fnv1a64(data, size), mime == "image/png" ? "png" : "jpg");
+	const auto path = EmbeddedImageDirectory() / name;
+	const std::string_view bytes(reinterpret_cast<const char*>(data), size);
+	if (!std::filesystem::is_regular_file(path) || Files::ReadFileText(path) != bytes)
+	{
+		Files::WriteFileTextAtomic(path, bytes);
+	}
+	return path;
+}
+
 static void AssignTexture(
 	const cgltf_texture_view& view,
 	const std::filesystem::path& sourceDirectory,
@@ -189,9 +221,8 @@ static void AssignTexture(
 	{
 		return;
 	}
-	const std::string authoredPath = ReadImagePath(view);
 	const auto mapping = ReadTextureMapping(view);
-	const auto path = ResolveSourceTexturePath(sourceDirectory, authoredPath);
+	const auto path = ResolveImage(view, sourceDirectory);
 	for (const auto& [group, channelMask] : destinations)
 	{
 		material.textureSources.push_back({group, path, channelMask, mapping});

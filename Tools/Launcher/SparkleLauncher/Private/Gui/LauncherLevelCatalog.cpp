@@ -227,7 +227,7 @@ static LevelStatus GetLevelStatus(const LauncherLevel& level, bool bPrepared, bo
 		LevelStatus status{LevelReadiness::SyncRequired};
 		for (const AssetPack& pack : level.assetPacks)
 		{
-			if (pack.missingFile)
+			if (pack.bMissing && !pack.bLocal)
 			{
 				status.downloadBytes += pack.downloadBytes;
 			}
@@ -266,7 +266,7 @@ void LauncherLevelCatalog::Refresh(const std::filesystem::path& cooked, const st
 			auto* card = new LevelCard(level, sourceUrl, readiness, downloadBytes, m_grid);
 			m_grid->Cards.push_back(card);
 			card->show();
-			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync]() { emit LevelRequested(card->Id, bSync); });
+			connect(card->Primary, &QPushButton::clicked, this, [this, card, bSync, local = level.bNeedsLocalFiles]() { emit LevelRequested(card->Id, bSync, local); });
 			if (card->Id == focusedId)
 			{
 				restoreFocus = bSourceFocused && !card->Source->isHidden() ? card->Source : card->Primary;
