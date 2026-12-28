@@ -6,7 +6,7 @@
 
 ConsoleVariable<bool> CVarIndirectDiffuse("r.Lighting.Indirect.Diffuse", true, "Evaluate primary indirect diffuse lighting.");
 ConsoleVariable<bool> CVarIndirectSpecular("r.Lighting.Indirect.Specular", true, "Evaluate primary indirect specular lighting.");
-ConsoleVariable<bool> CVarIndirectShadows("r.Lighting.Shadows.Indirect", true, "Trace the shadow rays of light paths and of all light on transparent surfaces.");
+ConsoleVariable<bool> CVarIndirectShadows("r.Lighting.Shadows.Indirect", true, "Trace shadows at indirect light bounces.");
 ConsoleVariable<std::uint32_t> CVarPathBounceCount(
 	"r.Lighting.PathTracing.MaxBounces",
 	8u,

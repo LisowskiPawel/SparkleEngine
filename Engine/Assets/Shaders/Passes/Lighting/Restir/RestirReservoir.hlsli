@@ -93,7 +93,8 @@ namespace RestirReservoirs
 	bool AreSurfacesCompatible(GBufferSurface surface, GBufferSurface other)
 	{
 		const bool bSimilarDistance = abs(surface.ViewDistance - other.ViewDistance) <= RelativeDistanceThreshold * surface.ViewDistance;
-		const bool bSimilarNormal = dot(surface.NormalWorld, other.NormalWorld) >= NormalCosineThreshold;
+		// Compare the underlying surfaces. Each target PDF still evaluates its own mapped normal.
+		const bool bSimilarNormal = dot(surface.WorldVertexNormal, other.WorldVertexNormal) >= NormalCosineThreshold;
 
 		// What a solid shows depends on the exact surface, so no other one can stand in for it, for direct light or paths.
 		const bool bWithoutSolid = !surface.Material.bRefractive && !other.Material.bRefractive;

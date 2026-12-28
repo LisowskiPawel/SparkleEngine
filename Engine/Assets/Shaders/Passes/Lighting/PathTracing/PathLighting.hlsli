@@ -24,9 +24,9 @@ namespace PathLighting
 		PathSurface surface = (PathSurface) 0;
 		surface.PositionWorld = hit.PositionWorld;
 		surface.PositionError = hit.PositionError;
-		surface.GeometricNormalWorld = hit.GeometricNormalWorld;
+		surface.WorldGeometricNormal = hit.Frame.WorldGeometricNormal;
 		surface.ViewDirectionWorld = -directionWorld;
-		surface.NormalWorld = FaceShadingNormalToViewer(hit.NormalWorld, surface.ViewDirectionWorld);
+		surface.WorldPixelNormal = FaceShadingNormalToViewer(hit.Frame.WorldPixelNormal, surface.ViewDirectionWorld);
 		surface.Material = hit.Surface.Material;
 
 		// As in OptiX rtigo3, triangle facing selects the IOR ratio before sampling reflection or refraction.
@@ -54,7 +54,7 @@ namespace PathLighting
 				break;
 			}
 
-			const RayDesc ray = RayEndpoints::Continuation(surface.PositionWorld, surface.GeometricNormalWorld, surface.PositionError, scatter.DirectionWorld);
+			const RayDesc ray = RayEndpoints::Continuation(surface.PositionWorld, surface.WorldGeometricNormal, surface.PositionError, scatter.DirectionWorld);
 			const RayTracingTraceResult trace = TraceSceneRay(SceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, RayTracingInstanceMaskAll);
 			const bool bMissed = trace.Hit == 0u;
 			if (bMissed)

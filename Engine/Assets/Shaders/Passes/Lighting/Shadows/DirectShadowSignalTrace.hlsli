@@ -22,11 +22,11 @@ void TraceAndStoreDirectShadowSignal(uint2 pixelCoord)
 		const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
 		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(reservoir.PackedSample, positionWorld, false);
 
-		const float3 viewDirectionWorld = normalize(ComputePixelRayOriginWorld(pixelCoord) - positionWorld);
-		const float3 gBufferNormal = LoadGBufferNormal(pixelCoord);
-		const float3 normalWorld = FaceShadingNormalToViewer(gBufferNormal, viewDirectionWorld);
-		const float3 shadowOffset = normalWorld * GBufferPositionError(positionWorld, normalWorld);
-		visibility = TraceDirectLightVisibility(SceneTlas, positionWorld, shadowOffset, lightSample, Air);
+		const float2 encodedNormal = GBufferWorldVertexNormal.Load(int3(pixelCoord, 0)).zw;
+		const float3 worldGeometricNormal = GBufferDirections::Decode(encodedNormal);
+		const float positionError = GBufferPositionError(positionWorld, worldGeometricNormal);
+		const float3 shadowOffset = worldGeometricNormal * positionError;
+		visibility = TraceDirectLightVisibility(SceneTlas, positionWorld, shadowOffset, lightSample);
 	}
 
 	ShadowVisibilitySignal[pixelCoord] = float4(visibility, 1.0f);

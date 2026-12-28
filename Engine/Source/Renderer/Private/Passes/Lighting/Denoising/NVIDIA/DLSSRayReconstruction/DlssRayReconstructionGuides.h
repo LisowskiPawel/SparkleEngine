@@ -7,7 +7,7 @@
 class FrameGraph;
 struct GBufferTextures;
 struct IndirectLightingTextures;
-struct RenderFrame;
+struct RenderView;
 
 struct DlssRayReconstructionGuides final
 {
@@ -16,4 +16,4 @@ struct DlssRayReconstructionGuides final
 	FrameGraphTextureHandle SpecularHitDistance;
 };
 
-DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect);
+DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderView& view, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect);

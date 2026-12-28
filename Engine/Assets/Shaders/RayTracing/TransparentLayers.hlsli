@@ -12,21 +12,22 @@ namespace TransparentLayers
 
 	bool TakeNext(RaytracingAccelerationStructure sceneTlas, uint instanceMask, inout RayDesc ray, out RayTracingHitSurfaceData layer)
 	{
-		const RayTracingTraceResult trace = TraceSceneRay(sceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, instanceMask);
-		const bool bMissed = trace.Hit == 0u;
-		if (bMissed)
+		layer = (RayTracingHitSurfaceData) 0;
+		if (ray.TMin >= ray.TMax)
 		{
-			layer = (RayTracingHitSurfaceData) 0;
 			return false;
 		}
 
+		const RayTracingTraceResult trace = TraceSceneRay(sceneTlas, ray, RAY_FLAG_CULL_BACK_FACING_TRIANGLES, instanceMask);
+		if (trace.Hit == 0u || trace.RayT >= ray.TMax)
+		{
+			return false;
+		}
+
+		// Keep the line and its endpoint fixed. Resume one float past the hit so an inclusive TMin cannot repeat it.
+		ray.TMin = asfloat(asuint(abs(trace.RayT)) + 1u);
 		const bool bEvaluatePreviousPosition = false;
 		layer = ReconstructRayTracingHitSurface(trace, bEvaluatePreviousPosition);
-
-		// Stop at the same light or opaque surface after crossing this layer.
-		const float remainingDistance = ray.TMax - trace.RayT;
-		ray = RayEndpoints::Continuation(layer.PositionWorld, layer.GeometricNormalWorld, layer.PositionError, ray.Direction);
-		ray.TMax = remainingDistance;
 		return true;
 	}
 
@@ -44,7 +45,7 @@ namespace TransparentLayers
 				break;
 			}
 
-			const float NoV = saturate(abs(dot(layer.NormalWorld, ray.Direction)));
+			const float NoV = saturate(abs(dot(layer.Frame.WorldPixelNormal, ray.Direction)));
 			transmittance *= SurfaceBsdf::StraightTransmittance(layer.Surface.Material, NoV);
 		}
 

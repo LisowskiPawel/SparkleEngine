@@ -7,13 +7,13 @@ RWTexture2D<float4> SceneColor;
 
 RayDesc MakeTransparencyRay(uint2 pixelCoord)
 {
-	const float sceneDepth = LoadSceneDepth(pixelCoord);
 	RayDesc ray = ComputePixelRay(pixelCoord);
+	const float sceneDepth = LoadSceneDepth(pixelCoord);
 	const bool bIsSkyDepth = SceneDepthEncoding::IsSkyDepth(sceneDepth, FarZ);
 	if (!bIsSkyDepth)
 	{
 		const float3 opaquePosition = ReconstructGBufferWorldPosition(pixelCoord, sceneDepth);
-		ray.TMax = distance(ray.Origin, opaquePosition);
+		ray.TMax = min(ray.TMax, distance(ray.Origin, opaquePosition));
 	}
 
 	return ray;
@@ -23,8 +23,7 @@ RayDesc MakeTransparencyRay(uint2 pixelCoord)
 void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
-	const bool bIsPixelInViewport = IsPixelInViewport(pixelCoord);
-	if (!bIsPixelInViewport)
+	if (!IsPixelInViewport(pixelCoord))
 	{
 		return;
 	}
@@ -44,7 +43,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 			break;
 		}
 
-		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Surface, layer.NormalWorld, layer.PositionWorld, pixelCoord, layer.GpuSceneSlot);
+		const TransparentLayerShading shading = ShadeTransparentLayer(layer.Surface, layer.Frame, layer.PositionWorld, layer.PositionError, pixelCoord, layer.GpuSceneSlot);
 		radiance += transmittance * shading.Radiance;
 		transmittance *= shading.Transmittance;
 		bBlended = true;

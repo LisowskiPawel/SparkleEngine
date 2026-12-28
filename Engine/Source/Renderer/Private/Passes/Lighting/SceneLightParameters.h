@@ -1,4 +1,4 @@
-// The lights of the scene as inputs of every shader that samples them.
+// Scene lights and the contributions enabled at camera-visible surfaces.
 
 #pragma once
 
@@ -16,6 +16,10 @@ BEGIN_SHADER_PARAMETER_STRUCT(SceneLightParameters, )
 	SHADER_PARAMETER_BUFFER_SRV(PointLightGpuData, PointLights)
 	SHADER_PARAMETER_BUFFER_SRV(SpotLightGpuData, SpotLights)
 	SHADER_PARAMETER_BUFFER_SRV(RectLightGpuData, RectLights)
+	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateDiffuse)
+	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateSpecular)
+	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateSubsurface)
+	SHADER_PARAMETER(std::uint32_t, DirectLightingEvaluateShadows)
 END_SHADER_PARAMETER_STRUCT()
 
 void BindSceneLights(FrameGraph& graph, SceneLightParameters& parameters, const GpuSceneLightBufferViews& lights);

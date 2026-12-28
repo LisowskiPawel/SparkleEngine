@@ -33,7 +33,7 @@ LitSceneColor AddDlssRayReconstructionPasses(
 	const RenderViewportExtent renderExtent = frame.View.RenderExtent;
 	const RenderViewportExtent denoisedExtent = ConfigureDlssRayReconstruction(frame.View);
 
-	const DlssRayReconstructionGuides guides = AddDlssRayReconstructionGuidesPass(graph, frame, gbuffer, indirect);
+	const DlssRayReconstructionGuides guides = AddDlssRayReconstructionGuidesPass(graph, frame.View, gbuffer, indirect);
 	const FrameGraphTextureHandle denoisedColor = graph.CreateTexture({.Name = "DlssReconstructedSceneColor", .Extent = denoisedExtent, .Format = PixelFormat::R16G16B16A16_Float});
 
 	StreamlineFeaturePassDesc pass{
@@ -45,7 +45,7 @@ LitSceneColor AddDlssRayReconstructionPasses(
 			{denoisedColor, sl::kBufferTypeScalingOutputColor, denoisedExtent},
 			{gbuffer.DeviceZ, sl::kBufferTypeDepth, renderExtent},
 			{gbuffer.MotionVector, sl::kBufferTypeMotionVectors, renderExtent},
-			{gbuffer.WorldNormal, sl::kBufferTypeNormalRoughness, renderExtent},
+			{gbuffer.WorldPixelNormal, sl::kBufferTypeNormalRoughness, renderExtent},
 			{guides.DiffuseAlbedo, sl::kBufferTypeAlbedo, renderExtent},
 			{guides.SpecularAlbedo, sl::kBufferTypeSpecularAlbedo, renderExtent},
 			{guides.SpecularHitDistance, sl::kBufferTypeSpecularHitDistance, renderExtent}}};

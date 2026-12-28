@@ -18,7 +18,7 @@ public:
 	void Run();
 
 private:
-	EditorHostServices BindHostServices();
+	EditorUi CreateUi();
 	void ReportFinishedJobs();
 	void SimulateFrame();
 	void RenderFrame();

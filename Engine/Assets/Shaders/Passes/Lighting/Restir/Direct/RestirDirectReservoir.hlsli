@@ -18,12 +18,8 @@ namespace DirectReservoir
 	{
 		const LightSampling::DirectLightSample lightSample = DirectLightSampling::EvaluatePackedSample(packedSample, surface.PositionWorld, bPreviousFrame);
 		const PathSurface pathSurface = MakePathSurface(surface);
-		SurfaceBsdf::Lobes lighting = SurfaceLighting::EvaluateDirectLightSample(pathSurface, lightSample, visibility);
-
-		lighting.Diffuse *= float(DirectLightingEvaluateDiffuse);
-		lighting.Specular *= float(DirectLightingEvaluateSpecular);
-		lighting.Subsurface *= float(DirectLightingEvaluateSubsurface);
-		return lighting;
+		const bool bPrimarySurface = true;
+		return SurfaceLighting::EvaluateDirectLightSample(pathSurface, lightSample, visibility, bPrimarySurface);
 	}
 
 	RestirReservoir BuildInitialReservoir(GBufferSurface surface, uint2 pixelCoord)

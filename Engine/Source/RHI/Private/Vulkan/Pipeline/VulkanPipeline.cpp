@@ -2,6 +2,7 @@
 
 #include "Vulkan/Pipeline/VulkanPipeline.h"
 
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Strings/StringUtils.h"
 #include "Validation/RhiValidation.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
@@ -167,6 +168,11 @@ VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDe
 	m_bindPoint(VK_PIPELINE_BIND_POINT_GRAPHICS)
 {
 	RhiValidation::ValidateGraphicsPipelineDesc(desc);
+	const bool bNeedsDualSourceBlend = desc.Blend == RhiBlendMode::AddOverTransmitted;
+	if (bNeedsDualSourceBlend && !device.GetFeatureStatus().bSupportsDualSourceBlending)
+	{
+		throw Diagnostics::Error("Rasterized transparency requires Vulkan dualSrcBlend. Use the ray-traced G-buffer for this device.");
+	}
 
 	const std::string debugName = ToDebugName(desc.DebugName);
 	m_pipelineLayout.emplace(device, desc.BindingLayout, debugName);

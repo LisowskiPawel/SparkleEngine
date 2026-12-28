@@ -8,8 +8,8 @@ struct PathSurface
 {
 	float3 PositionWorld;
 	float PositionError;
-	float3 GeometricNormalWorld;
-	float3 NormalWorld;
+	float3 WorldGeometricNormal;
+	float3 WorldPixelNormal;
 	float3 ViewDirectionWorld;
 	SurfaceMaterial Material;
 

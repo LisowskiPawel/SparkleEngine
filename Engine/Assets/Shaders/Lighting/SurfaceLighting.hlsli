@@ -15,7 +15,7 @@ namespace SurfaceLighting
 
 	// Shares SurfaceBsdf::Evaluate with path sampling, so a material scatters the same way in both. Only the highlight of
 	// an analytic light has a minimum width.
-	SurfaceBsdf::Lobes EvaluateDirectLightSample(PathSurface surface, LightSampling::DirectLightSample lightSample, float3 shadowVisibility)
+	SurfaceBsdf::Lobes EvaluateDirectLightSample(PathSurface surface, LightSampling::DirectLightSample lightSample, float3 shadowVisibility, bool bPrimarySurface)
 	{
 		SurfaceBsdf::Lobes result = (SurfaceBsdf::Lobes) 0;
 		const bool bLightBlocked = !lightSample.bValid || !any(shadowVisibility > 0.0f);
@@ -24,21 +24,33 @@ namespace SurfaceLighting
 			return result;
 		}
 
-		const float NoL = dot(surface.NormalWorld, lightSample.DirectionWorld);
-		const SurfaceBsdf::BxDFContext context = SurfaceBsdf::BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, lightSample.DirectionWorld);
-		const bool bInvalidHemisphere = NoL <= 0.0f || context.NoV <= 0.0f;
+		// RTXDI RAB_EvaluateBrdf rejects light behind the primitive before evaluating the shading frame.
+		if (dot(surface.WorldGeometricNormal, lightSample.DirectionWorld) <= 0.0f)
+		{
+			return result;
+		}
+
+		const SurfaceBsdf::BxDFContext context = SurfaceBsdf::BuildContext(surface.WorldPixelNormal, surface.ViewDirectionWorld, lightSample.DirectionWorld);
+		const bool bInvalidHemisphere = context.NoL <= 0.0f || context.NoV <= 0.0f;
 		if (bInvalidHemisphere)
 		{
 			return result;
 		}
 
-		const float3 irradiance = lightSample.IncidentRadiance * shadowVisibility * (NoL / lightSample.PdfW);
-
+		const float3 irradiance = lightSample.IncidentRadiance * shadowVisibility * (context.NoL / lightSample.PdfW);
 		surface.Material.Roughness = max(surface.Material.Roughness, MinimumHighlightRoughness);
 		result = SurfaceBsdf::Evaluate(surface.Material, context);
 		result.Diffuse *= irradiance;
 		result.Specular *= irradiance;
 		result.Subsurface *= irradiance;
+
+		if (bPrimarySurface)
+		{
+			result.Diffuse *= float(DirectLightingEvaluateDiffuse);
+			result.Specular *= float(DirectLightingEvaluateSpecular);
+			result.Subsurface *= float(DirectLightingEvaluateSubsurface);
+		}
+
 		return result;
 	}
 }

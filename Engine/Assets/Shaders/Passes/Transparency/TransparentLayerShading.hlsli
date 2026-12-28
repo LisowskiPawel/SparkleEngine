@@ -14,18 +14,29 @@ struct TransparentLayerShading
 };
 
 // Direct light, one path for everything indirect, and emission: the light an opaque pixel receives, without reuse.
-TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, float3 normalWorld, float3 positionWorld, uint2 pixelCoord, uint gpuSceneSlot)
+TransparentLayerShading ShadeTransparentLayer(MaterialSurfaceSample surface, SurfaceFrame frame, float3 positionWorld, float positionError, uint2 pixelCoord, uint gpuSceneSlot)
 {
+	if (surface.Material.Opacity == 0.0f)
+	{
+		const TransparentLayerShading uncovered = {0.0f.xxx, 1.0f.xxx};
+		return uncovered;
+	}
+
 	const float3 rayOriginWorld = ComputePixelRayOriginWorld(pixelCoord);
-	const GBufferSurface layer = BuildGBufferSurface(surface.Material, normalWorld, positionWorld, rayOriginWorld);
-	PathSurface startingSurface = MakePathSurface(layer);
+	PathSurface startingSurface = (PathSurface) 0;
+	startingSurface.Material = surface.Material;
+	startingSurface.PositionWorld = positionWorld;
+	startingSurface.PositionError = positionError;
+	startingSurface.WorldGeometricNormal = frame.WorldGeometricNormal;
+	startingSurface.ViewDirectionWorld = normalize(rayOriginWorld - positionWorld);
+	startingSurface.WorldPixelNormal = FaceShadingNormalToViewer(frame.WorldPixelNormal, startingSurface.ViewDirectionWorld);
 	startingSurface.bBlendedOverBackground = true;
 
 	const PathLighting::Seed seed = {pixelCoord, FrameIndex, gpuSceneSlot + 1u};
 	const PathLighting::Result path = PathLighting::TraceSurfacePath(startingSurface, seed);
 	const float3 directLighting = PathLighting::SampleDirectLighting(SceneTlas, startingSurface, seed, PathLighting::StartingSurface);
-	const float normalDotView = dot(layer.NormalWorld, layer.ViewDirectionWorld);
-	const float NoV = saturate(normalDotView);
+
+	const float NoV = saturate(dot(startingSurface.WorldPixelNormal, startingSurface.ViewDirectionWorld));
 
 	TransparentLayerShading shading;
 	shading.Radiance = surface.Material.Opacity * surface.Emissive + directLighting + path.DiffuseContribution + path.SpecularContribution;

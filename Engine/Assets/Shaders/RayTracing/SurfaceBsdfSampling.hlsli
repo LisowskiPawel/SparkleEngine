@@ -84,9 +84,9 @@ namespace SurfaceBsdf
 	{
 		// Radiance transport weights the BSDF by the shading cosine (Veach 1997, section 5.3). The geometric normal
 		// only rejects directions that lie on different sides of the shaded and the real surface.
-		const float NoL = dot(surface.NormalWorld, directionWorld);
-		const float NoV = dot(surface.NormalWorld, surface.ViewDirectionWorld);
-		const bool bThroughSurface = dot(surface.GeometricNormalWorld, directionWorld) <= 0.0f;
+		const float NoL = dot(surface.WorldPixelNormal, directionWorld);
+		const float NoV = dot(surface.WorldPixelNormal, surface.ViewDirectionWorld);
+		const bool bThroughSurface = dot(surface.WorldGeometricNormal, directionWorld) <= 0.0f;
 		const bool bInvalidHemisphere = NoV <= 0.0f || NoL <= 0.0f;
 		if (bInvalidHemisphere)
 		{
@@ -98,8 +98,8 @@ namespace SurfaceBsdf
 			return 0.0f;
 		}
 
-		const BxDFContext context = BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, directionWorld);
-		const float specularPdfW = FacetReflectionChance(surface.Material, context.VoH) * Microfacet::VisibleNormalReflectionPdf(surface.NormalWorld, context.HalfVector, NoV, alpha);
+		const BxDFContext context = BuildContext(surface.WorldPixelNormal, surface.ViewDirectionWorld, directionWorld);
+		const float specularPdfW = FacetReflectionChance(surface.Material, context.VoH) * Microfacet::VisibleNormalReflectionPdf(surface.WorldPixelNormal, context.HalfVector, NoV, alpha);
 		const float mixturePdfW = probabilities.DiffuseReflection * NoL * INV_PI + probabilities.Specular * specularPdfW;
 		return mixturePdfW;
 	}
@@ -118,10 +118,10 @@ namespace SurfaceBsdf
 			return result;
 		}
 
-		const float NoL = dot(surface.NormalWorld, directionWorld);
+		const float NoL = dot(surface.WorldPixelNormal, directionWorld);
 		const float cosineOverPdf = NoL / pdfW;
 
-		const BxDFContext context = BuildContext(surface.NormalWorld, surface.ViewDirectionWorld, directionWorld);
+		const BxDFContext context = BuildContext(surface.WorldPixelNormal, surface.ViewDirectionWorld, directionWorld);
 		const Lobes bsdf = Evaluate(surface.Material, context);
 		result.DiffuseThroughput = (bsdf.Diffuse + bsdf.Subsurface) * cosineOverPdf;
 		result.SpecularThroughput = bsdf.Specular * cosineOverPdf;
@@ -134,10 +134,10 @@ namespace SurfaceBsdf
 		const bool bSmoothSurface = alpha == 0.0f;
 		if (bSmoothSurface)
 		{
-			return surface.NormalWorld;
+			return surface.WorldPixelNormal;
 		}
 
-		const float3x3 basis = BuildOrthonormalBasis(surface.NormalWorld);
+		const float3x3 basis = BuildOrthonormalBasis(surface.WorldPixelNormal);
 		const float3 localView = mul(basis, surface.ViewDirectionWorld);
 		const float3 localNormal = Microfacet::SampleVisibleNormal(localView, alpha, sample);
 		const float3 facetNormal = mul(localNormal, basis);
@@ -148,11 +148,11 @@ namespace SurfaceBsdf
 	DirectionSample SampleMirror(PathSurface surface, float specularProbability)
 	{
 		DirectionSample result = (DirectionSample) 0;
-		result.DirectionWorld = reflect(-surface.ViewDirectionWorld, surface.NormalWorld);
+		result.DirectionWorld = reflect(-surface.ViewDirectionWorld, surface.WorldPixelNormal);
 
-		const float NoV = dot(surface.ViewDirectionWorld, surface.NormalWorld);
-		const float NgV = dot(surface.ViewDirectionWorld, surface.GeometricNormalWorld);
-		const float NgL = dot(result.DirectionWorld, surface.GeometricNormalWorld);
+		const float NoV = dot(surface.ViewDirectionWorld, surface.WorldPixelNormal);
+		const float NgV = dot(surface.ViewDirectionWorld, surface.WorldGeometricNormal);
+		const float NgL = dot(result.DirectionWorld, surface.WorldGeometricNormal);
 		const bool bValidReflection = min(NoV, NgV) > 0.0f && NgL > 0.0f;
 		if (bValidReflection)
 		{
@@ -171,8 +171,8 @@ namespace SurfaceBsdf
 		DirectionSample result = (DirectionSample) 0;
 		result.DirectionWorld = refract(-surface.ViewDirectionWorld, facetNormal, surface.Material.RelativeIor);
 
-		const float NoL = -dot(surface.NormalWorld, result.DirectionWorld);
-		const float NgL = -dot(surface.GeometricNormalWorld, result.DirectionWorld);
+		const float NoL = -dot(surface.WorldPixelNormal, result.DirectionWorld);
+		const float NgL = -dot(surface.WorldGeometricNormal, result.DirectionWorld);
 		const bool bAboveBothNormals = min(NoL, NgL) > 0.0f;
 		if (bAboveBothNormals)
 		{
@@ -217,7 +217,7 @@ namespace SurfaceBsdf
 		const float3 reflected = reflect(-surface.ViewDirectionWorld, facetNormal);
 		const float3 directionWorld = normalize(reflected);
 		// A steep facet can reflect below the surface, where the lobe has no value.
-		const bool bBelowShadingSurface = dot(surface.NormalWorld, directionWorld) <= 0.0f;
+		const bool bBelowShadingSurface = dot(surface.WorldPixelNormal, directionWorld) <= 0.0f;
 		if (bBelowShadingSurface)
 		{
 			const DirectionSample specular = (DirectionSample) 0;
@@ -230,7 +230,7 @@ namespace SurfaceBsdf
 
 	DirectionSample Sample(PathSurface surface, float lobeSample, float2 directionSample)
 	{
-		const float normalDotView = dot(surface.NormalWorld, surface.ViewDirectionWorld);
+		const float normalDotView = dot(surface.WorldPixelNormal, surface.ViewDirectionWorld);
 		const float NoV = saturate(normalDotView);
 		const LobeProbabilities probabilities = ResolveLobeProbabilities(surface, NoV);
 		const float alpha = surface.Material.Roughness * surface.Material.Roughness;
@@ -238,7 +238,7 @@ namespace SurfaceBsdf
 		const bool bSampleDiffuse = lobeSample < probabilities.DiffuseReflection;
 		if (bSampleDiffuse)
 		{
-			const float3 directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.NormalWorld, directionSample);
+			const float3 directionWorld = CommonSampling::SampleCosineHemisphereDirection(surface.WorldPixelNormal, directionSample);
 			const DirectionSample resolvedDirectionSample = WeighMixtureDirection(surface, directionWorld, alpha, probabilities);
 			return resolvedDirectionSample;
 		}

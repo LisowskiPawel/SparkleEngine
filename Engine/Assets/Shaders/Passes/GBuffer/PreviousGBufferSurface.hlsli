@@ -5,7 +5,8 @@
 #include "/Engine/Passes/GBuffer/GBufferSurface.hlsli"
 
 Texture2D PreviousGBufferBaseColor;
-Texture2D PreviousGBufferWorldNormal;
+Texture2D PreviousGBufferWorldPixelNormal;
+Texture2D PreviousGBufferWorldVertexNormal;
 Texture2D PreviousGBufferMaterial;
 Texture2D PreviousGBufferSubsurface;
 Texture2D PreviousSceneDepth;
@@ -22,7 +23,8 @@ GBufferSurface LoadPreviousGBufferSurface(uint2 pixelCoord)
 		return previousGBufferSurface;
 	}
 
-	const float4 normalRoughness = PreviousGBufferWorldNormal.Load(pixel);
+	const float4 normalRoughness = PreviousGBufferWorldPixelNormal.Load(pixel);
+	const float4 encodedNormals = PreviousGBufferWorldVertexNormal.Load(pixel);
 	const float4 materialSample = PreviousGBufferMaterial.Load(pixel);
 	const float4 baseColor = PreviousGBufferBaseColor.Load(pixel);
 	const float4 subsurface = PreviousGBufferSubsurface.Load(pixel);
@@ -35,6 +37,6 @@ GBufferSurface LoadPreviousGBufferSurface(uint2 pixelCoord)
 	const float3 rayOriginView = PixelToViewPosition(pixelCoord, 0.0f, PreviousJitterNdc, PreviousViewToClipMatrix);
 	const float3 positionWorld = mul(positionView - worldOriginView, viewToWorldRotation);
 	const float3 rayOriginWorld = mul(rayOriginView - worldOriginView, viewToWorldRotation);
-	const GBufferSurface resolvedPreviousGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, positionWorld, rayOriginWorld);
+	const GBufferSurface resolvedPreviousGBufferSurface = BuildGBufferSurface(material, normalRoughness.xyz, encodedNormals, positionWorld, rayOriginWorld);
 	return resolvedPreviousGBufferSurface;
 }

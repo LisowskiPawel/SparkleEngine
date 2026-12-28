@@ -43,7 +43,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 	if (surface.bValid)
 	{
 		const float roughness = surface.Material.Roughness;
-		const float normalDotView = dot(surface.NormalWorld, surface.ViewDirectionWorld);
+		const float normalDotView = dot(surface.WorldPixelNormal, surface.ViewDirectionWorld);
 		const float NoV = abs(normalDotView);
 
 		// Metal hands on its base color too, or the denoiser takes the pattern of the metal for noise (vk_gltf_renderer,

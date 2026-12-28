@@ -42,7 +42,7 @@ static bool RelaunchEditorProcess()
 EditorApplication::EditorApplication(EngineLoop& engine, EditorShaderCompileAction compileShaders) :
 	m_engine(engine),
 	m_compileShaders(std::move(compileShaders)),
-	m_ui(BindHostServices())
+	m_ui(CreateUi())
 {
 	// The UI routes input from its first drawn frame on; until then nothing blocks or captures it.
 	m_engine.GetInput().BeginInputRoutingFrame(false, false);
@@ -58,33 +58,33 @@ void EditorApplication::Run()
 	}
 }
 
-EditorHostServices EditorApplication::BindHostServices()
+EditorUi EditorApplication::CreateUi()
 {
-	EditorHostServices services{
-		.Levels = m_engine.GetLevels(),
-		.World = m_engine.GetWorld(),
+	EditorHostActions actions{
 		.ConsoleVariables =
 			[this](ConsoleVariableControlRequest request)
 		{
 			auto result = ExecuteConsoleVariables(std::move(request));
 			return result;
 		},
-		.RequestRestart = [this] { Restart(); },
-		.ViewportRenderer = m_engine.GetRenderer(),
-		.HostWindow = m_engine.GetWindow(),
-		.Input = m_engine.GetInput()};
+		.RequestRestart = [this] { Restart(); }};
 
 	const bool bHasCompileShaders = static_cast<bool>(m_compileShaders);
 	if (bHasCompileShaders)
 	{
-		services.CompileShaders = [this](bool bGenerateSymbols)
+		actions.CompileShaders = [this](bool bGenerateSymbols)
 		{
 			auto result = StartShaderCompile(bGenerateSymbols);
 			return result;
 		};
 	}
 
-	return services;
+	Window& window = m_engine.GetWindow();
+	InputSystem& input = m_engine.GetInput();
+	GameWorld& world = m_engine.GetWorld();
+	LevelSession& levels = m_engine.GetLevels();
+	Renderer& renderer = m_engine.GetRenderer();
+	return EditorUi(window, input, world, levels, renderer, std::move(actions));
 }
 
 void EditorApplication::ReportFinishedJobs()

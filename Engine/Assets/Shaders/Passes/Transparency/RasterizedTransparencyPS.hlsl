@@ -1,8 +1,6 @@
 // Shades one rasterized pixel of a transparent mesh for blending over the lit image.
 
-#include "/Engine/Passes/GBuffer/Raster/GBufferVertexOutput.hlsli"
-#include "/Engine/Passes/GBuffer/Raster/RasterMaterial.hlsli"
-#include "/Engine/Passes/GBuffer/Raster/RasterVertexNormal.hlsli"
+#include "/Engine/Passes/GBuffer/Raster/RasterSurface.hlsli"
 #include "/Engine/Passes/Transparency/TransparentLayerShading.hlsli"
 
 // Both outputs belong to the one attachment: the blend unit multiplies what is behind by the second and adds the first.
@@ -21,16 +19,12 @@ struct TransparencyOutput
 
 TransparencyOutput main(in GBufferVertexOutput input, bool bIsFrontFace : SV_IsFrontFace)
 {
-	const float faceSign = bIsFrontFace ? 1.0f : -1.0f;
-	const float3 vertexNormal = EvaluateRasterVertexNormal(input, faceSign);
-	const MaterialSurfaceSample surface = RasterMaterial::Sample(SceneMaterials[MaterialSlot], input.TexCoord, input.Color);
-	const float3 tangentWorld = OrthonormalizeTangent(input.TangentWorld.xyz, vertexNormal);
-	const float3 normalWorld = TransformTangentNormalToWorld(surface.NormalTangent, vertexNormal, tangentWorld, input.TangentWorld.w);
+	MaterialSurfaceSample surface;
+	const SurfaceFrame frame = EvaluateRasterSurface(input, bIsFrontFace, surface);
 
 	const uint2 pixelCoord = uint2(input.Position.xy);
-	const float viewDepth = SceneDepthEncoding::LinearizeDeviceZ(input.Position.z, ProjectionMTX);
-	const float3 positionWorld = ReconstructGBufferWorldPosition(pixelCoord, viewDepth);
-	const TransparentLayerShading shading = ShadeTransparentLayer(surface, normalWorld * faceSign, positionWorld, pixelCoord, input.GpuSceneSlot);
+	const float positionError = GBufferPositionError(input.PositionWorld, frame.WorldGeometricNormal);
+	const TransparentLayerShading shading = ShadeTransparentLayer(surface, frame, input.PositionWorld, positionError, pixelCoord, input.GpuSceneSlot);
 
 	TransparencyOutput output;
 	output.Radiance = float4(shading.Radiance, 1.0f);

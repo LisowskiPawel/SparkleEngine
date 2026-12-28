@@ -7,8 +7,8 @@
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/Lighting/Restir/Indirect/RestirIndirectLightingResources.h"
-#include "Passes/RenderFrame.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
+#include "View/RenderView.h"
 
 class DlssRayReconstructionGuidesCS final : public GlobalShader<DlssRayReconstructionGuidesCS>
 {
@@ -18,7 +18,7 @@ public:
 		SHADER_PARAMETER_CBUFFER(ViewCameraUniformData, ViewCamera)
 		SHADER_PARAMETER_CBUFFER(ViewTemporalUniformData, ViewTemporal)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferBaseColor)
-		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldNormal)
+		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferWorldPixelNormal)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, GBufferMaterial)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, SceneDepth)
 		SHADER_PARAMETER_TEXTURE_SRV(Texture2D, IndirectSpecular)
@@ -39,23 +39,23 @@ static DlssRayReconstructionGuides CreateGuides(FrameGraph& graph, RenderViewpor
 	return guides;
 }
 
-DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect)
+DlssRayReconstructionGuides AddDlssRayReconstructionGuidesPass(FrameGraph& graph, const RenderView& view, const GBufferTextures& gbuffer, const IndirectLightingTextures& indirect)
 {
-	const RenderViewportExtent extent = frame.View.RenderExtent;
+	const RenderViewportExtent extent = view.RenderExtent;
 	const DlssRayReconstructionGuides guides = CreateGuides(graph, extent);
 
 	auto* parameters = graph.AllocParameters<DlssRayReconstructionGuidesCS>();
 	parameters->GBufferBaseColor = gbuffer.BaseColor;
-	parameters->GBufferWorldNormal = gbuffer.WorldNormal;
+	parameters->GBufferWorldPixelNormal = gbuffer.WorldPixelNormal;
 	parameters->GBufferMaterial = gbuffer.Material;
 	parameters->SceneDepth = gbuffer.SceneDepth;
 	parameters->IndirectSpecular = indirect.Specular;
 	parameters->DiffuseAlbedoGuide = guides.DiffuseAlbedo;
 	parameters->SpecularAlbedoGuide = guides.SpecularAlbedo;
 	parameters->SpecularHitDistanceGuide = guides.SpecularHitDistance;
-	parameters->View = frame.View.Uniform;
-	parameters->ViewCamera = frame.View.CameraUniform;
-	parameters->ViewTemporal = frame.View.TemporalUniform;
+	parameters->View = view.Uniform;
+	parameters->ViewCamera = view.CameraUniform;
+	parameters->ViewTemporal = view.TemporalUniform;
 
 	const auto groupCount = ComputeDispatchDesc::Cover2D(extent, 8u, 8u);
 	graph.Dispatch<DlssRayReconstructionGuidesCS>(parameters, groupCount);
