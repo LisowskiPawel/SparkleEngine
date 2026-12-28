@@ -64,7 +64,7 @@ static void AddSceneRequests(const ShowcaseCookPlan& plan, TextureCookRequestSet
 		plan.scenes.size(),
 		[&](std::size_t index)
 		{
-			const SceneCookEntry& entry = plan.scenes[index];
+			const ProjectScene& entry = plan.scenes[index];
 			const ImportedScene scene = ImportSourceScene(entry.sourcePath, entry.requiredAnimation);
 			const std::scoped_lock lock(mutex);
 			for (const std::filesystem::path& source : scene.sourceFiles)

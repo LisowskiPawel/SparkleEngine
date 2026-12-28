@@ -45,14 +45,14 @@ For the Bistro walkthrough in D3D12 Game, restore the Game window as it opens. T
 
 ## Preparation and notices
 
-In Quick Start, select a map and choose **Sync** when the action is available. Sync installs available source packs. Three maps require [local files](#asset-layout) first. A fresh checkout cooks only **Empty** and the shared engine textures and skies.
+In Quick Start, select a map and choose **Sync** when the action is available. Sync verifies the selected map’s files. [Ferris Wheel](#asset-layout) uses a local source folder. A fresh checkout cooks only **Empty** and the shared engine textures and skies.
 After Sync, the action changes to **Open**. Quick Start shows what still needs preparation for the selected API or
 scene. Use **Source** for maps with publisher links.
 
 For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then
 run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is
 `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass
-that profile as the first argument. The script runs ShaderCompiler, texture cooking and selected scene cooking in order
+that profile as the first argument. The script runs ShaderCompiler, texture cooking and installed scene cooking in order
 and publishes under
 `artifacts/rider-clang/dev/Projects/Showcase/Cooked/`. [SyncThirdParty.bat](../../SyncThirdParty.bat) handles pinned
 dependencies only. Allow active builds and cooks to settle and close running products before
@@ -77,16 +77,30 @@ Graphics.
 
 ## Asset layout
 
-[Launcher recipes](../../Tools/Launcher/SparkleLauncher/Assets/Levels) pair each level with its source file and any download packs.
-Sync installs files under `Levels/<LevelId>/Assets/`. Preserve the source directory structure and [credits](../../Tools/Launcher/SparkleLauncher/Assets/Levels/NOTICE.md).
-Modern Sponza uses Intel's base glTF directly. The separate curtain scene is outside this import.
+[Showcase levels](Levels) own the data used by the Editor, Game and cooker. Keep the directory name,
+level filename, Name and SceneAsset identical. Empty has no imported scene.
 
-For these three maps, place the following inputs in the level's Assets folder before Sync.
-
-| Level | Local files |
+| File under `Levels/<Id>/` | Owner and purpose |
 | --- | --- |
-| [CornellBox](../../Tools/Launcher/SparkleLauncher/Assets/Levels/CornellBox/README.md) | CornellBox2026.glb and Textures/. Sync supplies the studio sky. |
-| [LPSHead](../../Tools/Launcher/SparkleLauncher/Assets/Levels/LPSHead/README.md) | LPSHead.glb and lambertian.jpg |
-| [FerrisWheel](../../Tools/Launcher/SparkleLauncher/Assets/Levels/FerrisWheel/README.md) | FerrisWheel.gltf, FerrisWheel.bin and three asphalt textures |
+| `<Id>.level` | Authored cameras, lights, sky and scene identity. The Editor saves here. |
+| `Scene.json` | Source path relative to `Assets/` and any required animation. |
+| `Assets/` | Local publisher files. Git ignores this directory. |
+
+[Launcher cards and packs](../../Tools/Launcher/SparkleLauncher/Assets/Levels) describe the previews and
+downloads. [Shared packs](../../Tools/Launcher/SparkleLauncher/Assets/Shared) serve multiple maps.
+Archive downloads reuse the Launcher cache outside the checkout. The cooker reads local sources only.
+Remove a level’s `Assets/` folder to exclude it from the next cook. Removing its whole folder also
+removes the authored level from discovery.
+
+**Sync** preserves publisher files. [LPS Head](../../Tools/Launcher/SparkleLauncher/Assets/Levels/LPSHead/README.md)
+uses the original OBJ and [Cornell Box](../../Tools/Launcher/SparkleLauncher/Assets/Levels/CornellBox/README.md)
+uses the original glTF. Modern Sponza uses Intel's base scene. For
+[Ferris Wheel](../../Tools/Launcher/SparkleLauncher/Assets/Levels/FerrisWheel/README.md), choose the folder
+containing the original five files when prompted. There is no remote URL for this locally authored scene.
+
+Review the [source notices](../../Tools/Launcher/SparkleLauncher/Assets/Levels/NOTICE.md),
+[Launcher artwork](../../Tools/Launcher/SparkleLauncher/Assets/NOTICE.md), [Editor icons](../../Engine/Source/Editor/Assets/Icons/NOTICE.md)
+and [shared skies](../../Engine/Assets/Textures/Sky/NOTICE.md) before distribution.
+[ThirdParty](../../ThirdParty/README.md) contains the library and SDK recipes.
 
 Start source inspection at the [Launcher entry](../../Tools/Launcher/SparkleLauncher/Private/main.cpp), [Editor entry](Source/EditorMain.cpp), or [Game entry](Source/GameMain.cpp).

@@ -15,13 +15,13 @@
 
 struct StaleScene final
 {
-	const SceneCookEntry& entry;
+	const ProjectScene& entry;
 	std::filesystem::path recordPath;
 	CookRecord record;
 	CookedSceneBuild build;
 };
 
-static std::filesystem::path BuildRecordPath(const SceneCookEntry& entry, const std::filesystem::path& cache)
+static std::filesystem::path BuildRecordPath(const ProjectScene& entry, const std::filesystem::path& cache)
 {
 	const std::filesystem::path scenePath = Paths::CookedSceneAsset(entry.levelId);
 	std::filesystem::path path = cache / "Scenes" / scenePath.lexically_relative(Filesystem::GetCookedAssetRootPath());
@@ -47,7 +47,7 @@ void CookSceneAssets(const ShowcaseCookPlan& plan, const std::filesystem::path& 
 	CookRecord sharedRecord = StartCookRecord();
 
 	std::deque<StaleScene> stale;
-	for (const SceneCookEntry& entry : plan.scenes)
+	for (const ProjectScene& entry : plan.scenes)
 	{
 		std::filesystem::path recordPath = BuildRecordPath(entry, cache);
 		if (!IsCookCurrent(recordPath))

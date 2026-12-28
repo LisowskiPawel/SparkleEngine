@@ -1,7 +1,9 @@
 # LPS Head
 
-Place `LPSHead.glb` and `lambertian.jpg` together in `Projects/Showcase/Levels/LPSHead/Assets/`.
-The [archive](https://casual-effects.com/g3d/data10/index.html) supplies an OBJ. The existing
-local GLB contains triangulated geometry, adjusted UVs and generated normals.
+Sync verifies the [publisher archive](LPSHead.pack.json) from the
+[McGuire Computer Graphics Archive](https://casual-effects.com/g3d/data10/index.html).
+Showcase imports head.OBJ and its material library from Levels/LPSHead/Assets/Source/.
+Keep the original MTL and referenced textures with the mesh.
+
 Credit Lee Perry-Smith, Infinite Realities, and archive contributors Morgan McGuire and
 Guedis Cardenas. [CC BY 3.0 notice](NOTICE.txt)

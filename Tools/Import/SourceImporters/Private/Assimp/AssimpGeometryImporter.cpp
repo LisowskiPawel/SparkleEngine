@@ -1,6 +1,6 @@
-// Imports mesh geometry and mesh instances from an FBX scene.
+// Imports mesh geometry and mesh instances from an Assimp scene.
 
-#include "Fbx/FbxImporter.h"
+#include "Assimp/AssimpImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -45,7 +45,7 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh)
 {
 	if (mesh.HasBones() || mesh.mNumAnimMeshes > 0)
 	{
-		throw Diagnostics::Error(std::format("FBX mesh '{}' contains unsupported skinning or morph targets. Use glTF for skeletal animation.", mesh.mName.C_Str()));
+		throw Diagnostics::Error(std::format("Assimp mesh '{}' contains unsupported skinning or morph targets. Use glTF for skeletal animation.", mesh.mName.C_Str()));
 	}
 
 	MeshData geometry;
@@ -59,7 +59,7 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh)
 	return geometry;
 }
 
-static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<FbxSceneNode>& nodes, ImportedScene& importedScene)
+static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene)
 {
 	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
@@ -96,9 +96,9 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 	}
 }
 
-std::vector<FbxSceneNode> ImportFbxGeometry(const aiScene& scene, ImportedScene& importedScene)
+std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, ImportedScene& importedScene)
 {
-	std::vector<FbxSceneNode> nodes;
+	std::vector<AssimpSceneNode> nodes;
 	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), nodes, importedScene);
 	return nodes;
 }

@@ -11,6 +11,6 @@ none of its files are used.
 | Lamps | 4,032, of them 2,084 moving |
 | Animation | One clip of 48 s, `Night Ride` |
 
-Place `FerrisWheel.gltf`, `FerrisWheel.bin`, `AsphaltBaseColor.png`, `AsphaltNormal.png`
-and `AsphaltRoughness.png` together in `Projects/Showcase/Levels/FerrisWheel/Assets/`.
-Keep the animation channels intact. [CC0 notice](NOTICE.txt)
+Choose **Sync** and select the folder containing FerrisWheel.gltf, FerrisWheel.bin, AsphaltBaseColor.png,
+AsphaltNormal.png and AsphaltRoughness.png. The Launcher checks the [original files](FerrisWheel.pack.json)
+and installs them unchanged. [CC0 1.0 notice](NOTICE.txt)

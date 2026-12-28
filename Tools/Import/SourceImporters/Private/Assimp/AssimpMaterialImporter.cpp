@@ -1,6 +1,6 @@
-// Imports material properties and texture sources from an FBX scene.
+// Imports material properties and texture sources from an Assimp scene.
 
-#include "Fbx/FbxImporter.h"
+#include "Assimp/AssimpImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "SourceTexturePathResolver.h"
@@ -14,7 +14,7 @@
 #include <span>
 #include <string_view>
 
-struct FbxTextureSlot final
+struct AssimpTextureSlot final
 {
 	TextureGroup Group;
 	aiTextureType PreferredType;
@@ -24,7 +24,7 @@ struct FbxTextureSlot final
 
 // FBX has no slot for the metal-rough model. Bistro keeps roughness in the green and metalness in the blue channel of its
 // specular maps (its README, and how NVIDIA's Falcor reads them).
-static constexpr FbxTextureSlot kTextureSlots[] = {
+static constexpr AssimpTextureSlot kTextureSlots[] = {
 	{TextureGroup::Diffuse, aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE},
 	{TextureGroup::NormalMap, aiTextureType_NORMALS, aiTextureType_HEIGHT},
 	{TextureGroup::Roughness, aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_NONE, TextureChannelMask::Red},
@@ -33,10 +33,6 @@ static constexpr FbxTextureSlot kTextureSlots[] = {
 	{TextureGroup::Metallic, aiTextureType_SPECULAR, aiTextureType_NONE, TextureChannelMask::Blue},
 	{TextureGroup::AmbientOcclusion, aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP, TextureChannelMask::Red},
 	{TextureGroup::Emissive, aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE}};
-
-// FBX gives emission no unit. One stands for this many candela per square metre, the scale NVIDIA's Falcor applies to the
-// emission of the Bistro interior.
-static constexpr float kEmissionLuminance = 1000.0f;
 
 static std::optional<std::filesystem::path> ResolveTexturePath(const aiMaterial& material, const std::filesystem::path& sourceDirectory, aiTextureType type)
 {
@@ -107,7 +103,7 @@ static void ApplyMaterialProperties(const aiMaterial& material, MaterialProperti
 	aiColor4D emissiveColor;
 	if (material.Get(AI_MATKEY_COLOR_EMISSIVE, emissiveColor) == AI_SUCCESS)
 	{
-		properties.emissiveColor = {emissiveColor.r * kEmissionLuminance, emissiveColor.g * kEmissionLuminance, emissiveColor.b * kEmissionLuminance};
+		properties.emissiveColor = {emissiveColor.r, emissiveColor.g, emissiveColor.b};
 	}
 	// FBX does not tell glass from partial coverage. Falcor reads what is missing to full opacity as glass
 	// (AssimpImporter.cpp), and Bistro's glasses and drinks are the materials that use it.
@@ -130,7 +126,7 @@ static void ValidateTextureTypes(const aiMaterial& material)
 		const auto type = static_cast<aiTextureType>(value);
 		// Bistro links its base colour map here again, whose alpha the cooker reads anyway.
 		const bool bOpacitySlot = type == aiTextureType_OPACITY;
-		const bool bMappedSlot = std::ranges::any_of(kTextureSlots, [type](const FbxTextureSlot& slot) { return type == slot.PreferredType || type == slot.AlternateType; });
+		const bool bMappedSlot = std::ranges::any_of(kTextureSlots, [type](const AssimpTextureSlot& slot) { return type == slot.PreferredType || type == slot.AlternateType; });
 		const bool bSupported = bOpacitySlot || bMappedSlot;
 		if (!bSupported && material.GetTextureCount(type) > 0)
 		{
@@ -142,7 +138,7 @@ static void ValidateTextureTypes(const aiMaterial& material)
 static void ApplyTextures(const aiMaterial& material, const std::filesystem::path& sourceDirectory, ImportedMaterial& importedMaterial)
 {
 	ValidateTextureTypes(material);
-	for (const FbxTextureSlot& slot : kTextureSlots)
+	for (const AssimpTextureSlot& slot : kTextureSlots)
 	{
 		const auto preferred = ResolveTexturePath(material, sourceDirectory, slot.PreferredType);
 		const auto alternate = ResolveTexturePath(material, sourceDirectory, slot.AlternateType);
@@ -169,7 +165,7 @@ static void ApplyTextures(const aiMaterial& material, const std::filesystem::pat
 	}
 }
 
-void ImportFbxMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
+void ImportAssimpMaterials(const aiScene& scene, const std::filesystem::path& sourceDirectory, ImportedScene& importedScene)
 {
 	for (const aiMaterial* material : std::span(scene.mMaterials, scene.mNumMaterials))
 	{
@@ -184,7 +180,7 @@ void ImportFbxMaterials(const aiScene& scene, const std::filesystem::path& sourc
 		}
 		catch (const Diagnostics::Error& error)
 		{
-			throw Diagnostics::Error(std::format("FBX material {}: {}", importedScene.materials.size() - 1, error.what()));
+			throw Diagnostics::Error(std::format("Assimp material {}: {}", importedScene.materials.size() - 1, error.what()));
 		}
 		for (const ImportedTextureSource& texture : importedMaterial.textureSources)
 		{

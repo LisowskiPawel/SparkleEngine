@@ -1,8 +1,8 @@
 # Cornell Box 2026
 
-Place `CornellBox2026.glb` in `Projects/Showcase/Levels/CornellBox/Assets/`.
-Keep its eight PNGs in the adjacent `Textures/` folder. Sync acquires the studio sky.
-The [publisher glTF](https://boksajak.github.io/blog/CornellBox2026) embeds its images.
-The local GLB uses external images and welded ceramic vertices. Its glass settings come
-from [the scene recipe](../../../../../../Projects/Showcase/Levels/CornellBox/Scene.json). A spherical light supplies nine tenths of the pendant
-emission and the mesh supplies the rest. [CC0 notice](NOTICE.txt)
+Sync installs the [publisher glTF](CornellBox.pack.json) under Levels/CornellBox/Assets/Source/
+and the [shared studio sky](../../Shared/CornellStudio.pack.json) under Assets/Studio/.
+The cooker reads the embedded PNGs directly and caches their original bytes outside the source tree.
+Optional anisotropy and iridescence use the core glTF material fallback.
+
+[Publisher and reference renders](https://boksajak.github.io/blog/CornellBox2026) · [CC0 notice](NOTICE.txt)

@@ -12,6 +12,7 @@
 #include <QtCore/QStandardPaths>
 
 #include <algorithm>
+#include <ranges>
 
 static QString FindCMakeExecutable()
 {
@@ -66,11 +67,8 @@ static void AcquirePack(const std::filesystem::path& workspace, const AssetPack&
 void SyncLevel(const std::filesystem::path& workspace, const std::string& levelId, std::stop_token stop, const std::string& localUrl)
 {
 	const LauncherLevel level = LoadLauncherLevel(workspace, levelId);
-	if (!level.bNeedsSync)
-	{
-		return;
-	}
-	for (const AssetPack& pack : level.assetPacks)
+	// Install supporting packs first. The primary scene makes a level eligible for cooking.
+	for (const AssetPack& pack : level.assetPacks | std::views::reverse)
 	{
 		if (pack.bMissing && !stop.stop_requested())
 		{

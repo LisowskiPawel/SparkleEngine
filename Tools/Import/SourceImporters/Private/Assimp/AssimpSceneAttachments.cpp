@@ -1,6 +1,6 @@
 // Imports the cameras and lights attached to FBX scene nodes.
 
-#include "Fbx/FbxImporter.h"
+#include "Assimp/AssimpImporter.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Math/WorldCoordinateSystem.h"
@@ -29,10 +29,10 @@ static DirectX::XMMATRIX BuildAttachedOrientation(DirectX::FXMVECTOR position, c
 	return DirectX::XMMatrixInverse(nullptr, DirectX::XMMatrixLookToLH(position, direction, up));
 }
 
-static std::uint32_t RequireSourceNodeIndex(std::span<const FbxSceneNode> nodes, const aiString& name)
+static std::uint32_t RequireSourceNodeIndex(std::span<const AssimpSceneNode> nodes, const aiString& name)
 {
 	// The preorder matches Assimp's first-match lookup for duplicate node names.
-	const auto found = std::ranges::find_if(nodes, [&name](const FbxSceneNode& node) { return node.Node->mName == name; });
+	const auto found = std::ranges::find_if(nodes, [&name](const AssimpSceneNode& node) { return node.Node->mName == name; });
 	if (found == nodes.end())
 	{
 		throw Diagnostics::Error(std::format("FBX attachment '{}' has no source node.", name.C_Str()));
@@ -40,7 +40,7 @@ static std::uint32_t RequireSourceNodeIndex(std::span<const FbxSceneNode> nodes,
 	return static_cast<std::uint32_t>(found - nodes.begin());
 }
 
-static void ImportCameras(const aiScene& scene, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
+static void ImportCameras(const aiScene& scene, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	for (const aiCamera* source : std::span(scene.mCameras, scene.mNumCameras))
 	{
@@ -105,7 +105,7 @@ static SceneLightPayload BuildLightPayload(const aiLight& source, DirectX::FXMMA
 	}
 }
 
-static void ImportLights(const aiScene& scene, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
+static void ImportLights(const aiScene& scene, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& importedScene)
 {
 	for (const aiLight* source : std::span(scene.mLights, scene.mNumLights))
 	{
@@ -122,7 +122,7 @@ static void ImportLights(const aiScene& scene, std::span<const FbxSceneNode> nod
 	}
 }
 
-void ImportFbxSceneAttachments(const aiScene& source, std::span<const FbxSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& scene)
+void ImportAssimpSceneAttachments(const aiScene& source, std::span<const AssimpSceneNode> nodes, float sourceMetersPerUnit, ImportedScene& scene)
 {
 	ImportCameras(source, nodes, sourceMetersPerUnit, scene);
 	ImportLights(source, nodes, sourceMetersPerUnit, scene);

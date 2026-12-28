@@ -3,6 +3,7 @@
 #include "Levels/LevelCatalog.h"
 
 #include "ToolSupport/Public/ToolOutputPaths.h"
+#include "ToolSupport/Public/ProjectScene.h"
 #include "Assets/Public/Level/LevelDocument.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
@@ -115,20 +116,13 @@ LauncherLevel LoadLauncherLevel(const std::filesystem::path& workspace, const st
 	level.description = recipe.at("description").get<std::string>();
 	const auto directory = SparkleTools::ShowcaseDirectory(workspace) / "Levels" / id;
 	level.sourcePath = directory / (id + ".level");
-	const auto sceneFile = directory / "Scene.json";
-	if (!std::filesystem::is_regular_file(sceneFile))
+	level.sceneSourcePath = ReadProjectScene(level.sourcePath).sourcePath;
+	if (level.sceneSourcePath.empty())
 	{
 		return level;
 	}
 
 	level.assetDirectory = directory / "Assets";
-	const auto scene = nlohmann::json::parse(Files::ReadFileText(sceneFile)).at("sourcePath").get<std::filesystem::path>();
-	level.sceneSourcePath = (level.assetDirectory / scene).lexically_normal();
-	if (!Paths::IsUnderRoot(level.sceneSourcePath, level.assetDirectory))
-	{
-		throw Diagnostics::Error("Scene source must stay inside the level directory: " + id);
-	}
-
 	const auto packs = recipe.value("packs", std::vector<std::string>{});
 	std::set<std::wstring> destinations;
 	for (const auto& packId : packs)

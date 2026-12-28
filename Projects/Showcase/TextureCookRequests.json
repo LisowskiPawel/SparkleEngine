@@ -1,7 +1,5 @@
 [
   {
-    "sourcePath": "Assets/Textures/Sky/Publisher/Cornell_Striped_Studio_4K.exr",
-    "outputPath": "Sky/Cornell_Striped_Studio_4K.stex",
     "policy": {
       "colorSpace": "linear",
       "mipPolicy": "generate",
@@ -10,6 +8,9 @@
       "dimension": "2d",
       "channelMask": "rgba",
       "hdrEncoding": "rgba32f"
-    }
+    },
+    "files": [
+      {"sourcePath": "Studio/Cornell_Striped_Studio_4K.exr", "outputPath": "Sky/Cornell_Striped_Studio_4K.stex"}
+    ]
   }
 ]

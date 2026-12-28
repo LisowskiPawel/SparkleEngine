@@ -46,7 +46,22 @@ NLOHMANN_JSON_SERIALIZE_ENUM(
 	})
 NLOHMANN_JSON_SERIALIZE_ENUM(TextureHdrEncoding, {{TextureHdrEncoding::Rgba32Float, "rgba32f"}, {TextureHdrEncoding::Bc6h, "bc6h"}})
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookPolicy, colorSpace, mipPolicy, colorProcessingPolicy, textureGroup, dimension, channelMask, hdrEncoding)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureCookRequest, sourcePath, outputPath, policy)
+
+// A group shares one policy. File order survives a cache round trip.
+struct TextureFile final
+{
+	std::filesystem::path sourcePath;
+	std::filesystem::path outputPath;
+};
+
+struct TextureGroupRequests final
+{
+	TextureCookPolicy policy;
+	std::vector<TextureFile> files;
+};
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureFile, sourcePath, outputPath)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TextureGroupRequests, policy, files)
 
 std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy)
 {
@@ -60,7 +75,16 @@ std::string DescribeTextureCookPolicy(const TextureCookPolicy& policy)
 
 void WriteTextureCookRequests(const std::filesystem::path& outputPath, const std::vector<TextureCookRequest>& requests)
 {
-	Files::WriteFileTextAtomic(outputPath, nlohmann::ordered_json(requests).dump(1, '\t') + '\n');
+	std::vector<TextureGroupRequests> groups;
+	for (const TextureCookRequest& request : requests)
+	{
+		if (groups.empty() || groups.back().policy != request.policy)
+		{
+			groups.push_back({.policy = request.policy});
+		}
+		groups.back().files.emplace_back(request.sourcePath, request.outputPath);
+	}
+	Files::WriteFileTextAtomic(outputPath, nlohmann::ordered_json(groups).dump(1, '\t') + '\n');
 }
 
 std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::path& inputPath)
@@ -69,12 +93,20 @@ std::vector<TextureCookRequest> LoadTextureCookRequests(const std::filesystem::p
 	{
 		const auto text = Files::ReadFileText(inputPath);
 		const auto document = nlohmann::json::parse(text);
-		auto requests = document.get<std::vector<TextureCookRequest>>();
+		const auto groups = document.get<std::vector<TextureGroupRequests>>();
 		// Unknown fields and policy names read as defaults, so an exact document must survive the round trip.
-		const auto difference = nlohmann::json::diff(document, requests);
+		const auto difference = nlohmann::json::diff(document, groups);
 		if (!difference.empty())
 		{
 			throw Diagnostics::Error("unsupported value at " + difference.front().at("path").get<std::string>());
+		}
+		std::vector<TextureCookRequest> requests;
+		for (const TextureGroupRequests& group : groups)
+		{
+			for (const TextureFile& file : group.files)
+			{
+				requests.emplace_back(file.sourcePath, file.outputPath, group.policy);
+			}
 		}
 		return requests;
 	}
