@@ -1,6 +1,6 @@
-#pragma once
+// Carries native API objects to libraries that need them without naming the API.
 
-#include "RHI/Public/Core/RhiBackendApi.h"
+#pragma once
 
 #include <cstdint>
 
@@ -9,22 +9,6 @@ struct NativeGraphicsDeviceHandle
 	void* Value = nullptr;
 
 	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
-};
-
-struct NativeGraphicsQueueHandle
-{
-	void* Value = nullptr;
-
-	constexpr explicit operator bool() const noexcept { return Value != nullptr; }
-};
-
-struct RhiNativeDeviceQueueInterop final
-{
-	RhiBackendApi BackendApi = RhiBackendApi::Unknown;
-	NativeGraphicsDeviceHandle Device = {};
-	NativeGraphicsQueueHandle GraphicsQueue = {};
-
-	constexpr explicit operator bool() const noexcept { return Device.Value != nullptr && GraphicsQueue.Value != nullptr; }
 };
 
 struct NativeGraphicsCommandListHandle

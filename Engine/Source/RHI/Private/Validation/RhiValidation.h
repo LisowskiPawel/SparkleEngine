@@ -1,8 +1,10 @@
+// Checks descriptions against the engine's rules before a backend sees them, so every API rejects the same mistakes.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Pipeline/RhiPipelineDesc.h"
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/RayTracing/RhiRayTracingPipelineDesc.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
 #include "RHI/Public/Resources/RhiResourceView.h"

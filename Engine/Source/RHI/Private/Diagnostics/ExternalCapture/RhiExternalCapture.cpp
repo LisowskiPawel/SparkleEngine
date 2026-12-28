@@ -1,6 +1,7 @@
+// Follows a frame capture from the user's request to the file that the external tool writes.
+
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #include "Diagnostics/ExternalCapture/ExternalCaptureAdapter.h"
-#include "Assets/Public/Workspace/UserStatePaths.h"
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -27,6 +28,7 @@ public:
 
 	// Native capture belongs to the render consumer and runs outside the lock.
 	std::unique_ptr<ExternalCaptureAdapter> Adapter;
+	std::filesystem::path ArtifactRoot;
 	ExternalCaptureNativeTarget Target;
 	std::uint64_t ActiveRequestId = 0;
 
@@ -55,7 +57,8 @@ public:
 		return RequestId;
 	}
 
-	void Publish(std::uint64_t requestId, ExternalCaptureState expected, ExternalCaptureState next, std::string message, std::string artifact = {})
+	// Does nothing once the request has left the expected state.
+	void MoveRequest(std::uint64_t requestId, ExternalCaptureState expected, ExternalCaptureState next, std::string message, std::string artifact = {})
 	{
 		std::lock_guard lock(Mutex);
 		if (RequestId == requestId && Snapshot.State == expected)
@@ -67,21 +70,21 @@ public:
 	}
 };
 
-static std::filesystem::path CreateCaptureArtifactPath(std::uint64_t requestId)
+static std::filesystem::path CreateCaptureArtifactPath(const std::filesystem::path& root, std::uint64_t requestId)
 {
-	const auto root = Filesystem::GetUserStateRootPath() / "Captures" / "ExternalCapture";
 	std::filesystem::create_directories(root);
 
 	const auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
 	return root / std::format("capture-{}-{}-{}", GetCurrentProcessId(), timestamp, requestId);
 }
 
-RhiExternalCapture::RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider) :
+RhiExternalCapture::RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider, const std::filesystem::path& userStateRoot) :
 	m_state(std::make_unique<RhiExternalCaptureState>())
 {
 	auto& state = *m_state;
+	state.ArtifactRoot = userStateRoot / "Captures" / "ExternalCapture";
 	state.Snapshot.Provider = provider;
-	state.Adapter = CreateExternalCaptureAdapter(api, provider, state.Snapshot.Message);
+	state.Adapter = CreateExternalCaptureAdapter(api, provider, state.ArtifactRoot, state.Snapshot.Message);
 }
 
 RhiExternalCapture::~RhiExternalCapture() noexcept = default;
@@ -131,7 +134,7 @@ std::uint64_t RhiExternalCapture::Reserve(std::uint64_t contextToken)
 
 void RhiExternalCapture::Reject(std::uint64_t requestId, const char* reason) noexcept
 {
-	m_state->Publish(requestId, ExternalCaptureState::Queued, ExternalCaptureState::Failed, reason);
+	m_state->MoveRequest(requestId, ExternalCaptureState::Queued, ExternalCaptureState::Failed, reason);
 }
 
 void RhiExternalCapture::Arm(std::uint64_t requestId, std::uint64_t availableContextToken) noexcept
@@ -164,10 +167,10 @@ void RhiExternalCapture::BeginFrame() noexcept
 	try
 	{
 		std::string failure;
-		const auto artifact = CreateCaptureArtifactPath(requestId);
+		const auto artifact = CreateCaptureArtifactPath(state.ArtifactRoot, requestId);
 		if (!state.Adapter->Begin(state.Target, artifact, failure))
 		{
-			state.Publish(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Failed, std::move(failure));
+			state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Failed, std::move(failure));
 			return;
 		}
 
@@ -175,7 +178,7 @@ void RhiExternalCapture::BeginFrame() noexcept
 	}
 	catch (const std::exception& error)
 	{
-		state.Publish(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
 	}
 }
 
@@ -191,11 +194,11 @@ void RhiExternalCapture::EndFrame() noexcept
 	try
 	{
 		auto result = state.Adapter->End(state.Target);
-		state.Publish(requestId, ExternalCaptureState::Capturing, result.State, std::move(result.Message), Strings::ToNarrow(result.Artifact.native()));
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, result.State, std::move(result.Message), Strings::ToNarrow(result.Artifact.native()));
 	}
 	catch (const std::exception& error)
 	{
-		state.Publish(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
+		state.MoveRequest(requestId, ExternalCaptureState::Capturing, ExternalCaptureState::Quarantined, error.what());
 	}
 }
 

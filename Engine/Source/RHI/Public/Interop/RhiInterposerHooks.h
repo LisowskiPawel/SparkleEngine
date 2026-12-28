@@ -1,12 +1,23 @@
+// The callbacks through which a library that wraps the graphics API takes part in device and swap chain creation.
+
 #pragma once
 
-#include "RHI/Public/Interop/RhiFrameLatencyMarker.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 
 #include <cstdint>
 #include <span>
 
 struct RhiAdapterIdentity;
+
+enum class RhiFrameLatencyMarker : std::uint8_t
+{
+	SimulationStart = 0,
+	SimulationEnd,
+	RenderSubmitStart,
+	RenderSubmitEnd,
+	PresentStart,
+	PresentEnd,
+};
 
 enum class RhiInterposerInterfaceKind : std::uint8_t
 {

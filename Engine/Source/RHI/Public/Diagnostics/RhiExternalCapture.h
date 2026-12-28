@@ -1,3 +1,5 @@
+// Follows a frame capture from the user's request to the file that the external tool writes.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiBackendApi.h"
@@ -5,6 +7,7 @@
 #include "RHI/Public/RHIAPI.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -39,7 +42,8 @@ class RhiExternalCaptureState;
 class SPARKLE_RHI_API RhiExternalCapture final
 {
 public:
-	RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider);
+	// Captures are written beneath userStateRoot.
+	RhiExternalCapture(RhiBackendApi api, ExternalCaptureProvider provider, const std::filesystem::path& userStateRoot);
 	~RhiExternalCapture() noexcept;
 	RhiExternalCapture(const RhiExternalCapture&) = delete;
 	RhiExternalCapture& operator=(const RhiExternalCapture&) = delete;

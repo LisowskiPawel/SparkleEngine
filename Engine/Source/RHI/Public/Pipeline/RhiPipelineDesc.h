@@ -1,6 +1,7 @@
+// Describes graphics and compute pipelines independent of the API that builds them.
+
 #pragma once
 
-#include "RHI/Public/Resources/RhiCompareOp.h"
 #include "RHI/Public/Formats/PixelFormat.h"
 #include "RHI/Public/RHIAPI.h"
 #include "RHI/Public/Resources/RhiResourceDesc.h"
@@ -18,22 +19,19 @@ enum class RhiCullMode : std::uint8_t
 	Back = 2,
 };
 
+// How a pixel shader's output meets the colour already in the attachment.
+enum class RhiBlendMode : std::uint8_t
+{
+	Replace = 0,
+	// The first output plus the attachment times the second output, colour channel by colour channel. It takes both
+	// outputs of the only attachment ("dual source" in both APIs).
+	AddOverTransmitted = 1,
+};
+
 enum class RhiFrontFaceWinding : std::uint8_t
 {
 	Clockwise = 0,
 	CounterClockwise = 1,
-};
-
-enum class RhiStencilOp : std::uint8_t
-{
-	Keep = 0,
-	Zero = 1,
-	Replace = 2,
-	IncrementClamp = 3,
-	DecrementClamp = 4,
-	Invert = 5,
-	IncrementWrap = 6,
-	DecrementWrap = 7,
 };
 
 enum class RhiFillMode : std::uint8_t
@@ -42,17 +40,16 @@ enum class RhiFillMode : std::uint8_t
 	Wireframe = 1,
 };
 
-enum class RhiBlendFactor : std::uint8_t
+enum class RhiCompareOp : std::uint8_t
 {
-	Zero = 0,
-	One = 1,
-	SourceAlpha = 2,
-	InverseSourceAlpha = 3,
-};
-
-enum class RhiBlendOperation : std::uint8_t
-{
-	Add = 0,
+	Never = 0,
+	Less,
+	Equal,
+	LessOrEqual,
+	Greater,
+	NotEqual,
+	GreaterOrEqual,
+	Always,
 };
 
 enum class RhiVertexElementFormat : std::uint8_t
@@ -68,29 +65,7 @@ enum class RhiVertexSemantic : std::uint8_t
 	TexCoord = 1,
 	Normal = 2,
 	Tangent = 3,
-};
-
-struct RhiBlendTargetState
-{
-	bool bBlendEnable = false;
-	RhiBlendFactor SourceColor = RhiBlendFactor::One;
-	RhiBlendFactor DestinationColor = RhiBlendFactor::Zero;
-	RhiBlendOperation ColorOperation = RhiBlendOperation::Add;
-	RhiBlendFactor SourceAlpha = RhiBlendFactor::One;
-	RhiBlendFactor DestinationAlpha = RhiBlendFactor::Zero;
-	RhiBlendOperation AlphaOperation = RhiBlendOperation::Add;
-	std::uint8_t ColorWriteMask = 0x0F;
-
-	bool operator==(const RhiBlendTargetState&) const noexcept = default;
-};
-
-struct RhiBlendState
-{
-	bool bAlphaToCoverageEnable = false;
-	bool bIndependentBlendEnable = false;
-	std::array<RhiBlendTargetState, 8> Targets = {};
-
-	SPARKLE_RHI_API bool operator==(const RhiBlendState& other) const noexcept;
+	Color = 4,
 };
 
 struct RhiRasterizerState
@@ -114,30 +89,10 @@ struct RhiDepthState
 	bool operator==(const RhiDepthState&) const noexcept = default;
 };
 
-struct RhiStencilState
-{
-	bool bStencilEnable = false;
-	std::uint8_t StencilReadMask = 0xFF;
-	std::uint8_t StencilWriteMask = 0xFF;
-	RhiCompareOp FrontFaceStencilFunc = RhiCompareOp::Always;
-	RhiStencilOp FrontFaceStencilFailOp = RhiStencilOp::Keep;
-	RhiStencilOp FrontFaceStencilDepthFailOp = RhiStencilOp::Keep;
-	RhiStencilOp FrontFaceStencilPassOp = RhiStencilOp::Keep;
-	RhiCompareOp BackFaceStencilFunc = RhiCompareOp::Always;
-	RhiStencilOp BackFaceStencilFailOp = RhiStencilOp::Keep;
-	RhiStencilOp BackFaceStencilDepthFailOp = RhiStencilOp::Keep;
-	RhiStencilOp BackFaceStencilPassOp = RhiStencilOp::Keep;
-
-	SPARKLE_RHI_API bool HasWrites() const noexcept;
-
-	bool operator==(const RhiStencilState&) const noexcept = default;
-};
-
 struct RhiVertexInputBinding
 {
 	std::uint32_t Binding = 0;
 	std::uint32_t StrideInBytes = 0;
-	bool bPerInstance = false;
 
 	bool operator==(const RhiVertexInputBinding&) const noexcept = default;
 };
@@ -169,10 +124,9 @@ struct RhiGraphicsPipelineDesc
 	const RhiBindingLayout* BindingLayout = nullptr;
 	const ResolvedShader* VertexShader = nullptr;
 	const ResolvedShader* PixelShader = nullptr;
-	RhiBlendState Blend = {};
 	RhiRasterizerState Rasterizer = {};
 	RhiDepthState Depth = {};
-	RhiStencilState Stencil = {};
+	RhiBlendMode Blend = RhiBlendMode::Replace;
 	RhiPrimitiveTopology PrimitiveTopology = RhiPrimitiveTopology::TriangleList;
 	RhiVertexInputDeclaration VertexInput = {};
 	std::array<PixelFormat, 8> ColorAttachmentFormats = {};

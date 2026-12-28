@@ -1,3 +1,5 @@
+// Checks descriptions against the engine's rules before a backend sees them, so every API rejects the same mistakes.
+
 #include "PCH.h"
 
 #include "Validation/RhiValidation.h"

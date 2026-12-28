@@ -19,6 +19,20 @@ The local workflow builds Launcher, Editor and Game, cooks selected scenes and r
 
 Track image, performance, native-API and diagnostic checks against the build and cooked inputs exercised.
 
+### PBRT Landscape showcase
+
+Support the full [PBRT Landscape glTF conversion](References.md#scene-sources) as a real-time path-traced showcase on
+D3D12 and Vulkan. Bring up the core variant and qualify the extended variant for the showcase. Run it through Sparkle's
+normal glTF import, cook and launch workflow. Preserve shared meshes and authored instance transforms through GPU scene
+publication and ray tracing. Keep the scene available as a separately acquired example with its source revision and credits.
+
+Qualify the full scene on both APIs. Verify the cooked placement count and geometry reuse, and capture the authored
+cover view and views that expose foliage cutouts, diffuse transmission and water refraction. Use the supplied HDR sky and
+compare captures with the published glTF references, recording differences in materials, camera and lighting. Record
+time to first correct frame, peak system and GPU memory, and frame-time percentiles for a repeatable camera run on
+declared hardware and settings. Apply the runtime limits below and publish the captures and measurement conditions
+with the showcase.
+
 ## Runtime requirements
 
 ### Hardware
