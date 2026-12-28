@@ -3,14 +3,14 @@
 from .CommandLine import parse_paths
 from .LPSHeadGltf import build_glb
 from .LPSHeadMesh import load_mesh
-from .Publication import publish_conversion
+from .AtomicWrite import write_file_atomically
 
 
 def main() -> None:
     source, output = parse_paths("LPSHead", "head.OBJ", __doc__)
     mesh = load_mesh(source)
     glb = build_glb(mesh)
-    publish_conversion(output, glb)
+    write_file_atomically(output, glb)
 
 
 if __name__ == "__main__":

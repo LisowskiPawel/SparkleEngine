@@ -2,8 +2,6 @@
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 
-#include "Assets/Public/AssetLoadBudget.h"
-#include "Assets/Public/Scene/Meshes/Mesh.h"
 #include "Cooked/CookedFormat.h"
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinaryFileWriter.h"
@@ -36,7 +34,7 @@ namespace Assets
 		const bool bKnownKind = bSkeletal || header.kind == SceneMeshKind::Static;
 		const bool bMeshHeader = bKnownKind && header.magic == kMeshMagic;
 		const bool bGeometryLayout = header.vertexStride == sizeof(VertexData) && header.indexStride == sizeof(std::uint32_t);
-		const auto skinCount = bSkeletal ? header.vertexCount : 0u;
+		const std::uint32_t skinCount = bSkeletal ? header.vertexCount : 0u;
 		const bool bSkinLayout = header.skinInfluenceCount == skinCount && header.skinInfluenceStride == sizeof(VertexSkinInfluence);
 		if (!bMeshHeader || !bGeometryLayout || !bSkinLayout)
 		{
@@ -58,7 +56,7 @@ namespace Assets
 		return header.kind == expectedKind && MeasureMesh(header) == bytes.size();
 	}
 
-	Mesh ReadMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind, AssetLoadBudget& budget)
+	Mesh ReadMesh(std::span<const std::uint8_t> bytes, SceneMeshKind expectedKind)
 	{
 		if (!IsCompleteMesh(bytes, expectedKind))
 		{
@@ -67,7 +65,6 @@ namespace Assets
 
 		Files::BinarySpanReader reader(bytes);
 		const auto header = reader.Read<MeshFileHeader>();
-		budget.Reserve(reader.GetRemainingByteCount());
 
 		Mesh mesh{.Kind = expectedKind};
 		mesh.Geometry.vertices = reader.ReadArray<VertexData>(header.vertexCount);
@@ -76,18 +73,13 @@ namespace Assets
 		return mesh;
 	}
 
-	void WriteMesh(
-		const std::filesystem::path& path,
-		std::span<const VertexData> vertices,
-		std::span<const std::uint32_t> indices,
-		std::span<const VertexSkinInfluence> skinInfluences)
+	void WriteMesh(const std::filesystem::path& path, std::span<const VertexData> vertices, std::span<const std::uint32_t> indices, std::span<const VertexSkinInfluence> skinInfluences)
 	{
 		const MeshFileHeader header{
 			.vertexCount = GetCount(vertices.size(), "mesh"),
 			.indexCount = GetCount(indices.size(), "mesh"),
 			.skinInfluenceCount = GetCount(skinInfluences.size(), "mesh"),
-			.kind = skinInfluences.empty() ? SceneMeshKind::Static : SceneMeshKind::Skeletal
-		};
+			.kind = skinInfluences.empty() ? SceneMeshKind::Static : SceneMeshKind::Skeletal};
 		if (!MeasureMesh(header))
 		{
 			throw Diagnostics::Error("A skeletal mesh needs one skin influence per vertex.");

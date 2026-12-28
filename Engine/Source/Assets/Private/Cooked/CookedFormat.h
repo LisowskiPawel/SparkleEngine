@@ -2,14 +2,29 @@
 
 #pragma once
 
+#include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/BinarySpanReader.h"
 
-#include <cstddef>
-#include <cstdint>
+#include <format>
+#include <limits>
 #include <string_view>
 
 namespace Assets
 {
-	void RequireMagic(Files::BinarySpanReader& reader, std::uint32_t magic, std::string_view format);
-	std::uint32_t GetCount(std::size_t count, std::string_view format);
+	inline void RequireMagic(Files::BinarySpanReader& reader, std::uint32_t magic, std::string_view format)
+	{
+		if (reader.Read<std::uint32_t>() != magic)
+		{
+			throw Diagnostics::Error(std::format("File is not a cooked {}; recook the asset.", format));
+		}
+	}
+
+	inline std::uint32_t GetCount(std::size_t count, std::string_view format)
+	{
+		if (count > (std::numeric_limits<std::uint32_t>::max)())
+		{
+			throw Diagnostics::Error(std::format("Cooked {} holds more elements than its format can count.", format));
+		}
+		return static_cast<std::uint32_t>(count);
+	}
 }

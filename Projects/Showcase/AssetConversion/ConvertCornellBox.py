@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .CommandLine import parse_paths
 from .Glb import encode_glb
-from .Publication import publish_conversion
+from .AtomicWrite import write_file_atomically
 
 SOURCE_NAME = "Cornell_Box_2026_Slatted_Pendant.gltf"
 SOURCE_SHA256 = "4d0a0df4b5eb2ded72187094167c5b505e23e16a7d04bf03dc9bc0dc7f81d13b"
@@ -98,8 +98,8 @@ def prepare_scene(source: Path, output: Path) -> None:
     buffer["byteLength"] = len(binary)
     scene = encode_glb(document, binary)
     for uri, payload in textures.items():
-        publish_conversion(output.parent / uri, payload)
-    publish_conversion(output, scene)
+        write_file_atomically(output.parent / uri, payload)
+    write_file_atomically(output, scene)
 
 
 if __name__ == "__main__":

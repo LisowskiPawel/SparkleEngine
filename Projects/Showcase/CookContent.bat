@@ -1,4 +1,5 @@
 @echo off
+rem Cooks all Showcase content with the tools of one build profile.
 setlocal
 set "profile=%~1"
 if not defined profile set "profile=DevelopmentEditor"
@@ -6,7 +7,7 @@ for %%P in (DebugEditor DevelopmentEditor ShippingEditor) do if "%profile%"=="%%
 goto usage
 
 :usage
-echo Usage: CookContent.bat [DebugEditor^|DevelopmentEditor^|ShippingEditor] [gpu-crash] 1>&2
+echo Usage: CookContent.bat [DebugEditor^|DevelopmentEditor^|ShippingEditor] [build variant] 1>&2
 exit /b 1
 
 :cook
@@ -14,16 +15,13 @@ for %%I in ("%~dp0..\..") do set "workspace=%%~fI"
 set "variant=rider-clang"
 set "shaderOptions="
 if not "%~3"=="" goto usage
-if not "%~2"=="" (
-    if not "%~2"=="gpu-crash" goto usage
-    set "variant=gpu-crash"
-    set "shaderOptions=--debug-info"
-)
+if not "%~2"=="" set "variant=%~2"
+if "%variant%"=="gpu-crash" set "shaderOptions=--debug-info"
 set "tools=%workspace%\artifacts\%variant%\dev\Tools"
 echo Cooking Showcase content [%profile%, %variant%].
-for %%T in (ShaderCompiler AssetCooker TextureCooker) do (
+for %%T in (ShaderCompiler AssetCooker) do (
     if not exist "%tools%\%%T\Binaries\%profile%\%%T.exe" (
-        echo Build %%T in Rider for %profile% in %variant% before cooking. 1>&2
+        echo Build %%T for %profile% in the %variant% variant before cooking. 1>&2
         exit /b 1
     )
 )

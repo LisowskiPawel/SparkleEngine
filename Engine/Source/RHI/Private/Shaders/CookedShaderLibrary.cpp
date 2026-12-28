@@ -1,3 +1,5 @@
+// Gives access to the shader code that one cook wrote.
+
 #include "RHI/Public/Shaders/GlobalShaderMap.h"
 #include "Shaders/ShaderMapRanges.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -8,7 +10,6 @@
 
 #include <algorithm>
 #include <format>
-#include <string>
 
 using ShaderMapRanges::ContainsCode;
 
@@ -23,9 +24,9 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 		throw Diagnostics::Error(std::format("Invalid cooked shader library header in '{}'.", path.string()));
 	}
 
-	if (header.PublicationHash == 0)
+	if (header.CookHash == 0)
 	{
-		throw Diagnostics::Error("Cooked shader library has no publication identity.");
+		throw Diagnostics::Error("Cooked shader library does not name the cook that wrote it.");
 	}
 
 	if (MeasureCookedShaderLibrary(header) != file.GetBytes().size())
@@ -33,7 +34,7 @@ CookedShaderLibrary CookedShaderLibrary::Open(const std::filesystem::path& path)
 		throw Diagnostics::Error(std::format("Cooked shader library '{}' does not match its declared byte count.", path.string()));
 	}
 
-	library.m_publicationHash = header.PublicationHash;
+	library.m_cookHash = header.CookHash;
 	library.m_records = reader.ReadArray<CookedShaderCodeRecord>(header.RecordCount);
 	library.m_codeBlob = reader.ReadArray<std::uint8_t>(header.CodeBlobSizeInBytes);
 	library.ValidateCodeRecords();

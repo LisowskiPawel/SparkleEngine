@@ -2,7 +2,6 @@
 
 #include "Assets/Public/Cooked/CookedAssets.h"
 
-#include "Assets/Public/AssetLoadBudget.h"
 #include "Assets/Public/Scene/SceneDesc.h"
 #include "Cooked/CookedFormat.h"
 #include "Core/Public/Diagnostics/Error.h"
@@ -62,7 +61,7 @@ namespace Assets
 		switch (kind)
 		{
 			case SceneLightKind::Directional:
-				return reader.Read<SceneDirectionalLightDesc>();
+				return reader.Read<DirectionalLightDesc>();
 			case SceneLightKind::Point:
 				return reader.Read<PointLightDesc>();
 			case SceneLightKind::Spot:
@@ -71,27 +70,6 @@ namespace Assets
 				return reader.Read<RectLightDesc>();
 			default:
 				throw Diagnostics::Error("Cooked scene light has an unknown kind.");
-		}
-	}
-
-	static void WriteLightPayload(Files::BinaryFileWriter& output, const SceneLightDesc& light)
-	{
-		switch (light.GetKind())
-		{
-			case SceneLightKind::Directional:
-				output.WriteValue(*light.GetDirectional());
-				break;
-			case SceneLightKind::Point:
-				output.WriteValue(*light.GetPoint());
-				break;
-			case SceneLightKind::Spot:
-				output.WriteValue(*light.GetSpot());
-				break;
-			case SceneLightKind::Rect:
-				output.WriteValue(*light.GetRect());
-				break;
-			default:
-				throw Diagnostics::Error("Scene light has no kind to cook.");
 		}
 	}
 
@@ -110,13 +88,18 @@ namespace Assets
 
 	static void WriteLight(Files::BinaryFileWriter& output, const SceneLightDesc& light)
 	{
+		if (light.GetKind() == SceneLightKind::Unknown)
+		{
+			throw Diagnostics::Error("Scene light has no kind to cook.");
+		}
+
 		output.WriteValue(light.GetKind());
 		WriteName(output, light.common.name);
 		output.WriteValue(light.common.worldTransform);
 		output.WriteValue(light.common.color);
 		output.WriteValue(std::uint8_t{light.common.bVisible});
 		output.WriteValue(std::uint8_t{light.common.bCastShadow});
-		WriteLightPayload(output, light);
+		std::visit([&output](const auto& kindDesc) { output.WriteValue(kindDesc); }, light.payload);
 	}
 
 	static void RequireUniqueAssetIds(std::span<AssetId> ids)
@@ -131,10 +114,10 @@ namespace Assets
 	static void ValidateResourceReferences(const SceneDesc& scene)
 	{
 		std::vector<AssetId> ids;
-		ids.reserve((std::max)(scene.meshAssetReferences.size(), scene.materialAssetReferences.size()));
+		ids.reserve((std::max) (scene.meshAssetReferences.size(), scene.materialAssetReferences.size()));
 		for (std::size_t index = 0; index < scene.meshAssetReferences.size(); ++index)
 		{
-			const auto& reference = scene.meshAssetReferences[index];
+			const SceneMeshReference& reference = scene.meshAssetReferences[index];
 			const bool bKnownKind = reference.meshAssetKind == SceneMeshKind::Static || reference.meshAssetKind == SceneMeshKind::Skeletal;
 			if (reference.meshAssetId == InvalidAssetId || !bKnownKind)
 			{
@@ -196,7 +179,7 @@ namespace Assets
 		}
 	}
 
-	SceneDesc ReadScene(std::span<const std::uint8_t> bytes, AssetLoadBudget& budget)
+	SceneDesc ReadScene(std::span<const std::uint8_t> bytes)
 	{
 		Files::BinarySpanReader reader(bytes);
 		RequireMagic(reader, kSceneMagic, "scene");
@@ -207,10 +190,6 @@ namespace Assets
 		const auto animationCount = reader.Read<std::uint32_t>();
 		const auto cameraCount = reader.Read<std::uint32_t>();
 		const auto lightCount = reader.Read<std::uint32_t>();
-
-		// Every decoded element comes from at least as many file bytes, apart from the validation scratch.
-		budget.Reserve(reader.GetRemainingByteCount());
-		budget.Reserve((std::max)(meshCount, materialCount), sizeof(AssetId));
 
 		SceneDesc scene;
 		for (std::uint32_t index = 0; index < meshCount; ++index)
@@ -225,12 +204,12 @@ namespace Assets
 		scene.animationReferences = reader.ReadArray<SceneAnimationReference>(animationCount);
 		for (std::uint32_t index = 0; index < cameraCount; ++index)
 		{
-			auto camera = ReadCamera(reader);
+			CameraDesc camera = ReadCamera(reader);
 			scene.cameras.push_back(std::move(camera));
 		}
 		for (std::uint32_t index = 0; index < lightCount; ++index)
 		{
-			auto light = ReadLight(reader);
+			SceneLightDesc light = ReadLight(reader);
 			scene.lights.push_back(std::move(light));
 		}
 

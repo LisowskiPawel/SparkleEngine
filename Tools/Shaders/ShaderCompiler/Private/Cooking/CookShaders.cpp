@@ -3,9 +3,8 @@
 #include "Cooking/CookShaders.h"
 
 #include "Compiler/ShaderSourceSnapshot.h"
-#include "Compiler/Dxc/DxcCompiler.h"
-#include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/Artifacts/ReplaceShaderArtifacts.h"
+#include "Cooking/Planning/ShaderCookPlan.h"
 #include "Cooking/ShaderCookSettings.h"
 #include "CookTaskRange/Public/CookTaskRange.h"
 #include "ToolSupport/Public/ToolConsole.h"
