@@ -1,3 +1,5 @@
+// Describes what the active device supports, so clients choose features without knowing the API.
+
 #include "RHI/Public/Core/RhiCapabilities.h"
 
 const RhiFormatSupport* RhiCapabilities::FindFormatSupport(PixelFormat format) const noexcept

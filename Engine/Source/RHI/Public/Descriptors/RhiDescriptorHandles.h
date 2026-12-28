@@ -1,6 +1,6 @@
-#pragma once
+// Identifies descriptors for command recording without exposing native ones.
 
-#include "RHI/Public/Core/RhiGenerationalHandle.h"
+#pragma once
 
 #include <cstdint>
 
@@ -18,5 +18,11 @@ struct RhiGpuDescriptorHandle
 	constexpr explicit operator bool() const noexcept { return Value != 0; }
 };
 
-struct RhiDescriptorTableHandleTag;
-using RhiDescriptorTableHandle = RhiGenerationalHandle<RhiDescriptorTableHandleTag>;
+struct RhiDescriptorTableHandle
+{
+	std::uint32_t Value = 0;
+
+	constexpr explicit operator bool() const noexcept { return Value != 0; }
+
+	constexpr bool operator==(const RhiDescriptorTableHandle&) const noexcept = default;
+};

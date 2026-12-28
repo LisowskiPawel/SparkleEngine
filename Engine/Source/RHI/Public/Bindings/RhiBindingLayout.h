@@ -1,3 +1,5 @@
+// Describes the resources and constants a shader program binds, independent of any API's root signature or descriptor sets.
+
 #pragma once
 
 #include "RHI/Public/RHIAPI.h"
@@ -7,11 +9,11 @@
 
 #include <cstdint>
 #include <span>
-#include <string_view>
+#include <string>
 #include <vector>
 
-class ShaderParameterLayout;
 struct ResolvedShader;
+struct ShaderParameterDesc;
 
 enum class RhiBindingType : std::uint8_t
 {
@@ -31,7 +33,7 @@ struct RhiBindingPoint
 
 struct RhiBindingLayoutItem
 {
-	std::string_view Name; // Borrowed from the owning parameter layout.
+	std::string Name;
 	RhiBindingType Type = RhiBindingType::ReadOnlyResourceTable;
 	ShaderParameterSemanticKind SemanticKind = ShaderParameterSemanticKind::ReadTexture;
 	std::uint32_t BindingIndex = 0;
@@ -43,7 +45,7 @@ struct RhiBindingLayoutItem
 
 struct RhiBindingLayoutDesc
 {
-	const ShaderParameterLayout* ParameterLayout = nullptr;
+	std::span<const ShaderParameterDesc> Parameters;
 	std::span<const ResolvedShader> Shaders;
 	bool bAllowInputAssemblerInputLayout = false;
 	const wchar_t* DebugName = L"RHI_BindingLayout";
@@ -58,15 +60,11 @@ public:
 	RhiBindingLayout(RhiBindingLayout&&) = delete;
 	RhiBindingLayout& operator=(RhiBindingLayout&&) = delete;
 
-	const ShaderParameterLayout& GetParameterLayout() const noexcept;
-
 	std::span<const RhiBindingLayoutItem> GetBindings() const noexcept { return m_bindings; }
 
 protected:
-	RhiBindingLayout(const ShaderParameterLayout& parameterLayout, std::vector<RhiBindingLayoutItem> bindings) noexcept;
+	explicit RhiBindingLayout(std::vector<RhiBindingLayoutItem> bindings) noexcept;
 
 private:
-	const ShaderParameterLayout* m_parameterLayout = nullptr;
-
 	std::vector<RhiBindingLayoutItem> m_bindings;
 };

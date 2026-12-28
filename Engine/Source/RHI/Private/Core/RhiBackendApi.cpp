@@ -1,7 +1,8 @@
-#include "RHI/Public/Core/RhiBackendSelection.h"
+// Names the graphics APIs that the engine can run on.
+
+#include "RHI/Public/Core/RhiBackendApi.h"
 
 #include "Core/Public/Strings/StringUtils.h"
-#include "RHI/Public/Core/RhiBackendApi.h"
 
 #include <string_view>
 
@@ -41,9 +42,9 @@ bool TryParseRhiBackendApi(std::string_view value, RhiBackendApi& outApi) noexce
 
 RhiBackendApi ResolveBuildDefaultRhiBackendApi() noexcept
 {
-	#if defined(SPARKLE_RHI_DEFAULT_BACKEND_VULKAN)
+#if defined(SPARKLE_RHI_DEFAULT_BACKEND_VULKAN)
 	return RhiBackendApi::Vulkan;
-	#else
+#else
 	return RhiBackendApi::D3D12;
-	#endif
+#endif
 }

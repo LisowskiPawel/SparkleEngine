@@ -1,13 +1,22 @@
+// Owns the frame of one window on every backend: its recording, submission, presentation and the retirement of what it used.
+
 #pragma once
 
 #include "RHI/Public/Commands/RhiCommandListExecutor.h"
+#include "RHI/Public/Interop/RhiInterposerHooks.h"
 #include "RHI/Public/RHIAPI.h"
 #include "Core/Public/Threading/ThreadOwnership.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <source_location>
+#include <span>
 
+class CommandRecordingContext;
+class GpuMemoryAllocator;
+class GraphicsDevice;
+class SwapChain;
 class Window;
 class DynamicRhi;
 class RhiExternalCapture;
@@ -27,33 +36,54 @@ public:
 
 	virtual DynamicRhi& GetDynamicRhi() noexcept = 0;
 	virtual const DynamicRhi& GetDynamicRhi() const noexcept = 0;
+	// Gives recording threads every resource and descriptor that exists now.
+	void PrepareCommandRecording() noexcept final;
 	RhiCommandList& GetCurrentGraphicsCommandList() noexcept final;
 	RhiCommandList& BeginCurrentGraphicsCommandList() noexcept final;
-	RhiCommandRecordingLease TakeCurrentGraphicsCommandRecordingLease() noexcept final;
+	RhiCommandRecordingLease AcquireCommandRecordingLease(RhiQueueType queueType, RhiCommandRecordingOwner owner = RhiCommandRecordingOwner::Coordinator) noexcept final;
+	RhiSubmissionToken SubmitCurrentGraphicsCommandList() noexcept final;
+	RhiSubmissionToken SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits = {}) noexcept final;
+	// The next submission to waitQueue starts on the GPU only after executionToken has finished.
+	void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept final;
+	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept final;
+	RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept final;
+	// Returns once the GPU has finished everything submitted so far.
+	void WaitForIdle() noexcept;
 	void SettleForShutdown() noexcept;
 	void ResizeSwapChain() noexcept;
 	[[nodiscard]] bool BeginFrame(std::uint64_t frameId) noexcept;
 	void SubmitFrame(std::uint64_t frameId) noexcept;
-	virtual void AdvanceFrameInFlight() noexcept = 0;
+	// Which of the frames in flight is being recorded; per-frame storage is indexed by it.
+	std::uint32_t GetCurrentFrameIndex() const noexcept;
+	void AdvanceFrameInFlight() noexcept;
 
 protected:
-	RhiDeviceResources() noexcept = default;
+	explicit RhiDeviceResources(const RhiDeviceDesc& desc) noexcept;
 	void AssertOwner(std::source_location location = std::source_location::current()) const noexcept;
 	// Release the lease while the backend command slots still exist.
 	void DiscardCurrentGraphicsRecording() noexcept;
-	void RetireFrameDescriptors(std::uint32_t frameIndex) noexcept;
 
 private:
 	// The native object an external capture tool identifies the device by.
 	virtual void* GetExternalCaptureRoot() noexcept;
-	virtual void SettleNativeDevice() noexcept = 0;
-	virtual void ResizeNativeSwapChain() noexcept = 0;
-	virtual bool BeginNativeFrame(std::uint64_t frameId) noexcept = 0;
-	virtual void SubmitNativeFrame(std::uint64_t frameId) noexcept = 0;
+	virtual const GraphicsDevice& GetDevice() const noexcept = 0;
+	virtual CommandRecordingContext& GetCommandRecordingContext() noexcept = 0;
+	virtual GpuMemoryAllocator& GetMemoryAllocator() noexcept = 0;
+	virtual SwapChain& GetSwapChain() noexcept = 0;
+
+	void BeginFrameRecording(std::uint64_t frameId) noexcept;
+	// Submits the frame's last graphics commands behind everything the other queues were given.
+	void SubmitFrameCommandList() noexcept;
+	void NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept;
+	RhiSubmissionState TakeQueueWaits(RhiQueueType queueType, const RhiSubmissionState& waits) noexcept;
 
 	Threading::OwnerThread m_owner{"RhiDeviceResources"};
+	RhiInterposerHooks m_interposerHooks;
 	RhiCommandRecordingLease m_currentGraphicsRecording;
-	#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
+	// Waits requested through QueueWait, held until the waiting queue's next submission.
+	std::array<RhiSubmissionState, RhiQueueTypeCount> m_pendingQueueWaits;
+	std::uint32_t m_currentFrameIndex = 0;
+#if SPARKLE_TARGET_EDITOR && !SPARKLE_BUILD_SHIPPING
 	RhiExternalCapture* m_externalCapture = nullptr;
-	#endif
+#endif
 };

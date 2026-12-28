@@ -1,3 +1,5 @@
+// Owns the descriptor table that a pass binds, and returns it when the pass no longer needs it.
+
 #pragma once
 
 #include "RHI/Public/Descriptors/RhiDescriptorHandles.h"

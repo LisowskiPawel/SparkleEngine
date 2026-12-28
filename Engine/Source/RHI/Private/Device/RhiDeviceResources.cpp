@@ -1,30 +1,40 @@
-// Selects the backend for one window's device resources and owns their frame, recording and presentation sequence.
+// Owns the frame of one window on every backend: its recording, submission, presentation and the retirement of what it used.
+
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceDesc.h"
 #include "RHI/Public/Descriptors/RhiDescriptorService.h"
 #include "RHI/Public/Resources/RhiResourceService.h"
 
 #include "RHI/Public/Device/RhiDeviceResources.h"
-#include "RHI/Public/Core/RhiBackendSelection.h"
+#include "RHI/Public/Core/RhiBackendApi.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Device/RhiCVars.h"
 #include "RHI/Public/Diagnostics/RhiExternalCapture.h"
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "Diagnostics/GpuCrash/GpuCrashSession.h"
+  #include "Diagnostics/GpuCrash/GpuCrashSession.h"
 #endif
-#include "Device/RenderDeviceBackendFactory.h"
+#include "Commands/CommandQueue.h"
+#include "Commands/CommandRecordingContext.h"
+#include "Device/GraphicsDevice.h"
+#include "Device/RhiBackendFactories.h"
+#include "Memory/GpuMemoryAllocator.h"
+#include "Presentation/RhiPresentationSettings.h"
+#include "Presentation/SwapChain.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Platform/Public/Window/Win32WindowInterop.h"
 
 #include <cassert>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rhiDeviceResourcesLogger, "RHI.Services");
+
+RhiDeviceResources::RhiDeviceResources(const RhiDeviceDesc& desc) noexcept :
+	m_interposerHooks(desc.InterposerHooks)
+{
+}
 
 RhiDeviceResources::~RhiDeviceResources() noexcept
 {
@@ -52,39 +62,16 @@ void* RhiDeviceResources::GetExternalCaptureRoot() noexcept
 	FailCreation(std::string("RHI backend '") + RhiBackendApiToString(api) + "' is not available in this RhiDeviceResources build.");
 }
 
-static RhiPresentationConfiguration ResolvePresentationConfiguration() noexcept
-{
-	const RhiPresentationConfiguration configuration{.BackBufferCount = CVarBackBufferCount.Get(), .MaximumFramesInFlight = CVarMaximumFramesInFlight.Get()};
-	if (configuration.BackBufferCount < RhiPresentationDefaults::MinBackBufferCount || configuration.BackBufferCount > RhiPresentationDefaults::MaxBackBufferCount)
-	{
-		const std::string failureMessage = std::format("r.BackBufferCount={} is outside the DXGI flip-model and Sparkle presentation range [2, 3].", configuration.BackBufferCount);
-
-		FailCreation(failureMessage);
-	}
-	if (configuration.MaximumFramesInFlight < RhiPresentationDefaults::MinFramesInFlight || configuration.MaximumFramesInFlight > RhiPresentationDefaults::MaxFramesInFlight)
-	{
-		const std::string failureMessage = std::format("r.MaximumFramesInFlight={} is outside the supported range [1, 3].", configuration.MaximumFramesInFlight);
-		FailCreation(failureMessage);
-	}
-	if (configuration.MaximumFramesInFlight > configuration.BackBufferCount)
-	{
-		const std::string failureMessage = std::format("r.MaximumFramesInFlight={} exceeds r.BackBufferCount={}.", configuration.MaximumFramesInFlight, configuration.BackBufferCount);
-		FailCreation(failureMessage);
-	}
-	return configuration;
-}
-
 static std::unique_ptr<RhiDeviceResources> CreateBackendDeviceResources(Window& window, const RhiDeviceDesc& launch) noexcept
 {
-	const auto presentationConfiguration = ResolvePresentationConfiguration();
+	RequireUsablePresentationSettings(launch);
 	const RhiBackendApi backendApi = launch.BackendApi;
-	const RhiInterposerHooks interposerHooks = launch.InterposerHooks;
 	switch (backendApi)
 	{
 		case RhiBackendApi::D3D12:
-			return CreateD3D12DeviceResources(window, presentationConfiguration, interposerHooks);
+			return CreateD3D12DeviceResources(window, launch);
 		case RhiBackendApi::Vulkan:
-			return CreateVulkanDeviceResources(window, presentationConfiguration, interposerHooks);
+			return CreateVulkanDeviceResources(window, launch);
 		case RhiBackendApi::Unknown:
 		default:
 			FailUnsupportedBackend(backendApi);
@@ -108,7 +95,7 @@ std::unique_ptr<RhiDeviceResources> RhiDeviceResources::Create(Window& window, c
 {
 	auto services = CreateBackendDeviceResources(window, launch);
 
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	services->m_externalCapture = launch.ExternalCapture;
 	if (launch.ExternalCapture)
 	{
@@ -117,7 +104,7 @@ std::unique_ptr<RhiDeviceResources> RhiDeviceResources::Create(Window& window, c
 		void* const windowHandle = GetWin32WindowHandle(window);
 		launch.ExternalCapture->Bind(captureRoot, windowHandle);
 	}
-	#endif
+#endif
 	const RhiCapabilities& capabilities = services->GetDynamicRhi().GetCapabilities();
 	LogCreatedDevice(launch.BackendApi, capabilities);
 	return services;
@@ -137,10 +124,92 @@ RhiCommandList& RhiDeviceResources::BeginCurrentGraphicsCommandList() noexcept
 	return m_currentGraphicsRecording.GetCommandList();
 }
 
-RhiCommandRecordingLease RhiDeviceResources::TakeCurrentGraphicsCommandRecordingLease() noexcept
+RhiCommandRecordingLease RhiDeviceResources::AcquireCommandRecordingLease(RhiQueueType queueType, RhiCommandRecordingOwner owner) noexcept
 {
 	AssertOwner();
-	return std::move(m_currentGraphicsRecording);
+	return GetCommandRecordingContext().Acquire(queueType, m_currentFrameIndex, owner);
+}
+
+RhiSubmissionToken RhiDeviceResources::SubmitCurrentGraphicsCommandList() noexcept
+{
+	RhiCommandRecordingLease recording = std::move(m_currentGraphicsRecording);
+	return recording.IsValid() ? SubmitCommandRecordingBatch(std::span(&recording, 1)) : RhiSubmissionToken{};
+}
+
+RhiSubmissionToken RhiDeviceResources::SubmitCommandRecordingBatch(std::span<RhiCommandRecordingLease> leases, const RhiSubmissionState& waits) noexcept
+{
+	AssertOwner();
+	CommandRecordingContext& recordingContext = GetCommandRecordingContext();
+	if (!recordingContext.CanSubmit(leases))
+	{
+		return {};
+	}
+
+	const RhiQueueType queueType = leases.front().GetQueueType();
+	const RhiSubmissionState queueWaits = TakeQueueWaits(queueType, waits);
+	return recordingContext.Submit(leases, queueWaits);
+}
+
+RhiSubmissionState RhiDeviceResources::TakeQueueWaits(RhiQueueType queueType, const RhiSubmissionState& waits) noexcept
+{
+	RhiSubmissionState queueWaits = std::exchange(m_pendingQueueWaits[RhiQueueTypeToIndex(queueType)], {});
+	for (std::size_t producerIndex = 0; producerIndex < RhiQueueTypeCount; ++producerIndex)
+	{
+		const RhiSubmissionToken producerToken = waits.GetToken(static_cast<RhiQueueType>(producerIndex));
+		queueWaits.MarkUsed(producerToken);
+	}
+	return queueWaits;
+}
+
+void RhiDeviceResources::QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept
+{
+	AssertOwner();
+	if (IsRhiQueueTypeValid(waitQueue) && executionToken.IsValid() && waitQueue != executionToken.Queue)
+	{
+		m_pendingQueueWaits[RhiQueueTypeToIndex(waitQueue)].MarkUsed(executionToken);
+	}
+}
+
+bool RhiDeviceResources::IsSubmissionComplete(RhiSubmissionToken token) const noexcept
+{
+	AssertOwner();
+	return !token.IsValid() || GetDevice().GetCommandQueues()[RhiQueueTypeToIndex(token.Queue)]->IsSubmissionComplete(token.Value);
+}
+
+RhiSubmissionToken RhiDeviceResources::GetLastSubmittedToken(RhiQueueType queueType) const noexcept
+{
+	AssertOwner();
+	return IsRhiQueueTypeValid(queueType) ? GetDevice().GetCommandQueues()[RhiQueueTypeToIndex(queueType)]->GetLastSubmittedToken() : RhiSubmissionToken{};
+}
+
+void RhiDeviceResources::SubmitFrameCommandList() noexcept
+{
+	for (const RhiQueueType queueType : {RhiQueueType::Compute, RhiQueueType::Copy})
+	{
+		const RhiSubmissionToken lastSubmission = GetLastSubmittedToken(queueType);
+		QueueWait(RhiQueueType::Graphics, lastSubmission);
+	}
+	SubmitCurrentGraphicsCommandList();
+}
+
+void RhiDeviceResources::NotifyFrameLatencyMarker(RhiFrameLatencyMarker marker, std::uint64_t frameId) noexcept
+{
+	if (m_interposerHooks.FrameMarker != nullptr)
+	{
+		m_interposerHooks.FrameMarker(marker, frameId, m_interposerHooks.UserData);
+	}
+}
+
+std::uint32_t RhiDeviceResources::GetCurrentFrameIndex() const noexcept
+{
+	AssertOwner();
+	return m_currentFrameIndex;
+}
+
+void RhiDeviceResources::AdvanceFrameInFlight() noexcept
+{
+	AssertOwner();
+	m_currentFrameIndex = (m_currentFrameIndex + 1u) % GetDynamicRhi().GetCapabilities().MaximumFramesInFlight;
 }
 
 void RhiDeviceResources::DiscardCurrentGraphicsRecording() noexcept
@@ -148,76 +217,107 @@ void RhiDeviceResources::DiscardCurrentGraphicsRecording() noexcept
 	m_currentGraphicsRecording = {};
 }
 
+void RhiDeviceResources::WaitForIdle() noexcept
+{
+	AssertOwner();
+	for (CommandQueue* const queue : GetDevice().GetCommandQueues())
+	{
+		queue->WaitForIdle();
+	}
+}
+
 void RhiDeviceResources::SettleForShutdown() noexcept
 {
 	AssertOwner();
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->Shutdown();
 	}
-	#endif
-	SettleNativeDevice();
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+#endif
+	WaitForIdle();
+	GetMemoryAllocator().FlushPendingReleases();
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	// Settle the crash session while the native device is still alive.
 	if (auto* session = GpuCrashSession::Current())
 	{
 		session->Finish();
 	}
-	#endif
+#endif
 }
 
 void RhiDeviceResources::ResizeSwapChain() noexcept
 {
 	AssertOwner();
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->InvalidateTarget();
 	}
-	#endif
-	ResizeNativeSwapChain();
+#endif
+	GetSwapChain().Resize();
 }
 
 bool RhiDeviceResources::BeginFrame(std::uint64_t frameId) noexcept
 {
 	AssertOwner();
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->BeginFrame();
 	}
-	#endif
+#endif
 	DiscardCurrentGraphicsRecording();
-	if (!BeginNativeFrame(frameId))
+	BeginFrameRecording(frameId);
+	if (!GetSwapChain().AcquireBackBuffer(GetCurrentGraphicsCommandList(), m_currentFrameIndex))
 	{
 		DiscardCurrentGraphicsRecording();
-		#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 		if (m_externalCapture)
 		{
 			m_externalCapture->InvalidateTarget();
 			m_externalCapture->EndFrame();
 		}
-		#endif
+#endif
 		return false;
 	}
 
 	return true;
 }
 
-void RhiDeviceResources::RetireFrameDescriptors(std::uint32_t frameIndex) noexcept
+void RhiDeviceResources::BeginFrameRecording(std::uint64_t frameId) noexcept
 {
-	GetDynamicRhi().GetDescriptorService().BeginFrame(frameIndex);
+	GetSwapChain().WaitForPresentationSlot();
+	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::RenderSubmitStart, frameId);
+	GetMemoryAllocator().SetCurrentFrameIndex(static_cast<std::uint32_t>(frameId));
+	// Waits until the GPU has finished the last frame that used this slot, so everything below can reuse its memory.
+	GetCommandRecordingContext().BeginFrame(m_currentFrameIndex);
+	GetDynamicRhi().GetDescriptorService().BeginFrame(m_currentFrameIndex);
+	GetMemoryAllocator().DrainCompletedReleases();
+	BeginCurrentGraphicsCommandList();
+}
+
+void RhiDeviceResources::PrepareCommandRecording() noexcept
+{
+	AssertOwner();
+	GetDynamicRhi().GetDescriptorService().RefreshRecordingSnapshot();
+	GetMemoryAllocator().RefreshRecordingSnapshot();
 }
 
 void RhiDeviceResources::SubmitFrame(std::uint64_t frameId) noexcept
 {
 	AssertOwner();
-	SubmitNativeFrame(frameId);
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+	SwapChain& swapChain = GetSwapChain();
+	swapChain.PreparePresent();
+	SubmitFrameCommandList();
+	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::RenderSubmitEnd, frameId);
+	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::PresentStart, frameId);
+	swapChain.Present();
+	NotifyFrameLatencyMarker(RhiFrameLatencyMarker::PresentEnd, frameId);
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (m_externalCapture)
 	{
 		m_externalCapture->EndFrame();
 	}
-	#endif
+#endif
 }

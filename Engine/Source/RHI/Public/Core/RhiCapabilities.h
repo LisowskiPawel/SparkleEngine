@@ -1,15 +1,20 @@
+// What the selected device supports, in terms every backend can answer.
+
 #pragma once
 
 #include "RHI/Public/Core/RhiBackendApi.h"
 #include "RHI/Public/RHIAPI.h"
-#include "RHI/Public/Commands/RhiQueueCapabilities.h"
+#include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Formats/PixelFormat.h"
-#include "RHI/Public/RayTracing/RhiRayTracingDesc.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureDesc.h"
 #include "RHI/Public/Shaders/ShaderTarget.h"
 
 #include <array>
 #include <cstdint>
 #include <string>
+
+// Per-frame storage is sized for this many frames in flight.
+inline constexpr std::uint32_t kRhiMaxFrameSlotCount = 3u;
 
 struct RhiDescriptorIndexingCapabilities
 {
@@ -20,7 +25,6 @@ struct RhiDescriptorIndexingCapabilities
 struct RhiAdapterIdentity
 {
 	std::string Name;
-	std::string DriverDescription;
 	std::uint32_t VendorId = 0;
 	std::uint32_t DeviceId = 0;
 	std::array<std::uint8_t, 8> NativeLuid = {};
@@ -37,7 +41,7 @@ struct RhiFormatSupport
 	bool bSupportsDepthStencil = false;
 };
 
-inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
+inline constexpr std::array<PixelFormat, 23> kRhiCapabilityPixelFormats = {
 	PixelFormat::R32G32B32A32_Float,
 	PixelFormat::R16G16B16A16_Float,
 	PixelFormat::R8G8B8A8_UNorm,
@@ -46,7 +50,6 @@ inline constexpr std::array<PixelFormat, 24> kRhiCapabilityPixelFormats = {
 	PixelFormat::D32_Float,
 	PixelFormat::R32_Float,
 	PixelFormat::R32_UInt,
-	PixelFormat::D24_UNorm_S8_UInt,
 	PixelFormat::BC1_UNorm,
 	PixelFormat::BC1_UNorm_Srgb,
 	PixelFormat::BC2_UNorm,
@@ -71,6 +74,8 @@ struct RhiCapabilities
 	std::uint32_t MaxDescriptorTableEntries = 0;
 	RhiDescriptorIndexingCapabilities DescriptorIndexing;
 	std::uint32_t MaximumFramesInFlight = 0;
+	// The rows of a texture copied to or from a buffer start at multiples of this many bytes.
+	std::uint32_t TextureRowPitchAlignment = 1;
 	std::array<RhiFormatSupport, kRhiCapabilityPixelFormats.size()> FormatSupport = {};
 	RhiRayTracingCapabilities RayTracing;
 	bool bSupportsShaderFloat64 = false;

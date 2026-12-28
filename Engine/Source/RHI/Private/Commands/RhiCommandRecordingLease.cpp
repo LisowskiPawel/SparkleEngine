@@ -1,3 +1,5 @@
+// Gives one thread exclusive use of a recording slot and returns the slot when the lease ends.
+
 #include "RHI/Public/Commands/RhiCommandRecordingLease.h"
 
 #include "Commands/CommandRecordingContext.h"

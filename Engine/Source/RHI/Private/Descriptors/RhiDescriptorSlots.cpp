@@ -1,6 +1,24 @@
-#include "Descriptors/RhiDescriptorSlots.h"
+// Numbers descriptors with handles that go stale on release and recycles each slot once no frame in flight can use it.
+
+#include "RHI/Public/Descriptors/RhiDescriptorSlots.h"
 
 #include <cassert>
+#include <limits>
+
+static constexpr std::uint32_t kGenerationShift = 16u;
+
+bool RhiDescriptorSlots::Decode(std::uint32_t handle, std::uint32_t& outIndex, std::uint16_t& outGeneration) noexcept
+{
+	const std::uint32_t encodedIndex = handle & MaximumSlotCount;
+	if (encodedIndex == 0)
+	{
+		return false;
+	}
+
+	outIndex = encodedIndex - 1u;
+	outGeneration = static_cast<std::uint16_t>(handle >> kGenerationShift);
+	return true;
+}
 
 std::uint32_t RhiDescriptorSlots::PrepareAllocation()
 {
@@ -29,14 +47,14 @@ std::uint32_t RhiDescriptorSlots::Activate(std::uint32_t index) noexcept
 	}
 	Slot& slot = m_slots[index];
 	slot.bActive = true;
-	return RhiDescriptorTableHandle::Make(index, slot.Generation).Value;
+	return (static_cast<std::uint32_t>(slot.Generation) << kGenerationShift) | (index + 1u);
 }
 
 std::uint32_t RhiDescriptorSlots::Find(std::uint32_t handle) const noexcept
 {
 	std::uint32_t index = 0;
 	std::uint16_t generation = 0;
-	if (!RhiDescriptorTableHandle{handle}.Decode(index, generation) || index >= m_nextIndex)
+	if (!Decode(handle, index, generation) || index >= m_nextIndex)
 	{
 		return InvalidIndex;
 	}
@@ -63,7 +81,7 @@ void RhiDescriptorSlots::BeginFrame(std::uint32_t frameIndex) noexcept
 	{
 		Slot& slot = m_slots[index];
 		assert(!slot.bActive);
-		if (slot.Generation != RhiDescriptorTableHandle::MaximumGeneration)
+		if (slot.Generation != std::numeric_limits<std::uint16_t>::max())
 		{
 			++slot.Generation;
 			m_available.push_back(index);
