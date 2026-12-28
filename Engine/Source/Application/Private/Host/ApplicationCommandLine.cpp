@@ -5,10 +5,10 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Environment/EnvironmentVariables.h"
 #include "Core/Public/Strings/StringUtils.h"
-#include "RHI/Public/Core/RhiBackendSelection.h"
+#include "RHI/Public/Core/RhiBackendApi.h"
 #if !SPARKLE_BUILD_SHIPPING
-#include "Core/Public/Console/CVarControl.h"
-#include "Core/Public/Diagnostics/Logger.h"
+  #include "Core/Public/Console/ConsoleVariableControl.h"
+  #include "Core/Public/Diagnostics/Logger.h"
 #endif
 
 #include <CLI/CLI.hpp>
@@ -30,8 +30,8 @@ static void ApplyStartupCVar(const std::string& assignment)
 		return;
 	}
 
-	const CVarControlRequest request{.Operation = CVarControlOperation::Set, .Entries = {{std::string(key), std::string(value)}}};
-	const CVarControlResult result = ExecuteCVarControl(request);
+	const ConsoleVariableControlRequest request{.Operation = ConsoleVariableControlOperation::Set, .Entries = {{std::string(key), std::string(value)}}};
+	const ConsoleVariableControlResult result = ExecuteConsoleVariableControl(request);
 	if (!result.Error.empty())
 	{
 		SPDLOG_LOGGER_WARN(LogApplicationCVars, "Startup CVar override: {}", result.Error);
@@ -49,7 +49,7 @@ static ExternalCaptureProvider ParseCaptureProvider(const std::string& argument)
 			return tool.Provider;
 		}
 	}
-	throw Diagnostics::Error("Use --capture-provider with none, pix or renderdoc. Start the Editor from Nsight Graphics for Nsight capture.");
+	throw Diagnostics::Error("Use --capture-provider with none, pix, renderdoc or nsight.");
 }
 #endif
 
@@ -61,13 +61,13 @@ RendererGraphicsLaunch ApplyApplicationCommandLine()
 	options.set_help_flag();
 	options.allow_extras();
 	const CLI::Option* backendOption = options.add_option("--graphics-api", backend)->ignore_case()->take_first();
-	#if !SPARKLE_BUILD_SHIPPING
+#if !SPARKLE_BUILD_SHIPPING
 	options.add_option_function<std::string>("--cvar", ApplyStartupCVar)->ignore_case()->trigger_on_parse();
-	#endif
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#endif
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	std::string captureProvider;
 	options.add_option("--capture-provider", captureProvider)->ignore_case();
-	#endif
+#endif
 
 	// CLI11 reads the native UTF-16 command line, whichever main signature the host uses.
 	char** nativeArguments = options.ensure_utf8(nullptr);
@@ -82,11 +82,11 @@ RendererGraphicsLaunch ApplyApplicationCommandLine()
 	{
 		throw Diagnostics::Error("Invalid graphics backend selection. Use D3D12 or Vulkan with SPARKLE_RHI_BACKEND or --graphics-api.");
 	}
-	#if SPARKLE_WITH_EXTERNAL_CAPTURE
+#if SPARKLE_WITH_EXTERNAL_CAPTURE
 	if (!captureProvider.empty())
 	{
 		launch.CaptureProvider = ParseCaptureProvider(captureProvider);
 	}
-	#endif
+#endif
 	return launch;
 }

@@ -1,3 +1,5 @@
+# Selects the graphics API that the engine starts with by default.
+
 find_package(Vulkan REQUIRED)
 set(SPARKLE_RHI_DEFAULT_BACKEND "D3D12" CACHE STRING "Default RHI backend: D3D12 or Vulkan")
 set_property(CACHE SPARKLE_RHI_DEFAULT_BACKEND PROPERTY STRINGS D3D12 Vulkan)

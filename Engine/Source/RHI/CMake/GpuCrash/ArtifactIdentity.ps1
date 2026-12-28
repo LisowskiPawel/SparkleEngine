@@ -1,3 +1,4 @@
+# Identifies artifact files by content and keeps their paths on local storage.
 Set-StrictMode -Version Latest
 
 function ConvertTo-ArtifactIoPath

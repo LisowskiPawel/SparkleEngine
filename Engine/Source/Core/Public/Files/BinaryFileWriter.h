@@ -47,12 +47,4 @@ namespace Files
 		FileWriteMode m_mode;
 		std::unique_ptr<std::FILE, decltype(&std::fclose)> m_output{nullptr, &std::fclose};
 	};
-
-	template <typename THeader, typename... TElement> void WriteBinaryFile(const std::filesystem::path& path, const THeader& header, const std::vector<TElement>&... arrays)
-	{
-		BinaryFileWriter output(path);
-		output.WriteValue(header);
-		(output.WriteArray(arrays), ...);
-		output.Close();
-	}
 }

@@ -1,6 +1,6 @@
 // Bakes an imported animation channel into the keys preview playback evaluates.
 
-#include "Animation/AnimationPreviewBaker.h"
+#include "SceneCookStages.h"
 
 #include "Core/Public/Diagnostics/Error.h"
 
@@ -83,7 +83,7 @@ static void AppendRotationArc(const ImportedAnimationKeyframe& left, const Impor
 	const float dot = std::clamp(std::abs(DirectX::XMVectorGetX(DirectX::XMVector4Dot(a, b))), 0.0f, 1.0f);
 	const double timeSteps = std::ceil(double(right.timeSeconds - left.timeSeconds) * 60.0);
 	const double angularSteps = std::ceil(double(2.0f * std::acos(dot)) / (DirectX::XM_PI / 18.0));
-	const double steps = (std::max)({timeSteps, angularSteps, 1.0});
+	const double steps = (std::max) ({timeSteps, angularSteps, 1.0});
 	if (steps > double(kMaxAnimationChannelSamples - output.sampleCount))
 	{
 		throw Diagnostics::Error("Animation preview exceeds one million samples per channel; shorten or bake the source clip.");
