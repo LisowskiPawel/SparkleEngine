@@ -1,62 +1,48 @@
+// One D3D12 queue with the fence that numbers its submissions.
+
 #pragma once
 
-#include "RHI/Public/Commands/RhiQueue.h"
-#include "Core/Public/Threading/ThreadOwnership.h"
+#include "Commands/CommandQueue.h"
 
 #include <d3d12.h>
 #include <wrl/client.h>
 
 #include <cstdint>
+#include <source_location>
 #include <span>
+#include <string_view>
 
-class D3D12CommandQueue;
-class D3D12DebugLayer;
+using Microsoft::WRL::ComPtr;
 
-struct D3D12QueueWait final
-{
-	const D3D12CommandQueue* ProducerQueue = nullptr;
-	std::uint64_t SubmissionValue = 0;
-};
+class D3D12Device;
 
-class D3D12CommandQueue final
+class D3D12CommandQueue final : public CommandQueue
 {
 public:
-	D3D12CommandQueue(ID3D12Device& device, RhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept;
-	~D3D12CommandQueue() noexcept;
-
-	D3D12CommandQueue(const D3D12CommandQueue&) = delete;
-	D3D12CommandQueue& operator=(const D3D12CommandQueue&) = delete;
-	D3D12CommandQueue(D3D12CommandQueue&&) = delete;
-	D3D12CommandQueue& operator=(D3D12CommandQueue&&) = delete;
+	// A null nativeQueue makes the queue create its own.
+	D3D12CommandQueue(D3D12Device& device, RhiQueueType queueType, ComPtr<ID3D12CommandQueue> nativeQueue) noexcept;
+	~D3D12CommandQueue() noexcept override;
 
 	static D3D12_COMMAND_LIST_TYPE GetNativeCommandListType(RhiQueueType queueType) noexcept;
 
-	RhiSubmissionToken Submit(std::span<ID3D12CommandList* const> commandLists, std::span<const D3D12QueueWait> waits = {}) noexcept;
-	RhiSubmissionToken Signal() noexcept;
-	void WaitFor(const D3D12CommandQueue& executionQueue, std::uint64_t submissionValue) noexcept;
-	void WaitForSubmission(std::uint64_t submissionValue) noexcept;
-	void WaitForIdle() noexcept;
-	bool HasSubmitted(std::uint64_t submissionValue) const noexcept;
-	bool IsSubmissionComplete(std::uint64_t submissionValue) const noexcept;
+	void WaitForIdle() noexcept override;
+	std::uint64_t GetCompletedSubmissionValue() const noexcept override;
 
-	RhiSubmissionToken GetLastSubmittedToken() const noexcept;
-	std::uint64_t GetCompletedSubmissionValue() const noexcept;
-
-	const Microsoft::WRL::ComPtr<ID3D12CommandQueue>& GetNativeQueue() const noexcept
+	const ComPtr<ID3D12CommandQueue>& GetNativeQueue() const noexcept
 	{
-		m_owner.AssertAccess();
+		AssertOwner();
 		return m_queue;
 	}
 
 private:
-	void EnqueueFenceWait(ID3D12Fence& fence, std::uint64_t submissionValue) noexcept;
+	void WaitForNativeSubmission(std::uint64_t submissionValue) noexcept override;
+	void SubmitNative(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits, std::uint64_t submissionValue) noexcept override;
+	void Signal(std::uint64_t submissionValue) noexcept;
+	// A failure is first shown to the GPU crash session, then it is fatal.
+	void RequireSuccess(HRESULT result, std::string_view operation, std::source_location caller = std::source_location::current()) const noexcept;
 
-	Threading::OwnerThread m_owner{"D3D12 command queue"};
-
-	RhiQueueType m_queueType = RhiQueueType::Graphics;
-	Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
-	Microsoft::WRL::ComPtr<ID3D12Fence1> m_fence;
-	[[maybe_unused]] D3D12DebugLayer* const m_crashDiagnostics;
+	D3D12Device& m_device;
+	ComPtr<ID3D12CommandQueue> m_queue;
+	ComPtr<ID3D12Fence1> m_fence;
 	HANDLE m_fenceEvent = nullptr;
-	std::uint64_t m_lastSubmittedValue = 0;
 };

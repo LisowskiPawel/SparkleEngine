@@ -1,59 +1,56 @@
-#include "PCH.h"
-#include "D3D12/Diagnostics/D3D12Verify.h"
+// One D3D12 queue with the fence that numbers its submissions.
 
 #include "D3D12/Commands/D3D12CommandQueue.h"
+
 #include "Core/Public/Strings/StringUtils.h"
-#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-#include "D3D12/Diagnostics/GpuCrash/D3D12GpuCrash.h"
-#endif
+#include "D3D12/D3D12TypeConversions.h"
+#include "D3D12/Device/D3D12Device.h"
+#include "D3D12/Diagnostics/D3D12Result.h"
 
 #include <chrono>
 #include <format>
+#include <vector>
 
-namespace D3D12CommandQueuePolicy
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12QueueLogger, "RHI.D3D12.Queue");
+
+#if SPARKLE_BUILD_SHIPPING
+static constexpr DWORD kGpuWaitTimeoutMilliseconds = INFINITE;
+#else
+static constexpr DWORD kGpuWaitTimeoutMilliseconds = 30'000;
+#endif
+
+D3D12CommandQueue::D3D12CommandQueue(D3D12Device& device, RhiQueueType queueType, ComPtr<ID3D12CommandQueue> nativeQueue) noexcept :
+	CommandQueue(queueType),
+	m_device(device),
+	m_queue(std::move(nativeQueue))
 {
-	SPARKLE_DEFINE_LOG_CATEGORY_STATIC(Logger, "RHI.D3D12.Queue");
-
-	#if SPARKLE_BUILD_SHIPPING
-	static constexpr DWORD GpuWaitTimeoutMilliseconds = INFINITE;
-	#else
-	static constexpr DWORD GpuWaitTimeoutMilliseconds = 30'000;
-	#endif
-}
-
-D3D12CommandQueue::D3D12CommandQueue(ID3D12Device& device, RhiQueueType queueType, Microsoft::WRL::ComPtr<ID3D12CommandQueue> nativeQueue, D3D12DebugLayer* crashDiagnostics) noexcept :
-	m_queueType(queueType),
-	m_queue(std::move(nativeQueue)),
-	m_crashDiagnostics(crashDiagnostics)
-{
+	ID3D12Device& nativeDevice = *device.GetNativeDevice().Get();
 	if (m_queue == nullptr)
 	{
-		const D3D12_COMMAND_QUEUE_DESC queueDesc{.Type = GetNativeCommandListType(queueType), .Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL, .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE, .NodeMask = 0};
-		CHECK_D3D12(device.CreateCommandQueue(&queueDesc, IID_PPV_ARGS(m_queue.ReleaseAndGetAddressOf())));
+		const D3D12_COMMAND_QUEUE_DESC queueDesc{.Type = GetNativeCommandListType(queueType), .Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL};
+		const HRESULT queueResult = nativeDevice.CreateCommandQueue(&queueDesc, IID_PPV_ARGS(m_queue.ReleaseAndGetAddressOf()));
+		D3D12Result::RequireSuccess(queueResult, "ID3D12Device::CreateCommandQueue", g_d3d12QueueLogger);
 	}
 
-	CHECK_D3D12(device.CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(m_fence.ReleaseAndGetAddressOf())));
+	const HRESULT fenceResult = nativeDevice.CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(m_fence.ReleaseAndGetAddressOf()));
+	D3D12Result::RequireSuccess(fenceResult, "ID3D12Device::CreateFence", g_d3d12QueueLogger);
 	m_fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 	if (m_fenceEvent == nullptr)
 	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Failed to create command queue fence event");
+		Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, "Failed to create command queue fence event");
 	}
 
 	const auto queueTypeName = Strings::ToWide(RhiQueueTypeToString(queueType));
 	const std::wstring queueName = std::format(L"Sparkle {} Command Queue", queueTypeName);
 	const std::wstring fenceName = std::format(L"Sparkle {} Command Queue Fence", queueTypeName);
-	(void) m_queue->SetName(queueName.c_str());
-	(void) m_fence->SetName(fenceName.c_str());
+	m_queue->SetName(queueName.c_str());
+	m_fence->SetName(fenceName.c_str());
 }
 
 D3D12CommandQueue::~D3D12CommandQueue() noexcept
 {
-	m_owner.AssertAccess();
-	if (m_fenceEvent != nullptr)
-	{
-		CloseHandle(m_fenceEvent);
-		m_fenceEvent = nullptr;
-	}
+	AssertOwner();
+	CloseHandle(m_fenceEvent);
 }
 
 D3D12_COMMAND_LIST_TYPE D3D12CommandQueue::GetNativeCommandListType(RhiQueueType queueType) noexcept
@@ -67,177 +64,92 @@ D3D12_COMMAND_LIST_TYPE D3D12CommandQueue::GetNativeCommandListType(RhiQueueType
 		case RhiQueueType::Copy:
 			return D3D12_COMMAND_LIST_TYPE_COPY;
 		case RhiQueueType::Count:
-		default:
-			Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Invalid RHI queue type");
-			return D3D12_COMMAND_LIST_TYPE_DIRECT;
+			break;
 	}
+	Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, "Invalid RHI queue type");
 }
 
-RhiSubmissionToken D3D12CommandQueue::Submit(std::span<ID3D12CommandList* const> commandLists, std::span<const D3D12QueueWait> waits) noexcept
+void D3D12CommandQueue::RequireSuccess(HRESULT result, std::string_view operation, std::source_location caller) const noexcept
 {
-	m_owner.AssertAccess();
-	const bool bQueueInitialized = m_queue != nullptr && m_fence != nullptr;
-	if (!bQueueInitialized || commandLists.empty())
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Submit called without queue submission state");
-		return {};
-	}
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+	m_device.ObserveGpuCrash(result);
+#endif
+	D3D12Result::RequireSuccess(result, operation, g_d3d12QueueLogger, caller);
+}
 
-	for (const D3D12QueueWait& wait : waits)
+void D3D12CommandQueue::SubmitNative(std::span<const NativeGraphicsCommandListHandle> commandLists, const RhiSubmissionState& waits, std::uint64_t submissionValue) noexcept
+{
+	for (std::size_t queueIndex = 0; queueIndex < RhiQueueTypeCount; ++queueIndex)
 	{
-		if (wait.SubmissionValue == 0 || wait.ProducerQueue == this)
+		const auto producerType = static_cast<RhiQueueType>(queueIndex);
+		const RhiSubmissionToken token = waits.GetToken(producerType);
+		if (token.IsValid() && producerType != GetQueueType())
 		{
-			continue;
-		}
-		if (wait.ProducerQueue == nullptr || !wait.ProducerQueue->HasSubmitted(wait.SubmissionValue))
-		{
-			Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Submit rejected a wait for an unknown or unsubmitted queue value");
-			return {};
+			ID3D12Fence* const producerFence = m_device.GetCommandQueue(producerType).m_fence.Get();
+			const HRESULT waitResult = m_queue->Wait(producerFence, token.Value);
+			RequireSuccess(waitResult, "ID3D12CommandQueue::Wait");
 		}
 	}
 
-	for (const D3D12QueueWait& wait : waits)
+	std::vector<ID3D12CommandList*> nativeLists;
+	nativeLists.reserve(commandLists.size());
+	for (const NativeGraphicsCommandListHandle commandList : commandLists)
 	{
-		const bool bExternalProducer = wait.ProducerQueue != nullptr && wait.ProducerQueue != this;
-		const bool bNeedsWait = bExternalProducer && wait.SubmissionValue != 0;
-		if (bNeedsWait)
-		{
-			EnqueueFenceWait(*wait.ProducerQueue->m_fence.Get(), wait.SubmissionValue);
-		}
+		nativeLists.push_back(D3D12TypeConversions::ToGraphicsCommandList(commandList));
 	}
-	m_queue->ExecuteCommandLists(static_cast<UINT>(commandLists.size()), commandLists.data());
-	return Signal();
+	m_queue->ExecuteCommandLists(static_cast<UINT>(nativeLists.size()), nativeLists.data());
+	Signal(submissionValue);
 }
 
-RhiSubmissionToken D3D12CommandQueue::Signal() noexcept
+void D3D12CommandQueue::Signal(std::uint64_t submissionValue) noexcept
 {
-	m_owner.AssertAccess();
-	if (m_queue == nullptr || m_fence == nullptr)
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Queue signal requested without synchronization state");
-		return {};
-	}
-
-	const std::uint64_t submissionValue = m_lastSubmittedValue + 1;
-	const HRESULT result = m_queue->Signal(m_fence.Get(), submissionValue);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
-	#endif
-	CHECK_D3D12(result);
-	m_lastSubmittedValue = submissionValue;
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = submissionValue};
+	const HRESULT signalResult = m_queue->Signal(m_fence.Get(), submissionValue);
+	RequireSuccess(signalResult, "ID3D12CommandQueue::Signal");
 }
 
-void D3D12CommandQueue::WaitFor(const D3D12CommandQueue& executionQueue, std::uint64_t submissionValue) noexcept
+void D3D12CommandQueue::WaitForNativeSubmission(std::uint64_t submissionValue) noexcept
 {
-	m_owner.AssertAccess();
-	if (submissionValue == 0 || m_queueType == executionQueue.m_queueType)
-	{
-		return;
-	}
-	if (m_queue == nullptr || executionQueue.m_fence == nullptr)
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Queue wait requested without synchronization state");
-		return;
-	}
-	if (!executionQueue.HasSubmitted(submissionValue))
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "Queue wait rejected an unsubmitted value");
-		return;
-	}
-
-	EnqueueFenceWait(*executionQueue.m_fence.Get(), submissionValue);
-}
-
-void D3D12CommandQueue::EnqueueFenceWait(ID3D12Fence& fence, std::uint64_t submissionValue) noexcept
-{
-	const HRESULT result = m_queue->Wait(&fence, submissionValue);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_queue.Get(), result, m_crashDiagnostics);
-	#endif
-	CHECK_D3D12(result);
-}
-
-void D3D12CommandQueue::WaitForSubmission(std::uint64_t submissionValue) noexcept
-{
-	m_owner.AssertAccess();
-	if (submissionValue == 0)
-	{
-		return;
-	}
-	if (!HasSubmitted(submissionValue))
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "CPU wait rejected an unsubmitted value");
-		return;
-	}
-	if (IsSubmissionComplete(submissionValue))
-	{
-		return;
-	}
-	if (m_fence == nullptr || m_fenceEvent == nullptr)
-	{
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "CPU wait requested without synchronization state");
-		return;
-	}
-
-	const HRESULT result = m_fence->SetEventOnCompletion(submissionValue, m_fenceEvent);
-	#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-	D3D12GpuCrash::ObserveLoss(m_fence.Get(), result, m_crashDiagnostics);
-	#endif
-	CHECK_D3D12(result);
+	const HRESULT eventResult = m_fence->SetEventOnCompletion(submissionValue, m_fenceEvent);
+	RequireSuccess(eventResult, "ID3D12Fence::SetEventOnCompletion");
 	const auto waitStart = std::chrono::steady_clock::now();
-	const DWORD waitResult = WaitForSingleObject(m_fenceEvent, D3D12CommandQueuePolicy::GpuWaitTimeoutMilliseconds);
+	const DWORD waitResult = WaitForSingleObject(m_fenceEvent, kGpuWaitTimeoutMilliseconds);
 	if (waitResult != WAIT_OBJECT_0)
 	{
-		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED, m_crashDiagnostics);
-		#endif
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		m_device.ObserveGpuCrash(DXGI_ERROR_DEVICE_REMOVED);
+#endif
 		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - waitStart);
 
 		const auto failureMessage = std::format(
 			"D3D12 {} queue CPU wait failed for submission {} after {} ms (wait result 0x{:08X}).",
-			RhiQueueTypeToString(m_queueType),
+			RhiQueueTypeToString(GetQueueType()),
 			submissionValue,
 			elapsed.count(),
 			waitResult);
 
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, failureMessage);
+		Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, failureMessage);
 	}
 }
 
 void D3D12CommandQueue::WaitForIdle() noexcept
 {
-	WaitForSubmission(Signal().Value);
-}
-
-bool D3D12CommandQueue::HasSubmitted(std::uint64_t submissionValue) const noexcept
-{
-	m_owner.AssertAccess();
-	return submissionValue != 0 && submissionValue <= m_lastSubmittedValue;
-}
-
-bool D3D12CommandQueue::IsSubmissionComplete(std::uint64_t submissionValue) const noexcept
-{
-	m_owner.AssertAccess();
-	return submissionValue == 0 || GetCompletedSubmissionValue() >= submissionValue;
-}
-
-RhiSubmissionToken D3D12CommandQueue::GetLastSubmittedToken() const noexcept
-{
-	m_owner.AssertAccess();
-	return RhiSubmissionToken{.Queue = m_queueType, .Value = m_lastSubmittedValue};
+	AssertOwner();
+	const std::uint64_t idleValue = GetLastSubmittedToken().Value + 1;
+	Signal(idleValue);
+	RecordSubmission(idleValue);
+	WaitForSubmission(idleValue);
 }
 
 std::uint64_t D3D12CommandQueue::GetCompletedSubmissionValue() const noexcept
 {
-	m_owner.AssertAccess();
-	const auto value = m_fence != nullptr ? m_fence->GetCompletedValue() : 0;
+	AssertOwner();
+	const std::uint64_t value = m_fence->GetCompletedValue();
 	if (value == UINT64_MAX)
 	{
-		#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
-		D3D12GpuCrash::ObserveLoss(m_fence.Get(), DXGI_ERROR_DEVICE_REMOVED, m_crashDiagnostics);
-		#endif
-		Diagnostics::Fatal(D3D12CommandQueuePolicy::Logger, __FILE__, __LINE__, "D3D12 fence reported device removal (UINT64_MAX), not completed work.");
+#if SPARKLE_WITH_GPU_CRASH_DEBUGGING
+		m_device.ObserveGpuCrash(DXGI_ERROR_DEVICE_REMOVED);
+#endif
+		Diagnostics::Fatal(g_d3d12QueueLogger, __FILE__, __LINE__, "D3D12 fence reported device removal (UINT64_MAX), not completed work.");
 	}
 	return value;
 }

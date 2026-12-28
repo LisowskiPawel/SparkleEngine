@@ -1,25 +1,24 @@
-#include "PCH.h"
+// Records D3D12 raster passes, draws and dispatches.
 
 #include "D3D12/Commands/D3D12CommandList.h"
 
 #include "D3D12/D3D12TypeConversions.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Core/Public/Diagnostics/Verify.h"
 
 #include <array>
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12CommandListLogger, "RHI.D3D12.CommandList");
 
-void D3D12CommandList::BindVertexBuffer(const RhiVertexBufferView& view) noexcept
+void D3D12CommandList::RecordVertexBuffer(const RhiVertexBufferView& view) noexcept
 {
-	TrackResource(view.Resource);
 	const auto address = ResolveBufferAddress(view.Resource);
 	const D3D12_VERTEX_BUFFER_VIEW nativeView{.BufferLocation = address, .SizeInBytes = view.SizeInBytes, .StrideInBytes = view.StrideInBytes};
 	m_commandList->IASetVertexBuffers(0, 1, &nativeView);
 }
 
-void D3D12CommandList::BindIndexBuffer(const RhiIndexBufferView& view) noexcept
+void D3D12CommandList::RecordIndexBuffer(const RhiIndexBufferView& view) noexcept
 {
-	TrackResource(view.Resource);
 	const auto address = ResolveBufferAddress(view.Resource);
 	const D3D12_INDEX_BUFFER_VIEW nativeView{.BufferLocation = address, .SizeInBytes = view.SizeInBytes, .Format = D3D12TypeConversions::ToIndexFormat(view.Format)};
 	m_commandList->IASetIndexBuffer(&nativeView);
@@ -48,12 +47,7 @@ void D3D12CommandList::BeginRasterPass(std::span<const RhiRasterColorAttachment>
 	}
 	if (depthStencil.ClearDepth)
 	{
-		auto flags = D3D12_CLEAR_FLAG_DEPTH;
-		if (PixelFormatHasStencilAspect(depthStencil.Format))
-		{
-			flags |= D3D12_CLEAR_FLAG_STENCIL;
-		}
-		m_commandList->ClearDepthStencilView(depthView, flags, *depthStencil.ClearDepth, 0, 0, nullptr);
+		m_commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, *depthStencil.ClearDepth, 0, 0, nullptr);
 	}
 }
 

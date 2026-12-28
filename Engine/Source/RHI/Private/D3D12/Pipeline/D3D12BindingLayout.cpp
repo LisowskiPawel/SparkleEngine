@@ -1,13 +1,13 @@
+// Builds the root signature that realizes a binding layout in D3D12.
+
 #include "PCH.h"
 #include "D3D12/Pipeline/D3D12BindingLayout.h"
 
 #include "D3D12/D3DX12Includes.h"
 #include "D3D12/Device/D3D12Device.h"
-#include "D3D12/Diagnostics/D3D12Verify.h"
-#include "RHI/Public/Shaders/ResolvedShader.h"
+#include "D3D12/Diagnostics/D3D12Result.h"
 
 #include "Bindings/RhiShaderBindingReflection.h"
-#include "RHI/Public/Shaders/Parameters/ShaderParameterLayout.h"
 
 #include <cassert>
 #include <limits>
@@ -123,11 +123,10 @@ static D3D12_STATIC_SAMPLER_DESC CreateStaticSampler(const RhiBindingLayoutItem&
 		.MaxLOD = sampler.MipFilter == RhiSamplerMipFilter::None ? 0.0f : D3D12_FLOAT32_MAX,
 		.ShaderRegister = binding.BindingPoint.Binding,
 		.RegisterSpace = binding.BindingPoint.Set,
-		.ShaderVisibility = ToD3D12Visibility(binding.VisibilityMask)
-	};
+		.ShaderVisibility = ToD3D12Visibility(binding.VisibilityMask)};
 }
 
-static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std::span<RhiBindingLayoutItem> bindings, const RhiBindingLayoutDesc& desc)
+static ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Device& device, std::span<RhiBindingLayoutItem> bindings, const RhiBindingLayoutDesc& desc)
 {
 	// Native parameters borrow descriptor ranges through serialization.
 	std::vector<CD3DX12_DESCRIPTOR_RANGE> ranges;
@@ -148,22 +147,19 @@ static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(D3D12Devi
 
 	const auto flags = desc.bAllowInputAssemblerInputLayout ? D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT : D3D12_ROOT_SIGNATURE_FLAG_NONE;
 	const CD3DX12_ROOT_SIGNATURE_DESC nativeDesc(static_cast<std::uint32_t>(parameters.size()), parameters.data(), static_cast<std::uint32_t>(samplers.size()), samplers.data(), flags);
-	Microsoft::WRL::ComPtr<ID3DBlob> signature;
+	ComPtr<ID3DBlob> signature;
 	const HRESULT serializeResult = D3D12SerializeRootSignature(&nativeDesc, D3D_ROOT_SIGNATURE_VERSION_1, signature.GetAddressOf(), nullptr);
-	CHECK_D3D12(serializeResult);
+	D3D12Result::RequireSuccess(serializeResult, "D3D12SerializeRootSignature", g_d3d12BindingLayoutLogger);
 
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
+	ComPtr<ID3D12RootSignature> rootSignature;
 	const HRESULT createResult = device.GetNativeDevice()->CreateRootSignature(0, signature->GetBufferPointer(), signature->GetBufferSize(), IID_PPV_ARGS(rootSignature.GetAddressOf()));
-	CHECK_D3D12(createResult);
+	D3D12Result::RequireSuccess(createResult, "ID3D12Device::CreateRootSignature", g_d3d12BindingLayoutLogger);
 	rootSignature->SetName(desc.DebugName);
 	return rootSignature;
 }
 
-D3D12BindingLayout::D3D12BindingLayout(
-	const ShaderParameterLayout& parameterLayout,
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature,
-	std::vector<RhiBindingLayoutItem> bindings) noexcept :
-	RhiBindingLayout(parameterLayout, std::move(bindings)),
+D3D12BindingLayout::D3D12BindingLayout(ComPtr<ID3D12RootSignature> rootSignature, std::vector<RhiBindingLayoutItem> bindings) noexcept :
+	RhiBindingLayout(std::move(bindings)),
 	m_rootSignature(std::move(rootSignature))
 {
 	assert(m_rootSignature != nullptr);
@@ -173,5 +169,5 @@ std::unique_ptr<D3D12BindingLayout> CompileD3D12BindingLayout(D3D12Device& devic
 {
 	auto bindings = CompileReflectedBindings(desc, std::numeric_limits<std::size_t>::max());
 	auto rootSignature = CreateRootSignature(device, bindings, desc);
-	return std::make_unique<D3D12BindingLayout>(*desc.ParameterLayout, std::move(rootSignature), std::move(bindings));
+	return std::make_unique<D3D12BindingLayout>(std::move(rootSignature), std::move(bindings));
 }

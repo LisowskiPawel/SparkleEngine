@@ -1,79 +1,39 @@
-#include "PCH.h"
+// Records D3D12 copies and resource barriers.
 
 #include "D3D12/Commands/D3D12CommandList.h"
 
 #include "D3D12/D3D12TypeConversions.h"
-#include "Core/Public/Diagnostics/Verify.h"
+#include "D3D12/D3DX12Includes.h"
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12CommandListLogger, "RHI.D3D12.CommandList");
-
-void D3D12CommandList::CopyResource(RhiResourceHandle destinationResource, RhiResourceHandle sourceResource) noexcept
+void D3D12CommandList::RecordCopy(RhiResourceHandle destination, RhiResourceHandle source) noexcept
 {
-	if (!destinationResource || !sourceResource)
-	{
-		Diagnostics::Fatal(g_d3d12CommandListLogger, __FILE__, __LINE__, "D3D12 CopyResource requires an active command list and two valid resources.");
-	}
-	TrackResource(destinationResource);
-	TrackResource(sourceResource);
-	m_commandList->CopyResource(D3D12TypeConversions::ToResource(destinationResource), D3D12TypeConversions::ToResource(sourceResource));
+	m_commandList->CopyResource(D3D12TypeConversions::ToResource(destination), D3D12TypeConversions::ToResource(source));
 }
 
-void D3D12CommandList::AliasResource(RhiResourceHandle beforeResource, RhiResourceHandle afterResource) noexcept
+void D3D12CommandList::RecordTextureToBufferCopy(RhiResourceHandle destinationBuffer, RhiResourceHandle sourceTexture, const RhiTextureBufferLayout& layout) noexcept
 {
-	if (!beforeResource || !afterResource)
-	{
-		Diagnostics::Fatal(g_d3d12CommandListLogger, __FILE__, __LINE__, "D3D12 aliasing barriers require an active command list and two valid resources.");
-	}
-
-	TrackResource(beforeResource);
-	TrackResource(afterResource);
-
-	D3D12_RESOURCE_BARRIER barrier{};
-	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
-	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Aliasing.pResourceBefore = D3D12TypeConversions::ToResource(beforeResource);
-	barrier.Aliasing.pResourceAfter = D3D12TypeConversions::ToResource(afterResource);
-	m_commandList->ResourceBarrier(1, &barrier);
+	const D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{
+		.Footprint = {.Format = D3D12TypeConversions::ToDxgiFormat(layout.Format), .Width = layout.Width, .Height = layout.Height, .Depth = 1, .RowPitch = layout.RowPitchInBytes}};
+	const CD3DX12_TEXTURE_COPY_LOCATION destination(D3D12TypeConversions::ToResource(destinationBuffer), footprint);
+	const CD3DX12_TEXTURE_COPY_LOCATION source(D3D12TypeConversions::ToResource(sourceTexture), 0);
+	const D3D12_BOX copiedArea{.right = layout.Width, .bottom = layout.Height, .back = 1};
+	m_commandList->CopyTextureRegion(&destination, 0, 0, 0, &source, &copiedArea);
 }
 
-void D3D12CommandList::TransitionResource(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept
+void D3D12CommandList::RecordTransition(RhiResourceHandle resource, RhiResourceState before, RhiResourceState after) noexcept
 {
-	if (!resource)
+	const D3D12_RESOURCE_STATES nativeBefore = ResolveResourceState(before);
+	const D3D12_RESOURCE_STATES nativeAfter = ResolveResourceState(after);
+	if (nativeBefore != nativeAfter)
 	{
-		Diagnostics::Fatal(g_d3d12CommandListLogger, __FILE__, __LINE__, "D3D12 resource transitions require an active command list and a valid resource.");
+		const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(D3D12TypeConversions::ToResource(resource), nativeBefore, nativeAfter);
+		m_commandList->ResourceBarrier(1, &barrier);
 	}
-	if (before == after)
-	{
-		return;
-	}
-	TrackResource(resource);
-
-	D3D12_RESOURCE_BARRIER barrier{};
-	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Transition.pResource = D3D12TypeConversions::ToResource(resource);
-	barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	barrier.Transition.StateBefore = ResolveResourceState(before);
-	barrier.Transition.StateAfter = ResolveResourceState(after);
-	if (barrier.Transition.StateBefore == barrier.Transition.StateAfter)
-	{
-		return;
-	}
-	m_commandList->ResourceBarrier(1, &barrier);
 }
 
-void D3D12CommandList::UnorderedAccessBarrier(RhiResourceHandle resource) noexcept
+void D3D12CommandList::RecordUnorderedAccessBarrier(RhiResourceHandle resource) noexcept
 {
-	if (!resource)
-	{
-		Diagnostics::Fatal(g_d3d12CommandListLogger, __FILE__, __LINE__, "D3D12 unordered-access barriers require an active command list and a valid resource.");
-	}
-	TrackResource(resource);
-
-	D3D12_RESOURCE_BARRIER barrier{};
-	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.UAV.pResource = D3D12TypeConversions::ToResource(resource);
+	const auto barrier = CD3DX12_RESOURCE_BARRIER::UAV(D3D12TypeConversions::ToResource(resource));
 	m_commandList->ResourceBarrier(1, &barrier);
 }
 

@@ -1,8 +1,8 @@
-#include "D3D12/D3D12PCH.h"
+// Reports what the D3D12 device supports in neutral terms.
+
 #include "D3D12/Device/D3D12Capabilities.h"
 
 #include "D3D12/Device/D3D12Device.h"
-#include "D3D12/Presentation/D3D12SwapChain.h"
 #include "D3D12/D3D12TypeConversions.h"
 #include "RHI/Public/Shaders/ShaderTarget.h"
 #include "Core/Public/Strings/StringUtils.h"
@@ -17,7 +17,7 @@ RhiAdapterIdentity BuildD3D12AdapterIdentity(const D3D12Device& device) noexcept
 		return {};
 	}
 
-	RhiAdapterIdentity identity{.Name = Strings::ToNarrow(desc.Description), .DriverDescription = "DXGI", .VendorId = desc.VendorId, .DeviceId = desc.DeviceId};
+	RhiAdapterIdentity identity{.Name = Strings::ToNarrow(desc.Description), .VendorId = desc.VendorId, .DeviceId = desc.DeviceId};
 	static_assert(sizeof(desc.AdapterLuid) <= identity.NativeLuid.size());
 	std::memcpy(identity.NativeLuid.data(), &desc.AdapterLuid, sizeof(desc.AdapterLuid));
 	identity.NativeLuidSizeInBytes = sizeof(desc.AdapterLuid);
@@ -48,7 +48,7 @@ static RhiFormatSupport QueryFormatSupport(D3D12Device& device, PixelFormat form
 	return support;
 }
 
-RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, D3D12SwapChain& swapChain) noexcept
+RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, std::uint32_t maximumFramesInFlight) noexcept
 {
 	RhiCapabilities capabilities{};
 	capabilities.BackendApi = RhiBackendApi::D3D12;
@@ -58,7 +58,8 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, D3D12SwapChain& swap
 
 	capabilities.DescriptorIndexing = RhiDescriptorIndexingCapabilities{.bNonUniformSampledImages = true, .bSupportsPartiallyBoundDescriptorArrays = true};
 
-	capabilities.MaximumFramesInFlight = swapChain.GetMaximumFramesInFlight();
+	capabilities.MaximumFramesInFlight = maximumFramesInFlight;
+	capabilities.TextureRowPitchAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
 
 	for (std::size_t index = 0; index < capabilities.FormatSupport.size(); ++index)
 	{
@@ -66,7 +67,8 @@ RhiCapabilities BuildD3D12Capabilities(D3D12Device& device, D3D12SwapChain& swap
 	}
 	capabilities.RayTracing = device.GetRayTracingCapabilities();
 	D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
-	capabilities.bSupportsShaderFloat64 = SUCCEEDED(device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) && options.DoublePrecisionFloatShaderOps != FALSE;
+	capabilities.bSupportsShaderFloat64 = SUCCEEDED(device.GetNativeDevice()->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options)))
+		&& options.DoublePrecisionFloatShaderOps != FALSE;
 	capabilities.Queues.Set(RhiQueueType::Graphics, true, true);
 	capabilities.Queues.Set(RhiQueueType::Compute, true, true);
 	capabilities.Queues.Set(RhiQueueType::Copy, true, true);
