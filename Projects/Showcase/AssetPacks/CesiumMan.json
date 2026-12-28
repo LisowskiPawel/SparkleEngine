@@ -1,0 +1,9 @@
+{
+  "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CesiumMan",
+  "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CesiumMan/glTF/",
+  "files": {
+    "CesiumMan.gltf": {"bytes": 51950, "sha256": "bbb66a129c906e015620197b683edbc6e7a27510169ffa5adec2114046f14919"},
+    "CesiumMan_data.bin": {"bytes": 252664, "sha256": "2115d3c8df0519cea62f7def76d66d2346c5ac2216319859d3c79e3784dafd3f"},
+    "CesiumMan_img0.jpg": {"bytes": 157013, "sha256": "35d278c7b7b0b9e22881b2c435e41ce8659f230c776ef8780b4a5087abbefaa1"}
+  }
+}

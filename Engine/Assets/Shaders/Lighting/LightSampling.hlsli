@@ -1,8 +1,10 @@
+// One sampled point of a light as a surface receives it: direction, distance, radiance and sampling density.
+
 #pragma once
 
-#include "/Engine/Common/Math.hlsli"
 #include "/Engine/Common/Color.hlsli"
-#include "/Engine/Common/Random.hlsli"
+#include "/Engine/Common/Constants.hlsli"
+#include "/Engine/Common/Math.hlsli"
 
 namespace LightSampling
 {
@@ -16,19 +18,23 @@ namespace LightSampling
 		bool bValid;
 		float3 DirectionWorld;
 		float Distance;
+		// Radiance for an area sample; irradiance on a surface facing the light for a punctual one, whose PdfW is one.
 		float3 IncidentRadiance;
 		float PdfW;
 		bool bIsDirectional;
 		bool bCastsShadow;
 	};
 
-	DirectLightSample PunctualDirectLightSample(float3 surfaceToLight, float3 incidentRadiance, float distanceToLight, bool bIsDirectional, uint castShadow)
+	DirectLightSample PunctualDirectLightSample(float3 surfaceToLight, float3 irradiance, float distanceToLight, bool bIsDirectional, uint castShadow)
 	{
-		const bool bEmitting = any(incidentRadiance > 0.0f.xxx);
-		const DirectLightSample sample = {bEmitting, SafeNormalize(surfaceToLight), distanceToLight, incidentRadiance, 1.0f, bIsDirectional, castShadow != 0u};
+		const bool bEmitting = any(irradiance > 0.0f.xxx);
+		const DirectLightSample sample = {bEmitting, SafeNormalize(surfaceToLight), distanceToLight, irradiance, 1.0f, bIsDirectional, castShadow != 0u};
 		return sample;
 	}
 
+	// Converts the area density of a point on a one-sided emitter to solid angle at the surface, dw = dA cos / d^2
+	// (PBRT-v4 4.2.3). The floor on that density drops points closer than about a centimetre times the square root
+	// of the emitter area, where the estimate would be unbounded: a declared bias.
 	DirectLightSample AreaDirectLightSample(float3 positionWorld, float3 samplePositionWorld, float3 emitterNormalWorld, float3 emittedRadiance, float pdfA, uint castShadow)
 	{
 		const float3 surfaceToLight = samplePositionWorld - positionWorld;
@@ -42,18 +48,10 @@ namespace LightSampling
 		return sample;
 	}
 
+	// The colour is scaled so that its Rec. 709 luminance carries the whole photometric quantity.
 	float3 PhotometricRgbToRadiometric(float3 color, float quantity)
 	{
 		const float luminance = CommonColor::LuminanceRec709(color);
-		return luminance > 0.0f ? quantity * color / (683.0f * luminance) : 0.0f.xxx;
-	}
-
-	float2 StableLightSample2D(float3 positionWorld, uint lightIndex, uint dimensionTag, uint frameIndex)
-	{
-		uint state = CommonRandom::Hash(asuint(positionWorld.x));
-		state = CommonRandom::Hash(state ^ asuint(positionWorld.y));
-		state = CommonRandom::Hash(state ^ asuint(positionWorld.z));
-		state = CommonRandom::Hash(state ^ (lightIndex * 1664525u + dimensionTag * 1013904223u + frameIndex));
-		return CommonRandom::Random02(state);
+		return luminance > 0.0f ? quantity * color / (LUMINOUS_EFFICACY * luminance) : 0.0f.xxx;
 	}
 }

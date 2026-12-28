@@ -1,0 +1,23 @@
+{
+  "sourcePageUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator",
+  "sourceUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator/",
+  "folder": "Source",
+  "files": {
+    "LICENSE.md": {"bytes": 939, "sha256": "79a3524e3822b613af53e7800eed7389653607228238fd54cf2018173bc97f97"},
+    "README.body.md": {"bytes": 16042, "sha256": "d39a7262570a1d93b934508025dbe9ce05b8a46d210964b04f82c731a0dba329"},
+    "README.md": {"bytes": 17594, "sha256": "d4ea5fa49f6cfabe1bed7a00cf2594573cd04e3eb739abe474f2900dee4baaaf"},
+    "glTF/Case_Color.jpg": {"bytes": 121211, "sha256": "55b774cb254b6b1e4c5c83ffb11043f668147cb01a968bff8a1bccddddbe526a"},
+    "glTF/Case_ORM.jpg": {"bytes": 95760, "sha256": "c9671cb9a1fb95d7b7b353413a3203a568087bac9e3f5faa4f8c8dfcea5adbec"},
+    "glTF/ChampagneFoil_Normal.jpg": {"bytes": 4038, "sha256": "58f89caaa43378423dcb59fe42a4112651d0b7bb626fdadfba81298c69e434b2"},
+    "glTF/ChampagneLabel_Color.jpg": {"bytes": 17325, "sha256": "1925737348cd459d8303921e6be9e9b16635aaf5fce8125e7db06117c71bd8eb"},
+    "glTF/ChampagneLabel_RM.jpg": {"bytes": 7964, "sha256": "b2793e05626878830de62fd3d4097f87ffab69803c7ab5f87213411eca70feab"},
+    "glTF/CommercialRefrigerator.data.bin": {"bytes": 8029440, "sha256": "9d909393a8d83754d45cc6b8c7c9f7483f40c40a8cbe39b97987c7c57de51579"},
+    "glTF/CommercialRefrigerator.gltf": {"bytes": 21426, "sha256": "8d9c3c5931d0b81c475c3d6473f463a2bd1f55c83a01af09fe33e1266033c519"},
+    "glTF/Glass_Normal.jpg": {"bytes": 968182, "sha256": "d0b525df03fba9552ce834754e42d19fd0176cff1fb8a538326ed09d0710634f"},
+    "glTF/Glass_RM.jpg": {"bytes": 176417, "sha256": "f2f6b70ee8cd14b8ea8123c84610371ee989ef83aa455f3ee7f542939fa9b356"},
+    "glTF/Interior_Color.jpg": {"bytes": 312533, "sha256": "fef4afd88ed5d7181c0eb22efc931a2d69b227128696e4fea1829c0fb2501d55"},
+    "glTF/Interior_Emissive.jpg": {"bytes": 277609, "sha256": "e664d2b81300f6dba944fcf3f11bcf4867ff318ba0ab88d8745cd43dc7db81c0"},
+    "glTF/Interior_ORM.jpg": {"bytes": 108125, "sha256": "369e549907b9ab7e69e89f01dfe8af0c184e6bc5df88c7bdb10db6c651a0a264"},
+    "metadata.json": {"bytes": 1399, "sha256": "09c60e7c97284196e8ff2e78074b6f9a456f836bb0f916bbd3b51cee24931a57"}
+  }
+}
