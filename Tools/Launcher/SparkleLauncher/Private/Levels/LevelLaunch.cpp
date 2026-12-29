@@ -49,7 +49,7 @@ static void RequireLevelContent(const LevelLaunch& level, const SparkleTools::To
 
 	// A build without a variant leaves its products directly in the artifact directory, which the script calls ".".
 	const auto& variant = outputs.Variant;
-	const std::string cookCommand = std::format("Projects/Showcase/CookContent.bat DevelopmentEditor {}", variant.empty() ? "." : variant);
+	const std::string cookCommand = std::format("CookContent.bat DevelopmentEditor {}", variant.empty() ? "." : variant);
 
 	const bool bHasPreparedLevelScene = HasPreparedLevelScene(cooked, entry);
 	if (!bHasPreparedLevelScene)

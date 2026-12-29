@@ -11,7 +11,7 @@ echo Usage: CookContent.bat [DebugEditor^|DevelopmentEditor^|ShippingEditor] [bu
 exit /b 1
 
 :cook
-for %%I in ("%~dp0..\..") do set "workspace=%%~fI"
+for %%I in ("%~dp0.") do set "workspace=%%~fI"
 set "variant=rider-clang"
 set "shaderOptions="
 if not "%~3"=="" goto usage
@@ -31,7 +31,7 @@ if "%variant%"=="gpu-crash" if not exist "%tools%\ShaderCompiler\Binaries\%profi
     exit /b 1
 )
 
-pushd "%~dp0" || exit /b 1
+pushd "%workspace%\Projects\Showcase" || exit /b 1
 set "stage=Shader compilation"
 echo [1/3] Compiling shaders...
 "%tools%\ShaderCompiler\Binaries\%profile%\ShaderCompiler.exe" cook %shaderOptions% || goto failed

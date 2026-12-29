@@ -67,7 +67,7 @@ After Sync, the action changes to **Open**. Quick Start shows what still needs p
 scene. Use **Source** for maps with publisher links.
 
 For source preparation, build the [Rider cook-tools preset](../../CMakePresets.json), then
-run [CookContent.bat](CookContent.bat) when Quick Start shows **Cook required**. The default profile is
+run [CookContent.bat](../../CookContent.bat) from the repository root when Quick Start shows **Cook required**. The default profile is
 `DevelopmentEditor`. For another profile, build the same tools in Rider for `DebugEditor` or `ShippingEditor`, then pass
 that profile as the first argument. The script runs ShaderCompiler, texture cooking and installed scene cooking in order
 and publishes under
