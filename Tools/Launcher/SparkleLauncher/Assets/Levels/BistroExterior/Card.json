@@ -1,6 +1,6 @@
 {
   "displayName": "Bistro: Exterior",
-  "description": "Inspect outdoor visibility and material detail.",
+  "description": "Let the street finish loading before comparing the storefronts from a fixed camera.",
   "packs": [
     "Bistro"
   ]

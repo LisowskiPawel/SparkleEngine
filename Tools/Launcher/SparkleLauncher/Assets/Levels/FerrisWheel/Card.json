@@ -1,6 +1,6 @@
 {
   "displayName": "Ferris Wheel",
-  "description": "Choose the original fairground scene folder on Sync. Inspect moving lights over wet asphalt.",
+  "description": "Sync needs the original local folder. Set the hour to 18.8 and watch the lights on the wet asphalt.",
   "packs": [
     "FerrisWheel"
   ]

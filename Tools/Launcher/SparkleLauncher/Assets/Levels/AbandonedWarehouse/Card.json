@@ -1,6 +1,6 @@
 {
   "displayName": "Abandoned Warehouse",
-  "description": "Inspect rust, rubble and ivy in light from broken windows.",
+  "description": "Trace the light from the broken windows across rusty metal and the wet floor.",
   "packs": [
     "AbandonedWarehouse"
   ]

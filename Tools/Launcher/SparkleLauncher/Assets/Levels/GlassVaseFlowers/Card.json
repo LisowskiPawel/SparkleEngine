@@ -1,6 +1,6 @@
 {
   "displayName": "Glass Vase Flowers",
-  "description": "Compare blended glass with glass that refracts.",
+  "description": "Follow the stems through each vase. The left uses alpha blending. The right refracts light.",
   "packs": [
     "GlassVaseFlowers",
     "CornellStudio"

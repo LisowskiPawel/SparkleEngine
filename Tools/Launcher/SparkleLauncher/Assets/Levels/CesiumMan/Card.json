@@ -1,6 +1,6 @@
 {
   "displayName": "Cesium Man",
-  "description": "Inspect skeletal playback and skin deformation.",
+  "description": "Hold the camera still. Watch the knees and elbows bend as the animation loops.",
   "packs": [
     "CesiumMan"
   ]

@@ -8,12 +8,15 @@
 #include "Core/Public/Diagnostics/Error.h"
 #include "Core/Public/Files/FileUtils.h"
 #include "Core/Public/Paths/PathUtils.h"
+#include "Core/Public/Strings/StringUtils.h"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <format>
 #include <set>
+#include <string_view>
+#include <tuple>
 #include <utility>
 
 static const std::filesystem::path kLauncherAssets = "Tools/Launcher/SparkleLauncher/Assets";
@@ -184,13 +187,13 @@ std::vector<LauncherLevel> ListLauncherLevels(const std::filesystem::path& works
 		levels.push_back(std::move(loadedLevel));
 	}
 
-	std::ranges::sort(levels, {}, &LauncherLevel::DisplayName);
-	std::ranges::stable_partition(
+	std::ranges::sort(
 		levels,
+		{},
 		[](const LauncherLevel& level)
 		{
-			const bool bSceneSourcePathEmpty = level.SceneSourcePath.empty();
-			return bSceneSourcePathEmpty;
+			const bool bAfterEmpty = level.Id != "Empty";
+			return std::tuple{bAfterEmpty, Strings::ToLowerCopy(level.DisplayName), std::string_view(level.Id)};
 		});
 
 	return levels;

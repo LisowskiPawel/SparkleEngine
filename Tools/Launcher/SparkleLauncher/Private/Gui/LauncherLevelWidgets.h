@@ -5,7 +5,8 @@
 class QPainter;
 class QPixmap;
 class QRectF;
+class QScrollBar;
 class QWidget;
 
-void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source);
-QWidget* CreateLevelHeroCard(QWidget* parent);
+void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source, double verticalAnchor = 0.5);
+QWidget* CreateLevelHeroCard(QScrollBar& scrollBar, QWidget* parent);

@@ -5,12 +5,12 @@
 #include <QtGui/QPainter>
 #include <QtGui/QResizeEvent>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
-#include <utility>
 
-void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source)
+void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& source, double verticalAnchor)
 {
 	const bool bSkipDraw = source.isNull() || target.isEmpty();
 	if (bSkipDraw)
@@ -20,7 +20,7 @@ void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& sou
 
 	const double scale = std::max(target.width() / source.width(), target.height() / source.height());
 	const QSizeF cropSize = target.size() / scale;
-	const QPointF cropOrigin((source.width() - cropSize.width()) / 2, (source.height() - cropSize.height()) / 2);
+	const QPointF cropOrigin((source.width() - cropSize.width()) / 2, (source.height() - cropSize.height()) * verticalAnchor);
 
 	painter.save();
 	painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -32,10 +32,12 @@ void DrawCoverPixmap(QPainter& painter, const QRectF& target, const QPixmap& sou
 class LevelHero final : public QWidget
 {
 public:
-	LevelHero(QPixmap artwork, QWidget* parent) :
+	LevelHero(QScrollBar& scrollBar, QWidget* parent) :
 		QWidget(parent),
-		m_artwork(std::move(artwork))
+		m_scrollBar(scrollBar),
+		m_artwork(":/SparkleLauncher/Ui/ShowcaseHero.png")
 	{
+		connect(&scrollBar, &QScrollBar::valueChanged, this, [this] { update(); });
 		setMinimumHeight(238);
 		auto* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(56, 48, 56, 36);
@@ -49,6 +51,10 @@ public:
 		guidance->setStyleSheet("color: white; font-size: 10.25pt;");
 		layout->addWidget(guidance);
 		layout->addStretch();
+
+		auto* caption = new QLabel("Ferris Wheel at dusk", this);
+		caption->setStyleSheet("color: #d5d9d4; font-size: 9pt;");
+		layout->addWidget(caption);
 	}
 
 protected:
@@ -68,22 +74,16 @@ protected:
 		QPainter painter(this);
 		const QColor background("#0f1110");
 		painter.fillRect(rect(), background);
-		DrawCoverPixmap(painter, rect(), m_artwork);
 
-		const qreal divider = width() * 0.4;
-		QLinearGradient copyShade(0, 0, divider, 0);
-		copyShade.setColorAt(0, QColor(0, 0, 0, 132));
-		copyShade.setColorAt(0.52, QColor(0, 0, 0, 72));
+		// Let the photograph travel slightly slower than the title as the banner scrolls out.
+		const double progress = std::min(1.0, static_cast<double>(m_scrollBar.value()) / height());
+		DrawCoverPixmap(painter, rect(), m_artwork, 0.5 - 0.3 * progress);
+
+		QLinearGradient copyShade(0, 0, width() * 0.46, 0);
+		copyShade.setColorAt(0, QColor(0, 0, 0, 164));
+		copyShade.setColorAt(0.5, QColor(0, 0, 0, 106));
 		copyShade.setColorAt(1, Qt::transparent);
-
-		const int panelHeight = height();
-		const QRectF shadedArea(0, 0, divider, panelHeight);
-		painter.fillRect(shadedArea, copyShade);
-
-		painter.setPen(QColor(118, 185, 0, 105));
-		const QPointF dividerTop(divider, 0);
-		const QPointF dividerBottom(divider, panelHeight);
-		painter.drawLine(dividerTop, dividerBottom);
+		painter.fillRect(rect(), copyShade);
 
 		QLinearGradient bottomShade(0, 0, 0, height());
 		bottomShade.setColorAt(0.5, QColor(15, 17, 16, 0));
@@ -93,12 +93,11 @@ protected:
 	}
 
 private:
+	const QScrollBar& m_scrollBar;
 	QPixmap m_artwork;
 };
 
-QWidget* CreateLevelHeroCard(QWidget* parent)
+QWidget* CreateLevelHeroCard(QScrollBar& scrollBar, QWidget* parent)
 {
-	QPixmap artwork(":/SparkleLauncher/Ui/ShowcaseHero.png");
-	auto levelHeroCard = new LevelHero(std::move(artwork), parent);
-	return levelHeroCard;
+	return new LevelHero(scrollBar, parent);
 }

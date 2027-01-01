@@ -1,6 +1,6 @@
 {
   "displayName": "Living Room",
-  "description": "Inspect a room lit through its windows alone.",
+  "description": "Change the hour and watch daylight move across the room. At night, look for the floor lamp.",
   "packs": [
     "LivingRoom"
   ]

@@ -43,8 +43,13 @@ public:
 			m_status += QStringLiteral("    %1 MiB download").arg(downloadBytes / (1024.0 * 1024.0), 0, 'f', 1);
 		}
 
-		const bool bArtNull = m_art.isNull();
-		if (bArtNull)
+		if (m_art.isNull())
+		{
+			const auto localPreview = level.RecipeDirectory / "Thumbnail.local.jpg";
+			m_art.load(QString::fromStdWString(localPreview.wstring()));
+		}
+
+		if (m_art.isNull())
 		{
 			m_art.load(":/SparkleLauncher/Ui/ScenePlaceholder.png");
 		}
@@ -161,7 +166,7 @@ public:
 	void LayoutCards()
 	{
 		constexpr int spacing = 14;
-		constexpr int minimumCardWidth = 400;
+		constexpr int minimumCardWidth = 388;
 		constexpr int maximumCardWidth = 620;
 		constexpr double cardAspectRatio = 2.42;
 
@@ -199,7 +204,7 @@ LauncherLevelCatalog::LauncherLevelCatalog(const std::filesystem::path& workspac
 	pageLayout->setContentsMargins(0, 0, 0, 32);
 	pageLayout->setSpacing(0);
 
-	const auto card = CreateLevelHeroCard(page);
+	const auto card = CreateLevelHeroCard(*verticalScrollBar(), page);
 	pageLayout->addWidget(card);
 
 	auto* layout = new QVBoxLayout();
