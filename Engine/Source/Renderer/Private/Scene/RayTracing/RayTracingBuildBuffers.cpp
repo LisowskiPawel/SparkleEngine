@@ -5,8 +5,8 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Core/Public/Math/MathUtils.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureAllocator.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBuildBuffersLogger, "Renderer.RayTracing");
 
@@ -21,8 +21,8 @@ bool RayTracingBuildBuffers::Reserve(DynamicRhi& dynamicRhi, RhiRayTracingAccele
 	const bool bReplaceScratch = !Scratch || m_scratchCapacity < scratchBytes;
 	const bool bReplaceStructure = !Structure || m_structureCapacity < structureBytes;
 	const bool bBottomLevel = type == RhiRayTracingAccelerationStructureType::BottomLevel;
-	RhiResourceService& resources = dynamicRhi.GetResourceService();
-	RhiRayTracingService& rayTracing = dynamicRhi.GetRayTracingService();
+	RhiResourceAllocator& resources = dynamicRhi.GetResourceAllocator();
+	RhiAccelerationStructureAllocator& rayTracing = dynamicRhi.GetAccelerationStructureAllocator();
 	const RhiRayTracingCapabilities& capabilities = dynamicRhi.GetCapabilities().RayTracing;
 	if (bReplaceScratch)
 	{
@@ -50,14 +50,14 @@ bool RayTracingBuildBuffers::Reserve(DynamicRhi& dynamicRhi, RhiRayTracingAccele
 
 void RayTracingBuildBuffers::ReleaseScratch(DynamicRhi& dynamicRhi) noexcept
 {
-	dynamicRhi.GetResourceService().ReleaseOwnedResource(Scratch);
+	dynamicRhi.GetResourceAllocator().ReleaseOwnedResource(Scratch);
 	Scratch = {};
 	m_scratchCapacity = 0;
 }
 
 void RayTracingBuildBuffers::Release(DynamicRhi& dynamicRhi) noexcept
 {
-	RhiResourceService& resources = dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = dynamicRhi.GetResourceAllocator();
 	resources.ReleaseOwnedResource(Scratch);
 	resources.ReleaseOwnedResource(Structure);
 	*this = {};

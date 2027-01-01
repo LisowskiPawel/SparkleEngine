@@ -4,7 +4,7 @@
 
 #include "FrameGraph/FrameGraph.h"
 #include "FrameGraph/ShaderParameters/ShaderParameterMacros.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 
 class OutputEncodingCS final : public GlobalShader<OutputEncodingCS>

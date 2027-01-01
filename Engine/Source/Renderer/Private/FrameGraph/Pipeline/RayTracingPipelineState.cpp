@@ -8,7 +8,7 @@
 #include "RHI/Public/Bindings/RhiBindingLayout.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/RayTracing/RhiRayTracingService.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureAllocator.h"
 #include "RHI/Public/Shaders/GlobalShader.h"
 #include "RHI/Public/Shaders/Parameters/ShaderParameterLayoutBuilder.h"
 
@@ -106,7 +106,7 @@ void RayTracingPipelineState::CreateShaderTable(DynamicRhi& dynamicRhi, std::uin
 	}
 
 	const std::wstring debugName = Strings::ToWide(m_initializer.RayGeneration->ShaderName);
-	m_shaderTable = dynamicRhi.GetRayTracingService().CreateRayTracingShaderTable(
+	m_shaderTable = dynamicRhi.CreateRayTracingShaderTable(
 		{.Pipeline = m_pipeline.get(),
 			.RayGenerationExports = rayGenerationExports,
 			.MissExports = missExports,

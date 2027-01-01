@@ -6,7 +6,7 @@
 #include "Renderer/Public/UI/UiRenderPacket.h"
 #include "Renderer/Public/Viewport/ViewportContracts.h"
 #include "GameFramework/Public/Rendering/RenderFrameSubmission.h"
-#include "RHI/Public/Readback/RhiReadbackService.h"
+#include "RHI/Public/Readback/RhiTextureReadback.h"
 
 #include <chrono>
 #include <cstdint>

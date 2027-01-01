@@ -2,9 +2,9 @@
 
 #include "FrameGraph/Resources/PooledResource.h"
 
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 #include <string>
 
@@ -13,7 +13,7 @@ PooledResource::PooledResource(DynamicRhi& dynamicRhi, const PooledResourceDesc&
 	m_desc(desc),
 	m_state(desc.IsBuffer() ? RhiResourceState::Common : RhiResourceState::Undefined)
 {
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const std::wstring debugName(name.begin(), name.end());
 	constexpr auto residency = RhiMemoryResidencyClass::DeviceLocalDedicated;
 	m_resource = desc.IsBuffer() ? resources.CreateBufferResource(desc.Buffer, residency, debugName) : resources.CreateTextureResource(desc.Texture, m_state, residency, debugName);
@@ -23,20 +23,20 @@ PooledResource::PooledResource(DynamicRhi& dynamicRhi, const PooledResourceDesc&
 // The device defers the release until the command lists that used the resource have completed.
 PooledResource::~PooledResource()
 {
-	auto& descriptorService = m_dynamicRhi.GetDescriptorService();
-	m_access.ReleaseViews(descriptorService);
-	m_dynamicRhi.GetResourceService().ReleaseOwnedResource(m_resource);
+	auto& descriptorAllocator = m_dynamicRhi.GetDescriptorAllocator();
+	m_access.ReleaseViews(descriptorAllocator);
+	m_dynamicRhi.GetResourceAllocator().ReleaseOwnedResource(m_resource);
 }
 
 RhiGpuDescriptorHandle PooledResource::GetShaderResourceView() const noexcept
 {
-	auto shaderResourceView = m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(m_access.ShaderResourceView);
+	auto shaderResourceView = m_dynamicRhi.GetDescriptorAllocator().GetResourceViewGpuHandle(m_access.ShaderResourceView);
 	return shaderResourceView;
 }
 
 const FrameGraphPhysicalResource& PooledResource::EnsureViews(FrameGraphResourceViewRequirements views)
 {
-	RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
+	RhiDescriptorAllocator& descriptors = m_dynamicRhi.GetDescriptorAllocator();
 	const bool bIsBuffer = m_desc.IsBuffer();
 	if (bIsBuffer)
 	{

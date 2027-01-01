@@ -1,9 +1,9 @@
 // Owns the descriptor table that a pass binds, and returns it when the pass no longer needs it.
 
 #include "RHI/Public/Bindings/RhiBindingSet.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 
-RhiBindingSet::RhiBindingSet(RhiDescriptorService& descriptors, RhiDescriptorTableHandle table) noexcept :
+RhiBindingSet::RhiBindingSet(RhiDescriptorAllocator& descriptors, RhiDescriptorTableHandle table) noexcept :
 	m_descriptors(descriptors),
 	m_table(table)
 {

@@ -21,6 +21,8 @@ class Window;
 class DynamicRhi;
 class RhiExternalCapture;
 struct RhiDeviceDesc;
+struct RhiTextureReadbackRequest;
+class RhiTextureReadback;
 
 class SPARKLE_RHI_API RhiDeviceResources : public RhiCommandListExecutor
 {
@@ -50,6 +52,9 @@ public:
 	void QueueWait(RhiQueueType waitQueue, RhiSubmissionToken executionToken) noexcept final;
 	bool IsSubmissionComplete(RhiSubmissionToken token) const noexcept final;
 	RhiSubmissionToken GetLastSubmittedToken(RhiQueueType queueType) const noexcept final;
+
+	// Copies a texture to the CPU without stalling either side; null when the request cannot be read back.
+	std::unique_ptr<RhiTextureReadback> BeginTextureReadback(const RhiTextureReadbackRequest& request) noexcept;
 
 	// Returns once the GPU has finished everything submitted so far.
 	void WaitForIdle() noexcept;

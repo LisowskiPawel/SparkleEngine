@@ -6,8 +6,8 @@
 #include "FrameGraph/Execution/PassExecutionDiagnostics.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureAllocator.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 #include "Scene/Frame/RenderGeometry.h"
 #include "Scene/RayTracing/RayTracingSceneSettings.h"
 #include "Shaders/RayTracing/RayTracingInstanceMasks.hlsli"
@@ -79,8 +79,8 @@ RhiOwnedResourceHandle RayTracingScene::Prepare(std::size_t instanceCount) noexc
 	}
 
 	ReserveTlas(static_cast<std::uint32_t>(instanceCount));
-	const bool bMissingGetResourceService = m_dynamicRhi.GetResourceService().GetAccelerationStructureAddress(m_tlasBuffers.Structure) == 0;
-	if (bMissingGetResourceService)
+	const bool bMissingTlasAddress = m_dynamicRhi.GetResourceAllocator().GetAccelerationStructureAddress(m_tlasBuffers.Structure) == 0;
+	if (bMissingTlasAddress)
 	{
 		Diagnostics::Fatal(g_rayTracingSceneLogger, __FILE__, __LINE__, "TLAS storage has no GPU address.");
 	}
@@ -92,7 +92,7 @@ void RayTracingScene::ReserveTlas(std::uint32_t instanceCount) noexcept
 {
 	const bool bAllowUpdate = CVarRayTracingTlasRefit.Get();
 	const RhiTlasBuildFlags buildFlags = bAllowUpdate ? RhiTlasBuildFlags::AllowUpdate : RhiTlasBuildFlags::None;
-	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetRayTracingService().GetTlasPrebuildInfo(instanceCount, buildFlags);
+	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetAccelerationStructureAllocator().GetTlasPrebuildInfo(instanceCount, buildFlags);
 	const std::uint64_t scratchBytes = bAllowUpdate ? (std::max) (prebuild.ScratchDataSizeInBytes, prebuild.UpdateScratchDataSizeInBytes) : prebuild.ScratchDataSizeInBytes;
 	const bool bInvalidPrebuild = prebuild.ResultDataMaxSizeInBytes == 0 || scratchBytes == 0;
 	if (bInvalidPrebuild)
@@ -188,7 +188,7 @@ std::vector<RhiRayTracingInstanceDesc> RayTracingScene::CollectInstances(RhiComm
 
 void RayTracingScene::UploadInstances(std::span<const RhiRayTracingInstanceDesc> instances) noexcept
 {
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	resources.ReleaseOwnedResource(m_tlasInstanceBuffer);
 	m_tlasInstanceBuffer = resources.CreateTlasInstanceBuffer(instances, L"RayTracingTlasInstances");
 	const bool bHasTlasInstanceBuffer = static_cast<bool>(m_tlasInstanceBuffer);
@@ -212,7 +212,7 @@ void RayTracingScene::Build(RhiCommandList& commandList, const RenderGeometry& g
 	const bool bRefit = m_bTlasCanRefit && bSameInstanceCount;
 	const RhiTlasBuildMode fullBuildMode = m_bTlasAllowsUpdate ? RhiTlasBuildMode::BuildAllowUpdate : RhiTlasBuildMode::Build;
 
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const RhiResourceHandle instanceBuffer = resources.GetResourceHandle(m_tlasInstanceBuffer);
 	const RhiResourceHandle scratch = resources.GetResourceHandle(m_tlasBuffers.Scratch);
 	const RhiResourceHandle structure = resources.GetResourceHandle(m_tlasBuffers.Structure);
@@ -224,7 +224,7 @@ void RayTracingScene::Build(RhiCommandList& commandList, const RenderGeometry& g
 void RayTracingScene::Clear() noexcept
 {
 	m_blasCache.Clear();
-	m_dynamicRhi.GetResourceService().ReleaseOwnedResource(m_tlasInstanceBuffer);
+	m_dynamicRhi.GetResourceAllocator().ReleaseOwnedResource(m_tlasInstanceBuffer);
 	m_tlasInstanceBuffer = {};
 	m_tlasBuffers.Release(m_dynamicRhi);
 	m_bTlasAllowsUpdate = false;

@@ -14,7 +14,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_persistentStructuredBufferLogger, "Renderer
 
 static constexpr std::array<std::byte, 256> kZeroedElement{};
 
-void PersistentStructuredBuffer::Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
+void PersistentStructuredBuffer::Update(RhiResourceAllocator& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
 	const bool bValidStride = strideInBytes != 0u && strideInBytes <= kZeroedElement.size();
 	assert(bValidStride && payload.size_bytes() % strideInBytes == 0u);
@@ -35,7 +35,7 @@ void PersistentStructuredBuffer::Update(RhiResourceService& resources, std::span
 	WriteChangedElements(payload);
 }
 
-void PersistentStructuredBuffer::Grow(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
+void PersistentStructuredBuffer::Grow(RhiResourceAllocator& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName)
 {
 	// Doubling the capacity keeps a growing scene from replacing the buffer every frame.
 	const std::size_t elementCapacity = std::bit_ceil(payload.size_bytes() / strideInBytes);

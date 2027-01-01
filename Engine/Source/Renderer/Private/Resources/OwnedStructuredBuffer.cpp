@@ -3,11 +3,11 @@
 #include "PCH.h"
 #include "Resources/OwnedStructuredBuffer.h"
 
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 #include <utility>
 
-OwnedStructuredBuffer::OwnedStructuredBuffer(RhiResourceService& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName) :
+OwnedStructuredBuffer::OwnedStructuredBuffer(RhiResourceAllocator& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName) :
 	m_resources(&resources),
 	m_view{.SizeInBytes = contents.size(), .StrideInBytes = strideInBytes}
 {

@@ -2,8 +2,9 @@
 
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceDesc.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
+#include "RHI/Public/Readback/RhiTextureReadback.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 #include "RHI/Public/Device/RhiDeviceResources.h"
 #include "RHI/Public/Core/RhiBackendApi.h"
@@ -29,7 +30,7 @@
 #include <string_view>
 #include <utility>
 
-SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rhiDeviceResourcesLogger, "RHI.Services");
+SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rhiDeviceResourcesLogger, "RHI.Device");
 
 RhiDeviceResources::RhiDeviceResources(const RhiDeviceDesc& desc) noexcept :
 	m_interposerHooks(desc.InterposerHooks)
@@ -96,29 +97,29 @@ static void LogCreatedDevice(RhiBackendApi backendApi, const RhiCapabilities& ca
 
 std::unique_ptr<RhiDeviceResources> RhiDeviceResources::Create(Window& window, const RhiDeviceDesc& launch) noexcept
 {
-	auto services = CreateBackendDeviceResources(window, launch);
+	auto deviceResources = CreateBackendDeviceResources(window, launch);
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	services->m_externalCapture = launch.ExternalCapture;
+	deviceResources->m_externalCapture = launch.ExternalCapture;
 	const bool bHasExternalCapture = static_cast<bool>(launch.ExternalCapture);
 	if (bHasExternalCapture)
 	{
 		// Bind the native device and the window owned by its presentation swapchain.
-		void* const captureRoot = services->GetExternalCaptureRoot();
+		void* const captureRoot = deviceResources->GetExternalCaptureRoot();
 		void* const windowHandle = GetWin32WindowHandle(window);
 		launch.ExternalCapture->Bind(captureRoot, windowHandle);
 	}
 #endif
 
-	const RhiCapabilities& capabilities = services->GetDynamicRhi().GetCapabilities();
+	const RhiCapabilities& capabilities = deviceResources->GetDynamicRhi().GetCapabilities();
 	LogCreatedDevice(launch.BackendApi, capabilities);
-	return services;
+	return deviceResources;
 }
 
 RhiCommandList& RhiDeviceResources::GetCurrentGraphicsCommandList() noexcept
 {
 	AssertOwner();
-	GetDynamicRhi().GetResourceService().DrainCompletedResourceReleases();
+	GetDynamicRhi().GetResourceAllocator().DrainCompletedResourceReleases();
 	auto& currentGraphicsCommandList = m_currentGraphicsRecording.GetCommandList();
 	return currentGraphicsCommandList;
 }
@@ -235,6 +236,12 @@ void RhiDeviceResources::DiscardCurrentGraphicsRecording() noexcept
 	m_currentGraphicsRecording = {};
 }
 
+std::unique_ptr<RhiTextureReadback> RhiDeviceResources::BeginTextureReadback(const RhiTextureReadbackRequest& request) noexcept
+{
+	const std::uint32_t rowPitchAlignment = GetDynamicRhi().GetCapabilities().TextureRowPitchAlignment;
+	return RhiTextureReadback::Begin(*this, GetMemoryAllocator(), rowPitchAlignment, request);
+}
+
 void RhiDeviceResources::WaitForIdle() noexcept
 {
 	AssertOwner();
@@ -332,7 +339,7 @@ void RhiDeviceResources::BeginFrameRecording(std::uint64_t frameId) noexcept
 
 	// Waits until the GPU has finished the last frame that used this slot, so everything below can reuse its memory.
 	GetCommandRecordingContext().BeginFrame(m_currentFrameIndex);
-	GetDynamicRhi().GetDescriptorService().BeginFrame(m_currentFrameIndex);
+	GetDynamicRhi().GetDescriptorAllocator().BeginFrame(m_currentFrameIndex);
 	GetMemoryAllocator().DrainCompletedReleases();
 	BeginCurrentGraphicsCommandList();
 }
@@ -340,7 +347,7 @@ void RhiDeviceResources::BeginFrameRecording(std::uint64_t frameId) noexcept
 void RhiDeviceResources::PrepareCommandRecording() noexcept
 {
 	AssertOwner();
-	GetDynamicRhi().GetDescriptorService().RefreshRecordingSnapshot();
+	GetDynamicRhi().GetDescriptorAllocator().RefreshRecordingSnapshot();
 	GetMemoryAllocator().RefreshRecordingSnapshot();
 }
 

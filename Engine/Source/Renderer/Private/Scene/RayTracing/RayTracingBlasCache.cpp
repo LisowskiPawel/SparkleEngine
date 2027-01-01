@@ -8,8 +8,8 @@
 #include "Meshes/GpuMeshCache.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/RayTracing/RhiRayTracingService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/RayTracing/RhiAccelerationStructureAllocator.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 #include "Scene/Frame/RenderGeometry.h"
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_rayTracingBlasCacheLogger, "Renderer.RayTracing");
@@ -65,7 +65,7 @@ RayTracingBlas RayTracingBlasCache::EnsureBlas(
 		entry.Buffers.ReleaseScratch(m_dynamicRhi);
 	}
 
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const RayTracingBlas blas{
 		.Resource = resources.GetResourceHandle(entry.Buffers.Structure),
 		.GpuAddress = resources.GetAccelerationStructureAddress(entry.Buffers.Structure),
@@ -82,7 +82,7 @@ RayTracingBlas RayTracingBlasCache::EnsureBlas(
 
 void RayTracingBlasCache::BuildBlas(RhiCommandList& commandList, const RhiRayTracingGeometryDesc& geometry, Entry& entry, PassExecutionDiagnostics& diagnostics) noexcept
 {
-	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetRayTracingService().GetBlasPrebuildInfo(geometry);
+	const RhiRayTracingAccelerationStructurePrebuildInfo prebuild = m_dynamicRhi.GetAccelerationStructureAllocator().GetBlasPrebuildInfo(geometry);
 	const bool bInvalidPrebuild = prebuild.ResultDataMaxSizeInBytes == 0 || prebuild.ScratchDataSizeInBytes == 0;
 	if (bInvalidPrebuild)
 	{
@@ -91,7 +91,7 @@ void RayTracingBlasCache::BuildBlas(RhiCommandList& commandList, const RhiRayTra
 
 	entry.Buffers.Reserve(m_dynamicRhi, RhiRayTracingAccelerationStructureType::BottomLevel, prebuild.ScratchDataSizeInBytes, prebuild.ResultDataMaxSizeInBytes);
 
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const RhiResourceHandle scratch = resources.GetResourceHandle(entry.Buffers.Scratch);
 	const RhiResourceHandle structure = resources.GetResourceHandle(entry.Buffers.Structure);
 	const ScopedGpuEvent gpuScope = diagnostics.BeginGpuScope("BLAS Build");
@@ -176,7 +176,7 @@ RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(const GpuMes
 	ReplaceSkinnedVertexBuffer(m_skinnedPositions, entry);
 
 	RhiRayTracingGeometryDesc geometry = mesh.GetRayTracingGeometry();
-	geometry.VertexBuffer = {.Resource = m_dynamicRhi.GetResourceService().GetResourceHandle(entry.SkinnedVertexBuffer)};
+	geometry.VertexBuffer = {.Resource = m_dynamicRhi.GetResourceAllocator().GetResourceHandle(entry.SkinnedVertexBuffer)};
 	geometry.VertexStrideInBytes = sizeof(DirectX::XMFLOAT3);
 	geometry.VertexCount = static_cast<std::uint32_t>(m_skinnedPositions.size());
 	return geometry;
@@ -184,7 +184,7 @@ RhiRayTracingGeometryDesc RayTracingBlasCache::BuildSkinnedGeometry(const GpuMes
 
 void RayTracingBlasCache::ReplaceSkinnedVertexBuffer(std::span<const DirectX::XMFLOAT3> positions, Entry& entry) noexcept
 {
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	resources.ReleaseOwnedResource(entry.SkinnedVertexBuffer);
 
 	const RhiBufferResourceDesc desc{.SizeInBytes = positions.size_bytes(), .StrideInBytes = sizeof(DirectX::XMFLOAT3), .Kind = RhiBufferKind::Vertex, .bAllowRayTracingBuildInput = true};
@@ -225,5 +225,5 @@ void RayTracingBlasCache::Clear() noexcept
 void RayTracingBlasCache::Release(Entry& entry) noexcept
 {
 	entry.Buffers.Release(m_dynamicRhi);
-	m_dynamicRhi.GetResourceService().ReleaseOwnedResource(entry.SkinnedVertexBuffer);
+	m_dynamicRhi.GetResourceAllocator().ReleaseOwnedResource(entry.SkinnedVertexBuffer);
 }

@@ -18,7 +18,7 @@ RenderScene::RenderScene(GpuMeshCache& gpuMeshCache, TextureCache& textureCache,
 	m_gpuMeshCache(gpuMeshCache),
 	m_textureCache(textureCache),
 	m_dynamicRhi(dynamicRhi),
-	m_gpuScene(dynamicRhi.GetResourceService(), gpuMeshCache),
+	m_gpuScene(dynamicRhi.GetResourceAllocator(), gpuMeshCache),
 	m_rayTracingScene(dynamicRhi, gpuMeshCache)
 {
 }

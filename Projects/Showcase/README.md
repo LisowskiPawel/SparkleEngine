@@ -35,7 +35,6 @@ keeps its own sky. See how the engine [calculates the daylight](../../Engine/Sou
 | Zero-Day: Measure One | Follow the artist's own camera positions through a machine tunnel that glowing panels light alone. |
 | Zero-Day: Measure Seven | Follow the artist's own camera positions through a machine hall that glowing panels light alone. The scene stands still, because its animation is not imported. Measure Seven took 280 to 331 seconds to open on one laptop with an RTX 5070 Ti, because its 10,740 mesh files are read one after another. |
 | Zero-Day: Colored Lights | Compare the machine hall of Measure Seven under panels of many colors. |
-| Campfire | Unsupported. The Stars material supplies four values for the three-component glTF emissive factor. |
 | Stained Glass Lamp | Follow the light of two bulbs through colored glass, red gems and amber beads. Its own bulbs are the only light, so the hour changes nothing. |
 | Glass Vase Flowers | Compare two ways to show glass in the photo studio of the Cornell Box. The left vase is alpha blended on purpose, the right one refracts. |
 | Commercial Refrigerator | Look at rows of bottles through a lit glass door that reflects the same studio. |
@@ -51,7 +50,6 @@ An unsupported input stops the batch. Keep publisher files intact. These levels 
 | --- | --- |
 | Cornell Box 2026, Commercial Refrigerator, Stained Glass Lamp | Iridescence or clearcoat |
 | Kitchen, LPS Head | Specular color map or height map |
-| Campfire | Four values in `emissiveFactor` |
 | A Beautiful Game, Brutalist Hall | A tangent seam would require splitting a vertex |
 | Damaged Helmet | Missing usable tangent frame for a normal map |
 | Bistro Interior Wine | A quad on the Ice1 mesh |

@@ -14,7 +14,7 @@ class PersistentStructuredBuffer final
 {
 public:
 	// An empty payload keeps one zeroed element, so the table can always be bound.
-	void Update(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
+	void Update(RhiResourceAllocator& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
 
 	const StructuredBufferView& GetView() const noexcept
 	{
@@ -23,7 +23,7 @@ public:
 	}
 
 private:
-	void Grow(RhiResourceService& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
+	void Grow(RhiResourceAllocator& resources, std::span<const std::byte> payload, std::uint32_t strideInBytes, std::wstring_view debugName);
 	void WriteChangedElements(std::span<const std::byte> payload);
 
 	OwnedStructuredBuffer m_buffer;

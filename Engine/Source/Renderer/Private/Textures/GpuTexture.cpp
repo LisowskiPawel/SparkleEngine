@@ -5,10 +5,10 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
-#include "RHI/Public/Resources/RhiUploadService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
+#include "RHI/Public/Resources/RhiStagingUploader.h"
 
 #include <format>
 #include <string>
@@ -35,17 +35,17 @@ GpuTexture CreateGpuTexture(DynamicRhi& dynamicRhi, RhiCommandList& commandList,
 	const RhiTextureResourceDesc
 		desc{.Width = pixels.Width, .Height = pixels.Height, .Format = pixels.Format, .MipLevels = pixels.MipCount, .ArraySize = pixels.ArraySize, .Dimension = pixels.Dimension};
 	const RhiResourceState initialState = commandList.GetQueueType() == RhiQueueType::Copy ? RhiResourceState::Common : RhiResourceState::CopyDest;
-	RhiResourceService& resources = dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = dynamicRhi.GetResourceAllocator();
 	texture.Resource = resources.CreateTextureResource(desc, initialState, RhiMemoryResidencyClass::DeviceLocal, debugName);
 	Require(static_cast<bool>(texture.Resource), "resource creation", name);
 
-	const bool bUploaded = dynamicRhi.GetUploadService().UploadTexture(commandList, texture.Resource, pixels, RhiResourceState::ShaderResource, debugName);
+	const bool bUploaded = dynamicRhi.GetStagingUploader().UploadTexture(commandList, texture.Resource, pixels, RhiResourceState::ShaderResource, debugName);
 	Require(bUploaded, "upload", name);
 
 	const RhiResourceHandle resource = resources.GetResourceHandle(texture.Resource);
 	const RhiTextureViewRange allTexels{.MostDetailedMip = 0, .MipCount = pixels.MipCount, .FirstArraySlice = 0, .ArraySize = pixels.ArraySize};
 	const RhiResourceViewDesc viewDesc = RhiResourceViewDesc::TextureShaderResource(resource, pixels.Format, allTexels, pixels.Dimension);
-	texture.ShaderResourceView = dynamicRhi.GetDescriptorService().CreateResourceView(viewDesc);
+	texture.ShaderResourceView = dynamicRhi.GetDescriptorAllocator().CreateResourceView(viewDesc);
 	Require(static_cast<bool>(texture.ShaderResourceView), "shader-resource view creation", name);
 	return texture;
 }
@@ -55,8 +55,8 @@ void ReleaseGpuTexture(DynamicRhi& dynamicRhi, GpuTexture& texture) noexcept
 	const bool bHasTexture = static_cast<bool>(texture);
 	if (bHasTexture)
 	{
-		dynamicRhi.GetDescriptorService().ReleaseResourceView(texture.ShaderResourceView);
-		dynamicRhi.GetResourceService().ReleaseOwnedResource(texture.Resource);
+		dynamicRhi.GetDescriptorAllocator().ReleaseResourceView(texture.ShaderResourceView);
+		dynamicRhi.GetResourceAllocator().ReleaseOwnedResource(texture.Resource);
 		texture = {};
 	}
 }

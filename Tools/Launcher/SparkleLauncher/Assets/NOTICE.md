@@ -26,7 +26,7 @@ for the source packs. The renders are cropped and resized for display.
 | A Beautiful Game | [MaterialX Project](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/ABeautifulGame), © 2020 ASWF. glTF conversion © 2022 Ed Mackey. CC BY 4.0. |
 | Abandoned Warehouse | [Cauldron Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media), denis_cliofas, tank by TooManyDemons. CC BY 4.0. |
 | Bistro Exterior and Bistro Interior Wine | [Amazon Lumberyard Bistro](https://developer.nvidia.com/orca/amazon-lumberyard-bistro), ORCA. CC BY 4.0. Wine uses the publisher’s modified full interior. |
-| Brutalist Hall and Campfire | [Cauldron Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media), Advanced Micro Devices. MIT notice below. |
+| Brutalist Hall | [Cauldron Media](https://github.com/GPUOpen-LibrariesAndSDKs/Cauldron-Media), Advanced Micro Devices. MIT notice below. |
 | Cesium Man | [Cesium](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CesiumMan), CC BY 4.0. [Cesium trademark terms](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/6927e3f720516e33929f0361d564a2c075f4b3d2/LICENSES/LicenseRef-LegalMark-Cesium.txt) apply to the logo. |
 | Commercial Refrigerator | [Eric Chadwick, Darmstadt Graphics Group and Sean Thomas](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CommercialRefrigerator). CC BY 4.0. |
 | Cornell Box | [Cornell Box 2026](https://boksajak.github.io/blog/CornellBox2026), Jakub Bokšanský, based on Cornell University’s scene. CC0 1.0. |

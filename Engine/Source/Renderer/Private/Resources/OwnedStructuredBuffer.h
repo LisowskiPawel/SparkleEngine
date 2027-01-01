@@ -9,7 +9,7 @@
 #include <span>
 #include <string_view>
 
-class RhiResourceService;
+class RhiResourceAllocator;
 
 struct StructuredBufferView final
 {
@@ -24,7 +24,7 @@ public:
 	OwnedStructuredBuffer() noexcept = default;
 
 	// Holds no table when the GPU memory for it cannot be had.
-	OwnedStructuredBuffer(RhiResourceService& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName);
+	OwnedStructuredBuffer(RhiResourceAllocator& resources, std::span<const std::byte> contents, std::uint32_t strideInBytes, std::wstring_view debugName);
 	~OwnedStructuredBuffer() noexcept;
 
 	OwnedStructuredBuffer(const OwnedStructuredBuffer&) = delete;
@@ -43,6 +43,6 @@ public:
 	bool Write(std::size_t offsetInBytes, std::span<const std::byte> contents) noexcept;
 
 private:
-	RhiResourceService* m_resources = nullptr;
+	RhiResourceAllocator* m_resources = nullptr;
 	StructuredBufferView m_view;
 };
