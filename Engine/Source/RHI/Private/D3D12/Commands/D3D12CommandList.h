@@ -8,7 +8,7 @@
 #include <d3d12.h>
 #include <cstdint>
 
-class D3D12DescriptorService;
+class D3D12DescriptorAllocator;
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 class D3D12GpuCrashContext;
 #endif
@@ -20,7 +20,7 @@ public:
 		RhiQueueType queueType,
 		GpuMemoryAllocator& memoryAllocator,
 		RecordingUploadAllocator& uploads,
-		const D3D12DescriptorService& descriptorService,
+		const D3D12DescriptorAllocator& descriptorAllocator,
 		ID3D12GraphicsCommandList7* commandList) noexcept;
 	~D3D12CommandList() noexcept override;
 
@@ -76,7 +76,7 @@ private:
 	static D3D12_GPU_VIRTUAL_ADDRESS ResolveBufferAddress(RhiResourceHandle handle, std::uint64_t offsetInBytes = 0) noexcept;
 	D3D12_RESOURCE_STATES ResolveResourceState(RhiResourceState state) const noexcept;
 
-	const D3D12DescriptorService& m_descriptorService;
+	const D3D12DescriptorAllocator& m_descriptorAllocator;
 	ID3D12GraphicsCommandList7* const m_commandList;
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING
 	std::unique_ptr<D3D12GpuCrashContext> m_gpuCrash;

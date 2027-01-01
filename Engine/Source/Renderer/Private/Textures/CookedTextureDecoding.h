@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "RHI/Public/Resources/RhiUploadService.h"
+#include "RHI/Public/Resources/RhiStagingUploader.h"
 
 #include <cstdint>
 #include <filesystem>

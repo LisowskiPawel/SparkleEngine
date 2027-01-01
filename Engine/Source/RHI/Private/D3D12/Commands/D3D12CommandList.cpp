@@ -17,10 +17,10 @@ D3D12CommandList::D3D12CommandList(
 	RhiQueueType queueType,
 	GpuMemoryAllocator& memoryAllocator,
 	RecordingUploadAllocator& uploads,
-	const D3D12DescriptorService& descriptorService,
+	const D3D12DescriptorAllocator& descriptorAllocator,
 	ID3D12GraphicsCommandList7* commandList) noexcept :
 	RhiCommandList(queueType, memoryAllocator, uploads),
-	m_descriptorService(descriptorService),
+	m_descriptorAllocator(descriptorAllocator),
 	m_commandList(commandList)
 {
 #if SPARKLE_WITH_GPU_CRASH_DEBUGGING

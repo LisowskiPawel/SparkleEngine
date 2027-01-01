@@ -5,7 +5,7 @@
 #include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "FrameGraph/Execution/PassCommandContext.h"
 #include "FrameGraph/FrameGraph.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 
 void AddBackBufferCopyPass(FrameGraph& graph, FrameGraphTextureHandle encodedColor, RenderViewportExtent outputExtent)
 {
