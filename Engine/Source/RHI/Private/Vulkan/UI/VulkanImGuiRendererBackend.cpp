@@ -3,10 +3,10 @@
 #include "Vulkan/UI/VulkanImGuiRendererBackend.h"
 
 #include "Presentation/SwapChain.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 #include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Commands/VulkanCommandQueue.h"
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
+#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
 #include "Vulkan/VulkanTypeConversions.h"
@@ -25,10 +25,10 @@ static void CheckResult(VkResult result)
 	}
 }
 
-VulkanImGuiRendererBackend::VulkanImGuiRendererBackend(VulkanDevice& device, const SwapChain& swapChain, VulkanDescriptorService& descriptorService) noexcept :
+VulkanImGuiRendererBackend::VulkanImGuiRendererBackend(VulkanDevice& device, const SwapChain& swapChain, VulkanDescriptorAllocator& descriptorAllocator) noexcept :
 	m_device(device),
 	m_swapChain(swapChain),
-	m_descriptorService(descriptorService)
+	m_descriptorAllocator(descriptorAllocator)
 {
 }
 
@@ -65,7 +65,7 @@ void VulkanImGuiRendererBackend::BeginNativeFrame() noexcept
 
 std::uint64_t VulkanImGuiRendererBackend::ResolveNativeTextureId(RhiGpuDescriptorHandle shaderResourceView) noexcept
 {
-	const VkImageView imageView = m_descriptorService.GetRegisteredImageView(shaderResourceView);
+	const VkImageView imageView = m_descriptorAllocator.GetRegisteredImageView(shaderResourceView);
 	const bool bMissingImageView = imageView == VK_NULL_HANDLE;
 	if (bMissingImageView)
 	{

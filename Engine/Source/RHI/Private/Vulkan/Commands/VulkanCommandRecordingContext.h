@@ -4,12 +4,12 @@
 
 #include "Commands/CommandRecordingContext.h"
 
-class VulkanDescriptorService;
+class VulkanDescriptorAllocator;
 class VulkanDevice;
 class VulkanGpuMemoryAllocator;
 
 class VulkanCommandRecordingContext final : public CommandRecordingContext
 {
 public:
-	VulkanCommandRecordingContext(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const VulkanDescriptorService& descriptorService, std::uint32_t maximumFramesInFlight) noexcept;
+	VulkanCommandRecordingContext(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const VulkanDescriptorAllocator& descriptorAllocator, std::uint32_t maximumFramesInFlight) noexcept;
 };

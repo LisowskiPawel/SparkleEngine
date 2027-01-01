@@ -1,10 +1,9 @@
-// Creates the Vulkan services, binding layouts and pipelines of one device.
+// Creates what one Vulkan device allocates from, its binding layouts and its pipelines.
 
 #pragma once
 
 #include "RHI/Public/Device/DynamicRhi.h"
 
-class RhiCommandListExecutor;
 class SwapChain;
 class VulkanDevice;
 class VulkanGpuMemoryAllocator;
@@ -12,7 +11,7 @@ class VulkanGpuMemoryAllocator;
 class VulkanDynamicRhi final : public DynamicRhi
 {
 public:
-	VulkanDynamicRhi(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, SwapChain& swapChain, RhiCommandListExecutor& commandListExecutor) noexcept;
+	VulkanDynamicRhi(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, SwapChain& swapChain) noexcept;
 
 	std::unique_ptr<RhiBindingLayout> CreateBindingLayout(const RhiBindingLayoutDesc& desc) override;
 	std::unique_ptr<RhiPipeline> CreateGraphicsPipeline(const RhiGraphicsPipelineDesc& desc) override;

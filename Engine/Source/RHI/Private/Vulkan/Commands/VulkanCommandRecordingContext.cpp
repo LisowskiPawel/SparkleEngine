@@ -5,7 +5,7 @@
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Commands/VulkanCommandList.h"
 #include "Vulkan/Diagnostics/VulkanResult.h"
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
+#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
 #include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -27,7 +27,7 @@ static std::uint64_t QueryConstantBufferAlignment(const VulkanDevice& device) no
 class VulkanCommandRecordingSlot final : public CommandRecordingSlot
 {
 public:
-	VulkanCommandRecordingSlot(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const VulkanDescriptorService& descriptorService, std::size_t ordinal) :
+	VulkanCommandRecordingSlot(VulkanDevice& device, VulkanGpuMemoryAllocator& memoryAllocator, const VulkanDescriptorAllocator& descriptorAllocator, std::size_t ordinal) :
 		CommandRecordingSlot(ordinal, memoryAllocator, QueryConstantBufferAlignment(device)),
 		m_device(device),
 		m_descriptorPool(device)
@@ -52,7 +52,7 @@ public:
 		const VkResult allocateCommandBuffersResult = vkAllocateCommandBuffers(nativeDevice, &allocateInfo, &m_commandBuffer);
 		VulkanResult::RequireSuccess(allocateCommandBuffersResult, "vkAllocateCommandBuffers", g_vulkanCommandRecordingLogger);
 
-		m_commandList = std::make_unique<VulkanCommandList>(queueType, memoryAllocator, m_uploads, device, descriptorService, m_descriptorPool, m_commandBuffer);
+		m_commandList = std::make_unique<VulkanCommandList>(queueType, memoryAllocator, m_uploads, device, descriptorAllocator, m_descriptorPool, m_commandBuffer);
 		const std::string commandPoolName = MakeDebugName("Command Pool");
 		const std::string commandBufferName = MakeDebugName("Command Buffer");
 		const std::string descriptorPoolName = MakeDebugName("Recording Descriptor Pool");
@@ -102,13 +102,13 @@ private:
 VulkanCommandRecordingContext::VulkanCommandRecordingContext(
 	VulkanDevice& device,
 	VulkanGpuMemoryAllocator& memoryAllocator,
-	const VulkanDescriptorService& descriptorService,
+	const VulkanDescriptorAllocator& descriptorAllocator,
 	std::uint32_t maximumFramesInFlight) noexcept :
 	CommandRecordingContext(device.GetCommandQueues(), maximumFramesInFlight)
 {
 	for (std::size_t ordinal = 0; ordinal < maximumFramesInFlight * SlotsPerFrame; ++ordinal)
 	{
-		auto recordingSlot = std::make_unique<VulkanCommandRecordingSlot>(device, memoryAllocator, descriptorService, ordinal);
+		auto recordingSlot = std::make_unique<VulkanCommandRecordingSlot>(device, memoryAllocator, descriptorAllocator, ordinal);
 		m_slots.push_back(std::move(recordingSlot));
 	}
 }

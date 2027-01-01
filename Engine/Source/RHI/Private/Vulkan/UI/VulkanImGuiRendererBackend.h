@@ -7,14 +7,14 @@
 
 #include <vector>
 
-class VulkanDescriptorService;
+class VulkanDescriptorAllocator;
 class VulkanDevice;
 class SwapChain;
 
 class VulkanImGuiRendererBackend final : public ImGuiRendererBackend
 {
 public:
-	VulkanImGuiRendererBackend(VulkanDevice& device, const SwapChain& swapChain, VulkanDescriptorService& descriptorService) noexcept;
+	VulkanImGuiRendererBackend(VulkanDevice& device, const SwapChain& swapChain, VulkanDescriptorAllocator& descriptorAllocator) noexcept;
 
 private:
 	bool InitializeNative() override;
@@ -27,7 +27,7 @@ private:
 
 	VulkanDevice& m_device;
 	const SwapChain& m_swapChain;
-	VulkanDescriptorService& m_descriptorService;
+	VulkanDescriptorAllocator& m_descriptorAllocator;
 
 	// ImGui draws an image through a descriptor set, which lives until the GPU has finished the frame that asked for it.
 	std::vector<std::vector<VkDescriptorSet>> m_frameTextureSets;

@@ -1,4 +1,4 @@
-// Assembles the Vulkan device, memory, swap chain and services that carry out the frame of one window.
+// Assembles the Vulkan device, memory, swap chain and command contexts that carry out the frame of one window.
 
 #include "Device/RhiBackendFactories.h"
 #include "RHI/Public/Device/RhiDeviceDesc.h"
@@ -6,7 +6,7 @@
 
 #include "Vulkan/Commands/VulkanCommandQueue.h"
 #include "Vulkan/Commands/VulkanCommandRecordingContext.h"
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
+#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Device/VulkanDevice.h"
 #include "Vulkan/Device/VulkanDynamicRhi.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
@@ -51,8 +51,8 @@ VulkanDeviceResources::VulkanDeviceResources(Window& window, const RhiDeviceDesc
 	m_device(desc.InterposerHooks),
 	m_memoryAllocator(m_device),
 	m_swapChain(m_device, window, m_memoryAllocator),
-	m_dynamicRhi(m_device, m_memoryAllocator, m_swapChain, *this),
-	m_commandRecordingContext(m_device, m_memoryAllocator, static_cast<VulkanDescriptorService&>(m_dynamicRhi.GetDescriptorService()), m_swapChain.GetMaximumFramesInFlight())
+	m_dynamicRhi(m_device, m_memoryAllocator, m_swapChain),
+	m_commandRecordingContext(m_device, m_memoryAllocator, static_cast<VulkanDescriptorAllocator&>(m_dynamicRhi.GetDescriptorAllocator()), m_swapChain.GetMaximumFramesInFlight())
 {
 }
 
