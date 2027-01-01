@@ -2,7 +2,7 @@
 
 #include "PCH.h"
 #include "Meshes/GpuMesh.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "Meshes/GpuMeshPreparation.h"
@@ -53,7 +53,7 @@ std::span<const VertexSkinInfluence> GpuMesh::GetSkinInfluences() const noexcept
 
 void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const std::span<const VertexData> vertices{meshData.Vertices};
 	m_vertexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(vertices), RhiBufferKind::Vertex, sizeof(VertexData), L"GpuMesh_VertexBuffer");
 
@@ -67,7 +67,7 @@ void GpuMesh::CreateVertexBuffer(RhiCommandList& commandList, const MeshData& me
 
 void GpuMesh::CreateIndexBuffer(RhiCommandList& commandList, const MeshData& meshData)
 {
-	RhiResourceService& resources = m_dynamicRhi.GetResourceService();
+	RhiResourceAllocator& resources = m_dynamicRhi.GetResourceAllocator();
 	const std::span<const std::uint32_t> indices{meshData.Indices};
 	m_indexBuffer.Upload(m_dynamicRhi, commandList, std::as_bytes(indices), RhiBufferKind::Index, 0, L"GpuMesh_IndexBuffer");
 

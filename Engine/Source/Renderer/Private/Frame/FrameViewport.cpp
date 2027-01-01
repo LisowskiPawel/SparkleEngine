@@ -3,14 +3,14 @@
 #include "Frame/FrameViewport.h"
 
 #include "Passes/RenderFrame.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 
 FrameViewport::FrameViewport(const TaskLanes& tasks) noexcept :
 	m_meshInstanceBatchBuilder(tasks)
 {
 }
 
-RenderViewportExtent FrameViewport::ResolveOutputExtent(const RhiPresentationService& presentation) const noexcept
+RenderViewportExtent FrameViewport::ResolveOutputExtent(const RhiBackBuffer& backBuffer) const noexcept
 {
 	const bool bHasOffscreenTarget = !PresentsToBackBuffer() && m_request.Extent.IsValid();
 	if (bHasOffscreenTarget)
@@ -18,15 +18,15 @@ RenderViewportExtent FrameViewport::ResolveOutputExtent(const RhiPresentationSer
 		return m_request.Extent;
 	}
 
-	const RhiViewport backBuffer = presentation.GetBackBufferViewport();
-	RenderViewportExtent outputExtent = {static_cast<std::uint32_t>(backBuffer.Width), static_cast<std::uint32_t>(backBuffer.Height)};
+	const RhiViewport viewport = backBuffer.GetViewport();
+	RenderViewportExtent outputExtent = {static_cast<std::uint32_t>(viewport.Width), static_cast<std::uint32_t>(viewport.Height)};
 	return outputExtent;
 }
 
-void FrameViewport::BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiPresentationService& presentation)
+void FrameViewport::BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiBackBuffer& backBuffer)
 {
 	RenderView& view = frame.View;
-	const RenderViewportExtent outputExtent = ResolveOutputExtent(presentation);
+	const RenderViewportExtent outputExtent = ResolveOutputExtent(backBuffer);
 	BuildRenderView(view, camera, m_request, outputExtent);
 
 	m_viewState.UpdateTemporal(view, m_request.ViewportId, camera, frame.FrameId);

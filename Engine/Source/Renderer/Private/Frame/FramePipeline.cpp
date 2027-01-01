@@ -39,7 +39,7 @@ FramePipeline::FramePipeline(RhiDeviceResources& deviceResources, PipelineStateC
 	m_transientResourcePool(deviceResources.GetDynamicRhi()),
 	m_frames(deviceResources.GetDynamicRhi().GetCapabilities().MaximumFramesInFlight),
 	m_uiFrameRenderer(deviceResources, bEnableUiRenderPackets),
-	m_viewportCaptureService(deviceResources)
+	m_viewportCapture(deviceResources)
 {
 	LogImageFeatures();
 }
@@ -73,12 +73,12 @@ ConsoleVariableControlResult FramePipeline::ApplyConsoleVariables(const ConsoleV
 
 void FramePipeline::BeginViewportCapture(std::promise<RhiTextureReadbackResult> completion)
 {
-	m_viewportCaptureService.BeginCapture(std::move(completion), m_viewportProducts, m_frameId);
+	m_viewportCapture.BeginCapture(std::move(completion), m_viewportProducts, m_frameId);
 }
 
 void FramePipeline::CompleteViewportCapture()
 {
-	m_viewportCaptureService.CompleteCapture();
+	m_viewportCapture.CompleteCapture();
 }
 
 void FramePipeline::Render(RenderFrameSubmission submission, std::chrono::duration<double> unscaledDelta, const UiRenderPacket& ui) noexcept
@@ -178,8 +178,8 @@ RenderFrame& FramePipeline::BuildSceneAndView(const RenderViewCameraData& camera
 	frame.UnscaledDelta = unscaledDelta;
 
 	m_sceneFrameBuilder.Build(m_scene, frame.Scene);
-	auto& presentationService = dynamicRhi.GetPresentationService();
-	m_viewport.BuildView(frame, camera, presentationService);
+	auto& backBuffer = dynamicRhi.GetBackBuffer();
+	m_viewport.BuildView(frame, camera, backBuffer);
 
 	const bool bResetHistory = frame.View.TemporalUniform.HistoryValid == 0u;
 	if (bResetHistory)

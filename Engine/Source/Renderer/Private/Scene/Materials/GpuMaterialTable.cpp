@@ -4,7 +4,7 @@
 
 #include "Core/Public/Diagnostics/Verify.h"
 #include "GameFramework/Public/Rendering/RenderSceneUpdate.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "ShaderData/MaterialShaderData.h"
 #include "Shaders/Material/MaterialShaderFlags.hlsli"
@@ -122,7 +122,7 @@ static std::uint32_t ResolveNormalTextureFlags(const GpuTexture& texture)
 	}
 }
 
-static std::unique_ptr<RhiBindingSet> CreateTextureTable(RhiDescriptorService& descriptors, std::span<const RhiResourceViewHandle> views)
+static std::unique_ptr<RhiBindingSet> CreateTextureTable(RhiDescriptorAllocator& descriptors, std::span<const RhiResourceViewHandle> views)
 {
 	std::unique_ptr<RhiBindingSet> table = descriptors.CreateBindingSet(views);
 	const bool bHasTable = static_cast<bool>(table);
@@ -154,7 +154,7 @@ static std::uint32_t FindOrAddTexture(std::vector<RhiResourceViewHandle>& sceneT
 }
 
 static std::unique_ptr<RhiBindingSet> BindMaterialTextures(
-	RhiDescriptorService& descriptors,
+	RhiDescriptorAllocator& descriptors,
 	const MaterialTextures& textures,
 	std::vector<RhiResourceViewHandle>& sceneTextures,
 	MaterialShaderData& shaderData)
@@ -246,7 +246,7 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	rows.reserve((std::max) (materialCount, std::size_t{1}));
 	m_materials.reserve(materialCount);
 	m_rasterTextureTables.reserve(materialCount);
-	RhiDescriptorService& descriptors = dynamicRhi.GetDescriptorService();
+	RhiDescriptorAllocator& descriptors = dynamicRhi.GetDescriptorAllocator();
 	for (std::size_t materialIndex = 0; materialIndex < materialCount; ++materialIndex)
 	{
 		const MaterialDesc& desc = materials.Values[materialIndex];
@@ -274,8 +274,8 @@ GpuMaterialTable::GpuMaterialTable(const RenderMaterialTable& materials, const T
 	}
 
 	m_textureTable = CreateTextureTable(descriptors, sceneTextures);
-	auto& resourceService = dynamicRhi.GetResourceService();
-	m_materialBuffer = OwnedStructuredBuffer(resourceService, std::as_bytes(std::span(rows)), sizeof(MaterialShaderData), L"SceneMaterials");
+	auto& resourceAllocator = dynamicRhi.GetResourceAllocator();
+	m_materialBuffer = OwnedStructuredBuffer(resourceAllocator, std::as_bytes(std::span(rows)), sizeof(MaterialShaderData), L"SceneMaterials");
 	const bool bHasMaterialBuffer = static_cast<bool>(m_materialBuffer);
 	if (!bHasMaterialBuffer)
 	{

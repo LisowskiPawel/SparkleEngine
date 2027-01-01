@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-class RhiDescriptorService;
+class RhiDescriptorAllocator;
 
 struct FrameGraphResourceViewRequirements
 {
@@ -28,7 +28,7 @@ struct FrameGraphPhysicalResource
 	// False when whoever registered the resource supplied the view and keeps owning it.
 	bool bOwnsShaderResourceView = false;
 
-	void EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
-	void EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors);
-	void ReleaseViews(RhiDescriptorService& descriptors) noexcept;
+	void EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorAllocator& descriptors);
+	void EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorAllocator& descriptors);
+	void ReleaseViews(RhiDescriptorAllocator& descriptors) noexcept;
 };

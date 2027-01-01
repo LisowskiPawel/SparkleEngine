@@ -27,7 +27,7 @@ static std::uint32_t ValidateLightCount(std::string_view lightKind, std::size_t 
 	return lightCount;
 }
 
-GpuSceneLightBuffers::GpuSceneLightBuffers(RhiResourceService& resources) noexcept :
+GpuSceneLightBuffers::GpuSceneLightBuffers(RhiResourceAllocator& resources) noexcept :
 	m_resources(resources)
 {
 }

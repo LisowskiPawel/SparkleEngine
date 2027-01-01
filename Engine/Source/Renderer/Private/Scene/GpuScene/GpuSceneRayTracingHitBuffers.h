@@ -14,14 +14,14 @@ struct MeshInstance;
 class GpuSceneRayTracingHitBuffers final
 {
 public:
-	GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
+	GpuSceneRayTracingHitBuffers(RhiResourceAllocator& resources, const GpuMeshCache& meshes) noexcept;
 
 	GpuSceneHitGeometryBufferViews Update(std::span<const MeshInstance> instances);
 
 private:
 	void Rebuild(std::span<const MeshInstance> instances);
 
-	RhiResourceService& m_resources;
+	RhiResourceAllocator& m_resources;
 	const GpuMeshCache& m_meshes;
 	OwnedStructuredBuffer m_vertices;
 	OwnedStructuredBuffer m_skinInfluences;

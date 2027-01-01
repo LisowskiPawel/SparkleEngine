@@ -7,13 +7,13 @@
 #include "Meshes/GpuMeshCache.h"
 #include "Passes/GBuffer/GBufferResources.h"
 #include "Passes/Lighting/Restir/RestirReservoirResources.h"
-#include "RHI/Public/Readback/RhiReadbackService.h"
+#include "RHI/Public/Readback/RhiTextureReadback.h"
 #include "Scene/Frame/RenderSceneFrameBuilder.h"
 #include "Scene/Frame/RenderSceneFrameLights.h"
 #include "Scene/RenderScene.h"
 #include "Textures/TextureCache.h"
 #include "UI/UiFrameRenderer.h"
-#include "Viewport/ViewportCaptureService.h"
+#include "Viewport/ViewportCapture.h"
 #include "Viewport/ViewportFrameProducts.h"
 
 #include <chrono>
@@ -102,5 +102,5 @@ private:
 	ViewportFrameProducts m_viewportProducts = {};
 	std::uint64_t m_frameId = 0u;
 	UiFrameRenderer m_uiFrameRenderer;
-	ViewportCaptureService m_viewportCaptureService;
+	ViewportCapture m_viewportCapture;
 };

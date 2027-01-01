@@ -5,7 +5,7 @@
 #include "Core/Public/Math/MathUtils.h"
 #include "Scene/Frame/RenderGeometry.h"
 
-GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept :
+GpuSceneInstanceBuffers::GpuSceneInstanceBuffers(RhiResourceAllocator& resources) noexcept :
 	m_resources(resources)
 {
 }

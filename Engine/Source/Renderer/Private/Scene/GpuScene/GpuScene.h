@@ -12,7 +12,7 @@
 class GpuScene final
 {
 public:
-	GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept;
+	GpuScene(RhiResourceAllocator& resources, const GpuMeshCache& meshes) noexcept;
 
 	GpuSceneBuffers Update(const RenderGeometry& geometry, const RenderLightRows& lights, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 

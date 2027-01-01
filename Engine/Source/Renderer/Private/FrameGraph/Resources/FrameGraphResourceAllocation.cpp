@@ -5,7 +5,7 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "FrameGraph/Resources/TransientResourcePool.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 #include "View/DepthConvention.h"
 
 #include <format>
@@ -140,10 +140,10 @@ void FrameGraph::EnsureExternalViews(FrameGraphResource& resource, FrameGraphRes
 		return;
 	}
 
-	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceService().SupportsUnorderedAccess(resource.Access.Resource);
+	const bool bWritable = !required.bUnorderedAccess || m_dynamicRhi.GetResourceAllocator().SupportsUnorderedAccess(resource.Access.Resource);
 	RequireUsageSupport(bWritable, resource, "an unordered-access target");
 
-	RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
+	RhiDescriptorAllocator& descriptors = m_dynamicRhi.GetDescriptorAllocator();
 	const bool bIsBuffer = resource.Kind == FrameGraphResourceKind::Buffer;
 	if (bIsBuffer)
 	{

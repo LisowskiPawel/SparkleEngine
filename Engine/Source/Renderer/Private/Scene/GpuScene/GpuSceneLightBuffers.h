@@ -17,7 +17,7 @@ struct RenderLightRows;
 class GpuSceneLightBuffers final
 {
 public:
-	explicit GpuSceneLightBuffers(RhiResourceService& resources) noexcept;
+	explicit GpuSceneLightBuffers(RhiResourceAllocator& resources) noexcept;
 
 	GpuSceneLightBufferViews Update(const RenderLightRows& rows, std::uint32_t frameIndex);
 
@@ -48,7 +48,7 @@ private:
 		PersistentStructuredBuffer RectLights;
 	};
 
-	RhiResourceService& m_resources;
+	RhiResourceAllocator& m_resources;
 
 	// A frame in flight keeps reading its own tables while the next frame writes another set.
 	std::array<FrameBuffers, kRhiMaxFrameSlotCount> m_frames;

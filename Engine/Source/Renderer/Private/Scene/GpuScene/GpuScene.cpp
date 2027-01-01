@@ -4,7 +4,7 @@
 
 #include "Scene/Frame/RenderGeometry.h"
 
-GpuScene::GpuScene(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
+GpuScene::GpuScene(RhiResourceAllocator& resources, const GpuMeshCache& meshes) noexcept :
 	m_lights(resources),
 	m_instances(resources),
 	m_hitGeometry(resources, meshes)

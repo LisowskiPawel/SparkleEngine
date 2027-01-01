@@ -6,8 +6,8 @@
 #include "Core/Public/Diagnostics/Verify.h"
 #include "Resources/OwnedStructuredBuffer.h"
 #include "RHI/Public/Device/DynamicRhi.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 
 #include <algorithm>
 #include <cassert>
@@ -134,14 +134,14 @@ FrameGraphTextureHandle FrameGraph::RegisterExternalTexture(const FrameGraphText
 	}
 
 	FrameGraphResource texture{.Kind = FrameGraphResourceKind::Texture, .DebugName = desc.Name, .TextureDesc = desc, .Access = {.ShaderResourceView = shaderResourceView}};
-	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceService().GetResourceHandle(resource);
+	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceAllocator().GetResourceHandle(resource);
 	FrameGraphTextureHandle registerExternalTexture = {RegisterExternalResource(std::move(texture), nativeResource, state)};
 	return registerExternalTexture;
 }
 
 FrameGraphTextureHandle FrameGraph::RegisterBackBuffer(const FrameGraphTextureDesc& desc)
 {
-	const RhiResourceHandle backBuffer = m_dynamicRhi.GetPresentationService().GetBackBufferResource();
+	const RhiResourceHandle backBuffer = m_dynamicRhi.GetBackBuffer().GetResource();
 	FrameGraphTextureHandle registerBackBuffer = {
 		RegisterExternalResource({.Kind = FrameGraphResourceKind::BackBuffer, .DebugName = desc.Name, .TextureDesc = desc}, backBuffer, RhiResourceState::Present)};
 	return registerBackBuffer;
@@ -158,7 +158,7 @@ FrameGraphBufferHandle FrameGraph::RegisterExternalBuffer(const StructuredBuffer
 	}
 
 	const auto desc = FrameGraphBufferDesc::Create(name, buffer.SizeInBytes, buffer.StrideInBytes);
-	const auto resourceHandle = m_dynamicRhi.GetResourceService().GetResourceHandle(buffer.Resource);
+	const auto resourceHandle = m_dynamicRhi.GetResourceAllocator().GetResourceHandle(buffer.Resource);
 	auto registerExternalBuffer = RegisterExternalBuffer(desc, resourceHandle, RhiResourceState::ShaderResource);
 	return registerExternalBuffer;
 }
@@ -171,7 +171,7 @@ FrameGraphBufferHandle FrameGraph::RegisterExternalBuffer(const FrameGraphBuffer
 
 FrameGraphAccelerationStructureHandle FrameGraph::RegisterExternalAccelerationStructure(std::string_view name, RhiOwnedResourceHandle resource)
 {
-	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceService().GetResourceHandle(resource);
+	const RhiResourceHandle nativeResource = m_dynamicRhi.GetResourceAllocator().GetResourceHandle(resource);
 	FrameGraphAccelerationStructureHandle registerExternalAccelerationStructure = {
 		RegisterExternalResource({.Kind = FrameGraphResourceKind::AccelerationStructure, .DebugName = std::string(name)}, nativeResource, RhiResourceState::RayTracingAccelerationStructure)};
 	return registerExternalAccelerationStructure;

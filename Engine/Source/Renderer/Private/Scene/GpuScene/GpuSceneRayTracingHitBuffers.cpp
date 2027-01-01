@@ -9,7 +9,7 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_gpuSceneRayTracingHitBuffersLogger, "Renderer.GpuSceneRayTracingHitBuffers");
 
-GpuSceneRayTracingHitBuffers::GpuSceneRayTracingHitBuffers(RhiResourceService& resources, const GpuMeshCache& meshes) noexcept :
+GpuSceneRayTracingHitBuffers::GpuSceneRayTracingHitBuffers(RhiResourceAllocator& resources, const GpuMeshCache& meshes) noexcept :
 	m_resources(resources),
 	m_meshes(meshes)
 {

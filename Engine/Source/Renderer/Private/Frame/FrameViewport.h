@@ -8,7 +8,7 @@
 
 #include <utility>
 
-class RhiPresentationService;
+class RhiBackBuffer;
 class TaskLanes;
 struct RenderFrame;
 struct RenderViewCameraData;
@@ -32,10 +32,10 @@ public:
 	void InvalidateHistory() noexcept { m_viewState.Invalidate(); }
 
 	// Resolves the view, its temporal continuity and the meshes it sees.
-	void BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiPresentationService& presentation);
+	void BuildView(RenderFrame& frame, const RenderViewCameraData& camera, const RhiBackBuffer& backBuffer);
 
 private:
-	RenderViewportExtent ResolveOutputExtent(const RhiPresentationService& presentation) const noexcept;
+	RenderViewportExtent ResolveOutputExtent(const RhiBackBuffer& backBuffer) const noexcept;
 
 	ViewportRenderRequest m_request = {};
 	RenderViewState m_viewState;

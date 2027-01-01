@@ -17,7 +17,7 @@ struct RenderGeometry;
 class GpuSceneInstanceBuffers final
 {
 public:
-	explicit GpuSceneInstanceBuffers(RhiResourceService& resources) noexcept;
+	explicit GpuSceneInstanceBuffers(RhiResourceAllocator& resources) noexcept;
 
 	GpuSceneInstanceBufferViews Update(const RenderGeometry& geometry, std::span<const std::uint32_t> rasterInstanceSlots, std::uint32_t frameIndex);
 
@@ -32,7 +32,7 @@ private:
 
 	void WriteMeshInstanceRows(std::span<const MeshInstance> meshInstances);
 
-	RhiResourceService& m_resources;
+	RhiResourceAllocator& m_resources;
 
 	// One row per object slot, so a row keeps its place while other instances come and go.
 	std::vector<MeshInstanceData> m_meshInstanceRows;
