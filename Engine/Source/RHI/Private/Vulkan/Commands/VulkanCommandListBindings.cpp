@@ -2,7 +2,7 @@
 
 #include "Vulkan/Commands/VulkanCommandList.h"
 
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
+#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Descriptors/VulkanRecordingDescriptorPool.h"
 #include "Vulkan/Memory/VulkanGpuAllocation.h"
 #include "Vulkan/Pipeline/VulkanBindingLayout.h"
@@ -122,7 +122,7 @@ void VulkanCommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_
 		return;
 	}
 
-	const auto table = m_descriptorService.ResolveRecordingTable(tableBinding);
+	const auto table = m_descriptorAllocator.ResolveRecordingTable(tableBinding);
 	const bool bMissingTable = table == nullptr;
 	if (bMissingTable)
 	{
@@ -141,7 +141,7 @@ void VulkanCommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_
 	const bool bHasBinding = target.Binding != nullptr;
 	if (bHasBinding)
 	{
-		const auto entry = m_descriptorService.ResolveRecordingDescriptor(baseDescriptor);
+		const auto entry = m_descriptorAllocator.ResolveRecordingDescriptor(baseDescriptor);
 		WriteVulkanDescriptors(m_device, target.DescriptorSet, *target.Binding, std::span(&entry, 1));
 	}
 }

@@ -3,7 +3,7 @@
 #pragma once
 
 #include "Editor/Public/Console/ConsoleOutputRecord.h"
-#include "RHI/Public/Readback/RhiReadbackService.h"
+#include "RHI/Public/Readback/RhiTextureReadback.h"
 
 #include <future>
 #include <stop_token>

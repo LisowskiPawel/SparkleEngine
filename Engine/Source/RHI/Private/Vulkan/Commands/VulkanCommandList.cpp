@@ -14,13 +14,13 @@ VulkanCommandList::VulkanCommandList(
 	VulkanGpuMemoryAllocator& memoryAllocator,
 	RecordingUploadAllocator& uploads,
 	const VulkanDevice& device,
-	const VulkanDescriptorService& descriptorService,
+	const VulkanDescriptorAllocator& descriptorAllocator,
 	VulkanRecordingDescriptorPool& descriptorPool,
 	VkCommandBuffer commandBuffer) :
 	RhiCommandList(queueType, memoryAllocator, uploads),
 	m_device(device),
 	m_memoryAllocator(memoryAllocator),
-	m_descriptorService(descriptorService),
+	m_descriptorAllocator(descriptorAllocator),
 	m_recordingDescriptorPool(descriptorPool),
 	m_commandBuffer(commandBuffer),
 	m_debugEvents(device.GetDebugEventFunctions())

@@ -17,7 +17,7 @@
 #include <vector>
 
 class VulkanGpuMemoryAllocator;
-class VulkanDescriptorService;
+class VulkanDescriptorAllocator;
 class VulkanRecordingDescriptorPool;
 class VulkanBindingLayout;
 class VulkanDevice;
@@ -31,7 +31,7 @@ public:
 		VulkanGpuMemoryAllocator& memoryAllocator,
 		RecordingUploadAllocator& uploads,
 		const VulkanDevice& device,
-		const VulkanDescriptorService& descriptorService,
+		const VulkanDescriptorAllocator& descriptorAllocator,
 		VulkanRecordingDescriptorPool& descriptorPool,
 		VkCommandBuffer commandBuffer);
 	~VulkanCommandList() noexcept override;
@@ -123,7 +123,7 @@ private:
 
 	const VulkanDevice& m_device;
 	const VulkanGpuMemoryAllocator& m_memoryAllocator;
-	const VulkanDescriptorService& m_descriptorService;
+	const VulkanDescriptorAllocator& m_descriptorAllocator;
 	VulkanRecordingDescriptorPool& m_recordingDescriptorPool;
 	const VkCommandBuffer m_commandBuffer;
 	ShaderBindingState m_graphicsBindings;

@@ -5,7 +5,7 @@
 #include "Formats/PixelFormatLayout.h"
 #include "Vulkan/Commands/VulkanBarriers.h"
 #include "Vulkan/VulkanTypeConversions.h"
-#include "Vulkan/Descriptors/VulkanDescriptorService.h"
+#include "Vulkan/Descriptors/VulkanDescriptorAllocator.h"
 #include "Vulkan/Memory/VulkanGpuMemoryAllocator.h"
 
 #include "Core/Public/Diagnostics/Logger.h"
