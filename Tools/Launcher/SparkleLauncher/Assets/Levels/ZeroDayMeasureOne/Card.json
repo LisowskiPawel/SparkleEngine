@@ -1,6 +1,6 @@
 {
   "displayName": "Zero-Day: Measure One",
-  "description": "Inspect a machine tunnel lit only by glowing panels.",
+  "description": "Stand among machine columns lit only by glowing panels.",
   "packs": [
     "ZeroDay"
   ]

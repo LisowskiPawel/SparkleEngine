@@ -37,7 +37,7 @@ for the source packs. The renders are cropped and resized for display.
 | Living Room | Jay-Artist, [McGuire Computer Graphics Archive](https://casual-effects.com/data/). CC BY 3.0. |
 | LPS Head | [Infinite Realities 3D head scan](https://casual-effects.com/g3d/data10/index.html) by Lee Perry-Smith. Archive conversion by Morgan McGuire and Guedis Cardenas. CC BY 3.0. |
 | Stained Glass Lamp | [Eric Chadwick and Wayfair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/StainedGlassLamp). CC BY 4.0. |
-| Zero-Day Colored Lights, Measure One and Measure Seven | [Mike Winkelmann, Zero-Day](https://developer.nvidia.com/orca/beeple-zero-day), ORCA. CC BY 4.0. |
+| Zero-Day Measure One and Measure Seven | [Mike Winkelmann, Zero-Day](https://developer.nvidia.com/orca/beeple-zero-day), ORCA. CC BY 4.0. |
 
 ## Noncommercial scenes
 

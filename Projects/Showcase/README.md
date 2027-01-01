@@ -32,9 +32,8 @@ keeps its own sky. See how the engine [calculates the daylight](../../Engine/Sou
 | Abandoned Warehouse | Compare rust, rubble, wet floor and ivy in light from broken windows. |
 | Kitchen | Import stops at an unsupported specular color map. The scene also names images missing from the pack. |
 | Living Room | Change the hour and watch daylight fill the room through its windows. A floor lamp is on at night. |
-| Zero-Day: Measure One | Follow the artist's own camera positions through a machine tunnel that glowing panels light alone. |
-| Zero-Day: Measure Seven | Follow the artist's own camera positions through a machine hall that glowing panels light alone. The scene stands still, because its animation is not imported. Measure Seven took 280 to 331 seconds to open on one laptop with an RTX 5070 Ti, because its 10,740 mesh files are read one after another. |
-| Zero-Day: Colored Lights | Compare the machine hall of Measure Seven under panels of many colors. |
+| Zero-Day: Measure One | Stand at floor level among the machine columns and robot arms of a white hall that glowing panels light alone. Follow the artist's own camera positions. |
+| Zero-Day: Measure Seven | Look down the same hall along its window wall, open to the far end, from a second set of the artist's camera positions. The scene stands still, because its animation is not imported. Measure Seven took 280 to 331 seconds to open on one laptop with an RTX 5070 Ti, because its 10,740 mesh files are read one after another. |
 | Stained Glass Lamp | Follow the light of two bulbs through colored glass, red gems and amber beads. Its own bulbs are the only light, so the hour changes nothing. |
 | Glass Vase Flowers | Compare two ways to show glass in the photo studio of the Cornell Box. The left vase is alpha blended on purpose, the right one refracts. |
 | Commercial Refrigerator | Look at rows of bottles through a lit glass door that reflects the same studio. |
