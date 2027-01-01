@@ -14,7 +14,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12CommandRecordingLogger, "RHI.D3D12.Com
 class D3D12CommandRecordingSlot final : public CommandRecordingSlot
 {
 public:
-	D3D12CommandRecordingSlot(D3D12Device& device, GpuMemoryAllocator& memoryAllocator, const D3D12DescriptorService& descriptorService, std::size_t ordinal) :
+	D3D12CommandRecordingSlot(D3D12Device& device, GpuMemoryAllocator& memoryAllocator, const D3D12DescriptorAllocator& descriptorAllocator, std::size_t ordinal) :
 		CommandRecordingSlot(ordinal, memoryAllocator, D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT)
 	{
 		const auto queueType = GetQueueType();
@@ -28,7 +28,7 @@ public:
 		m_allocator->SetName(allocatorName.c_str());
 		m_nativeList->SetName(commandListName.c_str());
 		const auto nativeListHandle = m_nativeList.Get();
-		m_commandList = std::make_unique<D3D12CommandList>(queueType, memoryAllocator, m_uploads, descriptorService, nativeListHandle);
+		m_commandList = std::make_unique<D3D12CommandList>(queueType, memoryAllocator, m_uploads, descriptorAllocator, nativeListHandle);
 	}
 
 	~D3D12CommandRecordingSlot() noexcept override
@@ -72,13 +72,13 @@ private:
 D3D12CommandRecordingContext::D3D12CommandRecordingContext(
 	D3D12Device& device,
 	GpuMemoryAllocator& memoryAllocator,
-	const D3D12DescriptorService& descriptorService,
+	const D3D12DescriptorAllocator& descriptorAllocator,
 	std::uint32_t maximumFramesInFlight) noexcept :
 	CommandRecordingContext(device.GetCommandQueues(), maximumFramesInFlight)
 {
 	for (std::size_t ordinal = 0; ordinal < maximumFramesInFlight * SlotsPerFrame; ++ordinal)
 	{
-		auto slot = std::make_unique<D3D12CommandRecordingSlot>(device, memoryAllocator, descriptorService, ordinal);
+		auto slot = std::make_unique<D3D12CommandRecordingSlot>(device, memoryAllocator, descriptorAllocator, ordinal);
 		m_slots.push_back(std::move(slot));
 	}
 }

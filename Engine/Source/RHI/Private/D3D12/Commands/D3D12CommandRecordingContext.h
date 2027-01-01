@@ -4,11 +4,11 @@
 
 #include "Commands/CommandRecordingContext.h"
 
-class D3D12DescriptorService;
+class D3D12DescriptorAllocator;
 class D3D12Device;
 
 class D3D12CommandRecordingContext final : public CommandRecordingContext
 {
 public:
-	D3D12CommandRecordingContext(D3D12Device& device, GpuMemoryAllocator& memoryAllocator, const D3D12DescriptorService& descriptorService, std::uint32_t maximumFramesInFlight) noexcept;
+	D3D12CommandRecordingContext(D3D12Device& device, GpuMemoryAllocator& memoryAllocator, const D3D12DescriptorAllocator& descriptorAllocator, std::uint32_t maximumFramesInFlight) noexcept;
 };

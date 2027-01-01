@@ -1,4 +1,4 @@
-// Assembles the D3D12 device, memory, swap chain and services that carry out the frame of one window.
+// Assembles the D3D12 device, memory, swap chain and command contexts that carry out the frame of one window.
 
 #include "Device/RhiBackendFactories.h"
 #include "RHI/Public/Device/RhiDeviceDesc.h"
@@ -7,7 +7,7 @@
 #include "D3D12/Commands/D3D12CommandQueue.h"
 #include "D3D12/Commands/D3D12CommandRecordingContext.h"
 #include "D3D12/Descriptors/D3D12DescriptorHeaps.h"
-#include "D3D12/Descriptors/D3D12DescriptorService.h"
+#include "D3D12/Descriptors/D3D12DescriptorAllocator.h"
 #include "D3D12/Device/D3D12Device.h"
 #include "D3D12/Device/D3D12DynamicRhi.h"
 #include "D3D12/Memory/D3D12GpuMemoryAllocator.h"
@@ -54,8 +54,8 @@ D3D12DeviceResources::D3D12DeviceResources(Window& window, const RhiDeviceDesc& 
 	m_memoryAllocator(m_device),
 	m_descriptorHeaps(m_device),
 	m_swapChain(m_device, window, m_descriptorHeaps),
-	m_dynamicRhi(m_device, m_memoryAllocator, m_descriptorHeaps, m_swapChain, *this),
-	m_commandRecordingContext(m_device, m_memoryAllocator, static_cast<D3D12DescriptorService&>(m_dynamicRhi.GetDescriptorService()), m_swapChain.GetMaximumFramesInFlight())
+	m_dynamicRhi(m_device, m_memoryAllocator, m_descriptorHeaps, m_swapChain),
+	m_commandRecordingContext(m_device, m_memoryAllocator, static_cast<D3D12DescriptorAllocator&>(m_dynamicRhi.GetDescriptorAllocator()), m_swapChain.GetMaximumFramesInFlight())
 {
 }
 

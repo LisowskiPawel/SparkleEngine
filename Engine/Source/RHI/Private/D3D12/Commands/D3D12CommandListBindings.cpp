@@ -3,7 +3,7 @@
 #include "D3D12/Commands/D3D12CommandList.h"
 
 #include "D3D12/D3D12TypeConversions.h"
-#include "D3D12/Descriptors/D3D12DescriptorService.h"
+#include "D3D12/Descriptors/D3D12DescriptorAllocator.h"
 #include "D3D12/Memory/D3D12GpuAllocation.h"
 
 bool D3D12CommandList::RecordConstantBuffer(RhiBindPoint bindPoint, std::uint32_t bindingIndex, const GpuAllocationRecord& page, std::uint64_t offsetInBytes, std::uint32_t) noexcept
@@ -41,7 +41,7 @@ void D3D12CommandList::BindDescriptorTable(RhiBindPoint bindPoint, std::uint32_t
 	const bool bHasTableBinding = static_cast<bool>(tableBinding);
 	if (bHasTableBinding)
 	{
-		const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = m_descriptorService.GetDescriptorTableGpuHandle(tableBinding);
+		const D3D12_GPU_DESCRIPTOR_HANDLE descriptor = m_descriptorAllocator.GetDescriptorTableGpuHandle(tableBinding);
 		BindDescriptorTable(bindPoint, bindingIndex, RhiGpuDescriptorHandle{descriptor.ptr});
 	}
 }
