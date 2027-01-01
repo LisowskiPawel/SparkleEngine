@@ -11,7 +11,7 @@
 #include "RHI/Public/Commands/RhiQueue.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceResources.h"
-#include "RHI/Public/Resources/RhiResourceService.h"
+#include "RHI/Public/Resources/RhiResourceAllocator.h"
 #include "Textures/CookedTextureDecoding.h"
 
 #include <format>
@@ -57,7 +57,7 @@ private:
 		m_uploaded = CreateGpuTexture(m_cache.m_dynamicRhi, commandList, m_source.Path, m_decoded);
 		m_decoded = {};
 
-		const RhiResourceHandle resource = m_cache.m_dynamicRhi.GetResourceService().GetResourceHandle(m_uploaded.Resource);
+		const RhiResourceHandle resource = m_cache.m_dynamicRhi.GetResourceAllocator().GetResourceHandle(m_uploaded.Resource);
 		m_cache.m_frameUploads.push_back(resource);
 	}
 

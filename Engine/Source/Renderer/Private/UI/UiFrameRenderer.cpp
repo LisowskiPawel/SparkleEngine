@@ -6,7 +6,7 @@
 #include "RHI/Public/Commands/RhiCommandList.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Device/RhiDeviceResources.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 #include "RHI/Public/UI/ImGuiRendererBackend.h"
 #include "UI/UiRenderPacketPlayer.h"
 
@@ -75,11 +75,11 @@ void UiFrameRenderer::Render(const UiDrawData& draw, PooledResource* viewportTex
 	}
 
 	constexpr float clearColor[4] = {0.06f, 0.06f, 0.07f, 1.0f};
-	RhiPresentationService& presentation = m_deviceResources.GetDynamicRhi().GetPresentationService();
+	RhiBackBuffer& backBuffer = m_deviceResources.GetDynamicRhi().GetBackBuffer();
 	RhiCommandList& commandList = m_deviceResources.GetCurrentGraphicsCommandList();
-	presentation.BeginPresentRenderPass(commandList, clearColor);
+	backBuffer.BeginPresentRenderPass(commandList, clearColor);
 	m_packetPlayer->Render(draw, viewportTextureId, m_backend, commandList);
-	presentation.EndPresentRenderPass();
+	backBuffer.EndPresentRenderPass();
 
 	const bool bViewportTexturePresent = viewportTexture != nullptr;
 	if (bViewportTexturePresent)
