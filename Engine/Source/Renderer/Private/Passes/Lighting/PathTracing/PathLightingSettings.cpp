@@ -10,7 +10,7 @@ ConsoleVariable<bool> CVarIndirectShadows("r.Lighting.Shadows.Indirect", true, "
 ConsoleVariable<std::uint32_t> CVarPathBounceCount(
 	"r.Lighting.PathTracing.MaxBounces",
 	8u,
-	"Longest indirect path, in bounces. Eight keep all but a fraction of a percent of the light in enclosed scenes.");
+	"Longest indirect path, in bounces. Longer paths carry more of the light in enclosed scenes and trace more rays.");
 
 bool IsIndirectLightingEnabled() noexcept
 {

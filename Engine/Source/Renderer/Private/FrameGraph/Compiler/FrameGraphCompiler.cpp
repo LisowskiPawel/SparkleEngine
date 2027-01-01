@@ -117,13 +117,29 @@ static std::size_t EstimateRecordingCost(const FrameGraphPass& pass) noexcept
 // Splits a batch between the workers and the render thread; an expensive batch gets larger chunks rather than more of them.
 static std::vector<FrameGraphRecordingChunk> SplitIntoChunks(std::span<const FrameGraphPass> passes, FrameGraphPassIndex firstPass, std::size_t maximumChunks)
 {
-	std::size_t batchCost = 0;
+	// Each run of render-thread passes takes a command list of its own, so the workers divide only what is left of the budget.
+	std::size_t workerCost = 0;
+	std::size_t renderThreadRuns = 0;
+	bool bPreviousOnWorker = true;
 	for (const FrameGraphPass& pass : passes)
 	{
-		batchCost += EstimateRecordingCost(pass);
+		const bool bOnWorker = RecordsOnWorker(pass.Kind);
+		if (bOnWorker)
+		{
+			workerCost += EstimateRecordingCost(pass);
+		}
+
+		const bool bStartsRenderThreadRun = !bOnWorker && bPreviousOnWorker;
+		if (bStartsRenderThreadRun)
+		{
+			++renderThreadRuns;
+		}
+
+		bPreviousOnWorker = bOnWorker;
 	}
 
-	const std::size_t targetCost = (std::max) (MinimumChunkCost, batchCost / maximumChunks + 1);
+	const std::size_t workerChunks = maximumChunks > renderThreadRuns ? maximumChunks - renderThreadRuns : 1;
+	const std::size_t targetCost = (std::max) (MinimumChunkCost, workerCost / workerChunks + 1);
 
 	std::vector<FrameGraphRecordingChunk> chunks;
 	std::size_t chunkCost = 0;
