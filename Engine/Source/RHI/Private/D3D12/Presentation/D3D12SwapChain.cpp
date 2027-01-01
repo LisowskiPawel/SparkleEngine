@@ -10,7 +10,7 @@
 #include "Platform/Public/Window/Win32WindowInterop.h"
 #include "Platform/Public/Window/Window.h"
 #include "Presentation/VSyncSettings.h"
-#include "RHI/Public/Presentation/RhiPresentationService.h"
+#include "RHI/Public/Presentation/RhiBackBuffer.h"
 
 #include <format>
 
