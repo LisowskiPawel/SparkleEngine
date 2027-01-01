@@ -89,7 +89,7 @@ void FrameGraphCompiler::AssignQueues() noexcept
 	}
 }
 
-// Passes that record through services owned by the render thread stay on it.
+// Passes that record through objects of the render thread stay on it.
 static bool RecordsOnWorker(FrameGraphPassKind kind) noexcept
 {
 	switch (kind)

@@ -4,7 +4,7 @@
 
 #include "FrameGraph/Resources/FrameGraphResource.h"
 #include "RHI/Public/Commands/RhiCommandList.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 #include "RHI/Public/Interop/RhiNativeHandles.h"
 #include "View/DepthConvention.h"
@@ -28,7 +28,7 @@ RhiGpuDescriptorHandle FrameGraphPassResources::ResolveShaderResourceView(FrameG
 {
 	const RhiResourceViewHandle view = GetResource(handle).Access.ShaderResourceView;
 	assert(view && "The pass did not declare that it reads this resource.");
-	auto shaderResourceView = m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	auto shaderResourceView = m_dynamicRhi.GetDescriptorAllocator().GetResourceViewGpuHandle(view);
 	return shaderResourceView;
 }
 
@@ -36,7 +36,7 @@ RhiGpuDescriptorHandle FrameGraphPassResources::ResolveUnorderedAccessView(Frame
 {
 	const RhiResourceViewHandle view = GetResource(handle).Access.UnorderedAccessView;
 	assert(view && "The pass did not declare unordered access to this resource.");
-	auto unorderedAccessView = m_dynamicRhi.GetDescriptorService().GetResourceViewGpuHandle(view);
+	auto unorderedAccessView = m_dynamicRhi.GetDescriptorAllocator().GetResourceViewGpuHandle(view);
 	return unorderedAccessView;
 }
 
@@ -51,7 +51,7 @@ NativeTextureViewInfo FrameGraphPassResources::ResolveNativeTextureView(FrameGra
 
 void FrameGraphPassResources::BeginRasterPass(RhiCommandList& commandList, const FrameGraphRenderTargetBindings& attachments) const noexcept
 {
-	const RhiDescriptorService& descriptors = m_dynamicRhi.GetDescriptorService();
+	const RhiDescriptorAllocator& descriptors = m_dynamicRhi.GetDescriptorAllocator();
 	std::array<RhiRasterColorAttachment, 8> colors{};
 	for (std::uint32_t index = 0; index < attachments.ColorCount; ++index)
 	{
@@ -91,5 +91,5 @@ void FrameGraphPassResources::CopyTexture(RhiCommandList& commandList, FrameGrap
 
 void FrameGraphPassResources::BindGlobalDescriptorState(RhiCommandList& commandList) const noexcept
 {
-	m_dynamicRhi.GetDescriptorService().BindGlobalDescriptorState(commandList);
+	m_dynamicRhi.GetDescriptorAllocator().BindGlobalDescriptorState(commandList);
 }

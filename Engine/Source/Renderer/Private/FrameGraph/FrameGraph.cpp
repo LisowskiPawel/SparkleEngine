@@ -6,7 +6,7 @@
 #include "FrameGraph/Execution/FrameGraphExecutor.h"
 #include "FrameGraph/Execution/FrameGraphPassResources.h"
 #include "RHI/Public/Core/RhiCapabilities.h"
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 #include "RHI/Public/Device/DynamicRhi.h"
 
 #include <cassert>
@@ -26,8 +26,8 @@ FrameGraph::~FrameGraph()
 		const bool bRestoresInitialState = resource.RestoresInitialState();
 		if (bRestoresInitialState)
 		{
-			auto& descriptorService = m_dynamicRhi.GetDescriptorService();
-			resource.Access.ReleaseViews(descriptorService);
+			auto& descriptorAllocator = m_dynamicRhi.GetDescriptorAllocator();
+			resource.Access.ReleaseViews(descriptorAllocator);
 		}
 	}
 }

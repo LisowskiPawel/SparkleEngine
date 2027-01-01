@@ -2,11 +2,11 @@
 
 #include "FrameGraph/Resources/FrameGraphPhysicalResource.h"
 
-#include "RHI/Public/Descriptors/RhiDescriptorService.h"
+#include "RHI/Public/Descriptors/RhiDescriptorAllocator.h"
 
 #include <utility>
 
-static bool EnsureView(RhiResourceViewHandle& view, bool bRequired, const RhiResourceViewDesc& desc, RhiDescriptorService& descriptors)
+static bool EnsureView(RhiResourceViewHandle& view, bool bRequired, const RhiResourceViewDesc& desc, RhiDescriptorAllocator& descriptors)
 {
 	const bool bSkipBinding = !bRequired || view;
 	if (bSkipBinding)
@@ -19,7 +19,7 @@ static bool EnsureView(RhiResourceViewHandle& view, bool bRequired, const RhiRes
 	return bHasResource;
 }
 
-void FrameGraphPhysicalResource::EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
+void FrameGraphPhysicalResource::EnsureTextureViews(PixelFormat format, bool bDepthStencil, FrameGraphResourceViewRequirements requirements, RhiDescriptorAllocator& descriptors)
 {
 	const auto depthStencilDesc = RhiResourceViewDesc::DepthStencil(Resource, format);
 	EnsureView(DepthStencilView, bDepthStencil, depthStencilDesc, descriptors);
@@ -34,7 +34,7 @@ void FrameGraphPhysicalResource::EnsureTextureViews(PixelFormat format, bool bDe
 	bOwnsShaderResourceView |= EnsureView(ShaderResourceView, requirements.bShaderRead, textureShaderResourceDesc, descriptors);
 }
 
-void FrameGraphPhysicalResource::EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorService& descriptors)
+void FrameGraphPhysicalResource::EnsureBufferViews(std::uint64_t sizeInBytes, std::uint32_t strideInBytes, FrameGraphResourceViewRequirements requirements, RhiDescriptorAllocator& descriptors)
 {
 	const auto bufferUnorderedAccessDesc = RhiResourceViewDesc::BufferUnorderedAccess(Resource, sizeInBytes, strideInBytes);
 	EnsureView(UnorderedAccessView, requirements.bUnorderedAccess, bufferUnorderedAccessDesc, descriptors);
@@ -43,7 +43,7 @@ void FrameGraphPhysicalResource::EnsureBufferViews(std::uint64_t sizeInBytes, st
 	bOwnsShaderResourceView |= EnsureView(ShaderResourceView, requirements.bShaderRead, bufferShaderResourceDesc, descriptors);
 }
 
-void FrameGraphPhysicalResource::ReleaseViews(RhiDescriptorService& descriptors) noexcept
+void FrameGraphPhysicalResource::ReleaseViews(RhiDescriptorAllocator& descriptors) noexcept
 {
 	const auto renderTarget = std::exchange(RenderTargetView, {});
 	descriptors.ReleaseResourceView(renderTarget);

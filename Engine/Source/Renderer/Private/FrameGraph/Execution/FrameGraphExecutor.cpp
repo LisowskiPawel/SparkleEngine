@@ -142,7 +142,7 @@ std::vector<RhiCommandRecordingLease> FrameGraphExecutor::RecordInParallel(const
 		}
 		else
 		{
-			// Render-thread passes may change services the workers read.
+			// Render-thread passes may change state the workers read.
 			WaitForWorkers(tasks);
 
 			auto& commandList = leases[index].GetCommandList();
