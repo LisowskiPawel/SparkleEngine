@@ -4,6 +4,8 @@
 
 #include "Core/Public/Console/ConsoleVariable.h"
 
+#include <algorithm>
+
 static constexpr EngineExposureSettings kExposureDefaults;
 
 static ConsoleVariable<EngineExposureMode> CVarExposureMode(
@@ -66,5 +68,7 @@ EngineExposureSettings ResolveExposureSettings(const ViewportExposureOverrides& 
 		.MaximumEv100 = overrides.bOverrideMaximumEv100 ? values.MaximumEv100 : CVarMaximumEv100.Get(),
 		.AdaptationSpeedUp = overrides.bOverrideAdaptationSpeedUp ? values.AdaptationSpeedUp : CVarExposureAdaptationSpeedUp.Get(),
 		.AdaptationSpeedDown = overrides.bOverrideAdaptationSpeedDown ? values.AdaptationSpeedDown : CVarExposureAdaptationSpeedDown.Get()};
+	
+	exposureSettings.MaximumEv100 = std::max(exposureSettings.MinimumEv100, exposureSettings.MaximumEv100);
 	return exposureSettings;
 }
