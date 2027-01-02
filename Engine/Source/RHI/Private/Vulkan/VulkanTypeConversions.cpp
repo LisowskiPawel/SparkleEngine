@@ -50,6 +50,7 @@ VkFormat VulkanTypeConversions::ToVkFormat(PixelFormat format) noexcept
 		table[static_cast<std::size_t>(PixelFormat::D32_Float)] = VK_FORMAT_D32_SFLOAT;
 		table[static_cast<std::size_t>(PixelFormat::R32_Float)] = VK_FORMAT_R32_SFLOAT;
 		table[static_cast<std::size_t>(PixelFormat::R32_UInt)] = VK_FORMAT_R32_UINT;
+		table[static_cast<std::size_t>(PixelFormat::R8_UNorm)] = VK_FORMAT_R8_UNORM;
 		table[static_cast<std::size_t>(PixelFormat::BC1_UNorm)] = VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
 		table[static_cast<std::size_t>(PixelFormat::BC1_UNorm_Srgb)] = VK_FORMAT_BC1_RGBA_SRGB_BLOCK;
 		table[static_cast<std::size_t>(PixelFormat::BC2_UNorm)] = VK_FORMAT_BC2_UNORM_BLOCK;
