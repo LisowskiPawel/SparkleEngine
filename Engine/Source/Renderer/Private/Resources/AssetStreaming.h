@@ -96,18 +96,10 @@ public:
 
 	const AssetStreamingBudget& GetBudget() const noexcept { return m_budget; }
 
-	bool HasRequestCapacity() const noexcept
-	{
-		const bool bRequestCapacity = m_assets.size() < m_budget.MaximumRequestBacklog;
-		return bRequestCapacity;
-	}
+	bool HasRequestCapacity() const noexcept { return m_assets.size() < m_budget.MaximumRequestBacklog; }
 
 	// Whether every requested asset has been activated or its cancellation has settled.
-	bool IsIdle() const noexcept
-	{
-		const bool bIdle = m_assets.empty();
-		return bIdle;
-	}
+	bool IsIdle() const noexcept { return m_assets.empty(); }
 
 	StreamedAsset& Admit(std::unique_ptr<StreamedAsset> asset);
 	void CancelAll() noexcept;

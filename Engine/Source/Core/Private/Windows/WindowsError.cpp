@@ -37,7 +37,8 @@ namespace Windows
 
 	void Require(bool bSucceeded, std::string_view operation)
 	{
-		if (!bSucceeded)
+		const bool bFailed = !bSucceeded;
+		if (bFailed)
 		{
 			ThrowError(operation);
 		}

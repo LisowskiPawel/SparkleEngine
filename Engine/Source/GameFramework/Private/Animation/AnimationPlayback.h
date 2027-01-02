@@ -35,11 +35,7 @@ public:
 	// Advances and evaluates a range of poses. Separate ranges may run on separate workers.
 	bool Evaluate(std::uint32_t begin, std::uint32_t end, float deltaSeconds) noexcept;
 
-	std::uint32_t GetPoseCount() const noexcept
-	{
-		const std::uint32_t poseCount = static_cast<std::uint32_t>(m_poses.size());
-		return poseCount;
-	}
+	std::uint32_t GetPoseCount() const noexcept { return static_cast<std::uint32_t>(m_poses.size()); }
 
 	const std::vector<DirectX::XMFLOAT4X4>& GetJointMatrices() const noexcept { return m_jointMatrices; }
 

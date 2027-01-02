@@ -20,8 +20,7 @@ inline constexpr std::uint32_t kMaximumCookedTextureArraySize = 2048;
 
 constexpr std::uint32_t PackCookedTextureLayout(RhiTextureDimension dimension, std::uint16_t arraySize) noexcept
 {
-	const auto cookedTextureLayout = static_cast<std::uint32_t>(arraySize) | (static_cast<std::uint32_t>(dimension) << 16u);
-	return cookedTextureLayout;
+	return static_cast<std::uint32_t>(arraySize) | (static_cast<std::uint32_t>(dimension) << 16u);
 }
 
 struct CookedTextureAssetHeader
@@ -34,23 +33,11 @@ struct CookedTextureAssetHeader
 	std::uint32_t MipCount = 0;
 	std::uint32_t PackedLayout = PackCookedTextureLayout(RhiTextureDimension::Texture2D, 1);
 
-	constexpr bool HasExpectedMagic() const noexcept
-	{
-		const bool bExpectedMagic = Magic == kCookedTextureAssetMagic;
-		return bExpectedMagic;
-	}
+	constexpr bool HasExpectedMagic() const noexcept { return Magic == kCookedTextureAssetMagic; }
 
-	constexpr std::uint16_t GetArraySize() const noexcept
-	{
-		auto arraySize = static_cast<std::uint16_t>(PackedLayout & 0xffffu);
-		return arraySize;
-	}
+	constexpr std::uint16_t GetArraySize() const noexcept { return static_cast<std::uint16_t>(PackedLayout & 0xffffu); }
 
-	constexpr RhiTextureDimension GetDimension() const noexcept
-	{
-		auto dimension = static_cast<RhiTextureDimension>((PackedLayout >> 16u) & 0xffu);
-		return dimension;
-	}
+	constexpr RhiTextureDimension GetDimension() const noexcept { return static_cast<RhiTextureDimension>((PackedLayout >> 16u) & 0xffu); }
 };
 
 struct CookedTextureMipHeader

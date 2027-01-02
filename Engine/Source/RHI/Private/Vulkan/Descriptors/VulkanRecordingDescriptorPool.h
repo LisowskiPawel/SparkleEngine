@@ -13,7 +13,7 @@ class VulkanDevice;
 class VulkanRecordingDescriptorPool final
 {
 public:
-	explicit VulkanRecordingDescriptorPool(VulkanDevice& device) noexcept;
+	explicit VulkanRecordingDescriptorPool(const VulkanDevice& device) noexcept;
 	~VulkanRecordingDescriptorPool() noexcept;
 
 	VulkanRecordingDescriptorPool(const VulkanRecordingDescriptorPool&) = delete;
@@ -45,6 +45,6 @@ private:
 	static bool CanAllocate(const PoolPage& page, std::span<const VkDescriptorPoolSize> requirements) noexcept;
 	VkDescriptorSet AllocateSet(PoolPage& page, VkDescriptorSetLayout layout, std::span<const VkDescriptorPoolSize> requirements) noexcept;
 
-	VulkanDevice* m_device = nullptr;
+	const VulkanDevice& m_device;
 	std::vector<PoolPage> m_pages;
 };

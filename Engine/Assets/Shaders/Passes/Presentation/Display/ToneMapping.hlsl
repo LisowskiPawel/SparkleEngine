@@ -11,7 +11,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
 	const uint2 pixelCoord = dispatchThreadId.xy;
 	const float4 sceneColor = SceneColor[pixelCoord];
-	const float exposure = ExposureTexture[uint2(0u, 0u)].r;
+	const float exposure = ExposureTexture[uint2(0u, 0u)].r / PreExposure;
 	const float3 displayLinear = ToneMapping::ApplyToneMapper(sceneColor.rgb * exposure, ToneMapper);
 	const float alpha = saturate(sceneColor.a);
 	ToneMappedColor[pixelCoord] = float4(displayLinear, alpha);

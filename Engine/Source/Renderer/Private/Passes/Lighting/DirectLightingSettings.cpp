@@ -11,8 +11,7 @@ ConsoleVariable<bool> CVarDirectSubsurface("r.Lighting.Direct.Subsurface", true,
 bool IsDirectLightingEnabled() noexcept
 {
 	const bool bHasDiffuseOrSpecular = CVarDirectDiffuse.Get() || CVarDirectSpecular.Get();
-	const bool bDirectLightingEnabled = bHasDiffuseOrSpecular || CVarDirectSubsurface.Get();
-	return bDirectLightingEnabled;
+	return bHasDiffuseOrSpecular || CVarDirectSubsurface.Get();
 }
 
 std::uint64_t AppendDirectLightingHistoryInvalidationHash(std::uint64_t hash) noexcept
@@ -24,6 +23,5 @@ std::uint64_t AppendDirectLightingHistoryInvalidationHash(std::uint64_t hash) no
 	hash = Hash::ContinueFnv1a64Value(hash, bDirectSpecular);
 
 	const bool bDirectSubsurface = CVarDirectSubsurface.Get();
-	const std::uint64_t appendDirectLightingHistoryInvalidationHash = Hash::ContinueFnv1a64Value(hash, bDirectSubsurface);
-	return appendDirectLightingHistoryInvalidationHash;
+	return Hash::ContinueFnv1a64Value(hash, bDirectSubsurface);
 }

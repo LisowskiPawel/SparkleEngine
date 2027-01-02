@@ -3,6 +3,8 @@
 #include "PCH.h"
 #include "Resources/AssetStreaming.h"
 
+#include "Core/Public/Diagnostics/Error.h"
+#include "Core/Public/Diagnostics/Logger.h"
 #include "Platform/Public/Threading/TaskLanes.h"
 #include "RHI/Public/Commands/RhiCommandListExecutor.h"
 
@@ -39,8 +41,7 @@ bool StreamedAsset::IsPreparationSettled() const noexcept
 {
 	// The read starts the preparation before it completes, so the order of these two checks matters.
 	const bool bReadSettled = !m_read || m_read->IsComplete();
-	const bool bPreparationSettled = bReadSettled && m_preparation->IsComplete();
-	return bPreparationSettled;
+	return bReadSettled && m_preparation->IsComplete();
 }
 
 [[noreturn]] static void ReportFailedPreparation(const std::string& description, std::exception_ptr failure) noexcept
@@ -95,13 +96,12 @@ StreamedAsset& AssetStreaming::Admit(std::unique_ptr<StreamedAsset> asset)
 	const bool bReservedBytesAboveLimit = asset->m_reservedBytes > m_budget.MaximumPreparedBytes;
 	if (bReservedBytesAboveLimit)
 	{
-		const auto description = asset->Describe();
+		const std::string description = asset->Describe();
 		const std::string message = std::format("{} exceeds the memory budget for prepared assets.", description);
 		Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 	}
 
-	auto& admit = *m_assets.emplace_back(std::move(asset));
-	return admit;
+	return *m_assets.emplace_back(std::move(asset));
 }
 
 void AssetStreaming::CancelAll() noexcept
@@ -138,7 +138,7 @@ void AssetStreaming::FinishPreparations() noexcept
 		const bool bHasFailure = static_cast<bool>(asset->m_failure);
 		if (bHasFailure)
 		{
-			const auto description = asset->Describe();
+			const std::string description = asset->Describe();
 			ReportFailedPreparation(description, asset->m_failure);
 		}
 
@@ -146,7 +146,7 @@ void AssetStreaming::FinishPreparations() noexcept
 		const bool bUploadBytesAboveLimit = asset->m_uploadBytes > m_budget.MaximumPendingUploadBytes;
 		if (bUploadBytesAboveLimit)
 		{
-			const auto description = asset->Describe();
+			const std::string description = asset->Describe();
 			const std::string message = std::format("{} exceeds the budget for pending uploads.", description);
 			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 		}
@@ -157,8 +157,7 @@ void AssetStreaming::FinishPreparations() noexcept
 		[](const std::unique_ptr<StreamedAsset>& asset) noexcept
 		{
 			const bool bUnused = asset->m_stage == Stage::Queued || asset->m_stage == Stage::Prepared;
-			const bool bMatches = asset->m_bCancelled && bUnused;
-			return bMatches;
+			return asset->m_bCancelled && bUnused;
 		});
 }
 
@@ -193,12 +192,14 @@ void AssetStreaming::RequireResidentCapacity() const noexcept
 		const bool bRequiredBytesAboveLimit = requiredBytes > m_budget.MaximumResidentBytes;
 		if (bRequiredBytesAboveLimit)
 		{
-			const auto description = asset->Describe();
+			const std::string description = asset->Describe();
+
 			const std::string message = std::format(
-				"{} does not fit on the GPU: with it the scene needs {} bytes of this kind of asset, exceeding their {}-byte budget. Reduce the size of the scene's assets.",
+				"{} would raise the tracked resident payload to at least {} bytes, exceeding the streaming budget of {} bytes for this asset type.",
 				description,
 				requiredBytes,
 				m_budget.MaximumResidentBytes);
+
 			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 		}
 	}
@@ -249,8 +250,8 @@ void AssetStreaming::StartPreparation(StreamedAsset& asset)
 	const std::uint32_t workerIndex = m_startedPreparationCount++;
 	auto* const background = m_tasks.GetBackground();
 	asset.m_preparation.emplace(background, [&asset] { asset.RunStep(&StreamedAsset::Prepare); });
-	const bool bHasSourceFile = asset.HasSourceFile();
-	if (!bHasSourceFile)
+	const bool bMissingSourceFile = !asset.HasSourceFile();
+	if (bMissingSourceFile)
 	{
 		asset.m_preparation->Start(workerIndex);
 		return;
@@ -269,14 +270,7 @@ void AssetStreaming::StartPreparation(StreamedAsset& asset)
 
 bool AssetStreaming::HasPreparedAssets() const noexcept
 {
-	const bool bPreparedAssets = std::ranges::any_of(
-		m_assets,
-		[](const std::unique_ptr<StreamedAsset>& asset) noexcept
-		{
-			const bool bMatches = asset->m_stage == Stage::Prepared;
-			return bMatches;
-		});
-	return bPreparedAssets;
+	return std::ranges::any_of(m_assets, [](const std::unique_ptr<StreamedAsset>& asset) noexcept { return asset->m_stage == Stage::Prepared; });
 }
 
 void AssetStreaming::UploadPrepared(RhiCommandList& commandList)
@@ -317,10 +311,10 @@ void AssetStreaming::RecordUploadSubmission(RhiSubmissionToken token) noexcept
 			continue;
 		}
 
-		const bool bHasToken = static_cast<bool>(token);
-		if (!bHasToken)
+		const bool bMissingToken = !token;
+		if (bMissingToken)
 		{
-			const auto description = asset->Describe();
+			const std::string description = asset->Describe();
 			const std::string message = std::format("The upload of {} was submitted without a completion token.", description);
 			Diagnostics::Fatal(g_assetStreamingLogger, __FILE__, __LINE__, message);
 		}

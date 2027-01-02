@@ -12,8 +12,7 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_d3d12TypeConversionsLogger, "RHI.D3D12.Type
 static DXGI_FORMAT ResolveTextureResourceFormat(const RhiTextureResourceDesc& desc) noexcept
 {
 	const bool bTypelessDepth = desc.bAllowDepthStencil && desc.Format == PixelFormat::D32_Float;
-	const auto textureResourceFormat = bTypelessDepth ? DXGI_FORMAT_R32_TYPELESS : D3D12TypeConversions::ToDxgiFormat(desc.Format);
-	return textureResourceFormat;
+	return bTypelessDepth ? DXGI_FORMAT_R32_TYPELESS : D3D12TypeConversions::ToDxgiFormat(desc.Format);
 }
 
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32G32B32A32_Float) == DXGI_FORMAT_R32G32B32A32_FLOAT);
@@ -26,6 +25,7 @@ static_assert(static_cast<DXGI_FORMAT>(PixelFormat::B8G8R8A8_UNorm_Srgb) == DXGI
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::D32_Float) == DXGI_FORMAT_D32_FLOAT);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32_Float) == DXGI_FORMAT_R32_FLOAT);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R32_UInt) == DXGI_FORMAT_R32_UINT);
+static_assert(static_cast<DXGI_FORMAT>(PixelFormat::R8_UNorm) == DXGI_FORMAT_R8_UNORM);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC1_UNorm) == DXGI_FORMAT_BC1_UNORM);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC1_UNorm_Srgb) == DXGI_FORMAT_BC1_UNORM_SRGB);
 static_assert(static_cast<DXGI_FORMAT>(PixelFormat::BC2_UNorm) == DXGI_FORMAT_BC2_UNORM);
@@ -43,15 +43,13 @@ static_assert(static_cast<DXGI_FORMAT>(PixelFormat::Unknown) == DXGI_FORMAT_UNKN
 
 DXGI_FORMAT D3D12TypeConversions::ToDxgiFormat(PixelFormat format) noexcept
 {
-	const auto admittedFormat = PixelFormatFromSerializedTextureFormat(static_cast<std::uint32_t>(format));
-	auto dxgiFormat = static_cast<DXGI_FORMAT>(admittedFormat);
-	return dxgiFormat;
+	const PixelFormat admittedFormat = PixelFormatFromSerializedTextureFormat(static_cast<std::uint32_t>(format));
+	return static_cast<DXGI_FORMAT>(admittedFormat);
 }
 
 DXGI_FORMAT D3D12TypeConversions::ToDxgiShaderResourceViewFormat(PixelFormat format) noexcept
 {
-	const auto dxgiShaderResourceViewFormat = format == PixelFormat::D32_Float ? DXGI_FORMAT_R32_FLOAT : ToDxgiFormat(format);
-	return dxgiShaderResourceViewFormat;
+	return format == PixelFormat::D32_Float ? DXGI_FORMAT_R32_FLOAT : ToDxgiFormat(format);
 }
 
 D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compareOp) noexcept
@@ -81,26 +79,22 @@ D3D12_COMPARISON_FUNC D3D12TypeConversions::ToComparisonFunc(RhiCompareOp compar
 
 ID3D12GraphicsCommandList* D3D12TypeConversions::ToGraphicsCommandList(NativeGraphicsCommandListHandle handle) noexcept
 {
-	auto graphicsCommandList = static_cast<ID3D12GraphicsCommandList*>(handle.Value);
-	return graphicsCommandList;
+	return static_cast<ID3D12GraphicsCommandList*>(handle.Value);
 }
 
 ID3D12Resource* D3D12TypeConversions::ToResource(RhiResourceHandle handle) noexcept
 {
-	auto resource = static_cast<ID3D12Resource*>(handle.Value);
-	return resource;
+	return static_cast<ID3D12Resource*>(handle.Value);
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToCpuDescriptor(RhiCpuDescriptorHandle handle) noexcept
 {
-	auto cpuDescriptor = D3D12_CPU_DESCRIPTOR_HANDLE{handle.Value};
-	return cpuDescriptor;
+	return D3D12_CPU_DESCRIPTOR_HANDLE{handle.Value};
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE D3D12TypeConversions::ToGpuDescriptor(RhiGpuDescriptorHandle handle) noexcept
 {
-	auto gpuDescriptor = D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
-	return gpuDescriptor;
+	return D3D12_GPU_DESCRIPTOR_HANDLE{handle.Value};
 }
 
 D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState state) noexcept
@@ -117,11 +111,7 @@ D3D12_RESOURCE_STATES D3D12TypeConversions::ToResourceStates(RhiResourceState st
 		case RhiResourceState::DepthRead:
 			return D3D12_RESOURCE_STATE_DEPTH_READ;
 		case RhiResourceState::ShaderResource:
-		{
-			const auto resourceStates = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-			return resourceStates;
-		}
-
+			return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		case RhiResourceState::UnorderedAccess:
 			return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		case RhiResourceState::RayTracingAccelerationStructure:

@@ -151,7 +151,8 @@ static void ApplyMaterialProperties(const aiMaterial& material, ImportedMaterial
 	const bool bHasMetallic = material.Get(AI_MATKEY_METALLIC_FACTOR, properties.Metallic) == AI_SUCCESS;
 	const bool bHasRoughness = material.Get(AI_MATKEY_ROUGHNESS_FACTOR, properties.Roughness) == AI_SUCCESS;
 
-	if (!bHasMetallic)
+	const bool bMissingMetallic = !bHasMetallic;
+	if (bMissingMetallic)
 	{
 		const bool bHasMetallicTexture = bPacked || importedMaterial.FindTexture(TextureGroup::Metallic);
 		if (bHasMetallicTexture)
@@ -160,7 +161,8 @@ static void ApplyMaterialProperties(const aiMaterial& material, ImportedMaterial
 		}
 	}
 
-	if (!bHasRoughness)
+	const bool bMissingRoughness = !bHasRoughness;
+	if (bMissingRoughness)
 	{
 		const bool bHasRoughnessTexture = bPacked || importedMaterial.FindTexture(TextureGroup::Roughness);
 		if (bHasRoughnessTexture)
@@ -189,7 +191,8 @@ static void ValidateTextureTypes(const aiMaterial& material)
 				const bool bMatches = type == slot.PreferredType || type == slot.AlternateType;
 				return bMatches;
 			});
-		if (!bMappedSlot)
+		const bool bUnmappedSlot = !bMappedSlot;
+		if (bUnmappedSlot)
 		{
 			const auto typeName = aiTextureTypeToString(type);
 			const std::string message = std::format("unsupported texture type {}", typeName);
@@ -207,7 +210,8 @@ static void ApplyTextures(const aiMaterial& material, const std::filesystem::pat
 	const bool bHasPacked = static_cast<bool>(packed);
 	if (bHasPacked)
 	{
-		if (!bSpecularTextureIsOrm)
+		const bool bSeparateSpecularTexture = !bSpecularTextureIsOrm;
+		if (bSeparateSpecularTexture)
 		{
 			const auto packedText = packed->string();
 			const std::string message = std::format("unsupported specular texture '{}'", packedText);

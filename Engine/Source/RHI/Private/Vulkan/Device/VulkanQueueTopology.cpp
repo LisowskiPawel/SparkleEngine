@@ -131,8 +131,8 @@ VulkanQueueTopology VulkanQueueTopology::Select(VkPhysicalDevice physicalDevice)
 	{
 		VulkanQueueLocation& location = topology.m_locations[RhiQueueTypeToIndex(queueType)];
 		location = VulkanQueueSelection::SelectUnusedQueue(families, usedQueueCounts, queueType);
-		const bool bLocationValid = location.IsValid();
-		if (!bLocationValid)
+		const bool bInvalidLocation = !location.IsValid();
+		if (bInvalidLocation)
 		{
 			location = VulkanQueueSelection::SelectFallbackQueue(families, queueType, topology.m_locations);
 		}
@@ -165,8 +165,8 @@ bool VulkanQueueTopology::Supports(RhiQueueType queueType) const noexcept
 
 bool VulkanQueueTopology::HasIndependentQueue(RhiQueueType queueType) const noexcept
 {
-	const bool bSupports = Supports(queueType);
-	if (!bSupports)
+	const bool bUnsupportedQueue = !Supports(queueType);
+	if (bUnsupportedQueue)
 	{
 		return false;
 	}

@@ -41,7 +41,6 @@ public:
 	static VkAccelerationStructureGeometryKHR BuildInstanceGeometry(VkDeviceAddress instances = 0) noexcept;
 	static VkAccelerationStructureBuildGeometryInfoKHR BuildAccelerationStructureInfo(
 		const VkAccelerationStructureGeometryKHR& geometry,
-		VkAccelerationStructureTypeKHR type,
 		RhiTlasBuildMode mode = RhiTlasBuildMode::Build,
 		VkAccelerationStructureKHR destination = VK_NULL_HANDLE,
 		VkDeviceAddress scratch = 0) noexcept;

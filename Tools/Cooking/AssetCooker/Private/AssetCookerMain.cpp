@@ -22,15 +22,15 @@ static void ConfigureCookOptions(CLI::App& command, std::string& toolProfile, st
 static void CookShowcaseContent(const std::string& requestedRoot, const std::string& toolProfile, bool bTextures)
 {
 	std::optional<std::filesystem::path> workspaceRoot;
-	const bool bRequestedRootEmpty = requestedRoot.empty();
-	if (!bRequestedRootEmpty)
+	const bool bHasRequestedRoot = !requestedRoot.empty();
+	if (bHasRequestedRoot)
 	{
 		const auto requestedPath = Strings::ToWide(requestedRoot);
 		workspaceRoot = Filesystem::FindWorkspaceRoot(requestedPath);
 	}
 
-	const bool bHasWorkspaceRoot = static_cast<bool>(workspaceRoot);
-	if (!bHasWorkspaceRoot)
+	const bool bMissingWorkspaceRoot = !workspaceRoot;
+	if (bMissingWorkspaceRoot)
 	{
 		const std::string message = std::format("Sparkle workspace marker was not found from '{}'. Pass --root with a Sparkle workspace.", requestedRoot);
 		throw Diagnostics::Error(message);

@@ -6,13 +6,6 @@
 
 #include <cstdint>
 
-enum class VulkanGpuAllocationResourceKind : std::uint8_t
-{
-	Unknown,
-	Buffer,
-	Image,
-};
-
 struct VulkanRecordingResource final
 {
 	VkBuffer Buffer = VK_NULL_HANDLE;
@@ -23,5 +16,4 @@ struct VulkanRecordingResource final
 	VkExtent3D Extent = {};
 	VkImageAspectFlags AspectMask = 0;
 	VkAccelerationStructureTypeKHR AccelerationStructureType = VK_ACCELERATION_STRUCTURE_TYPE_MAX_ENUM_KHR;
-	VulkanGpuAllocationResourceKind ResourceKind = VulkanGpuAllocationResourceKind::Unknown;
 };

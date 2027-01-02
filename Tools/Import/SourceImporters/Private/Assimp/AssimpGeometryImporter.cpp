@@ -52,8 +52,8 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* 
 		throw Diagnostics::Error(message);
 	}
 
-	const bool bHasNormals = mesh.HasNormals();
-	if (!bHasNormals)
+	const bool bMissingNormals = !mesh.HasNormals();
+	if (bMissingNormals)
 	{
 		const char* sourceName = mesh.mName.C_Str();
 		const std::string message = std::format("Assimp mesh '{}' has no authored normals.", sourceName);
@@ -61,7 +61,8 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* 
 	}
 
 	const bool bNormalMapped = material && material->FindTexture(TextureGroup::NormalMap);
-	const bool bMissingAttributes = bNormalMapped && (!mesh.HasTextureCoords(0) || !mesh.HasTangentsAndBitangents());
+	const bool bMissingTangentFrame = !mesh.HasTextureCoords(0) || !mesh.HasTangentsAndBitangents();
+	const bool bMissingAttributes = bNormalMapped && bMissingTangentFrame;
 	if (bMissingAttributes)
 	{
 		const char* sourceName = mesh.mName.C_Str();
@@ -75,8 +76,8 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* 
 	geometry.Indices.reserve(static_cast<std::size_t>(mesh.mNumFaces) * 3u);
 	for (const aiFace& face : std::span(mesh.mFaces, mesh.mNumFaces))
 	{
-		const bool bMNumIndicesDiffers = face.mNumIndices != 3;
-		if (bMNumIndicesDiffers)
+		const bool bNonTriangularFace = face.mNumIndices != 3;
+		if (bNonTriangularFace)
 		{
 			const char* sourceName = mesh.mName.C_Str();
 			const std::string message = std::format("Assimp mesh '{}' contains a face with {} indices.", sourceName, face.mNumIndices);
@@ -89,17 +90,23 @@ static MeshData ExtractMeshGeometry(const aiMesh& mesh, const ImportedMaterial* 
 	return geometry;
 }
 
-static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const aiMatrix4x4& parentTransform, bool bNormalMapYDown, std::vector<AssimpSceneNode>& nodes, ImportedScene& importedScene)
+static void CollectSceneNodes(const aiNode& node, const aiMatrix4x4& parentTransform, std::vector<AssimpSceneNode>& nodes)
 {
-	const auto sourceNodeIndex = static_cast<std::uint32_t>(nodes.size());
 	const aiMatrix4x4 worldTransform = parentTransform * node.mTransformation;
 
-	// Assimp stores column-vector matrices in row order; the engine multiplies row vectors.
+	// Assimp stores column-vector matrices in row order. The engine multiplies row vectors.
 	const aiMatrix4x4 engineTransform = aiMatrix4x4(worldTransform).Transpose();
 	nodes.push_back({&node, DirectX::XMFLOAT4X4(&engineTransform.a1)});
+	for (const aiNode* child : std::span(node.mChildren, node.mNumChildren))
+	{
+		CollectSceneNodes(*child, worldTransform, nodes);
+	}
+}
 
+static void ExtractNodeMeshes(const aiScene& scene, const AssimpSceneNode& source, std::uint32_t sourceNodeIndex, bool bNormalMapYDown, ImportedScene& importedScene)
+{
 	// Assimp's ValidateDataStructure checks mesh and material references, positions and face indices at admission.
-	for (const unsigned int sceneMeshIndex : std::span(node.mMeshes, node.mNumMeshes))
+	for (const unsigned int sceneMeshIndex : std::span(source.Node->mMeshes, source.Node->mNumMeshes))
 	{
 		const aiMesh& mesh = *scene.mMeshes[sceneMeshIndex];
 
@@ -111,8 +118,8 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 		}
 
 		std::optional<std::uint32_t> primitiveIndex = importedScene.FindMeshPrimitive(sceneMeshIndex, 0);
-		const bool bHasPrimitiveIndex = static_cast<bool>(primitiveIndex);
-		if (!bHasPrimitiveIndex)
+		const bool bMissingPrimitive = !primitiveIndex;
+		if (bMissingPrimitive)
 		{
 			const auto* material = scene.HasMaterials() ? &importedScene.Materials.at(mesh.mMaterialIndex) : nullptr;
 			MeshData geometry = ExtractMeshGeometry(mesh, material, bNormalMapYDown);
@@ -123,18 +130,17 @@ static void ExtractNodeMeshes(const aiScene& scene, const aiNode& node, const ai
 			{.MeshAssetIndex = *primitiveIndex,
 				.MaterialAssetIndex = scene.HasMaterials() ? mesh.mMaterialIndex : kInvalidSceneMaterialIndex,
 				.SourceNodeIndex = sourceNodeIndex,
-				.WorldTransform = nodes[sourceNodeIndex].WorldTransform});
-	}
-
-	for (const aiNode* child : std::span(node.mChildren, node.mNumChildren))
-	{
-		ExtractNodeMeshes(scene, *child, worldTransform, bNormalMapYDown, nodes, importedScene);
+				.WorldTransform = source.WorldTransform});
 	}
 }
 
 std::vector<AssimpSceneNode> ImportAssimpGeometry(const aiScene& scene, bool bNormalMapYDown, ImportedScene& importedScene)
 {
 	std::vector<AssimpSceneNode> nodes;
-	ExtractNodeMeshes(scene, *scene.mRootNode, aiMatrix4x4(), bNormalMapYDown, nodes, importedScene);
+	CollectSceneNodes(*scene.mRootNode, aiMatrix4x4(), nodes);
+	for (std::size_t index = 0; index < nodes.size(); ++index)
+	{
+		ExtractNodeMeshes(scene, nodes[index], static_cast<std::uint32_t>(index), bNormalMapYDown, importedScene);
+	}
 	return nodes;
 }

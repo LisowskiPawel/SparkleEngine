@@ -92,8 +92,8 @@ bool VulkanStagingUploader::RecordTextureUpload(
 	{
 		const RhiTextureMipUploadData& mip = textureUpload.Subresources[index];
 		const VkDeviceSize offset = PlaceSubresource(usedBytes);
-		const bool bWriteBuffer = m_memoryAllocator.WriteBuffer(staging, offset, texels.first(mip.SlicePitch));
-		if (!bWriteBuffer)
+		const bool bWriteFailed = !m_memoryAllocator.WriteBuffer(staging, offset, texels.first(mip.SlicePitch));
+		if (bWriteFailed)
 		{
 			return false;
 		}

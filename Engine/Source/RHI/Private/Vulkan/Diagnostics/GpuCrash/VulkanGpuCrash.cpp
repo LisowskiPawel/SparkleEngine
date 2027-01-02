@@ -38,8 +38,8 @@ VulkanGpuCrashConfiguration::VulkanGpuCrashConfiguration(VkPhysicalDevice physic
 	const std::array required{VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME, VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME};
 	for (const char* name : required)
 	{
-		const bool bContains = VulkanDeviceExtensions::Contains(available, name);
-		if (!bContains)
+		const bool bMissingExtension = !VulkanDeviceExtensions::Contains(available, name);
+		if (bMissingExtension)
 		{
 			Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, name);
 		}
@@ -83,8 +83,8 @@ void VulkanGpuCrash::Initialize(VkDevice nativeDevice)
 	SetCheckpoint = reinterpret_cast<PFN_vkCmdSetCheckpointNV>(vkGetDeviceProcAddr(nativeDevice, "vkCmdSetCheckpointNV"));
 	GetCheckpoints = reinterpret_cast<PFN_vkGetQueueCheckpointDataNV>(vkGetDeviceProcAddr(nativeDevice, "vkGetQueueCheckpointDataNV"));
 
-	const bool bSupportsCheckpoints = SupportsCheckpoints();
-	if (!bSupportsCheckpoints)
+	const bool bCheckpointsUnavailable = !SupportsCheckpoints();
+	if (bCheckpointsUnavailable)
 	{
 		Diagnostics::Fatal(LogVulkanGpuCrash, __FILE__, __LINE__, "Requested Vulkan checkpoint functions are unavailable.");
 	}

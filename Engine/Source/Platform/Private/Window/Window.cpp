@@ -13,7 +13,8 @@ SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_windowLogger, "Window");
 
 static void RequireSdlOperation(bool bSucceeded, const char* operation)
 {
-	if (!bSucceeded)
+	const bool bFailed = !bSucceeded;
+	if (bFailed)
 	{
 		throw std::runtime_error(std::string(operation) + ": " + SDL_GetError());
 	}
@@ -69,7 +70,8 @@ void WindowNativeState::Initialize(std::string_view title)
 	RequireSdlOperation(bHitTestSet, "SDL borderless hit testing");
 
 	bObservingCancellation = SetWindowSubclass(NativeHandle, ObserveCancellation, 1, reinterpret_cast<DWORD_PTR>(this)) != FALSE;
-	if (!bObservingCancellation)
+	const bool bObservationFailed = !bObservingCancellation;
+	if (bObservationFailed)
 	{
 		throw std::runtime_error("Win32 window cancellation observer installation failed");
 	}

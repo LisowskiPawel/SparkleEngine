@@ -47,7 +47,7 @@ bool VulkanResourceAllocator::SupportsUnorderedAccess(RhiResourceHandle resource
 		return false;
 	}
 
-	const bool bImage = record->Native.ResourceKind == VulkanGpuAllocationResourceKind::Image;
+	const bool bImage = record->Native.Image != VK_NULL_HANDLE;
 	const VkFlags storageUsage = bImage ? VkFlags{VK_IMAGE_USAGE_STORAGE_BIT} : VkFlags{VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
 	const bool bUnorderedAccess = (record->Usage & storageUsage) != 0;
 	return bUnorderedAccess;

@@ -39,8 +39,8 @@ void Window::Minimize() noexcept
 
 void Window::ToggleMaximizeRestore() noexcept
 {
-	const bool bIsFullScreen = IsFullScreen();
-	if (!bIsFullScreen)
+	const bool bWindowed = !IsFullScreen();
+	if (bWindowed)
 	{
 		m_native->PendingShow = IsMaximized() ? SDL_RestoreWindow : SDL_MaximizeWindow;
 	}
@@ -58,8 +58,8 @@ void Window::ApplyPendingShowCommand() noexcept
 			CancelInput(InputCancellation::All);
 		}
 
-		const bool bCommand = command(m_native->Handle);
-		if (!bCommand)
+		const bool bCommandFailed = !command(m_native->Handle);
+		if (bCommandFailed)
 		{
 			WindowNativeState::ReportSdlFailure("SDL window show state");
 		}
@@ -72,8 +72,8 @@ void Window::RefreshNativeState() noexcept
 {
 	int width = 0;
 	int height = 0;
-	const bool bSDLGetWindowSizeInPixels = static_cast<bool>(SDL_GetWindowSizeInPixels(m_native->Handle, &width, &height));
-	if (!bSDLGetWindowSizeInPixels)
+	const bool bSizeQueryFailed = !SDL_GetWindowSizeInPixels(m_native->Handle, &width, &height);
+	if (bSizeQueryFailed)
 	{
 		WindowNativeState::ReportSdlFailure("SDL drawable size");
 		RequestClose();
@@ -104,8 +104,8 @@ void Window::RefreshNativeState() noexcept
 		const int minimumWidth = static_cast<int>(rounded);
 		const auto roundedHeight = std::lround(240.0f * dpiScale);
 		const int minimumHeight = static_cast<int>(roundedHeight);
-		const bool bSDLSetWindowMinimumSize = SDL_SetWindowMinimumSize(m_native->Handle, minimumWidth, minimumHeight);
-		if (!bSDLSetWindowMinimumSize)
+		const bool bMinimumSizeFailed = !SDL_SetWindowMinimumSize(m_native->Handle, minimumWidth, minimumHeight);
+		if (bMinimumSizeFailed)
 		{
 			WindowNativeState::ReportSdlFailure("SDL minimum window extent");
 		}

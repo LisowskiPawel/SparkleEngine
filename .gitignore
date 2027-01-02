@@ -1,6 +1,3 @@
-# Local development documentation.
-/Docs/
-
 # Workspace build, products and local IDE state.
 /build/
 /artifacts/

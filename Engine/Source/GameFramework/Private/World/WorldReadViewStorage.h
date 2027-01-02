@@ -49,8 +49,8 @@ public:
 private:
 	std::vector<Row>& WritableRows()
 	{
-		const bool bHasRows = static_cast<bool>(m_rows);
-		if (!bHasRows)
+		const bool bNeedsStorage = !m_rows;
+		if (bNeedsStorage)
 		{
 			m_rows = std::make_shared<std::vector<Row>>();
 		}

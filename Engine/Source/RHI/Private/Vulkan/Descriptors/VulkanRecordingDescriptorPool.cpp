@@ -10,8 +10,8 @@
 
 SPARKLE_DEFINE_LOG_CATEGORY_STATIC(g_vulkanRecordingDescriptorPoolLogger, "RHI.Vulkan.DescriptorPool");
 
-VulkanRecordingDescriptorPool::VulkanRecordingDescriptorPool(VulkanDevice& device) noexcept :
-	m_device(&device)
+VulkanRecordingDescriptorPool::VulkanRecordingDescriptorPool(const VulkanDevice& device) noexcept :
+	m_device(device)
 {
 	CreatePool({});
 }
@@ -20,7 +20,7 @@ VulkanRecordingDescriptorPool::~VulkanRecordingDescriptorPool() noexcept
 {
 	for (const PoolPage& page : m_pages)
 	{
-		const auto nativeDevice = m_device->GetNativeDevice();
+		const auto nativeDevice = m_device.GetNativeDevice();
 		vkDestroyDescriptorPool(nativeDevice, page.Pool, nullptr);
 	}
 }
@@ -30,7 +30,7 @@ void VulkanRecordingDescriptorPool::Reset() noexcept
 	// The recording context waits for its submission token before resetting any page.
 	for (PoolPage& page : m_pages)
 	{
-		const auto nativeDevice = m_device->GetNativeDevice();
+		const auto nativeDevice = m_device.GetNativeDevice();
 		const VkResult result = vkResetDescriptorPool(nativeDevice, page.Pool, 0);
 		VulkanResult::RequireSuccess(result, "vkResetDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 		page.Remaining = page.Capacity;
@@ -77,7 +77,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(VkDescriptorSetLayout
 	const bool bFoundUnusedPage = unusedPage != m_pages.end();
 	if (bFoundUnusedPage)
 	{
-		const auto nativeDevice = m_device->GetNativeDevice();
+		const auto nativeDevice = m_device.GetNativeDevice();
 		vkDestroyDescriptorPool(nativeDevice, unusedPage->Pool, nullptr);
 		m_pages.erase(unusedPage);
 	}
@@ -97,7 +97,7 @@ VkDescriptorSet VulkanRecordingDescriptorPool::AllocateSet(PoolPage& page, VkDes
 		.pSetLayouts = &layout};
 
 	VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
-	const auto nativeDevice = m_device->GetNativeDevice();
+	const auto nativeDevice = m_device.GetNativeDevice();
 	const VkResult result = vkAllocateDescriptorSets(nativeDevice, &allocateInfo, &descriptorSet);
 	VulkanResult::RequireSuccess(result, "vkAllocateDescriptorSets", g_vulkanRecordingDescriptorPoolLogger);
 
@@ -122,8 +122,8 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		{.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = 512},
 		{.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = 256}};
 
-	const bool bGetRayTracingCapabilities = static_cast<bool>(m_device->GetRayTracingCapabilities().bSupportsAccelerationStructure);
-	if (bGetRayTracingCapabilities)
+	const bool bSupportsAccelerationStructure = m_device.GetRayTracingCapabilities().bSupportsAccelerationStructure;
+	if (bSupportsAccelerationStructure)
 	{
 		page.Capacity.push_back({.type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, .descriptorCount = 128});
 	}
@@ -152,7 +152,7 @@ void VulkanRecordingDescriptorPool::CreatePool(std::span<const VkDescriptorPoolS
 		.poolSizeCount = static_cast<std::uint32_t>(page.Capacity.size()),
 		.pPoolSizes = page.Capacity.data()};
 
-	const auto nativeDevice = m_device->GetNativeDevice();
+	const auto nativeDevice = m_device.GetNativeDevice();
 	const VkResult result = vkCreateDescriptorPool(nativeDevice, &createInfo, nullptr, &page.Pool);
 	VulkanResult::RequireSuccess(result, "vkCreateDescriptorPool", g_vulkanRecordingDescriptorPoolLogger);
 	m_pages.push_back(std::move(page));

@@ -24,15 +24,14 @@ namespace AnalyticLights
 		const float normalizedDistance = distanceToLight / range;
 		const float normalizedDistance2 = normalizedDistance * normalizedDistance;
 		const float smoothRange = saturate(1.0f - normalizedDistance2 * normalizedDistance2);
-		const float rangeAttenuation = smoothRange * smoothRange;
-		return rangeAttenuation;
+		return smoothRange * smoothRange;
 	}
 
 	// Inverse-square falloff of a light without extent, limited where the surface touches the light.
 	float ComputePunctualAttenuation(float distanceToLight, float range)
 	{
-		const float punctualAttenuation = ComputeRangeAttenuation(distanceToLight, range) / max(distanceToLight * distanceToLight, 1.0e-4f);
-		return punctualAttenuation;
+		const float rangeAttenuation = ComputeRangeAttenuation(distanceToLight, range);
+		return rangeAttenuation / max(distanceToLight * distanceToLight, 1.0e-4f);
 	}
 
 	// KHR_lights_punctual, "Inner and Outer Cone Angles".
@@ -42,8 +41,7 @@ namespace AnalyticLights
 		const float coneCosine = dot(worldLightDirection, worldSpotDirection);
 		const float angularTransition = max(innerAngleCosine - outerAngleCosine, 0.0001f);
 		const float angularAttenuation = saturate((coneCosine - outerAngleCosine) / angularTransition);
-		const float spotAngularAttenuation = angularAttenuation * angularAttenuation;
-		return spotAngularAttenuation;
+		return angularAttenuation * angularAttenuation;
 	}
 
 	// The light's disk has constant radiance E / (pi sin^2), which integrates to illuminance E on a facing surface.
@@ -58,14 +56,14 @@ namespace AnalyticLights
 		const bool bNegligibleSolidAngle = projectedSolidAngle <= 1.0e-6f;
 		if (bNegligibleSolidAngle)
 		{
-			const LightSampling::DirectLightSample directionalLight = LightSampling::PunctualDirectLightSample(worldCenterDirection, illuminance, FLT_MAX, true, light.CastShadow);
-			return directionalLight;
+			return LightSampling::PunctualDirectLightSample(worldCenterDirection, illuminance, FLT_MAX, true, light.CastShadow);
 		}
 
 		const float3 sampledWorldDirection = CommonSampling::SampleConeDirection(worldCenterDirection, cosHalfAngle, sample);
 		const float3 radiance = illuminance / projectedSolidAngle;
 		const float pdfW = rcp(TWO_PI * (1.0f - cosHalfAngle));
-		const LightSampling::DirectLightSample result = {any(radiance > 0.0f.xxx), sampledWorldDirection, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u};
+		const bool bEmitting = any(radiance > 0.0f.xxx);
+		const LightSampling::DirectLightSample result = {bEmitting, sampledWorldDirection, FLT_MAX, radiance, pdfW, true, light.CastShadow != 0u};
 		return result;
 	}
 
@@ -82,15 +80,13 @@ namespace AnalyticLights
 		{
 			const float distanceToLight = sqrt(centerDistance2);
 			const float attenuation = ComputePunctualAttenuation(distanceToLight, light.Range);
-			const LightSampling::DirectLightSample resolvedPointLight = LightSampling::PunctualDirectLightSample(surfaceToCenter, intensity * attenuation, distanceToLight, false, light.CastShadow);
-			return resolvedPointLight;
+			return LightSampling::PunctualDirectLightSample(surfaceToCenter, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
-		const bool bCenterDistance2AtOrBelowLimit = centerDistance2 <= radius2;
-		if (bCenterDistance2AtOrBelowLimit)
+		const bool bInsideEmitter = centerDistance2 <= radius2;
+		if (bInsideEmitter)
 		{
-			const LightSampling::DirectLightSample pointLight = (LightSampling::DirectLightSample) 0;
-			return pointLight;
+			return (LightSampling::DirectLightSample) 0;
 		}
 
 		// Sampling the cone the sphere subtends keeps every sample on the visible cap (PBRT-v4 6.2.4). A sphere of
@@ -110,7 +106,8 @@ namespace AnalyticLights
 		// sin^2 / (1 + cos) is 1 - cos without the cancellation a distant sphere causes.
 		const float solidAngle = TWO_PI * sinHalfAngle2 / (1.0f + cosHalfAngle);
 		const bool bEmitting = any(emittedRadiance > 0.0f.xxx);
-		const LightSampling::DirectLightSample result = {bEmitting, worldDirection, distanceToLight, emittedRadiance, rcp(solidAngle), false, light.CastShadow != 0u};
+		const float pdfW = rcp(solidAngle);
+		const LightSampling::DirectLightSample result = {bEmitting, worldDirection, distanceToLight, emittedRadiance, pdfW, false, light.CastShadow != 0u};
 		return result;
 	}
 
@@ -130,16 +127,14 @@ namespace AnalyticLights
 		if (bPunctual)
 		{
 			const float attenuation = ComputePunctualAttenuation(distanceToLight, light.Range);
-			const LightSampling::DirectLightSample spotLight = LightSampling::PunctualDirectLightSample(-lightToSurface, intensity * attenuation, distanceToLight, false, light.CastShadow);
-			return spotLight;
+			return LightSampling::PunctualDirectLightSample(-lightToSurface, intensity * attenuation, distanceToLight, false, light.CastShadow);
 		}
 
 		const float diskArea = PI * light.Radius * light.Radius;
 		const float attenuation = ComputeRangeAttenuation(distanceToLight, light.Range);
 		const float diskPdf = rcp(diskArea);
-		const LightSampling::DirectLightSample
-			spotLight = LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldLightDirection, intensity * attenuation / diskArea, diskPdf, light.CastShadow);
-		return spotLight;
+		const float3 emittedRadiance = intensity * attenuation / diskArea;
+		return LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldLightDirection, emittedRadiance, diskPdf, light.CastShadow);
 	}
 
 	LightSampling::DirectLightSample SampleRectLight(float3 worldPosition, uint lightIndex, float2 sample)
@@ -154,8 +149,6 @@ namespace AnalyticLights
 
 		const float3 emittedRadiance = LightSampling::PhotometricRgbToRadiometric(light.Color, light.Luminance);
 		const float rectanglePdf = rcp(light.Width * light.Height);
-		const LightSampling::DirectLightSample
-			rectLight = LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldEmitterNormal, emittedRadiance, rectanglePdf, light.CastShadow);
-		return rectLight;
+		return LightSampling::AreaDirectLightSample(worldPosition, worldSamplePosition, worldEmitterNormal, emittedRadiance, rectanglePdf, light.CastShadow);
 	}
 }

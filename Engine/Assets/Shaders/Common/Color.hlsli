@@ -9,14 +9,12 @@ namespace CommonColor
 
 	float3 ClampPositive(float3 color)
 	{
-		const float3 clampPositive = max(color, 0.0f.xxx);
-		return clampPositive;
+		return max(color, 0.0f.xxx);
 	}
 
 	float LuminanceRec709(float3 linearRgb)
 	{
-		const float luminanceRec709 = dot(linearRgb, Rec709LuminanceWeights);
-		return luminanceRec709;
+		return dot(linearRgb, Rec709LuminanceWeights);
 	}
 
 	// IEC 61966-2-1 opto-electronic transfer function.
@@ -26,7 +24,6 @@ namespace CommonColor
 		const float3 low = color * 12.92f;
 		const float3 high = 1.055f * pow(color, 1.0f.xxx / 2.4f.xxx) - 0.055f.xxx;
 		const float3 highRangeWeight = step(0.0031308f.xxx, color);
-		const float3 encodeSrgb = lerp(low, high, highRangeWeight);
-		return encodeSrgb;
+		return lerp(low, high, highRangeWeight);
 	}
 }

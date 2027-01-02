@@ -18,8 +18,8 @@ SDL_HitTestResult SDLCALL WindowNativeState::HitTest(SDL_Window*, const SDL_Poin
 		return SDL_HITTEST_NORMAL;
 	}
 
-	const bool bIsMaximized = owner.IsMaximized();
-	if (!bIsMaximized)
+	const bool bRestored = !owner.IsMaximized();
+	if (bRestored)
 	{
 		const UINT dpi = GetDpiForWindow(native.NativeHandle);
 		const int border = GetSystemMetricsForDpi(SM_CXFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);

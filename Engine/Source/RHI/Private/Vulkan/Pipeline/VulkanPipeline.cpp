@@ -36,8 +36,8 @@ static std::string ToDebugName(const wchar_t* debugName)
 
 static void RequirePipeline(VkResult result, std::string_view operation, const wchar_t* debugName)
 {
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bCreationFailed = !VulkanResult::Succeeded(result);
+	if (bCreationFailed)
 	{
 		const std::string pipelineName = ToDebugName(debugName);
 		const std::string nativeFailure = VulkanResult::FormatFailure(operation, result);
@@ -169,7 +169,8 @@ VulkanPipeline::VulkanPipeline(VulkanDevice& device, const RhiGraphicsPipelineDe
 {
 	RhiValidation::ValidateGraphicsPipelineDesc(desc);
 	const bool bNeedsDualSourceBlend = desc.Blend == RhiBlendMode::AddOverTransmitted;
-	if (bNeedsDualSourceBlend && !device.GetFeatureStatus().bSupportsDualSourceBlending)
+	const bool bUnsupportedBlend = bNeedsDualSourceBlend && !device.GetFeatureStatus().bSupportsDualSourceBlending;
+	if (bUnsupportedBlend)
 	{
 		throw Diagnostics::Error("Rasterized transparency requires Vulkan dualSrcBlend. Use the ray-traced G-buffer for this device.");
 	}

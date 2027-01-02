@@ -46,8 +46,8 @@ namespace Filesystem
 
 	std::optional<std::filesystem::path> FindWorkspaceRoot(const std::filesystem::path& requestedRoot)
 	{
-		const bool bRequestedRootEmpty = requestedRoot.empty();
-		if (!bRequestedRootEmpty)
+		const bool bHasRequestedRoot = !requestedRoot.empty();
+		if (bHasRequestedRoot)
 		{
 			std::filesystem::path root = Paths::Normalize(requestedRoot);
 			const auto workspaceRoot = HasWorkspaceMarker(root) ? std::optional(std::move(root)) : std::nullopt;

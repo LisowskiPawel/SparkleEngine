@@ -18,48 +18,37 @@
 
 bool IsDlssRayReconstructionSupported() noexcept
 {
-	const bool bDlssRayReconstructionSupported = IsStreamlineFeatureSupported(sl::kFeatureDLSS_RR);
-	return bDlssRayReconstructionSupported;
+	return IsStreamlineFeatureSupported(sl::kFeatureDLSS_RR);
 }
 
-LitSceneColor AddDlssRayReconstructionPasses(
-	FrameGraph& graph,
-	const RenderFrame& frame,
-	const LitSceneColor& noisyColor,
-	FrameGraphTextureHandle opaqueSceneColor,
-	const GBufferTextures& gbuffer,
-	const IndirectLightingTextures& indirect)
+FrameGraphTextureHandle AddDlssRayReconstructionPass(FrameGraph& graph, const RenderFrame& frame, const GBufferTextures& gbuffer, const DlssRayReconstructionGuides& guides)
 {
-	const RenderViewportExtent renderExtent = frame.View.RenderExtent;
 	const RenderViewportExtent denoisedExtent = ConfigureDlssRayReconstruction(frame.View);
 
-	const DlssRayReconstructionGuides guides = AddDlssRayReconstructionGuidesPass(graph, frame.View, gbuffer, indirect);
 	const FrameGraphTextureHandle denoisedColor = graph.CreateTexture({.Name = "DlssReconstructedSceneColor", .Extent = denoisedExtent, .Format = PixelFormat::R16G16B16A16_Float});
 
 	StreamlineFeaturePassDesc pass{
 		.Name = "NvidiaDlssRayReconstruction",
 		.Feature = sl::kFeatureDLSS_RR,
-		.NdcJitter = noisyColor.NdcJitter.value_or(DirectX::XMFLOAT2{}),
 		.Textures = {
-			{noisyColor.Texture, sl::kBufferTypeScalingInputColor, renderExtent},
-			{denoisedColor, sl::kBufferTypeScalingOutputColor, denoisedExtent},
-			{gbuffer.DeviceZ, sl::kBufferTypeDepth, renderExtent},
-			{gbuffer.MotionVector, sl::kBufferTypeMotionVectors, renderExtent},
-			{gbuffer.WorldPixelNormal, sl::kBufferTypeNormalRoughness, renderExtent},
-			{guides.DiffuseAlbedo, sl::kBufferTypeAlbedo, renderExtent},
-			{guides.SpecularAlbedo, sl::kBufferTypeSpecularAlbedo, renderExtent},
-			{guides.SpecularHitDistance, sl::kBufferTypeSpecularHitDistance, renderExtent}}};
+			{guides.PreExposedNoisyColor, sl::kBufferTypeScalingInputColor},
+			{denoisedColor, sl::kBufferTypeScalingOutputColor},
+			{gbuffer.DeviceZ, sl::kBufferTypeDepth},
+			{gbuffer.MotionVector, sl::kBufferTypeMotionVectors},
+			{gbuffer.WorldPixelNormal, sl::kBufferTypeNormalRoughness},
+			{guides.DiffuseAlbedo, sl::kBufferTypeAlbedo},
+			{guides.SpecularAlbedo, sl::kBufferTypeSpecularAlbedo},
+			{guides.SpecularHitDistance, sl::kBufferTypeSpecularHitDistance}}};
 
 	// Tells the denoiser which part of a pixel a transparent surface added; without it thin glass fades away.
-	const bool bOpaqueSceneColorValid = opaqueSceneColor.IsValid();
-	if (bOpaqueSceneColorValid)
+	const bool bHasOpaqueGuide = guides.PreExposedOpaqueColor.IsValid();
+	if (bHasOpaqueGuide)
 	{
-		pass.Textures.push_back({opaqueSceneColor, sl::kBufferTypeColorBeforeTransparency, renderExtent});
+		pass.Textures.push_back({guides.PreExposedOpaqueColor, sl::kBufferTypeColorBeforeTransparency});
 	}
 
 	AddStreamlineFeaturePass(graph, frame, std::move(pass));
-	LitSceneColor addDlssRayReconstructionPasses = {.Texture = denoisedColor, .Extent = denoisedExtent};
-	return addDlssRayReconstructionPasses;
+	return denoisedColor;
 }
 
 void ReleaseDlssRayReconstruction() noexcept

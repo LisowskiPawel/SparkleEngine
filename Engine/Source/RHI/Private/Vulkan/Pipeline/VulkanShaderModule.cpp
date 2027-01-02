@@ -42,8 +42,8 @@ VulkanShaderModule::VulkanShaderModule(VulkanDevice& device, const ResolvedShade
 	}
 
 	const std::string_view entryPoint = shader.Map->ResolveString(shader.Entry->EntryPoint);
-	const bool bEntryPointEmpty = entryPoint.empty();
-	if (!bEntryPointEmpty)
+	const bool bHasEntryPoint = !entryPoint.empty();
+	if (bHasEntryPoint)
 	{
 		m_entryPoint.assign(entryPoint.begin(), entryPoint.end());
 	}

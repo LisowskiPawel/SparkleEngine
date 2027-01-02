@@ -24,17 +24,9 @@ public:
 	VulkanShaderModule(VulkanShaderModule&& other) noexcept;
 	VulkanShaderModule& operator=(VulkanShaderModule&& other) noexcept;
 
-	bool IsValid() const noexcept
-	{
-		const bool bValid = m_module != VK_NULL_HANDLE;
-		return bValid;
-	}
+	bool IsValid() const noexcept { return m_module != VK_NULL_HANDLE; }
 
-	explicit operator bool() const noexcept
-	{
-		const bool bValid = IsValid();
-		return bValid;
-	}
+	explicit operator bool() const noexcept { return IsValid(); }
 
 	VkPipelineShaderStageCreateInfo BuildStageCreateInfo() const noexcept;
 

@@ -42,8 +42,8 @@ VulkanSwapChain::VulkanSwapChain(VulkanDevice& device, Window& window, VulkanGpu
 		m_imageAvailableSemaphores.push_back(std::move(semaphore));
 	}
 
-	const bool bTryCreate = TryCreate();
-	if (!bTryCreate)
+	const bool bCreationFailed = !TryCreate();
+	if (bCreationFailed)
 	{
 		Diagnostics::Fatal(g_vulkanSwapChainLogger, __FILE__, __LINE__, "The initial Vulkan surface extent is zero.");
 	}
@@ -69,8 +69,8 @@ VulkanSwapChain::~VulkanSwapChain() noexcept
 
 bool VulkanSwapChain::AcquireBackBuffer(RhiCommandList& commandList, std::uint32_t frameIndex) noexcept
 {
-	const bool bHasValidSize = m_window.HasValidSize();
-	if (!bHasValidSize)
+	const bool bInvalidSize = !m_window.HasValidSize();
+	if (bInvalidSize)
 	{
 		return false;
 	}
@@ -138,7 +138,8 @@ void VulkanSwapChain::Present() noexcept
 		.pImageIndices = &m_currentBackBufferIndex};
 	const VkResult result = m_graphicsQueue.Present(presentInfo);
 	const bool bStale = result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR;
-	if (!bStale)
+	const bool bCheckPresentResult = !bStale;
+	if (bCheckPresentResult)
 	{
 		VulkanResult::RequireSuccess(result, "vkQueuePresentKHR", g_vulkanSwapChainLogger);
 	}
@@ -331,7 +332,8 @@ void VulkanSwapChain::RequireSdrSurfaceFormat() const
 			const bool bMatches = format.format == sdrFormat && format.colorSpace == SdrColorSpace;
 			return bMatches;
 		});
-	if (!bSupportsSdr)
+	const bool bMissingSdrFormat = !bSupportsSdr;
+	if (bMissingSdrFormat)
 	{
 		const auto formatName = PixelFormatName(kRhiSdrColorFormat);
 		const auto failureMessage = std::format("Requested Vulkan present format '{}' is not supported by the surface.", formatName);

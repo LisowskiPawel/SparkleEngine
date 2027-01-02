@@ -23,8 +23,8 @@ void Window::CancelInput(InputCancellation cancellation) noexcept
 void Window::RequestClose() noexcept
 {
 	m_native->Thread.AssertAccess();
-	const bool bExchange = static_cast<bool>(std::exchange(m_bShouldClose, true));
-	if (!bExchange)
+	const bool bFirstCloseRequest = !std::exchange(m_bShouldClose, true);
+	if (bFirstCloseRequest)
 	{
 		CancelInput(InputCancellation::All);
 	}
@@ -39,8 +39,8 @@ SdlWindowEvent::SdlWindowEvent(const SDL_Event& value, const std::uint64_t& epoc
 
 void WindowNativeState::ToggleFullscreen() noexcept
 {
-	const bool bSDLSetWindowFullscreen = SDL_SetWindowFullscreen(Handle, !Owner.IsFullScreen());
-	if (!bSDLSetWindowFullscreen)
+	const bool bToggleFailed = !SDL_SetWindowFullscreen(Handle, !Owner.IsFullScreen());
+	if (bToggleFailed)
 	{
 		ReportSdlFailure("SDL fullscreen transition");
 	}
@@ -116,8 +116,8 @@ void Window::PollEvents() noexcept
 void Window::WaitForEvent() noexcept
 {
 	m_native->Thread.AssertAccess();
-	const bool bSDLWaitEvent = SDL_WaitEvent(nullptr);
-	if (!bSDLWaitEvent)
+	const bool bWaitFailed = !SDL_WaitEvent(nullptr);
+	if (bWaitFailed)
 	{
 		WindowNativeState::ReportSdlFailure("SDL event wait");
 		RequestClose();
@@ -138,10 +138,12 @@ bool SetSdlWindowRelativeMode(Window& window, bool bEnabled) noexcept
 	const bool bSucceeded = SDL_SetWindowRelativeMouseMode(handle, bEnabled);
 	native.bChangingRelativeMode = bPrevious;
 
-	if (!bSucceeded)
+	const bool bFailed = !bSucceeded;
+	if (bFailed)
 	{
 		WindowNativeState::ReportSdlFailure("SDL relative mouse mode");
-		if (!bEnabled)
+		const bool bDisabled = !bEnabled;
+		if (bDisabled)
 		{
 			window.RequestClose();
 		}

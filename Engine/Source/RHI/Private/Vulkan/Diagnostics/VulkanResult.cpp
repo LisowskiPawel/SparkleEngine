@@ -29,8 +29,8 @@ std::string VulkanResult::FormatFailure(std::string_view operation, VkResult res
 
 void VulkanResult::RequireSuccess(VkResult result, std::string_view operation, const Logging::LogCategory& logger, std::source_location caller) noexcept
 {
-	const bool bSucceeded = Succeeded(result);
-	if (!bSucceeded)
+	const bool bFailed = !Succeeded(result);
+	if (bFailed)
 	{
 		const auto failure = FormatFailure(operation, result);
 		Diagnostics::Fatal(logger, caller.file_name(), caller.line(), failure);

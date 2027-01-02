@@ -106,12 +106,12 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateBuffe
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
 
-	VulkanRecordingResource native{.ResourceSizeInBytes = createInfo.size, .ResourceKind = VulkanGpuAllocationResourceKind::Buffer};
+	VulkanRecordingResource native{.ResourceSizeInBytes = createInfo.size};
 	VmaAllocation allocation = nullptr;
 	const auto allocationInfo = ResolveAllocationCreateInfo(request.ResidencyClass);
 	const VkResult result = vmaCreateBufferWithAlignment(m_allocator, &createInfo, &allocationInfo, request.MinimumAlignment, &native.Buffer, &allocation, nullptr);
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bAllocationFailed = !VulkanResult::Succeeded(result);
+	if (bAllocationFailed)
 	{
 		return {};
 	}
@@ -138,13 +138,13 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage
 	createInfo.queueFamilyIndexCount = static_cast<std::uint32_t>(queueFamilies.size());
 	createInfo.pQueueFamilyIndices = queueFamilies.data();
 
-	VulkanRecordingResource native{.Extent = createInfo.extent, .AspectMask = ResolveImageAspectMask(createInfo.format), .ResourceKind = VulkanGpuAllocationResourceKind::Image};
+	VulkanRecordingResource native{.Extent = createInfo.extent, .AspectMask = ResolveImageAspectMask(createInfo.format)};
 
 	VmaAllocation allocation = nullptr;
 	const auto allocationInfo = ResolveAllocationCreateInfo(request.ResidencyClass);
 	const VkResult result = vmaCreateImage(m_allocator, &createInfo, &allocationInfo, &native.Image, &allocation, nullptr);
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bAllocationFailed = !VulkanResult::Succeeded(result);
+	if (bAllocationFailed)
 	{
 		return {};
 	}
@@ -159,11 +159,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::CreateImage
 std::unique_ptr<GpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterSwapChainImage(VkImage image, const VkSwapchainCreateInfoKHR& swapChain) noexcept
 {
 	auto record = std::make_unique<VulkanGpuAllocationRecord>();
-	record->Native = {
-		.Image = image,
-		.Extent = {.width = swapChain.imageExtent.width, .height = swapChain.imageExtent.height, .depth = 1},
-		.AspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-		.ResourceKind = VulkanGpuAllocationResourceKind::Image};
+	record->Native = {.Image = image, .Extent = {.width = swapChain.imageExtent.width, .height = swapChain.imageExtent.height, .depth = 1}, .AspectMask = VK_IMAGE_ASPECT_COLOR_BIT};
 	record->Usage = swapChain.imageUsage;
 	record->ImageFormat = swapChain.imageFormat;
 	record->bExternalImage = true;
@@ -266,7 +262,7 @@ std::unique_ptr<VulkanGpuAllocationRecord> VulkanGpuMemoryAllocator::RegisterRes
 	auto* const nameText = name.c_str();
 	vmaSetAllocationName(m_allocator, allocation, nameText);
 
-	const bool bBuffer = native.ResourceKind == VulkanGpuAllocationResourceKind::Buffer;
+	const bool bBuffer = native.Buffer != VK_NULL_HANDLE;
 	const RhiResourceHandle handle = bBuffer ? RhiResourceHandle{native.Buffer} : RhiResourceHandle{native.Image};
 	m_device.SetObjectName(bBuffer ? VK_OBJECT_TYPE_BUFFER : VK_OBJECT_TYPE_IMAGE, handle.Value, name);
 	RegisterRecord(*record, handle);
@@ -283,12 +279,15 @@ void VulkanGpuMemoryAllocator::DestroyResource(VulkanGpuAllocationRecord& record
 		m_device.GetRayTracingFunctions().DestroyAccelerationStructure(nativeDevice, native.AccelerationStructure, nullptr);
 	}
 
-	const bool bIsBuffer = native.ResourceKind == VulkanGpuAllocationResourceKind::Buffer;
+	const bool bIsBuffer = native.Buffer != VK_NULL_HANDLE;
 	if (bIsBuffer)
 	{
 		vmaDestroyBuffer(m_allocator, native.Buffer, record.Allocation);
+		return;
 	}
-	else if (!record.bExternalImage)
+
+	const bool bOwnsImage = !record.bExternalImage;
+	if (bOwnsImage)
 	{
 		vmaDestroyImage(m_allocator, native.Image, record.Allocation);
 	}

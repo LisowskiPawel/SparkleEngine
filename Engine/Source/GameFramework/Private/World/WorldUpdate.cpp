@@ -44,8 +44,8 @@ bool GameWorldState::EvaluateAnimation(enki::TaskScheduler* frameLane, float del
 		poseCount,
 		[this, deltaSeconds, &bSucceeded](enki::TaskSetPartition range, std::uint32_t) noexcept
 		{
-			const bool bEvaluate = m_animation.Evaluate(range.start, range.end, deltaSeconds);
-			if (!bEvaluate)
+			const bool bEvaluationFailed = !m_animation.Evaluate(range.start, range.end, deltaSeconds);
+			if (bEvaluationFailed)
 			{
 				bSucceeded.store(false, std::memory_order_relaxed);
 			}

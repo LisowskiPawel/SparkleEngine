@@ -1,6 +1,6 @@
 # SparkleEngine formatting profile.
 # Requires clang-format 22.1.3. Run with --Werror so configuration warnings fail.
-# Applies to owned C++ and, through the shader-subtree override, owned HLSL/HLSLI.
+# Applies to owned C++ and, through Tools/Support/CodeStyle, owned HLSL/HLSLI.
 
 BasedOnStyle: LLVM
 Language: Cpp

@@ -24,8 +24,8 @@ static void ApplyStartupCVar(const std::string& assignment)
 {
 	std::string_view key;
 	std::string_view value;
-	const bool bTrySplitKeyValue = Strings::TrySplitKeyValue(assignment, '=', key, value);
-	if (!bTrySplitKeyValue)
+	const bool bMalformedAssignment = !Strings::TrySplitKeyValue(assignment, '=', key, value);
+	if (bMalformedAssignment)
 	{
 		SPDLOG_LOGGER_WARN(LogApplicationCVars, "Startup CVar override expects name=value: {}", assignment);
 		return;
@@ -33,8 +33,8 @@ static void ApplyStartupCVar(const std::string& assignment)
 
 	const ConsoleVariableControlRequest request{.Operation = ConsoleVariableControlOperation::Set, .Entries = {{std::string(key), std::string(value)}}};
 	const ConsoleVariableControlResult result = ExecuteConsoleVariableControl(request);
-	const bool bErrorEmpty = result.Error.empty();
-	if (!bErrorEmpty)
+	const bool bHasError = !result.Error.empty();
+	if (bHasError)
 	{
 		SPDLOG_LOGGER_WARN(LogApplicationCVars, "Startup CVar override: {}", result.Error);
 	}
@@ -90,8 +90,8 @@ RendererGraphicsLaunch ApplyApplicationCommandLine()
 	}
 
 #if SPARKLE_WITH_EXTERNAL_CAPTURE
-	const bool bCaptureProviderEmpty = captureProvider.empty();
-	if (!bCaptureProviderEmpty)
+	const bool bHasCaptureProvider = !captureProvider.empty();
+	if (bHasCaptureProvider)
 	{
 		launch.CaptureProvider = ParseCaptureProvider(captureProvider);
 	}

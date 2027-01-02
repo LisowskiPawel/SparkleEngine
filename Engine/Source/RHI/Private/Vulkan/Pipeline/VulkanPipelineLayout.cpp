@@ -32,8 +32,8 @@ VulkanPipelineLayout::VulkanPipelineLayout(VulkanDevice& device, const RhiBindin
 		.pSetLayouts = descriptorSetLayouts.data()};
 
 	const VkResult result = vkCreatePipelineLayout(m_device, &createInfo, nullptr, &m_layout);
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bCreationFailed = !VulkanResult::Succeeded(result);
+	if (bCreationFailed)
 	{
 		const std::string nativeFailure = VulkanResult::FormatFailure("vkCreatePipelineLayout", result);
 		const auto failureMessage = std::format("Failed to create Vulkan pipeline layout '{}': {}", debugName, nativeFailure);

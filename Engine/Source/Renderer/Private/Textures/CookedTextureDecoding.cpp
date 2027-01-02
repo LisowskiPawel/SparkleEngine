@@ -16,13 +16,13 @@ static PixelFormat AdmitHeader(const CookedTextureAssetHeader& header, const std
 {
 	const std::uint16_t layers = header.GetArraySize();
 	const bool bExtentInRange = header.Width <= kMaximumCookedTextureDimension && header.Height <= kMaximumCookedTextureDimension;
-	const auto dimension = header.GetDimension();
+	const RhiTextureDimension dimension = header.GetDimension();
 	const bool bLayerLayout = layers <= kMaximumCookedTextureArraySize && header.PackedLayout == PackCookedTextureLayout(dimension, layers);
-	const bool bInvalidHeader = !header.HasExpectedMagic() || !bExtentInRange;
-	const bool bIsInvalidHeader = bInvalidHeader || !bLayerLayout;
+	const bool bValidDimensions = bExtentInRange && bLayerLayout;
+	const bool bIsInvalidHeader = !header.HasExpectedMagic() || !bValidDimensions;
 	if (bIsInvalidHeader)
 	{
-		const auto pathText = path.string();
+		const std::string pathText = path.string();
 		const std::string message = std::format("Cooked texture '{}' has an invalid header.", pathText);
 		throw Diagnostics::Error(message);
 	}
@@ -32,7 +32,7 @@ static PixelFormat AdmitHeader(const CookedTextureAssetHeader& header, const std
 	const bool bFormatIntentDiffers = header.FormatIntent != static_cast<std::uint32_t>(intent);
 	if (bFormatIntentDiffers)
 	{
-		const auto pathText = path.string();
+		const std::string pathText = path.string();
 		const std::string message = std::format("Cooked texture '{}' has a format intent that contradicts its pixel format.", pathText);
 		throw Diagnostics::Error(message);
 	}
@@ -45,8 +45,7 @@ std::vector<std::uint8_t> ReadCookedTextureFile(const std::filesystem::path& pat
 	const Files::DirectoryReadLock textureDirectory(path.parent_path());
 	const Files::MappedFile file(path, maximumBytes);
 	const std::span<const std::uint8_t> bytes = file.GetBytes();
-	std::vector<std::uint8_t> cookedTextureFile = {bytes.begin(), bytes.end()};
-	return cookedTextureFile;
+	return {bytes.begin(), bytes.end()};
 }
 
 RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& path, std::vector<std::uint8_t> bytes)
@@ -67,6 +66,7 @@ RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& path, std:
 		.Dimension = header.GetDimension(),
 		.Format = format,
 		.PayloadOffset = bytes.size() - payloadBytes};
+
 	upload.Subresources.reserve(subresourceCount);
 	for (std::size_t index = 0; index < subresourceCount; ++index)
 	{
@@ -74,7 +74,7 @@ RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& path, std:
 		const bool bInvalidMip = mip.Reserved != 0 || mip.DataSize != mip.SlicePitch;
 		if (bInvalidMip)
 		{
-			const auto pathText = path.string();
+			const std::string pathText = path.string();
 			const std::string message = std::format("Cooked texture '{}' has an invalid subresource header.", pathText);
 			throw Diagnostics::Error(message);
 		}
@@ -83,10 +83,10 @@ RhiTextureUploadDesc DecodeCookedTexture(const std::filesystem::path& path, std:
 	}
 
 	upload.Bytes = std::move(bytes);
-	const bool bUploadValid = upload.IsValid();
-	if (!bUploadValid)
+	const bool bInvalidUpload = !upload.IsValid();
+	if (bInvalidUpload)
 	{
-		const auto pathText = path.string();
+		const std::string pathText = path.string();
 		const std::string message = std::format("Cooked texture '{}' has an invalid upload layout or payload length.", pathText);
 		throw Diagnostics::Error(message);
 	}

@@ -138,8 +138,8 @@ static VkPipeline CreateVulkanRayTracingPipeline(
 
 	const auto nativeDevice = device.GetNativeDevice();
 	const VkResult result = device.GetRayTracingFunctions().CreateRayTracingPipelines(nativeDevice, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline);
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bCreationFailed = !VulkanResult::Succeeded(result);
+	if (bCreationFailed)
 	{
 		const auto failure = VulkanResult::FormatFailure("vkCreateRayTracingPipelinesKHR", result);
 		throw Diagnostics::Error(failure);
@@ -177,8 +177,8 @@ void VulkanRayTracingPipeline::LoadGroupHandles()
 	const auto groupHandleCount = m_groupHandles.size();
 	auto* const groupHandlesData = m_groupHandles.data();
 	const VkResult result = getHandles(nativeDevice, m_pipeline, 0, groupCount, groupHandleCount, groupHandlesData);
-	const bool bVulkanResultSucceeded = VulkanResult::Succeeded(result);
-	if (!bVulkanResultSucceeded)
+	const bool bCreationFailed = !VulkanResult::Succeeded(result);
+	if (bCreationFailed)
 	{
 		const auto failure = VulkanResult::FormatFailure("vkGetRayTracingShaderGroupHandlesKHR", result);
 		throw Diagnostics::Error(failure);

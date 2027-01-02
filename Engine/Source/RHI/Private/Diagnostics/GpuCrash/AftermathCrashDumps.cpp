@@ -49,8 +49,8 @@ AftermathCrashDumps::~AftermathCrashDumps()
 void AftermathCrashDumps::LoadStagedRuntime()
 {
 	const auto path = ResolveStagedAftermathPath();
-	const bool bMatchesPinnedAftermathRuntime = MatchesPinnedAftermathRuntime(path);
-	if (!bMatchesPinnedAftermathRuntime)
+	const bool bUnexpectedRuntime = !MatchesPinnedAftermathRuntime(path);
+	if (bUnexpectedRuntime)
 	{
 		throw Diagnostics::Error("Aftermath DLL does not match the pinned input receipt.");
 	}
@@ -76,8 +76,8 @@ void AftermathCrashDumps::LoadStagedRuntime()
 void AftermathCrashDumps::Enable(RhiBackendApi api, const AftermathCrashCallbacks& callbacks)
 {
 	HMODULE callbackModule = nullptr;
-	const bool bPinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<const wchar_t*>(callbacks.Dump), &callbackModule);
-	if (!bPinned)
+	const bool bPinFailed = !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<const wchar_t*>(callbacks.Dump), &callbackModule);
+	if (bPinFailed)
 	{
 		throw Diagnostics::Error("Cannot retain GPU crash callback code for the process lifetime.");
 	}
