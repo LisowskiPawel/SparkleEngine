@@ -37,6 +37,7 @@ namespace PixelFormatLayout
 			{D32_Float, "D32_Float", 4, 1, PixelAspect::Depth},
 			{R32_Float, "R32_Float", 4},
 			{R32_UInt, "R32_UInt", 4},
+			{R8_UNorm, "R8_UNorm", 1},
 			{BC1_UNorm, "BC1_UNorm", 8, BlockCompressedExtent},
 			{BC1_UNorm_Srgb, "BC1_UNorm_Srgb", 8, BlockCompressedExtent, PixelAspect::Color, BC1_UNorm},
 			{BC2_UNorm, "BC2_UNorm", 16, BlockCompressedExtent},

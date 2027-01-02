@@ -18,6 +18,7 @@ enum class PixelFormat : std::uint16_t
 	D32_Float = 40,
 	R32_Float = 41,
 	R32_UInt = 42,
+	R8_UNorm = 61,
 	BC1_UNorm = 71,
 	BC1_UNorm_Srgb = 72,
 	BC2_UNorm = 74,
